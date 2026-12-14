@@ -264,9 +264,10 @@ interface ChannelDao {
      * updated progress, not by first-watched time.
      */
     @Query(
-        "SELECT e.*, w.updatedAt AS progressUpdatedAt, " +
-            "w.positionMs AS positionMs, w.durationMs AS durationMs " +
+        "SELECT e.*, c.groupTitle AS seriesGroupTitle, " +
+            "w.updatedAt AS progressUpdatedAt, w.positionMs AS positionMs, w.durationMs AS durationMs " +
             "FROM watched_episodes e " +
+            "LEFT JOIN channels c ON c.id = e.seriesChannelId " +
             "INNER JOIN watch_progress w ON e.episodeId = w.channelId AND e.profileId = w.profileId " +
             "WHERE e.profileId = :profileId " +
             "  AND w.positionMs > 0 " +
