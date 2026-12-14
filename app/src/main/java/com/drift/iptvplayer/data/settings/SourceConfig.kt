@@ -8,6 +8,9 @@ sealed interface SourceConfig {
     data class M3u(val url: String) : SourceConfig
 
     @Serializable
+    data class M3uFile(val fileName: String, val displayName: String) : SourceConfig
+
+    @Serializable
     data class Xtream(val host: String, val username: String, val password: String) : SourceConfig
 }
 

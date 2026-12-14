@@ -681,6 +681,7 @@ class ChannelsViewModel : ViewModel() {
         return when (source) {
             null -> "No playlist configured"
             is SourceConfig.M3u -> "Not supplied by this M3U playlist"
+            is SourceConfig.M3uFile -> "Local M3U file"
             is SourceConfig.Xtream -> runCatching {
                 val response = HttpClient.retrofitFor(source.host)
                     .create(XtreamApi::class.java)

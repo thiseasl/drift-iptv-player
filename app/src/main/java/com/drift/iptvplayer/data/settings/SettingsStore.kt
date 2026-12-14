@@ -234,6 +234,13 @@ class SettingsStore(private val context: Context) {
         }
     }
 
+    suspend fun saveM3uFile(fileName: String, displayName: String) {
+        require(fileName.matches(Regex("[a-f0-9-]+\\.m3u8?"))) { "Invalid imported playlist file" }
+        context.dataStore.edit { prefs ->
+            saveActivePlaylist(prefs, SourceConfig.M3uFile(fileName, displayName.take(120)), null)
+        }
+    }
+
     suspend fun saveXtream(host: String, username: String, password: String, expiresAtMs: Long? = null) {
         context.dataStore.edit { prefs ->
             saveActivePlaylist(
@@ -310,6 +317,7 @@ class SettingsStore(private val context: Context) {
 
     private fun normalizeSource(source: SourceConfig): SourceConfig = when (source) {
         is SourceConfig.M3u -> SourceConfig.M3u(source.url.trim())
+        is SourceConfig.M3uFile -> SourceConfig.M3uFile(source.fileName, source.displayName)
         is SourceConfig.Xtream -> SourceConfig.Xtream(source.host.trim().trimEnd('/'), source.username.trim(), source.password)
     }
 
@@ -346,6 +354,12 @@ class SettingsStore(private val context: Context) {
                 prefs[TYPE] = TYPE_M3U
                 prefs[M3U_URL_ENCRYPTED] = secretStorage.encrypt(source.url)
                 prefs.remove(M3U_URL)
+                prefs.remove(XT_HOST); prefs.remove(XT_USER); prefs.remove(XT_PASS)
+                prefs.remove(XT_HOST_ENCRYPTED); prefs.remove(XT_USER_ENCRYPTED); prefs.remove(XT_PASS_ENCRYPTED)
+            }
+            is SourceConfig.M3uFile -> {
+                prefs[TYPE] = TYPE_M3U_FILE
+                prefs.remove(M3U_URL); prefs.remove(M3U_URL_ENCRYPTED)
                 prefs.remove(XT_HOST); prefs.remove(XT_USER); prefs.remove(XT_PASS)
                 prefs.remove(XT_HOST_ENCRYPTED); prefs.remove(XT_USER_ENCRYPTED); prefs.remove(XT_PASS_ENCRYPTED)
             }
@@ -430,6 +444,7 @@ class SettingsStore(private val context: Context) {
         val CATEGORY_FILTER = stringPreferencesKey("category_filter")
         const val TYPE_M3U = "m3u"
         const val TYPE_XTREAM = "xtream"
+        const val TYPE_M3U_FILE = "m3u_file"
         const val RECENT_SEARCHES_MAX = 6
         const val DEFAULT_PROFILE_ID = "default"
         const val DEFAULT_AUTO_REFRESH_HOUR = 3

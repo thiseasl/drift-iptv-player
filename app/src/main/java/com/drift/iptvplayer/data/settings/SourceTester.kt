@@ -36,6 +36,10 @@ object SourceTester {
             when (source) {
                 is SourceConfig.Xtream -> testXtream(source)
                 is SourceConfig.M3u -> testM3u(source)
+                is SourceConfig.M3uFile -> SourceTestResult.Failed(
+                    SourceTestResult.Reason.Other,
+                    "Local playlist files are validated when imported.",
+                )
             }
         } catch (e: UnknownHostException) {
             SourceTestResult.Failed(SourceTestResult.Reason.HostUnreachable, e.message)

@@ -1,5 +1,6 @@
 package com.drift.iptvplayer.data.repo
 
+import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,7 @@ import com.drift.iptvplayer.data.xtream.CategoryFilter
  * [refreshing] and [lastError] are shared so every screen shows the same status.
  */
 class PlaylistRefreshUseCase(
+    private val context: Context,
     private val settings: SettingsStore,
     private val dao: ChannelDao,
     private val onCatalogueChanged: () -> Unit = {},
@@ -120,6 +122,11 @@ class PlaylistRefreshUseCase(
         when (val config = settings.sourceConfig.first()) {
             null -> null
             is SourceConfig.M3u -> M3uPlaylistRepository(config.url, HttpClient.iptvProvider)
+            is SourceConfig.M3uFile -> {
+                val safeName = config.fileName
+                require(safeName.matches(Regex("[a-f0-9-]+\\.m3u8?"))) { "Invalid imported playlist reference." }
+                M3uFilePlaylistRepository(context.filesDir.resolve("playlist-imports").resolve(safeName))
+            }
             is SourceConfig.Xtream -> XtreamPlaylistRepository(
                 config.host,
                 config.username,
