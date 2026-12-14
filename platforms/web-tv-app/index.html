@@ -73,10 +73,12 @@
           </div>
           <button id="close-player" class="secondary-button" type="button">Close</button>
         </div>
-        <video id="video-player" controls playsinline></video>
+        <object id="av-player" type="application/avplayer" aria-label="Tizen AVPlay surface"></object>
+    <video id="video-player" controls playsinline></video>
         <p id="player-error" class="error-message" role="alert"></p>
       </div>
     </div>
-    <script type="module" src="/src/main.ts"></script>
+    <script src="$WEBAPIS/webapis/webapis.js"></script>
+  <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
