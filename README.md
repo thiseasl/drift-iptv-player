@@ -124,7 +124,7 @@ navigation. It includes a Samsung Tizen AVPlay adapter, a Tizen widget manifest,
 webOS app metadata and automated Tizen/webOS staging. It is not yet signed or
 certified; physical-device QA, vendor certification and store release remain.
 
-The native iOS client supports M3U and Xtream live/VOD/series catalogues, Keychain storage, XMLTV Now/Next for supported feeds, local favourites and watch progress/resume, and AVPlayer transport controls, audio/subtitle selection, playback speed, aspect/display modes and error recovery. Profile creation/selection and per-profile local favourites/watch progress are implemented; profile rename/delete and cross-device sync, accessibility/localization review, simulator UI tests, physical-device/provider QA, signing and App Store submission remain outstanding. The macOS workflow generates the Xcode project and builds an iOS Simulator app.
+The native iOS client supports M3U and Xtream live/VOD/series catalogues, Keychain storage, XMLTV Now/Next for supported feeds, local favourites and watch progress/resume, and AVPlayer transport controls, audio/subtitle selection, playback speed, aspect/display modes and error recovery. Profile creation/selection and per-profile local favourites/watch progress are implemented; cross-device sync and parental-profile controls, accessibility/localization review, simulator UI tests, physical-device/provider QA, signing and App Store submission remain outstanding. The macOS workflow generates the Xcode project and builds an iOS Simulator app.
 
 The Android TV flavor retains its Leanback launcher and TV-oriented
 navigation. A separate `mobile` product flavor has its own application ID,
