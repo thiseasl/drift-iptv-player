@@ -61,7 +61,7 @@ class PlaylistRefreshUseCase(
             _refreshing.value = true
             _lastError.value = null
             val result = withContext(Dispatchers.IO) {
-                runCatching {
+                runCatchingCancellable {
                     refresh(force) {
                         _refreshing.value = false
                         onCatalogueReady()
@@ -88,8 +88,8 @@ class PlaylistRefreshUseCase(
         if (mutex.isLocked || !epgMutex.tryLock()) return Result.success(Unit)
         return try {
             withContext(Dispatchers.IO) {
-                runCatching {
-                    val repo = repository() ?: return@runCatching
+                runCatchingCancellable {
+                    val repo = repository() ?: return@runCatchingCancellable
                     writeEpg(repo)
                 }.onFailure { Log.w(TAG, "EPG refresh failed", it) }
             }
@@ -129,7 +129,10 @@ class PlaylistRefreshUseCase(
         if (snapshot.notModified) {
             settings.markRefreshSuccess()
             onCatalogueReady()
-            epgMutex.withLock { runCatching { writeEpg(repo) } }
+            epgMutex.withLock {
+                runCatchingCancellable { writeEpg(repo) }
+                    .onFailure { Log.w(TAG, "EPG refresh failed", it) }
+            }
             return
         }
 
