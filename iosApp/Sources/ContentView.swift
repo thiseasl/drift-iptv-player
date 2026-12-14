@@ -7,6 +7,7 @@ private struct PlaylistChannel: Identifiable {
     let id: String
     let name: String
     let groupTitle: String?
+    let epgChannelId: String?
     let streamURL: URL?
 }
 
@@ -21,6 +22,9 @@ struct ContentView: View {
     @State private var catalogueMode = "Live"
     @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "drift.ios.favorite-channel-ids") ?? [])
     @State private var favoritesOnly = false
+    @State private var epgByChannelID: [String: [EPGProgramme]] = [:]
+    @State private var isLoadingEPG = false
+    @State private var epgRefreshError: String?
     @State private var selectedChannel: PlaylistChannel?
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var isLoading = false
@@ -143,6 +147,26 @@ struct ContentView: View {
                         .tint(.white)
                     }
 
+                    if catalogueMode == "Live" && !xtreamServer.isEmpty {
+                        HStack {
+                            Button {
+                                Task { await loadXtreamEPG() }
+                            } label: {
+                                HStack(spacing: 8) {
+                                    if isLoadingEPG { ProgressView().controlSize(.small) }
+                                    Text(isLoadingEPG ? "Loading TV guide…" : "Refresh TV guide")
+                                }
+                            }
+                            .disabled(isLoadingEPG)
+                            if let epgRefreshError {
+                                Text(epgRefreshError)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                        }
+                    }
+
                     HStack {
                         Text(catalogueMode.uppercased() + " CATALOGUE")
                             .font(.caption.weight(.semibold))
@@ -237,6 +261,7 @@ struct ContentView: View {
                     id: item.id,
                     name: item.name,
                     groupTitle: item.groupTitle,
+                    epgChannelId: item.epgChannelId,
                     streamURL: item.streamURL
                 )
             }
@@ -271,6 +296,7 @@ struct ContentView: View {
                     id: "xt-movie:\(item.id)",
                     name: item.name,
                     groupTitle: item.groupTitle,
+                    epgChannelId: nil,
                     streamURL: item.streamURL
                 )
             }
@@ -310,6 +336,7 @@ struct ContentView: View {
                     id: "xt-series:\(item.id)",
                     name: item.name,
                     groupTitle: item.groupTitle,
+                    epgChannelId: nil,
                     streamURL: nil
                 )
             }
@@ -324,6 +351,34 @@ struct ContentView: View {
             }
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadXtreamEPG() async {
+        let channelIDs = Set(channels.compactMap { $0.epgChannelId?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })
+        guard !channelIDs.isEmpty else {
+            epgRefreshError = "This catalogue has no EPG channel IDs."
+            return
+        }
+        isLoadingEPG = true
+        epgRefreshError = nil
+        defer { isLoadingEPG = false }
+
+        do {
+            let service = try XtreamService(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let result = try await service.loadXmltv(for: channelIDs)
+            epgByChannelID = result
+            if result.isEmpty {
+                epgRefreshError = "The provider returned no matching TV guide entries."
+            }
+        } catch {
+            epgRefreshError = error.localizedDescription
         }
     }
 
@@ -368,6 +423,7 @@ struct ContentView: View {
                     id: item.id,
                     name: item.name,
                     groupTitle: item.groupTitle,
+                    epgChannelId: item.epgChannelId,
                     streamURL: item.streamUrl.flatMap { URL(string: $0) }
                 )
             }
