@@ -118,11 +118,13 @@ export default function App() {
     setError("");
     try {
       if (mode === "m3u") {
-        const url = new URL(playlistUrl.trim());
-        if (url.protocol !== "http:" && url.protocol !== "https:") {
-          throw new Error("Enter an HTTP or HTTPS playlist URL.");
+        const url = playlistUrl.trim();
+        // React Native's Vega runtime does not expose the browser URL type.
+        // Validate the scheme without relying on DOM URL typings.
+        if (!/^https?:\/\/\S+$/i.test(url)) {
+          throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
         }
-        const response = await fetch(url.toString());
+        const response = await fetch(url);
         if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
         const parsed = parseM3u(await response.text());
         if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
