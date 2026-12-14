@@ -7,11 +7,19 @@ struct XtreamLiveChannel: Identifiable {
     let streamURL: URL
 }
 
+struct XtreamVodMovie: Identifiable {
+    let id: String
+    let name: String
+    let groupTitle: String?
+    let streamURL: URL
+}
+
 enum XtreamServiceError: LocalizedError {
     case invalidServer
     case unauthorized
     case invalidResponse
     case emptyCatalogue
+    case emptyVodCatalogue
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +27,7 @@ enum XtreamServiceError: LocalizedError {
         case .unauthorized: return "The Xtream server rejected these credentials."
         case .invalidResponse: return "The Xtream server returned an unexpected response."
         case .emptyCatalogue: return "The Xtream account connected, but no live channels were returned."
+        case .emptyVodCatalogue: return "The Xtream account connected, but no movies were returned."
         }
     }
 }
@@ -82,6 +91,50 @@ struct XtreamService {
 
         guard !channels.isEmpty else { throw XtreamServiceError.emptyCatalogue }
         return channels
+    }
+
+    func loadVodCatalogue() async throws -> [XtreamVodMovie] {
+        let categoriesData = try await request(path: "player_api.php", action: "get_vod_categories")
+        let streamsData = try await request(path: "player_api.php", action: "get_vod_streams")
+        guard let categories = try JSONSerialization.jsonObject(with: categoriesData) as? [[String: Any]],
+              let streams = try JSONSerialization.jsonObject(with: streamsData) as? [[String: Any]] else {
+            throw XtreamServiceError.invalidResponse
+        }
+
+        let categoryNames = Dictionary(
+            categories.compactMap { category -> (String, String)? in
+                guard let id = Self.string(category["category_id"]),
+                      let name = Self.string(category["category_name"]) else { return nil }
+                return (id, name)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        let movies = streams.compactMap { stream -> XtreamVodMovie? in
+            guard let id = Self.string(stream["stream_id"]),
+                  let name = Self.string(stream["name"]) else { return nil }
+            let extensionName = (stream["container_extension"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fileName = id + "." + ((extensionName?.isEmpty == false) ? extensionName! : "mp4")
+            guard let url = vodStreamURL(fileName: fileName) else { return nil }
+            let categoryID = Self.string(stream["category_id"])
+            return XtreamVodMovie(
+                id: id,
+                name: name,
+                groupTitle: categoryID.flatMap { categoryNames[$0] },
+                streamURL: url
+            )
+        }
+
+        guard !movies.isEmpty else { throw XtreamServiceError.emptyVodCatalogue }
+        return movies
+    }
+
+    private func vodStreamURL(fileName: String) -> URL? {
+        server
+            .appendingPathComponent("movie")
+            .appendingPathComponent(username)
+            .appendingPathComponent(password)
+            .appendingPathComponent(fileName)
     }
 
     private func request(path: String, action: String? = nil) async throws -> Data {
