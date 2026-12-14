@@ -19,6 +19,8 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
+    @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "drift.ios.favorite-channel-ids") ?? [])
+    @State private var favoritesOnly = false
     @State private var selectedChannel: PlaylistChannel?
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var isLoading = false
@@ -31,6 +33,7 @@ struct ContentView: View {
 
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
+            (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
                 channel.name.localizedCaseInsensitiveContains(searchText) ||
@@ -126,6 +129,9 @@ struct ContentView: View {
                     TextField("Search channels", text: $searchText)
                         .textFieldStyle(.roundedBorder)
 
+                    Toggle("Favourites only", isOn: $favoritesOnly)
+                        .tint(.orange)
+
                     if !availableGroups.isEmpty {
                         Picker("Category", selection: $selectedGroup) {
                             Text("All categories").tag("All")
@@ -149,22 +155,37 @@ struct ContentView: View {
                     }
 
                     List(filteredChannels) { channel in
-                        Button {
-                            guard channel.streamURL != nil else { return }
-                            selectedChannel = channel
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(channel.name)
-                                    .foregroundStyle(.primary)
-                                if let group = channel.groupTitle, !group.isEmpty {
-                                    Text(group)
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
+                        HStack(spacing: 12) {
+                            Button {
+                                if catalogueMode == "Series" {
+                                    selectedSeries = XtreamSeriesItem(id: channel.id, name: channel.name, cover: nil)
+                                } else if channel.streamURL != nil {
+                                    selectedChannel = channel
                                 }
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(channel.name)
+                                        .foregroundStyle(.primary)
+                                    if let group = channel.groupTitle, !group.isEmpty {
+                                        Text(group)
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 4)
                             }
-                            .padding(.vertical, 4)
+                            .disabled(catalogueMode != "Series" && channel.streamURL == nil)
+
+                            Button {
+                                toggleFavorite(channel.id)
+                            } label: {
+                                Image(systemName: favoriteIDs.contains(channel.id) ? "star.fill" : "star")
+                                    .foregroundStyle(favoriteIDs.contains(channel.id) ? .orange : .secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(favoriteIDs.contains(channel.id) ? "Remove favourite" : "Add favourite")
                         }
-                        .disabled(catalogueMode != "Series" && channel.streamURL == nil)
                         .listRowBackground(Color.white.opacity(0.04))
                     }
                     .listStyle(.plain)
@@ -304,6 +325,15 @@ struct ContentView: View {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func toggleFavorite(_ id: String) {
+        if favoriteIDs.contains(id) {
+            favoriteIDs.remove(id)
+        } else {
+            favoriteIDs.insert(id)
+        }
+        UserDefaults.standard.set(favoriteIDs.sorted(), forKey: "drift.ios.favorite-channel-ids")
     }
 
     @MainActor
