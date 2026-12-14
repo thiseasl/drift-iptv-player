@@ -165,3 +165,5 @@ final class IOSPlaylistStoreTests: XCTestCase {
         }
         XCTAssertEqual(IOSPlaylistStore.load().count, 1)
         XCTAssertThrowsError(try IOSPlaylistStore.delete(id: createdIDs.last!))
+    }
+}
