@@ -523,6 +523,26 @@ struct ContentView: View {
         }
     }
 
+    private func persistLegacySourceCredentials() -> Bool {
+        let values: [(String, String)] = [
+            ("active-source-type", sourceType),
+            ("active-playlist-url", sourceType == "M3U" ? playlistURL : ""),
+            ("active-playlist-file", sourceType == "M3UFile" ? localPlaylistFileName : ""),
+            ("playlist-xmltv-url", (sourceType == "M3U" || sourceType == "M3UFile") ? playlistXMLTVURL : ""),
+            ("xtream-server", sourceType == "Xtream" ? xtreamServer : ""),
+            ("xtream-username", sourceType == "Xtream" ? xtreamUsername : ""),
+            ("xtream-password", sourceType == "Xtream" ? xtreamPassword : "")
+        ]
+        var succeeded = true
+        for (account, value) in values {
+            let saved = value.isEmpty
+                ? KeychainStore.delete(account: account)
+                : KeychainStore.save(value, account: account)
+            if !saved { succeeded = false }
+        }
+        return succeeded
+    }
+
     @MainActor
     private func connectXtream() async {
         isLoading = true
@@ -551,10 +571,7 @@ struct ContentView: View {
             }
             searchText = ""
             selectedGroup = "All"
-            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
-                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
-                KeychainStore.save(xtreamPassword, account: "xtream-password")
-            if !saved {
+            if !persistLegacySourceCredentials() {
                 errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
             }
         } catch {
@@ -590,10 +607,7 @@ struct ContentView: View {
             catalogueMode = "Movies"
             searchText = ""
             selectedGroup = "All"
-            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
-                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
-                KeychainStore.save(xtreamPassword, account: "xtream-password")
-            if !saved {
+            if !persistLegacySourceCredentials() {
                 errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
             }
         } catch {
@@ -633,10 +647,7 @@ struct ContentView: View {
             catalogueMode = "Series"
             searchText = ""
             selectedGroup = "All"
-            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
-                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
-                KeychainStore.save(xtreamPassword, account: "xtream-password")
-            if !saved {
+            if !persistLegacySourceCredentials() {
                 errorMessage = "Series loaded, but DRIFT could not securely save all account details."
             }
         } catch {
@@ -895,15 +906,9 @@ struct ContentView: View {
             searchText = ""
             if !isLocalFile {
                 playlistURL = trimmed
-                if !KeychainStore.save(trimmed, account: "active-playlist-url") {
-                    errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
-                }
             }
-            let guideURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
-            if guideURL.isEmpty {
-                _ = KeychainStore.delete(account: "playlist-xmltv-url")
-            } else if !KeychainStore.save(guideURL, account: "playlist-xmltv-url") {
-                errorMessage = "Playlist connected, but DRIFT could not securely save the XMLTV guide URL."
+            if !persistLegacySourceCredentials() {
+                errorMessage = "Playlist connected, but DRIFT could not securely save its source details. You may need to enter them again next time."
             }
             epgByChannelID = [:]
             epgRefreshError = nil
