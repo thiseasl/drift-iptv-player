@@ -328,7 +328,15 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       Number(a.season) - Number(b.season) ||
       Number(a.episode.episode_num || 0) - Number(b.episode.episode_num || 0),
     );
+    let renderedSeason: string | null = null;
     for (const { season, episode } of episodes) {
+      if (season !== renderedSeason) {
+        renderedSeason = season;
+        const heading = document.createElement("div");
+        heading.className = "series-season-heading";
+        heading.textContent = `Season ${season}`;
+        seriesEpisodes.append(heading);
+      }
       const episodeId = String(episode.id ?? episode.episode_id ?? "");
       if (!episodeId) continue;
       const extension = episode.container_extension?.trim() || "mp4";
