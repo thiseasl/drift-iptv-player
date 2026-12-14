@@ -140,9 +140,11 @@ struct ContentView: View {
         let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
         let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
         let existingID = requestedName.isEmpty ? existing?.id : nil
-        let previousLocalFile = existing?.sourceType == "M3UFile"
-            ? IOSPlaylistStore.configuration(for: existing!.id).localFileName
-            : ""
+        let previousLocalFile = existing.flatMap { playlist in
+            playlist.sourceType == "M3UFile"
+                ? IOSPlaylistStore.configuration(for: playlist.id).localFileName
+                : nil
+        } ?? ""
         let isM3USource = sourceType == "M3U" || sourceType == "M3UFile"
         let isXtreamSource = sourceType == "Xtream"
         let configuration = IOSPlaylistConfiguration(
