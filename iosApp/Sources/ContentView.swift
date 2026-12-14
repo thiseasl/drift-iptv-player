@@ -15,15 +15,14 @@ private struct PlaylistChannel: Identifiable {
 }
 
 struct ContentView: View {
-    @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
-    @State private var localPlaylistFileName = KeychainStore.load(account: "active-playlist-file") ?? ""
+    @State private var playlistURL = IOSPlaylistStore.initialConfiguration().playlistURL
+    @State private var localPlaylistFileName = IOSPlaylistStore.initialConfiguration().localFileName
     @State private var showPlaylistFileImporter = false
-    @State private var playlistXMLTVURL = KeychainStore.load(account: "playlist-xmltv-url") ?? ""
-    @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
-    @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
-    @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
-    @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
-        (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
+    @State private var playlistXMLTVURL = IOSPlaylistStore.initialConfiguration().xmltvURL
+    @State private var xtreamServer = IOSPlaylistStore.initialConfiguration().xtreamServer
+    @State private var xtreamUsername = IOSPlaylistStore.initialConfiguration().xtreamUsername
+    @State private var xtreamPassword = IOSPlaylistStore.initialConfiguration().xtreamPassword
+    @State private var sourceType = IOSPlaylistStore.initialSourceType()
     @State private var savedPlaylists = IOSPlaylistStore.loadMigratingLegacySource()
     @State private var activePlaylistID = IOSPlaylistStore.activeID()
     @State private var playlistName = ""
