@@ -39,6 +39,25 @@ interface XtreamVodStream {
   container_extension?: string | null;
 }
 
+interface XtreamSeriesRow {
+  series_id: number | string;
+  name: string;
+  cover?: string | null;
+  category_id?: number | string | null;
+}
+
+interface XtreamEpisodeRow {
+  id?: number | string;
+  episode_id?: number | string;
+  title?: string;
+  episode_num?: number | string;
+  container_extension?: string | null;
+}
+
+interface XtreamSeriesInfo {
+  episodes?: Record<string, XtreamEpisodeRow[]> | XtreamEpisodeRow[];
+}
+
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id);
   if (!found) throw new Error(`Missing app element: ${id}`);
@@ -61,6 +80,12 @@ const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
 const searchInput = element<HTMLInputElement>("search");
 const categoryFilter = element<HTMLSelectElement>("category-filter");
 const loadMoviesButton = element<HTMLButtonElement>("load-movies");
+const loadSeriesButton = element<HTMLButtonElement>("load-series");
+const seriesModal = element<HTMLDivElement>("series-modal");
+const seriesTitle = element<HTMLHeadingElement>("series-title");
+const seriesEpisodes = element<HTMLDivElement>("series-episodes");
+const seriesError = element<HTMLParagraphElement>("series-error");
+const closeSeriesButton = element<HTMLButtonElement>("close-series");
 const channelGrid = element<HTMLDivElement>("channel-grid");
 const catalogueError = element<HTMLDivElement>("catalogue-error");
 const changeSourceButton = element<HTMLButtonElement>("change-source");
@@ -89,6 +114,8 @@ sourceForm.addEventListener("submit", (event) => {
 searchInput.addEventListener("input", renderCatalogue);
 categoryFilter.addEventListener("change", renderCatalogue);
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
+loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
+closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
 changeSourceButton.addEventListener("click", () => {
   stopPlayback();
   cataloguePanel.hidden = true;
@@ -112,6 +139,7 @@ async function connectSource(): Promise<void> {
     cataloguePanel.querySelector("h1")!.textContent = "Live catalogue";
     searchInput.placeholder = "Search channels";
     loadMoviesButton.hidden = true;
+    loadSeriesButton.hidden = true;
     if (sourceMode.value === "xtream") {
       const credentials: XtreamCredentials = {
         host: serverInput.value.trim(),
@@ -149,8 +177,10 @@ async function connectSource(): Promise<void> {
       });
       activeCredentials = credentials;
       loadMoviesButton.hidden = false;
+      loadSeriesButton.hidden = false;
     } else {
       loadMoviesButton.hidden = true;
+      loadSeriesButton.hidden = true;
       const url = playlistUrlInput.value.trim();
       if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
       const response = await fetch(url);
@@ -226,6 +256,116 @@ async function loadXtreamMovies(): Promise<void> {
   }
 }
 
+async function loadXtreamSeries(): Promise<void> {
+  if (!activeCredentials || loading) return;
+  loading = true;
+  loadSeriesButton.disabled = true;
+  loadSeriesButton.textContent = "Loading series…";
+  catalogueError.textContent = "";
+  try {
+    const [streamsResponse, categoriesResponse] = await Promise.all([
+      fetch(buildXtreamApiUrl(activeCredentials, "get_series")),
+      fetch(buildXtreamApiUrl(activeCredentials, "get_series_categories")),
+    ]);
+    if (!streamsResponse.ok) throw new Error(`Series catalogue request failed (HTTP ${streamsResponse.status}).`);
+    const rows = await streamsResponse.json() as XtreamSeriesRow[];
+    const categories = categoriesResponse.ok
+      ? await categoriesResponse.json() as XtreamLiveCategory[]
+      : [];
+    const categoryNames = new Map(
+      categories.map((category) => [String(category.category_id), category.category_name]),
+    );
+    const series: PlaylistChannel[] = rows.map((row) => {
+      const id = String(row.series_id);
+      return {
+        id: `xt-series:${id}`,
+        name: row.name || `Series ${id}`,
+        logoUrl: row.cover || null,
+        groupTitle: row.category_id == null ? null : categoryNames.get(String(row.category_id)) || null,
+        streamUrl: "",
+        epgChannelId: null,
+        type: "SERIES" as const,
+      };
+    });
+    if (series.length === 0) throw new Error("No series were returned by this Xtream account.");
+    channels = series;
+    populateCategories();
+    searchInput.value = "";
+    categoryFilter.value = "";
+    renderCatalogue();
+    cataloguePanel.querySelector("h1")!.textContent = "Series catalogue";
+    searchInput.placeholder = "Search series";
+  } catch (error) {
+    catalogueError.textContent = error instanceof Error ? error.message : "Could not load series.";
+  } finally {
+    loading = false;
+    loadSeriesButton.disabled = false;
+    loadSeriesButton.textContent = "Load series";
+  }
+}
+
+async function openSeries(series: PlaylistChannel): Promise<void> {
+  if (!activeCredentials) return;
+  seriesTitle.textContent = series.name;
+  seriesEpisodes.replaceChildren();
+  seriesError.textContent = "";
+  seriesModal.hidden = false;
+  try {
+    const response = await fetch(buildXtreamApiUrl(activeCredentials, "get_series_info", {
+      series_id: series.id.replace("xt-series:", ""),
+    }));
+    if (!response.ok) throw new Error(`Episode request failed (HTTP ${response.status}).`);
+    const payload = await response.json() as XtreamSeriesInfo;
+    const episodeGroups = payload.episodes;
+    const groups: [string, XtreamEpisodeRow[]][] = Array.isArray(episodeGroups)
+      ? [["1", episodeGroups]]
+      : Object.entries(episodeGroups || {});
+    const episodes = groups.flatMap(([season, rows]) =>
+      rows.map((episode) => ({ season, episode })),
+    );
+    if (episodes.length === 0) throw new Error("No episodes were returned for this series.");
+    episodes.sort((a, b) =>
+      Number(a.season) - Number(b.season) ||
+      Number(a.episode.episode_num || 0) - Number(b.episode.episode_num || 0),
+    );
+    for (const { season, episode } of episodes) {
+      const episodeId = String(episode.id ?? episode.episode_id ?? "");
+      if (!episodeId) continue;
+      const extension = episode.container_extension?.trim() || "mp4";
+      const card = document.createElement("article");
+      card.className = "channel-card";
+      const details = document.createElement("div");
+      details.className = "channel-details";
+      const name = document.createElement("h3");
+      name.textContent = episode.title || `Episode ${episode.episode_num || episodeId}`;
+      const subtitle = document.createElement("p");
+      subtitle.textContent = `Season ${season} · Episode ${episode.episode_num ?? "—"}`;
+      details.append(name, subtitle);
+      const play = document.createElement("button");
+      play.className = "play-button";
+      play.type = "button";
+      play.textContent = "Play";
+      play.addEventListener("click", () => {
+        seriesModal.hidden = true;
+        void startPlayback({
+          id: `xt-episode:${episodeId}`,
+          name: name.textContent || "Episode",
+          logoUrl: null,
+          groupTitle: series.name,
+          streamUrl: buildXtreamStreamUrl(activeCredentials!, "series", `${episodeId}.${extension}`),
+          epgChannelId: null,
+          type: "MOVIE",
+        });
+      });
+      card.append(details, play);
+      seriesEpisodes.append(card);
+    }
+    if (seriesEpisodes.childElementCount === 0) throw new Error("The provider returned episodes without playable IDs.");
+  } catch (error) {
+    seriesError.textContent = error instanceof Error ? error.message : "Could not load episodes.";
+  }
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -251,7 +391,7 @@ function renderCatalogue(): void {
     (!category || channel.groupTitle === category),
   );
 
-  const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : "channels";
+  const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : channels[0]?.type === "SERIES" ? "series" : "channels";
   catalogueCount.textContent = `${filtered.length} of ${channels.length} ${itemLabel}`;
   channelGrid.replaceChildren();
 
@@ -291,8 +431,11 @@ function renderCatalogue(): void {
     const play = document.createElement("button");
     play.className = "play-button";
     play.type = "button";
-    play.textContent = "Play";
-    play.addEventListener("click", () => void startPlayback(channel));
+    play.textContent = channel.type === "SERIES" ? "Episodes" : "Play";
+    play.addEventListener("click", () => {
+      if (channel.type === "SERIES") void openSeries(channel);
+      else void startPlayback(channel);
+    });
 
     card.append(logo, details, play);
     channelGrid.append(card);
@@ -326,6 +469,11 @@ document.addEventListener("keydown", (event) => {
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
+      return;
+    }
+    if (!seriesModal.hidden) {
+      event.preventDefault();
+      seriesModal.hidden = true;
       return;
     }
   }
