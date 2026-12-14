@@ -899,9 +899,6 @@ struct ContentView: View {
             if !isLocalFile {
                 playlistURL = trimmed
             }
-            if !persistLegacySourceCredentials() {
-                errorMessage = "Playlist connected, but DRIFT could not securely save its source details. You may need to enter them again next time."
-            }
             epgByChannelID = [:]
             epgRefreshError = nil
             if !persistLegacySourceCredentials() {
