@@ -50,3 +50,23 @@ class M3uPlaylistRepository(
             }
         }
 }
+
+/** Reads an M3U playlist copied into the app's private storage by the document picker. */
+class M3uFilePlaylistRepository(
+    private val file: java.io.File,
+) : PlaylistRepository {
+    override suspend fun fetch(
+        etag: String?,
+        lastModified: String?,
+        onProgress: (ImportProgress) -> Unit,
+    ): PlaylistSnapshot = withContext(Dispatchers.IO) {
+        onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0))
+        require(file.isFile && file.canRead()) { "Imported playlist file is missing. Please import it again." }
+        val channels = file.bufferedReader(Charsets.UTF_8).useLines { M3uParser.parse(it) }
+        require(channels.isNotEmpty()) { "The selected file contains no valid M3U entries." }
+        onProgress(ImportProgress(ImportProgress.Stage.Live, channels.count { it.type == ContentType.TV }))
+        onProgress(ImportProgress(ImportProgress.Stage.Movies, channels.count { it.type == ContentType.MOVIE }))
+        onProgress(ImportProgress(ImportProgress.Stage.Series, channels.count { it.type == ContentType.SERIES }))
+        PlaylistSnapshot(channels = channels)
+    }
+}
