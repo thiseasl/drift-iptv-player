@@ -1,0 +1,36 @@
+name: Roku SceneGraph CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "platforms/roku/**"
+      - ".github/workflows/roku-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "platforms/roku/**"
+      - ".github/workflows/roku-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  roku:
+    name: Compile Roku SceneGraph client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platforms/roku
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install BrightScript compiler
+        run: npm install --no-audit --no-fund
+      - name: Compile BrightScript and SceneGraph XML
+        run: npm run build
