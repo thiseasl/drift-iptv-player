@@ -253,12 +253,12 @@ class SettingsStore(private val context: Context) {
 
     /** Saves another source without replacing the active playlist. Supports at most three. */
     suspend fun addPlaylist(name: String, source: SourceConfig, expiresAtMs: Long? = null) {
-        require(name.isNotBlank()) { "Playlist name is required" }
         context.dataStore.edit { prefs ->
             val playlists = readPlaylists(prefs)
             require(playlists.size < MAX_PLAYLISTS) { "At most $MAX_PLAYLISTS playlists are supported" }
+            val normalizedName = PlaylistNamePolicy.normalize(name, playlists.map { it.name })
             val normalizedSource = normalizeSource(source)
-            val playlist = SavedPlaylist(UUID.randomUUID().toString(), name.trim(), normalizedSource, expiresAtMs)
+            val playlist = SavedPlaylist(UUID.randomUUID().toString(), normalizedName, normalizedSource, expiresAtMs)
             val updated = playlists + playlist
             writePlaylists(prefs, updated)
             prefs[ACTIVE_PLAYLIST_ID] = playlist.id
@@ -280,17 +280,16 @@ class SettingsStore(private val context: Context) {
     }
 
     suspend fun renamePlaylist(id: String, name: String): Boolean {
-        val normalizedName = name.trim()
-        require(normalizedName.isNotEmpty()) { "Playlist name is required" }
         var renamed = false
         context.dataStore.edit { prefs ->
             val playlists = readPlaylists(prefs)
-            if (playlists.any { it.id != id && it.name.equals(normalizedName, ignoreCase = true) }) {
-                throw IllegalArgumentException("A playlist with this name already exists.")
-            }
             if (playlists.none { it.id == id }) return@edit
+            val normalizedName = PlaylistNamePolicy.normalize(
+                name,
+                playlists.filterNot { it.id == id }.map { it.name },
+            )
             writePlaylists(prefs, playlists.map { playlist ->
-                if (playlist.id == id) playlist.copy(name = normalizedName.take(80)) else playlist
+                if (playlist.id == id) playlist.copy(name = normalizedName) else playlist
             })
             renamed = true
         }
