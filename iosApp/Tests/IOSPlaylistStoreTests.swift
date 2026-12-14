@@ -8,8 +8,8 @@ final class IOSPlaylistStoreTests: XCTestCase {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
         }
         let previousActiveID = IOSPlaylistStore.activeID()
-        let id = "test-\(UUID().uuidString.lowercased())"
-                let config = IOSPlaylistConfiguration(
+        var createdID: String? = nil
+        let config = IOSPlaylistConfiguration(
             playlistURL: "https://example.invalid/list.m3u",
             localFileName: "",
             xmltvURL: "https://example.invalid/guide.xml",
@@ -19,11 +19,10 @@ final class IOSPlaylistStoreTests: XCTestCase {
         )
 
         defer {
-            for testID in [id] {
-                if IOSPlaylistStore.load().contains(where: { $0.id == testID }),
-                   IOSPlaylistStore.load().count > 1 {
-                    _ = try? IOSPlaylistStore.delete(id: testID)
-                }
+            if let createdID,
+               IOSPlaylistStore.load().contains(where: { $0.id == createdID }),
+               IOSPlaylistStore.load().count > 1 {
+                _ = try? IOSPlaylistStore.delete(id: createdID)
             }
             if let previousActiveID,
                IOSPlaylistStore.load().contains(where: { $0.id == previousActiveID }) {
@@ -37,6 +36,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
             sourceType: "Xtream",
             configuration: config
         )
+        createdID = saved.id
         XCTAssertEqual(saved.id, IOSPlaylistStore.activeID())
         XCTAssertEqual(IOSPlaylistStore.configuration(for: saved.id).xtreamPassword, config.xtreamPassword)
         XCTAssertEqual(IOSPlaylistStore.configuration(for: saved.id).playlistURL, config.playlistURL)
@@ -50,7 +50,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
 
     func testPlaylistNamesAreRequiredAndUnique() throws {
         let baseline = IOSPlaylistStore.load()
-        guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
+        guard !baseline.isEmpty, baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
         }
         let saved = try IOSPlaylistStore.save(
