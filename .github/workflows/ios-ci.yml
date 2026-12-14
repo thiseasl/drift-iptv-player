@@ -56,5 +56,6 @@ jobs:
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
           -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
           CODE_SIGNING_ALLOWED=NO
           build
