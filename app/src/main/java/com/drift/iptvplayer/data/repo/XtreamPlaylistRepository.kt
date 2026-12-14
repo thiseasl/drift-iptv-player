@@ -31,7 +31,7 @@ class XtreamPlaylistRepository(
     private val categoryFilter: CategoryFilter = CategoryFilter(emptyList()),
 ) : PlaylistRepository {
 
-    private val api: XtreamApi = HttpClient.retrofitFor(host).create(XtreamApi::class.java)
+    private val api: XtreamApi = HttpClient.retrofitFor(host, HttpClient.iptvProvider).create(XtreamApi::class.java)
     private val json: Json get() = HttpClient.json
 
     private fun <T> applyFilter(items: List<T>, category: (T) -> String?, label: String): List<T> {

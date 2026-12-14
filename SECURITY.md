@@ -6,6 +6,7 @@
 - Encryption uses AES-256-GCM with a non-exportable key stored in Android Keystore.
 - Existing plaintext values are migrated on startup and their old DataStore keys are removed after encryption succeeds.
 - If an encrypted value cannot be decrypted (for example, after app data is restored without its Keystore key), DRIFT cannot recover it; enter the source or PIN again.
+- IPTV provider requests use a dedicated OkHttp client with disk caching disabled because M3U URLs and Xtream request URLs may contain credentials or signed tokens. The legacy HTTP cache directory from earlier versions is removed during initialization before a new cache for non-provider traffic is created.
 
 ## Network transport
 

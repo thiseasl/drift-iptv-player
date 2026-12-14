@@ -1,9 +1,15 @@
 package com.drift.iptvplayer.data.remote
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HttpClientTest {
+
+    @Test
+    fun `IPTV provider client does not use a disk cache`() {
+        assertNull(HttpClient.iptvProvider.cache)
+    }
 
     @Test
     fun `redacts credentials in query strings and stream paths`() {

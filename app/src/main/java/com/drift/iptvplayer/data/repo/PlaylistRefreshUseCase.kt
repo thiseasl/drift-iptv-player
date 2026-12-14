@@ -111,7 +111,7 @@ class PlaylistRefreshUseCase(
     private suspend fun repository(): PlaylistRepository? =
         when (val config = settings.sourceConfig.first()) {
             null -> null
-            is SourceConfig.M3u -> M3uPlaylistRepository(config.url, HttpClient.okHttp)
+            is SourceConfig.M3u -> M3uPlaylistRepository(config.url, HttpClient.iptvProvider)
             is SourceConfig.Xtream -> XtreamPlaylistRepository(
                 config.host,
                 config.username,
