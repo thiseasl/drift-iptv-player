@@ -6,9 +6,13 @@ import android.content.Intent
 import android.media.AudioFormat
 import android.media.MediaCodecList
 import android.os.Bundle
+import android.os.Build
+import android.content.res.Configuration
+import android.app.PictureInPictureParams
 import android.util.Log
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -343,6 +347,38 @@ class PlayerActivity : ComponentActivity() {
         }
 
         loadFromIntent(intent)
+    }
+
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (!intent.getBooleanExtra(EXTRA_MOBILE_MODE, false) || player?.isPlaying != true) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            enterPictureInPictureMode(pictureInPictureParams())
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration,
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        if (isInPictureInPictureMode) {
+            controlsVisible = false
+            tracksOverlayVisible = false
+            statsOverlayVisible = false
+            channelListVisible = false
+            errorOverlay = null
+        }
+    }
+
+    private fun pictureInPictureParams(): PictureInPictureParams {
+        val builder = PictureInPictureParams.Builder()
+            .setAspectRatio(Rational(16, 9))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            builder.setAutoEnterEnabled(true)
+            builder.setSeamlessResizeEnabled(true)
+        }
+        return builder.build()
     }
 
     override fun onNewIntent(intent: Intent) {
