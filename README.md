@@ -20,7 +20,7 @@ needs and the current status.
 
 ## Pricing
 
-DRIFT's approved launch pricing is a 7-day free trial (€0), €9.99/year Premium, or €14.99 lifetime Premium. See [billing and entitlement rules](docs/billing-and-entitlements.md) for trial, storefront, verification and cross-platform requirements.
+DRIFT's approved launch pricing is a 7-day free trial (€0), €9.99/year Premium, or €24.99 lifetime Premium. See [billing and entitlement rules](docs/billing-and-entitlements.md) for trial, storefront, verification and cross-platform requirements.
 
 This project includes code distributed under the Apache License 2.0. See
 [LICENSE](LICENSE) for the applicable license and retained notices.
