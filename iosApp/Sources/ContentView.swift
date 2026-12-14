@@ -182,7 +182,11 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            isLoading ||
+                                (sourceType == "M3U" && playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
+                                (sourceType == "M3UFile" && localPlaylistFileName.isEmpty)
+                        )
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -712,11 +716,15 @@ struct ContentView: View {
                 throw PlaylistLoadError.fileTooLarge
             }
             let data = try Data(contentsOf: selectedURL)
-            guard let text = String(data: data, encoding: .utf8),
-                  text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#EXTM3U") else {
+            guard data.count <= 50 * 1024 * 1024,
+                  let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidFile
             }
-            guard !M3uParser.shared.parse(content: text).isEmpty else {
+            let normalizedText = text.replacingOccurrences(of: "\u{FEFF}", with: "")
+            guard normalizedText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#EXTM3U") else {
+                throw PlaylistLoadError.invalidFile
+            }
+            guard !M3uParser.shared.parse(content: normalizedText).isEmpty else {
                 throw PlaylistLoadError.emptyPlaylist
             }
 
