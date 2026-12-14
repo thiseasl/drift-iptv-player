@@ -2,6 +2,7 @@ import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
   parseM3u,
+  parseXtreamSeriesEpisodes,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
@@ -44,18 +45,6 @@ interface XtreamSeriesRow {
   name: string;
   cover?: string | null;
   category_id?: number | string | null;
-}
-
-interface XtreamEpisodeRow {
-  id?: number | string;
-  episode_id?: number | string;
-  title?: string;
-  episode_num?: number | string;
-  container_extension?: string | null;
-}
-
-interface XtreamSeriesInfo {
-  episodes?: Record<string, XtreamEpisodeRow[]> | XtreamEpisodeRow[];
 }
 
 const element = <T extends HTMLElement>(id: string): T => {
@@ -315,39 +304,28 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       series_id: series.id.replace("xt-series:", ""),
     }));
     if (!response.ok) throw new Error(`Episode request failed (HTTP ${response.status}).`);
-    const payload = await response.json() as XtreamSeriesInfo;
-    const episodeGroups = payload.episodes;
-    const groups: [string, XtreamEpisodeRow[]][] = Array.isArray(episodeGroups)
-      ? [["1", episodeGroups]]
-      : Object.entries(episodeGroups || {});
-    const episodes = groups.flatMap(([season, rows]) =>
-      rows.map((episode) => ({ season, episode })),
-    );
+    const payload: unknown = await response.json();
+    const episodes = parseXtreamSeriesEpisodes(payload);
     if (episodes.length === 0) throw new Error("No episodes were returned for this series.");
-    episodes.sort((a, b) =>
-      Number(a.season) - Number(b.season) ||
-      Number(a.episode.episode_num || 0) - Number(b.episode.episode_num || 0),
-    );
     let renderedSeason: string | null = null;
-    for (const { season, episode } of episodes) {
-      if (season !== renderedSeason) {
-        renderedSeason = season;
+    for (const episode of episodes) {
+      if (episode.season !== renderedSeason) {
+        renderedSeason = episode.season;
         const heading = document.createElement("div");
         heading.className = "series-season-heading";
-        heading.textContent = `Season ${season}`;
+        heading.textContent = `Season ${episode.season}`;
         seriesEpisodes.append(heading);
       }
-      const episodeId = String(episode.id ?? episode.episode_id ?? "");
-      if (!episodeId) continue;
-      const extension = episode.container_extension?.trim() || "mp4";
+      const episodeId = episode.id;
+      const extension = episode.containerExtension;
       const card = document.createElement("article");
       card.className = "channel-card";
       const details = document.createElement("div");
       details.className = "channel-details";
       const name = document.createElement("h3");
-      name.textContent = episode.title || `Episode ${episode.episode_num || episodeId}`;
+      name.textContent = episode.title;
       const subtitle = document.createElement("p");
-      subtitle.textContent = `Season ${season} · Episode ${episode.episode_num ?? "—"}`;
+      subtitle.textContent = `Season ${episode.season} · Episode ${episode.episodeNumber || "—"}`;
       details.append(name, subtitle);
       const play = document.createElement("button");
       play.className = "play-button";
