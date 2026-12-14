@@ -202,12 +202,12 @@ struct ContentView: View {
                                             let next = schedule.filter { $0.start > now }.min { $0.start < $1.start }
                                             VStack(alignment: .leading, spacing: 3) {
                                                 if let current {
-                                                    Text("NOW · \\(current.title)")
+                                                    Text("NOW · \(current.title)")
                                                         .foregroundStyle(.orange)
                                                         .lineLimit(1)
                                                 }
                                                 if let next {
-                                                    Text("NEXT · \\(next.title)")
+                                                    Text("NEXT · \(next.title)")
                                                         .foregroundStyle(.secondary)
                                                         .lineLimit(1)
                                                 }
