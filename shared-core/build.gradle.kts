@@ -5,6 +5,15 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
 }
 
+// Use the Node.js runtime supplied by the CI/developer machine. This avoids
+// Gradle's legacy Node distribution repository, which conflicts with the
+// repository-centralization policy configured in settings.gradle.kts.
+project.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
+    project.extensions.getByType(
+        org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec::class.java,
+    ).download = false
+}
+
 kotlin {
     android {
         namespace = "com.drift.iptvplayer.shared"
