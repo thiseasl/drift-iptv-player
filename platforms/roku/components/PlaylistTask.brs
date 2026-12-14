@@ -9,24 +9,41 @@ sub loadPlaylist()
     transfer.InitClientCertificates()
 
     body = transfer.GetToString()
-    if body = invalid or body = ""
-        m.top.error = "The playlist server returned no data. Check the URL and network connection."
+    responseCode = transfer.GetResponseCode()
+    if body = invalid or body = "" or responseCode < 200 or responseCode >= 300
+        m.top.error = "The playlist server returned an unsuccessful response. Check the URL and network connection."
         return
     end if
 
-    channels = parseM3u(body)
+    normalizedBody = body
+    bom = Chr(239) + Chr(187) + Chr(191)
+    if Left(normalizedBody, 3) = bom
+        normalizedBody = Mid(normalizedBody, 4)
+    end if
+    if LCase(Left(trimWhitespace(normalizedBody), 7)) <> "#extm3u"
+        m.top.error = "The response is not a valid M3U playlist."
+        return
+    end if
+
+    channels = parseM3u(normalizedBody)
+    if channels.Count() = 0
+        m.top.error = "No playable entries were found in this M3U playlist."
+        return
+    end if
+    m.top.error = ""
     m.top.channels = channels
 end sub
 
 function parseM3u(content as String) as Object
     result = []
+    seenIds = {}
     pending = invalid
     groupFromExtGrp = ""
 
     for each rawLine in content.Tokenize(Chr(10))
         line = trimWhitespace(rawLine)
         if line <> ""
-        if Left(line, 7) = "#EXTINF"
+        if LCase(Left(line, 7)) = "#extinf"
             comma = Instr(1, line, ",")
             if comma > 0
                 header = Left(line, comma - 1)
@@ -51,6 +68,13 @@ function parseM3u(content as String) as Object
 
             channelId = pending.tvgId
             if channelId = "" then channelId = "roku-" + StrI(result.Count())
+            baseId = channelId
+            duplicateIndex = 2
+            while seenIds.DoesExist(channelId)
+                channelId = baseId + "#" + StrI(duplicateIndex)
+                duplicateIndex = duplicateIndex + 1
+            end while
+            seenIds[channelId] = true
 
             channelName = pending.name
             if channelName = "" then channelName = "Channel " + StrI(result.Count() + 1)
