@@ -346,7 +346,9 @@ class SettingsStore(private val context: Context) {
                 prefs[TYPE] = TYPE_M3U
                 prefs[M3U_URL_ENCRYPTED] = secretStorage.encrypt(source.url)
                 prefs.remove(M3U_URL)
+                prefs.remove(M3U_URL_ENCRYPTED)
                 prefs.remove(XT_HOST); prefs.remove(XT_USER); prefs.remove(XT_PASS)
+                prefs.remove(XT_HOST_ENCRYPTED); prefs.remove(XT_USER_ENCRYPTED); prefs.remove(XT_PASS_ENCRYPTED)
             }
             is SourceConfig.Xtream -> {
                 prefs[TYPE] = TYPE_XTREAM
