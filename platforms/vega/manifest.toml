@@ -1,0 +1,50 @@
+schema-version = 1
+
+[package]
+id = "com.drift.iptvplayer.vega"
+title = "DRIFT IPTV Player"
+
+[os.version]
+target = "2.0"
+min = "2.0"
+
+[components]
+[[components.interactive]]
+id = "com.drift.iptvplayer.vega.main"
+runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeKepler_0"
+launch-type = "singleton"
+categories = ["com.amazon.category.main"]
+
+[wants]
+[[wants.service]]
+id = "com.amazon.mediametrics.service"
+
+[[wants.service]]
+id = "com.amazon.mediabuffer.service"
+
+[[wants.service]]
+id = "com.amazon.mediatransform.service"
+
+[[wants.service]]
+id = "com.amazon.media.server"
+
+[[wants.service]]
+id = "com.amazon.media.playersession.service"
+
+[[wants.service]]
+id = "com.amazon.audio.stream"
+
+[[wants.service]]
+id = "com.amazon.audio.control"
+
+[[wants.service]]
+id = "com.amazon.gipc.uuid.*"
+
+[[wants.service]]
+id = "com.amazon.inputd.service"
+
+[[wants.service]]
+id = "com.amazon.inputmethod.service"
+
+[[wants.privilege]]
+id = "com.amazon.devconf.privilege.accessibility"
