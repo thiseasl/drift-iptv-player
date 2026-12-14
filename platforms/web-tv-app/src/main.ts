@@ -16,11 +16,17 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+interface XtreamLiveCategory {
+  category_id: number | string;
+  category_name: string;
+}
+
 interface XtreamLiveStream {
   stream_id: number | string;
   name: string;
   stream_icon?: string | null;
   category_name?: string | null;
+  category_id?: number | string | null;
   epg_channel_id?: string | null;
   container_extension?: string | null;
 }
@@ -103,9 +109,18 @@ async function connectSource(): Promise<void> {
         throw new Error("Enter the server URL, username and password.");
       }
 
-      const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams"));
+      const [response, categoriesResponse] = await Promise.all([
+        fetch(buildXtreamApiUrl(credentials, "get_live_streams")),
+        fetch(buildXtreamApiUrl(credentials, "get_live_categories")),
+      ]);
       if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
       const rows = await response.json() as XtreamLiveStream[];
+      const categories = categoriesResponse.ok
+        ? await categoriesResponse.json() as XtreamLiveCategory[]
+        : [];
+      const categoryNames = new Map(
+        categories.map((category) => [String(category.category_id), category.category_name]),
+      );
       channels = rows.map((row) => {
         const id = String(row.stream_id);
         const extension = row.container_extension?.trim() || "ts";
@@ -113,7 +128,7 @@ async function connectSource(): Promise<void> {
           id: `xt-live:${id}`,
           name: row.name || `Channel ${id}`,
           logoUrl: row.stream_icon || null,
-          groupTitle: row.category_name || null,
+          groupTitle: row.category_name || (row.category_id == null ? null : categoryNames.get(String(row.category_id))) || null,
           streamUrl: buildXtreamStreamUrl(credentials, "live", `${id}.${extension}`),
           epgChannelId: row.epg_channel_id || null,
           type: "TV" as const,
