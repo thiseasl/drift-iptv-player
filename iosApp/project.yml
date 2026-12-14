@@ -1,0 +1,32 @@
+name: DRIFT
+options:
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  bundleIdPrefix: com.drift.iptvplayer
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+targets:
+  DRIFT:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.ios
+        PRODUCT_NAME: DRIFT
+        INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: YES
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared-core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework DriftShared"
+        CODE_SIGNING_ALLOWED: NO
+    preBuildScripts:
+      - name: Build shared Kotlin framework
+        script: |
+          cd "$SRCROOT/.."
+          ./gradlew :shared-core:embedAndSignAppleFrameworkForXcode
