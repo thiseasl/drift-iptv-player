@@ -18,6 +18,10 @@ needs and the current status.
 > no channels, no streams and no credentials. You are responsible for the
 > legality of the sources you connect to it. Piracy is not supported.
 
+## Pricing
+
+DRIFT's approved launch pricing is a 7-day free trial (€0), €9.99/year Premium, €24.99 lifetime Premium, and a time-limited €19.99 launch lifetime promotion. See [billing and entitlement rules](docs/billing-and-entitlements.md) for trial, storefront, verification and cross-platform requirements.
+
 This project includes code distributed under the Apache License 2.0. See
 [LICENSE](LICENSE) for the applicable license and retained notices.
 
