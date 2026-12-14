@@ -47,6 +47,17 @@ android {
         }
     }
 
+    flavorDimensions += "device"
+    productFlavors {
+        create("tv") {
+            dimension = "device"
+        }
+        create("mobile") {
+            dimension = "device"
+            applicationIdSuffix = ".mobile"
+        }
+    }
+
     buildTypes {
         debug {
             isMinifyEnabled = false
