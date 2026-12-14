@@ -143,6 +143,6 @@ object XmltvParser {
         return localTimestampMs - offsetTotalMinutes * 60_000L
     }
 
-    private val XMLTV_TIMESTAMP = Regex("""^(\\d{12}|\\d{14})(?: ?([+-])(\\d{2})(\\d{2}))?$""")
+    private val XMLTV_TIMESTAMP = Regex("""^(\d{12}|\d{14})(?: ?([+-])(\d{2})(\d{2}))?$""")
     private const val DEFAULT_DURATION_MS = 30L * 60_000L
 }
