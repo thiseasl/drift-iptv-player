@@ -110,6 +110,32 @@ enum IOSPlaylistStore {
         }
     }
 
+    /// Resolves the selected saved source for initial SwiftUI state restoration.
+    static func initialConfiguration() -> IOSPlaylistConfiguration {
+        let records = loadMigratingLegacySource()
+        guard let id = activeID() ?? records.first?.id else {
+            return IOSPlaylistConfiguration(
+                playlistURL: KeychainStore.load(account: "active-playlist-url") ?? "",
+                localFileName: KeychainStore.load(account: "active-playlist-file") ?? "",
+                xmltvURL: KeychainStore.load(account: "playlist-xmltv-url") ?? "",
+                xtreamServer: KeychainStore.load(account: "xtream-server") ?? "",
+                xtreamUsername: KeychainStore.load(account: "xtream-username") ?? "",
+                xtreamPassword: KeychainStore.load(account: "xtream-password") ?? ""
+            )
+        }
+        return configuration(for: id)
+    }
+
+    static func initialSourceType() -> String {
+        let records = loadMigratingLegacySource()
+        if let id = activeID() ?? records.first?.id,
+           let playlist = records.first(where: { $0.id == id }) {
+            return playlist.sourceType
+        }
+        return KeychainStore.load(account: "active-source-type") ??
+            ((KeychainStore.load(account: "xtream-server") == nil) ? "M3U" : "Xtream")
+    }
+
     static func activeID() -> String? {
         UserDefaults.standard.string(forKey: activeIDKey)
     }
