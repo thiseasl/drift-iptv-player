@@ -13,12 +13,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -136,6 +138,7 @@ private fun MobileHome(
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var selectedGroup by remember { mutableStateOf("All") }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -151,10 +154,22 @@ private fun MobileHome(
         }
     }
 
-    val visibleChannels by remember(channels, selectedType, search) {
+    val availableGroups by remember(channels, selectedType) {
+        derivedStateOf {
+            channels.asSequence()
+                .filter { it.type == selectedType }
+                .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
+                .distinct()
+                .sortedBy { it.lowercase() }
+                .toList()
+        }
+    }
+
+    val visibleChannels by remember(channels, selectedType, selectedGroup, search) {
         derivedStateOf {
             channels.filter { channel ->
                 channel.type == selectedType &&
+                    (selectedGroup == "All" || channel.groupTitle?.trim() == selectedGroup) &&
                     (search.isBlank() ||
                         channel.name.contains(search, ignoreCase = true) ||
                         (channel.groupTitle?.contains(search, ignoreCase = true) == true))
@@ -266,12 +281,34 @@ private fun MobileHome(
                 Spacer(Modifier.height(20.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContentType.entries.forEach { type ->
-                        Button(onClick = { selectedType = type.name }) {
+                        Button(onClick = { selectedType = type.name; selectedGroup = "All" }) {
                             Text(if (selectedType == type.name) "• ${type.name}" else type.name)
                         }
                     }
                 }
                 Spacer(Modifier.height(12.dp))
+                if (availableGroups.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        FilterChip(
+                            selected = selectedGroup == "All",
+                            onClick = { selectedGroup = "All" },
+                            label = { Text("All") },
+                        )
+                        availableGroups.forEach { group ->
+                            FilterChip(
+                                selected = selectedGroup == group,
+                                onClick = { selectedGroup = if (selectedGroup == group) "All" else group },
+                                label = { Text(group) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
