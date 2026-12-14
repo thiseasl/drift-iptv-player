@@ -5,15 +5,15 @@
 
 ## 1. Canonical launch pricing
 
-These are the approved DRIFT prices. The €14.99 lifetime price is the approved standard launch price.
+These are the approved DRIFT prices. The €24.99 lifetime price is the approved standard launch price.
 
 | Offer | Customer price | Billing | Access |
 |---|---:|---|---|
 | Free trial | €0.00 for 7 days | No charge during the eligible trial period | Full Premium access during the trial |
 | Yearly Premium | €9.99 | Recurring annual subscription | Premium while the subscription is active |
-| Lifetime Premium | €14.99 | One-time purchase | Lifetime DRIFT Premium entitlement |
+| Lifetime Premium | €24.99 | One-time purchase | Lifetime DRIFT Premium entitlement |
 
-The standard lifetime price is €14.99. Do not introduce a separate launch promotion unless the product owner explicitly approves a future pricing change.
+The standard lifetime price is €24.99. Do not introduce a separate launch promotion unless the product owner explicitly approves a future pricing change.
 
 ## 2. Product boundaries
 
@@ -73,8 +73,8 @@ These are internal keys, not promised storefront product IDs. Store-specific SKU
 
 ## 7. Acceptance criteria
 
-- Source code, UI, documentation and store listings consistently present €14.99 as the standard lifetime price.
-- Standard lifetime is €14.99; no separate launch promotion is currently approved.
+- Source code, UI, documentation and store listings consistently present €24.99 as the standard lifetime price.
+- Standard lifetime is €24.99; no separate launch promotion is currently approved.
 - Annual Premium is €9.99/year.
 - Trial is seven days at €0.00 with full Premium access, subject to storefront offer eligibility.
 - Lifetime and annual entitlements cannot be forged by editing local app data.
