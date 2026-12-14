@@ -5,5 +5,4 @@
         <field id="channels" type="array" />
         <field id="error" type="string" />
     </interface>
-    <script type="text/brightscript" uri="pkg:/components/PlaylistTask.brs" />
 </component>
