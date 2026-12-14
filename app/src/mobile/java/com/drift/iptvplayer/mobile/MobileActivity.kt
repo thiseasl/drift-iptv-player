@@ -155,7 +155,9 @@ private fun MobileHome(
         derivedStateOf {
             channels.filter { channel ->
                 channel.type == selectedType &&
-                    (search.isBlank() || channel.name.contains(search, ignoreCase = true))
+                    (search.isBlank() ||
+                        channel.name.contains(search, ignoreCase = true) ||
+                        (channel.groupTitle?.contains(search, ignoreCase = true) == true))
             }
         }
     }
