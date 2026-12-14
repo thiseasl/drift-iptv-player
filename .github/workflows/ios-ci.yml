@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "shared-core/**"
+      - "iosApp/**"
       - "gradle/**"
       - "settings.gradle.kts"
       - "build.gradle.kts"
@@ -42,5 +43,17 @@ jobs:
       - name: Verify Xcode
         run: xcodebuild -version
 
-      - name: Build shared iOS Simulator framework
-        run: ./gradlew :shared-core:linkDebugFrameworkIosSimulatorArm64
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate iOS Xcode project
+        run: xcodegen generate --spec iosApp/project.yml --project iosApp/DRIFT.xcodeproj
+
+      - name: Build DRIFT iOS Simulator app
+        run: >-
+          xcodebuild
+          -project iosApp/DRIFT.xcodeproj
+          -scheme DRIFT
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
