@@ -127,4 +127,55 @@ class M3uParserCommonTest {
         assertNull(channel.groupTitle)
         assertNull(channel.epgChannelId)
     }
+
+    @Test
+    fun ignoresUrlsWithoutAnExtendedInfoEntryAndCommentsBetweenEntryAndUrl() {
+        val channels = M3uParser.parse(
+            """#EXTM3U
+                |https://example.test/orphan.ts
+                |#EXTVLCOPT:http-user-agent=DRIFT
+                |#EXTINF:-1,Valid channel
+                |#EXTVLCOPT:network-caching=1000
+                |https://example.test/valid.ts
+            """.trimMargin(),
+        )
+
+        assertEquals(listOf("Valid channel"), channels.map { it.name })
+        assertEquals(listOf("https://example.test/valid.ts"), channels.map { it.streamUrl })
+    }
+
+    @Test
+    fun extgrpDoesNotLeakIntoFollowingEntries() {
+        val channels = M3uParser.parse(
+            """#EXTM3U
+                |#EXTINF:-1,Grouped
+                |#EXTGRP:Kids
+                |https://example.test/kids.ts
+                |#EXTINF:-1,Ungrouped
+                |https://example.test/general.ts
+            """.trimMargin(),
+        )
+
+        assertEquals(listOf("Kids", null), channels.map { it.groupTitle })
+    }
+
+    @Test
+    fun toleratesCrLfAndWhitespaceAroundStreamLines() {
+        val channels = M3uParser.parse(
+            "#EXTM3U\r\n#EXTINF:-1,  Channel  \r\n  https://example.test/live.ts  \r\n",
+        )
+
+        assertEquals(1, channels.size)
+        assertEquals("Channel", channels.single().name)
+        assertEquals("https://example.test/live.ts", channels.single().streamUrl)
+    }
+
+    @Test
+    fun ignoresIncompleteTrailingEntry() {
+        val channels = M3uParser.parse(
+            "#EXTM3U\n#EXTINF:-1,No stream\n",
+        )
+
+        assertEquals(0, channels.size)
+    }
 }
