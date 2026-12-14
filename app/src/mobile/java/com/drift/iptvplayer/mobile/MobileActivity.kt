@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
@@ -43,6 +44,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -251,7 +253,8 @@ private fun MobileHome(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .imePadding(),
         ) {
             Text(
                 text = "DRIFT",
@@ -436,9 +439,11 @@ private fun MobileHome(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContentType.entries.forEach { type ->
-                        Button(onClick = { selectedType = type.name; selectedGroup = "All" }) {
-                            Text(if (selectedType == type.name) "• ${type.name}" else type.name)
-                        }
+                        FilterChip(
+                            selected = selectedType == type.name,
+                            onClick = { selectedType = type.name; selectedGroup = "All" },
+                            label = { Text(type.name) },
+                        )
                     }
                     FilterChip(
                         selected = favoritesOnly,
@@ -611,7 +616,14 @@ private fun SourceSetup(
             FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text("Xtream Codes") })
         }
         if (useXtream) {
-            OutlinedTextField(server, onServerChanged, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = server,
+                onValueChange = onServerChanged,
+                label = { Text("Server URL") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(username, onUsernameChanged, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = password,
@@ -622,7 +634,14 @@ private fun SourceSetup(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            OutlinedTextField(playlistUrl, onPlaylistUrlChanged, label = { Text("M3U playlist URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = playlistUrl,
+                onValueChange = onPlaylistUrlChanged,
+                label = { Text("M3U playlist URL") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Text(
             "Source credentials are encrypted on this device.",
