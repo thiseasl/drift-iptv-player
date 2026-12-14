@@ -113,17 +113,19 @@ struct ContentView: View {
     }
 
     private var continueWatchingChannels: [PlaylistChannel] {
-        channels.compactMap { channel in
-            guard !isKidsProfile || !isAdultContent(channel),
-                  let progress = watchProgress[channel.id],
-                  progress.position > 0,
-                  progress.duration > 0,
-                  progress.position < progress.duration - 60,
-                  channel.streamURL != nil else { return nil }
-            return channel
-        }.sorted {
-            (watchProgress[$0.id]?.updatedAt ?? .distantPast) >
-                (watchProgress[$1.id]?.updatedAt ?? .distantPast)
+        var resumable: [PlaylistChannel] = []
+        for channel in channels {
+            if isKidsProfile && isAdultContent(channel) { continue }
+            guard let progress = watchProgress[channel.id] else { continue }
+            guard progress.position > 0, progress.duration > 0 else { continue }
+            guard progress.position < progress.duration - 60 else { continue }
+            guard channel.streamURL != nil else { continue }
+            resumable.append(channel)
+        }
+        return resumable.sorted { left, right in
+            let leftDate = watchProgress[left.id]?.updatedAt ?? .distantPast
+            let rightDate = watchProgress[right.id]?.updatedAt ?? .distantPast
+            return leftDate > rightDate
         }
     }
 
