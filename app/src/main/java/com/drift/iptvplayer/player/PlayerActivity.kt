@@ -511,13 +511,7 @@ class PlayerActivity : ComponentActivity() {
         p.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
                 when (state) {
-                    Player.STATE_READY -> {
-                        measureFrameRate()
-                        // Stream is actually playing — any past transient errors are
-                        // water under the bridge, reset so the next real error gets the
-                        // full bounded retry budget.
-                        autoRetryCount = 0
-                    }
+                    Player.STATE_READY -> measureFrameRate()
                     Player.STATE_ENDED -> {
                         val channel = channels.getOrNull(currentIndex) ?: return
                         when (channel.type) {
@@ -534,6 +528,15 @@ class PlayerActivity : ComponentActivity() {
                             ContentType.TV -> {}
                         }
                     }
+                }
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    // Reset only after frames are actually playing, not merely when the
+                    // player reports READY. A stream that repeatedly stalls before its
+                    // first frame must consume the bounded retry budget.
+                    autoRetryCount = 0
                 }
             }
 
