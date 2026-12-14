@@ -42,6 +42,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +87,7 @@ import com.drift.iptvplayer.ui.seriesdetail.SeriesRef
 import com.drift.iptvplayer.ui.seriesdetail.SeriesSeason
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.IptvTheme
+import com.drift.iptvplayer.ui.profiles.ProfilesViewModel
 import com.drift.iptvplayer.ui.mobile.MobileCatalogueFilter
 
 class MobileActivity : ComponentActivity() {
@@ -147,6 +149,8 @@ private fun MobileHome(
     val profileId by app.activeProfileId.collectAsState()
     val profiles by remember { app.database.profileDao().observeProfiles() }
         .collectAsState(initial = emptyList())
+    val profilesViewModel: ProfilesViewModel = viewModel()
+    val profilesUi by profilesViewModel.state.collectAsState()
     val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
     val kidsMode by app.kidsMode.collectAsState()
     val favoriteIds by remember(profileId) {
@@ -234,6 +238,8 @@ private fun MobileHome(
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
     var showProfileMenu by remember { mutableStateOf(false) }
+    var showProfileEditor by remember { mutableStateOf(false) }
+    var showDeleteProfileConfirmation by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var groupSearch by remember { mutableStateOf("") }
@@ -448,9 +454,96 @@ private fun MobileHome(
                                 },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Add profile") },
+                            onClick = {
+                                showProfileMenu = false
+                                profilesViewModel.startCreating("Profile %d")
+                                showProfileEditor = true
+                            },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Rename active profile") },
+                            onClick = {
+                                showProfileMenu = false
+                                profilesViewModel.startEditing(profileId)
+                                showProfileEditor = true
+                            },
+                        )
+                        if (profileId != com.drift.iptvplayer.data.db.IptvDatabase.DEFAULT_PROFILE_ID) {
+                            DropdownMenuItem(
+                                text = { Text("Delete active profile", color = MaterialTheme.colorScheme.error) },
+                                onClick = {
+                                    showProfileMenu = false
+                                    showDeleteProfileConfirmation = true
+                                },
+                            )
+                        }
                     }
                     }
                 }
+            }
+            if (showProfileEditor && profilesUi.editing != null) {
+                val draft = profilesUi.editing!!
+                AlertDialog(
+                    onDismissRequest = {
+                        profilesViewModel.cancelEditing()
+                        showProfileEditor = false
+                    },
+                    title = { Text(if (draft.isNew) "Create profile" else "Rename profile") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            OutlinedTextField(
+                                value = draft.name,
+                                onValueChange = profilesViewModel::updateDraftName,
+                                label = { Text("Profile name") },
+                                singleLine = true,
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("Kids profile")
+                                    Text("Hide adult categories in this profile.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(checked = draft.isKids, onCheckedChange = profilesViewModel::updateDraftKids)
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                profilesViewModel.saveEditing()
+                                showProfileEditor = false
+                            },
+                            enabled = draft.name.isNotBlank(),
+                        ) { Text("Save") }
+                    },
+                    dismissButton = {
+                        Button(onClick = {
+                            profilesViewModel.cancelEditing()
+                            showProfileEditor = false
+                        }) { Text("Cancel") }
+                    },
+                )
+            }
+            if (showDeleteProfileConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showDeleteProfileConfirmation = false },
+                    title = { Text("Delete profile?") },
+                    text = { Text("This removes the profile and its favourites and watch progress. The default profile cannot be deleted.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            profilesViewModel.delete(profileId)
+                            showDeleteProfileConfirmation = false
+                        }) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        Button(onClick = { showDeleteProfileConfirmation = false }) { Text("Cancel") }
+                    },
+                )
             }
             if (showRenamePlaylistDialog) {
                 AlertDialog(
