@@ -82,8 +82,14 @@ object M3uParser {
         return -1
     }
 
-    private fun typeFor(url: String): ContentType =
-        if (url.contains("/movie/")) ContentType.MOVIE else ContentType.TV
+    private fun typeFor(url: String): ContentType {
+        val path = url.substringBefore('?').substringBefore('#').lowercase()
+        return when {
+            path.contains("/movie/") -> ContentType.MOVIE
+            path.contains("/series/") -> ContentType.SERIES
+            else -> ContentType.TV
+        }
+    }
 
     private data class PendingEntry(
         val name: String,
