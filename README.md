@@ -110,6 +110,11 @@ initial native SwiftUI client under `iosApp/`. The JVM target is used to execute
 not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
+The TypeScript web TV core is a tested domain package for M3U parsing,
+category filtering and Xtream URL construction. It does not yet include a
+Tizen/webOS/VIDAA/Whale/Titan application, platform media adapters or
+packaging.
+
 The first iOS client foundation supports M3U URL entry, Keychain storage,
 shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
 supported by AVFoundation. Xtream setup, full VOD/series details, profile and
@@ -193,6 +198,10 @@ The Android app intentionally avoids dependency-injection frameworks —
 iosApp/
   project.yml                   XcodeGen project definition
   Sources/                      Native SwiftUI app, Keychain and AVPlayer UI
+
+platforms/
+  web-tv-core/                  TypeScript parser, category filter and Xtream URL builders
+                               for separate web-runtime TV clients
 
 shared-core/
   src/commonMain/
