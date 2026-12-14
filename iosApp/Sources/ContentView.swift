@@ -2,6 +2,7 @@ import AVKit
 import Foundation
 import DriftShared
 import SwiftUI
+import UIKit
 
 private struct PlaylistChannel: Identifiable {
     let id: String
@@ -17,12 +18,25 @@ struct ContentView: View {
     @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
     @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
+    @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
+        (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
-    @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "drift.ios.favorite-channel-ids") ?? [])
-    @State private var watchProgress = WatchProgressStore.load()
+    @State private var profiles = IOSProfileStore.loadProfiles()
+    @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
+    @State private var showCreateProfile = false
+    @State private var newProfileName = ""
+    @State private var showRenameProfile = false
+    @State private var renameProfileName = ""
+    @State private var showDeleteProfileConfirmation = false
+    @State private var favoriteIDs = IOSProfileStore.loadFavoriteIDs(
+        profileID: IOSProfileStore.loadActiveProfileID()
+    )
+    @State private var watchProgress = WatchProgressStore.load(
+        profileID: IOSProfileStore.loadActiveProfileID()
+    )
     @State private var favoritesOnly = false
     @State private var epgByChannelID: [String: [EPGProgramme]] = [:]
     @State private var isLoadingEPG = false
@@ -31,6 +45,10 @@ struct ContentView: View {
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var isLoading = false
     @State private var errorMessage: String?
+
+    private var activeProfileName: String {
+        profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
+    }
 
     private var availableGroups: [String] {
         Array(Set(channels.compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -63,90 +81,126 @@ struct ContentView: View {
 
     private func recordProgress(_ progress: PlaybackProgress) {
         watchProgress[progress.id] = progress
-        WatchProgressStore.save(watchProgress)
+        WatchProgressStore.save(watchProgress, profileID: activeProfileID)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("DRIFT")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .tracking(2)
-                    Text("Your entertainment, organised.")
-                        .foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                VStack(spacing: 10) {
-                    TextField("M3U / M3U8 playlist URL", text: $playlistURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-
-                    TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-
-                    Button {
-                        Task { await loadPlaylist() }
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("DRIFT")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .tracking(2)
+                        Text("Your entertainment, organised.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        ForEach(profiles) { profile in
+                            Button {
+                                activeProfileID = profile.id
+                            } label: {
+                                if profile.id == activeProfileID {
+                                    Label(profile.name, systemImage: "checkmark")
+                                } else {
+                                    Text(profile.name)
+                                }
+                            }
+                        }
+                        Divider()
+                        Button {
+                            newProfileName = ""
+                            showCreateProfile = true
+                        } label: {
+                            Label("Add profile", systemImage: "plus")
+                        }
+                        Button {
+                            renameProfileName = activeProfileName
+                            showRenameProfile = true
+                        } label: {
+                            Label("Rename current profile", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            showDeleteProfileConfirmation = true
+                        } label: {
+                            Label("Delete current profile", systemImage: "trash")
+                        }
+                        .disabled(activeProfileID == IOSProfileStore.defaultProfile.id)
                     } label: {
-                        HStack {
-                            if isLoading { ProgressView().tint(.white) }
-                            Text(isLoading ? "Connecting…" : "Save and connect")
+                        Label(activeProfileName, systemImage: "person.crop.circle")
+                            .lineLimit(1)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityLabel("Active profile: \(activeProfileName)")
+                }
+
+                Picker("Source type", selection: $sourceType) {
+                    Text("M3U playlist").tag("M3U")
+                    Text("Xtream Codes").tag("Xtream")
+                }
+                .pickerStyle(.segmented)
+
+                if sourceType == "M3U" {
+                    VStack(spacing: 10) {
+                        TextField("M3U / M3U8 playlist URL", text: $playlistURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+
+                        TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+
+                        Button {
+                            Task { await loadPlaylist() }
+                        } label: {
+                            HStack {
+                                if isLoading { ProgressView().tint(.white) }
+                                Text(isLoading ? "Connecting…" : "Save and connect")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+                        TextField("Username", text: $xtreamUsername)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textFieldStyle(.roundedBorder)
+                        SecureField("Password", text: $xtreamPassword)
+                            .textFieldStyle(.roundedBorder)
+                        Button {
+                            Task { await connectXtream() }
+                        } label: {
+                            HStack {
+                                if isLoading { ProgressView().tint(.white) }
+                                Text(isLoading ? "Connecting…" : "Connect live TV")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                        HStack(spacing: 8) {
+                            Button("Load movies") { Task { await loadXtreamMovies() } }
+                                .buttonStyle(.bordered)
+                                .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                            Button("Load series") { Task { await loadXtreamSeries() } }
+                                .buttonStyle(.bordered)
+                                .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("XTREAM CODES")
-                        .font(.caption.weight(.semibold))
-                        .tracking(1.2)
-                        .foregroundStyle(.secondary)
-                    TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("Username", text: $xtreamUsername)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
-                    SecureField("Password", text: $xtreamPassword)
-                        .textFieldStyle(.roundedBorder)
-                    Button {
-                        Task { await connectXtream() }
-                    } label: {
-                        HStack {
-                            if isLoading { ProgressView().tint(.white) }
-                            Text(isLoading ? "Connecting…" : "Connect Xtream account")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
-                    Button {
-                        Task { await loadXtreamMovies() }
-                    } label: {
-                        Text("Load movies")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
-                    Button {
-                        Task { await loadXtreamSeries() }
-                    } label: {
-                        Text("Load series")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                 }
 
                 if let errorMessage {
@@ -307,9 +361,51 @@ struct ContentView: View {
             .navigationTitle("")
             .navigationBarHidden(true)
             .task {
-                if !playlistURL.isEmpty && channels.isEmpty {
+                guard channels.isEmpty else { return }
+                if sourceType == "M3U", !playlistURL.isEmpty {
                     await loadPlaylist()
+                } else if sourceType == "Xtream",
+                          !xtreamServer.isEmpty, !xtreamUsername.isEmpty, !xtreamPassword.isEmpty {
+                    await connectXtream()
+                } else if !playlistURL.isEmpty {
+                    sourceType = "M3U"
+                    await loadPlaylist()
+                } else if !xtreamServer.isEmpty && !xtreamUsername.isEmpty && !xtreamPassword.isEmpty {
+                    sourceType = "Xtream"
+                    await connectXtream()
                 }
+            }
+            .onChange(of: activeProfileID) { _, newProfileID in
+                IOSProfileStore.saveActiveProfileID(newProfileID)
+                favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
+                watchProgress = WatchProgressStore.load(profileID: newProfileID)
+                selectedGroup = "All"
+                favoritesOnly = false
+            }
+            .alert("Create profile", isPresented: $showCreateProfile) {
+                TextField("Profile name", text: $newProfileName)
+                Button("Cancel", role: .cancel) { }
+                Button("Create") { createProfile() }
+            } message: {
+                Text("Favourites and watch progress are stored separately on this device for each profile.")
+            }
+            .alert("Rename profile", isPresented: $showRenameProfile) {
+                TextField("Profile name", text: $renameProfileName)
+                Button("Cancel", role: .cancel) { }
+                Button("Save") { renameActiveProfile() }
+            } message: {
+                Text("Choose a name for this profile.")
+            }
+            .confirmationDialog(
+                "Delete \(activeProfileName)?",
+                isPresented: $showDeleteProfileConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete profile and its local data", role: .destructive) {
+                    deleteActiveProfile()
+                }
+            } message: {
+                Text("This permanently deletes this profile's favourites and watch progress from this device. The Default profile cannot be deleted.")
             }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
@@ -347,6 +443,8 @@ struct ContentView: View {
             )
             let result = try await service.loadLiveCatalogue()
             catalogueMode = "Live"
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -382,6 +480,8 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let movies = try await service.loadVodCatalogue()
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = movies.map { item in
                 PlaylistChannel(
                     id: "xt-movie:\(item.id)",
@@ -422,6 +522,8 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let series = try await service.loadSeriesCatalogue()
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = series.map { item in
                 PlaylistChannel(
                     id: "xt-series:\(item.id)",
@@ -513,13 +615,58 @@ struct ContentView: View {
         }
     }
 
+    private func createProfile() {
+        let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            errorMessage = "Enter a profile name."
+            return
+        }
+        guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            errorMessage = "A profile with that name already exists."
+            return
+        }
+        let profile = IOSProfile(id: UUID().uuidString, name: name)
+        profiles.append(profile)
+        IOSProfileStore.saveProfiles(profiles)
+        activeProfileID = profile.id
+        newProfileName = ""
+    }
+
+    private func renameActiveProfile() {
+        let name = renameProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            errorMessage = "Enter a profile name."
+            return
+        }
+        guard !profiles.contains(where: {
+            $0.id != activeProfileID && $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) else {
+            errorMessage = "A profile with that name already exists."
+            return
+        }
+        guard let index = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        profiles[index].name = name
+        IOSProfileStore.saveProfiles(profiles)
+        renameProfileName = ""
+    }
+
+    private func deleteActiveProfile() {
+        guard activeProfileID != IOSProfileStore.defaultProfile.id else { return }
+        let deletedID = activeProfileID
+        profiles.removeAll { $0.id == deletedID }
+        IOSProfileStore.saveProfiles(profiles)
+        IOSProfileStore.deleteProfileData(profileID: deletedID)
+        WatchProgressStore.delete(profileID: deletedID)
+        activeProfileID = IOSProfileStore.defaultProfile.id
+    }
+
     private func toggleFavorite(_ id: String) {
         if favoriteIDs.contains(id) {
             favoriteIDs.remove(id)
         } else {
             favoriteIDs.insert(id)
         }
-        UserDefaults.standard.set(favoriteIDs.sorted(), forKey: "drift.ios.favorite-channel-ids")
+        IOSProfileStore.saveFavoriteIDs(favoriteIDs, profileID: activeProfileID)
     }
 
     @MainActor
@@ -565,6 +712,8 @@ struct ContentView: View {
 
             channels = mapped
             catalogueMode = "Playlist"
+            sourceType = "M3U"
+            _ = KeychainStore.save("M3U", account: "active-source-type")
             selectedGroup = "All"
             searchText = ""
             playlistURL = trimmed
@@ -671,6 +820,28 @@ private struct SeriesEpisodesSheet: View {
     }
 }
 
+private struct NativePlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+    let gravity: AVLayerVideoGravity
+
+    func makeUIView(context: Context) -> PlayerSurfaceView {
+        let view = PlayerSurfaceView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = gravity
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerSurfaceView, context: Context) {
+        uiView.playerLayer.player = player
+        uiView.playerLayer.videoGravity = gravity
+    }
+}
+
+private final class PlayerSurfaceView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
 private struct PlayerSheet: View {
     let url: URL
     let title: String
@@ -685,12 +856,20 @@ private struct PlayerSheet: View {
     @State private var duration = 0.0
     @State private var isPlaying = false
     @State private var isSeeking = false
+    @State private var playbackRate = 1.0
+    @State private var videoGravity = AVLayerVideoGravity.resizeAspect
+    @State private var audioOptions: [AVMediaSelectionOption] = []
+    @State private var subtitleOptions: [AVMediaSelectionOption] = []
+    @State private var selectedAudioIndex = 0
+    @State private var selectedSubtitleIndex: Int?
+
+    private var isSeekable: Bool { duration.isFinite && duration > 0 }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let player {
-                    VideoPlayer(player: player)
+                    NativePlayerSurface(player: player, gravity: videoGravity)
                         .background(.black)
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
@@ -707,51 +886,52 @@ private struct PlayerSheet: View {
                                     .background(.ultraThinMaterial)
                                 }
 
-                                VStack(spacing: 8) {
-                                    Slider(
-                                        value: $position,
-                                        in: 0...max(duration, 1),
-                                        onEditingChanged: { editing in
-                                            isSeeking = editing
-                                            if !editing {
-                                                player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+                                if isSeekable {
+                                    VStack(spacing: 8) {
+                                        Slider(
+                                            value: $position,
+                                            in: 0...max(duration, 1),
+                                            onEditingChanged: { editing in
+                                                isSeeking = editing
+                                                if !editing {
+                                                    player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+                                                }
                                             }
+                                        )
+                                        .accessibilityLabel("Playback position")
+                                        .accessibilityValue(clock(position))
+                                        HStack {
+                                            Text(clock(position))
+                                            Spacer()
+                                            Text("-" + clock(max(duration - position, 0)))
                                         }
-                                    )
+                                        .font(.caption.monospacedDigit())
+                                        HStack(spacing: 34) {
+                                            Button { seek(by: -10) } label: {
+                                                Image(systemName: "gobackward.10").font(.title2)
+                                            }
+                                            .accessibilityLabel("Rewind 10 seconds")
+                                            transportButton(player)
+                                            Button { seek(by: 30) } label: {
+                                                Image(systemName: "goforward.30").font(.title2)
+                                            }
+                                            .accessibilityLabel("Forward 30 seconds")
+                                        }
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(.white)
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .padding(.top, 14)
+                                    .padding(.bottom, 18)
+                                    .background(controlsGradient)
+                                } else {
                                     HStack {
-                                        Text(clock(position))
-                                        Spacer()
-                                        Text("-" + clock(max(duration - position, 0)))
+                                        transportButton(player)
                                     }
-                                    .font(.caption.monospacedDigit())
-                                    HStack(spacing: 34) {
-                                        Button { seek(by: -10) } label: {
-                                            Image(systemName: "gobackward.10").font(.title2)
-                                        }
-                                        Button {
-                                            if player.timeControlStatus == .playing { player.pause() } else { player.play() }
-                                            isPlaying = player.timeControlStatus == .playing
-                                        } label: {
-                                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                                .font(.system(size: 30, weight: .semibold))
-                                        }
-                                        Button { seek(by: 30) } label: {
-                                            Image(systemName: "goforward.30").font(.title2)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 14)
+                                    .background(controlsGradient)
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.top, 14)
-                                .padding(.bottom, 24)
-                                .background(
-                                    LinearGradient(
-                                        colors: [.clear, .black.opacity(0.82)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
                             }
                         }
                 } else {
@@ -761,7 +941,73 @@ private struct PlayerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    if !audioOptions.isEmpty {
+                        Menu {
+                            ForEach(Array(audioOptions.enumerated()), id: \.offset) { index, option in
+                                Button {
+                                    selectAudio(index)
+                                } label: {
+                                    if index == selectedAudioIndex {
+                                        Label(option.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.displayName)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "speaker.wave.2")
+                        }
+                        .accessibilityLabel("Audio track")
+                    }
+                    if !subtitleOptions.isEmpty {
+                        Menu {
+                            Button {
+                                selectSubtitle(nil)
+                            } label: {
+                                if selectedSubtitleIndex == nil {
+                                    Label("Off", systemImage: "checkmark")
+                                } else {
+                                    Text("Off")
+                                }
+                            }
+                            ForEach(Array(subtitleOptions.enumerated()), id: \.offset) { index, option in
+                                Button {
+                                    selectSubtitle(index)
+                                } label: {
+                                    if selectedSubtitleIndex == index {
+                                        Label(option.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.displayName)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "captions.bubble")
+                        }
+                        .accessibilityLabel("Subtitles")
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Fit") { videoGravity = .resizeAspect }
+                        Button("Fill") { videoGravity = .resizeAspectFill }
+                        Button("Stretch") { videoGravity = .resize }
+                    } label: {
+                        Image(systemName: "aspectratio")
+                    }
+                    .accessibilityLabel("Aspect ratio")
+                    if isSeekable {
+                        Menu {
+                            ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                                Button(rateLabel(rate)) { setPlaybackRate(rate) }
+                            }
+                        } label: {
+                            Text(rateLabel(playbackRate))
+                                .font(.caption.weight(.semibold))
+                        }
+                        .accessibilityLabel("Playback speed")
+                    }
                     Button("Done") {
                         saveCurrentProgress()
                         player?.pause()
@@ -789,12 +1035,45 @@ private struct PlayerSheet: View {
         }
     }
 
+    private var controlsGradient: LinearGradient {
+        LinearGradient(
+            colors: [.clear, .black.opacity(0.86)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    @ViewBuilder
+    private func transportButton(_ player: AVPlayer) -> some View {
+        Button {
+            if player.timeControlStatus == .playing {
+                player.pause()
+                isPlaying = false
+            } else {
+                player.playImmediately(atRate: Float(playbackRate))
+                isPlaying = true
+            }
+        } label: {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 30, weight: .semibold))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+    }
+
     private func startPlayback() {
         playbackError = nil
         removeTimeObserver()
         player?.pause()
         let instance = AVPlayer(url: url)
         player = instance
+        duration = 0
+        audioOptions = []
+        subtitleOptions = []
+        selectedAudioIndex = 0
+        selectedSubtitleIndex = nil
+        Task { await loadMediaOptions(for: instance.currentItem) }
         timeObserver = instance.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 600),
             queue: .main
@@ -802,19 +1081,71 @@ private struct PlayerSheet: View {
             saveProgress(position: time.seconds)
             if !isSeeking, time.seconds.isFinite { position = max(time.seconds, 0) }
             let itemDuration = instance.currentItem?.duration.seconds ?? 0
-            if itemDuration.isFinite, itemDuration > 0 { duration = itemDuration }
+            duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
         }
         position = max(resumePosition, 0)
         if resumePosition > 0 {
             instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
-                instance.play()
+                instance.playImmediately(atRate: Float(playbackRate))
                 isPlaying = true
             }
         } else {
-            instance.play()
+            instance.playImmediately(atRate: Float(playbackRate))
             isPlaying = true
         }
+    }
+
+    @MainActor
+    private func loadMediaOptions(for item: AVPlayerItem?) async {
+        guard let item else { return }
+        do {
+            let audibleGroup = try await item.asset.loadMediaSelectionGroup(for: .audible)
+            let legibleGroup = try await item.asset.loadMediaSelectionGroup(for: .legible)
+            guard player?.currentItem === item else { return }
+            if let group = audibleGroup {
+                audioOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group),
+                   let index = group.options.firstIndex(of: selected) {
+                    selectedAudioIndex = index
+                }
+            }
+            if let group = legibleGroup {
+                subtitleOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group) {
+                    selectedSubtitleIndex = group.options.firstIndex(of: selected)
+                }
+            }
+        } catch {
+            // Some live providers do not expose loadable media-selection metadata.
+        }
+    }
+
+    private func selectAudio(_ index: Int) {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible),
+              group.options.indices.contains(index) else { return }
+        item.select(group.options[index], in: group)
+        selectedAudioIndex = index
+    }
+
+    private func selectSubtitle(_ index: Int?) {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) else { return }
+        let option = index.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
+        item.select(option, in: group)
+        selectedSubtitleIndex = index
+    }
+
+    private func setPlaybackRate(_ rate: Double) {
+        playbackRate = rate
+        if let player, player.timeControlStatus == .playing {
+            player.rate = Float(rate)
+        }
+    }
+
+    private func rateLabel(_ rate: Double) -> String {
+        rate == 1 ? "1×" : String(format: "%.2g×", rate)
     }
 
     private func saveCurrentProgress() {
@@ -823,7 +1154,7 @@ private struct PlayerSheet: View {
     }
 
     private func saveProgress(position: Double) {
-        guard position.isFinite, position >= 0,
+        guard position.isFinite, position >= 0, isSeekable,
               let duration = player?.currentItem?.duration.seconds,
               duration.isFinite, duration > 0 else { return }
         let progress = PlaybackProgress(
@@ -844,8 +1175,8 @@ private struct PlayerSheet: View {
     }
 
     private func seek(by seconds: Double) {
-        guard let player else { return }
-        let target = min(max(position + seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+        guard let player, isSeekable else { return }
+        let target = min(max(position + seconds, 0), duration)
         position = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
