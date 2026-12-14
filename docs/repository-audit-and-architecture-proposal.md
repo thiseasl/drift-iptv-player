@@ -436,7 +436,14 @@ These are future extraction candidates only after their domain contracts and pla
 
 ### Validation status
 
-The branch is prepared for pull-request CI validation. Until GitHub Actions completes successfully, this pilot must be treated as **implemented but not yet build-verified**. A passing JS test and Android debug build would validate the initial integration only; it would not validate iOS binaries or any non-Android TV platform.
+GitHub Actions passed for commit `60ba36828c12c720721a0bf40813e07d6ce165a9` (run `49262969543`):
+
+- `:shared-core:jvmTest` — passed.
+- `./gradlew test` — passed.
+- `./gradlew assembleDebug` — passed.
+- The Android KMP target was compiled and packaged as part of the Android app dependency graph.
+
+This validates the initial Android integration and common-code tests on the JVM. It does **not** validate iOS binaries, iOS simulator/device tests, physical Android TV playback, or any non-Android TV platform. iOS targets remain configured but require macOS/Xcode validation.
 
 ### Technical references
 
