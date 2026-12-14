@@ -16,6 +16,7 @@ class MobileCatalogueFilterTest {
         Item("2", "TV", "World Sports", "Sports"),
         Item("3", "MOVIE", "Crème Brûlée", "Drama"),
         Item("4", "TV", "Late Night", "Adult XXX"),
+        Item("5", "TV", "Explicit Adult Channel", "Entertainment"),
     )
 
     private fun filter(
@@ -65,6 +66,7 @@ class MobileCatalogueFilterTest {
             Item("xxx", "TV", "Restricted", "XXX"),
             Item("safe", "TV", "Family", "Family"),
             Item("unknown", "TV", "Uncategorised", null),
+            Item("adult-title", "TV", "Adult Premium", "Entertainment"),
         )
         val visible = MobileCatalogueFilter.filter(
             items = mixed,
