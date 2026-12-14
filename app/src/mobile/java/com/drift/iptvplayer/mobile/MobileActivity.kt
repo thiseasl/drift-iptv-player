@@ -139,6 +139,18 @@ private fun MobileHome(
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
+    // Keep Android system Back inside the mobile navigation hierarchy instead of
+    // unexpectedly closing the app from source settings or a series detail page.
+    BackHandler(enabled = selectedSeries != null || (editing && source != null)) {
+        when {
+            selectedSeries != null -> selectedSeries = null
+            editing && source != null -> {
+                editing = false
+                formError = null
+            }
+        }
+    }
+
     val visibleChannels by remember(channels, selectedType, search) {
         derivedStateOf {
             channels.filter { channel ->
