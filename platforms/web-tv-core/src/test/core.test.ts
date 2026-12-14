@@ -33,6 +33,19 @@ test("M3U parser preserves duplicate tvg IDs and content classification", () => 
   assert.deepEqual(channels.map((channel) => channel.type), ["TV", "MOVIE"]);
 });
 
+test("M3U content classification only matches movie path segments", () => {
+  const channels = parseM3u([
+    "#EXTINF:-1,Uppercase movie path",
+    "https://provider.example/MOVIE/user/pass/1.mp4",
+    "#EXTINF:-1,Movie in query only",
+    "https://provider.example/live/user/pass/2.ts?category=movie",
+    "#EXTINF:-1,Movie in hostname only",
+    "https://movie-provider.example/live/user/pass/3.ts",
+  ].join("\n"));
+
+  assert.deepEqual(channels.map((channel) => channel.type), ["MOVIE", "TV", "TV"]);
+});
+
 test("M3U parser skips orphan rows and creates stable fallback IDs", () => {
   const playlist = [
     "https://provider/live/u/p/orphan.ts",

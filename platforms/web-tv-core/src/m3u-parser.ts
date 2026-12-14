@@ -43,8 +43,18 @@ function nonBlank(value: string | undefined): string | null {
   return value?.trim() ? value : null;
 }
 
-function typeFor(url: string): ContentType {
-  return url.includes("/movie/") ? "MOVIE" : "TV";
+function typeFor(streamUrl: string): ContentType {
+  // Xtream movie streams use a /movie/ path segment. Match it case-insensitively
+  // and inspect the path only: a query parameter or hostname containing "movie"
+  // must not accidentally turn a live channel into a VOD entry.
+  try {
+    const pathSegments = new URL(streamUrl).pathname.split("/").filter(Boolean);
+    return pathSegments.some((segment) => segment.toLocaleLowerCase() === "movie")
+      ? "MOVIE"
+      : "TV";
+  } catch {
+    return "TV";
+  }
 }
 
 /** Java String.hashCode encoded with Integer.toHexString, using UTF-16 code units. */
