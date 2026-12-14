@@ -73,6 +73,19 @@ class M3uParserCommonTest {
     }
 
     @Test
+    fun fallbackIdsMatchJavaHashForSupplementaryUnicodeCharacters() {
+        val channel = M3uParser.parse("#EXTINF:-1,💡\nhttps://x/💡").single()
+        assertEquals("💡#2070f44a", channel.id)
+    }
+
+    @Test
+    fun fallbackIdsUseUnsignedHexForNegativeJavaHashes() {
+        // "polygenelubricants" has Java String.hashCode() == 0x80000000.
+        val channel = M3uParser.parse("#EXTINF:-1,Foo\npolygenelubricants").single()
+        assertEquals("foo#80000000", channel.id)
+    }
+
+    @Test
     fun urlClassificationMatchesCurrentAndroidBehaviour() {
         val channels = M3uParser.parse(
             "#EXTINF:-1,Film\nhttps://x/movie/u/p/1.mp4\n" +
