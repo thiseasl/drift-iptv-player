@@ -1,0 +1,330 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  AppState,
+  BackHandler,
+  FlatList,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import {
+  KeplerVideoView,
+  VideoPlayer,
+} from "@amazon-devices/react-native-w3cmedia";
+import {
+  buildXtreamApiUrl,
+  buildXtreamStreamUrl,
+  parseM3u,
+  type PlaylistChannel,
+  type XtreamCredentials,
+} from "@drift/web-tv-core";
+
+interface XtreamLiveStream {
+  stream_id: number | string;
+  name: string;
+  stream_icon?: string | null;
+  category_name?: string | null;
+  epg_channel_id?: string | null;
+  container_extension?: string | null;
+}
+
+type SourceMode = "m3u" | "xtream";
+
+export default function App() {
+  const [mode, setMode] = useState<SourceMode>("m3u");
+  const [playlistUrl, setPlaylistUrl] = useState("");
+  const [server, setServer] = useState("");
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [channels, setChannels] = useState<PlaylistChannel[]>([]);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
+  const [playerReady, setPlayerReady] = useState(false);
+  const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
+  const playerRef = useRef<VideoPlayer | null>(null);
+
+  const initializePlayer = useCallback(async () => {
+    if (playerRef.current) return;
+    const player = new VideoPlayer();
+    try {
+      await player.initialize();
+      playerRef.current = player;
+      setPlayerReady(true);
+    } catch (reason) {
+      await player.deinitialize().catch(() => undefined);
+      setError(reason instanceof Error ? reason.message : "The Vega media player could not initialize.");
+    }
+  }, []);
+
+  const deinitializePlayer = useCallback(async () => {
+    const player = playerRef.current;
+    playerRef.current = null;
+    setPlayerReady(false);
+    if (player) {
+      try {
+        player.pause();
+        await player.deinitialize();
+      } catch {
+        // Media resources must be released when Vega backgrounds the app.
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    void initializePlayer();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        void initializePlayer();
+      } else {
+        setSelectedChannel(null);
+        void deinitializePlayer();
+      }
+    });
+    return () => {
+      subscription.remove();
+      void deinitializePlayer();
+    };
+  }, [deinitializePlayer, initializePlayer]);
+
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (selectedChannel) {
+        stopPlayback();
+        return true;
+      }
+      return false;
+    });
+    return () => subscription.remove();
+  }, [selectedChannel]);
+
+  const visibleChannels = useMemo(() => {
+    const normalized = query.trim().toLocaleLowerCase();
+    if (!normalized) return channels;
+    return channels.filter((channel) =>
+      channel.name.toLocaleLowerCase().includes(normalized) ||
+      (channel.groupTitle ?? "").toLocaleLowerCase().includes(normalized),
+    );
+  }, [channels, query]);
+
+  async function connectSource() {
+    if (loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      if (mode === "m3u") {
+        const url = new URL(playlistUrl.trim());
+        if (url.protocol !== "http:" && url.protocol !== "https:") {
+          throw new Error("Enter an HTTP or HTTPS playlist URL.");
+        }
+        const response = await fetch(url.toString());
+        if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
+        const parsed = parseM3u(await response.text());
+        if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
+        setChannels(parsed);
+      } else {
+        const credentials: XtreamCredentials = {
+          host: server.trim(),
+          username: username.trim(),
+          password,
+        };
+        if (!credentials.host || !credentials.username || !credentials.password) {
+          throw new Error("Enter the server URL, username and password.");
+        }
+        const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams"));
+        if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
+        const rows = await response.json() as XtreamLiveStream[];
+        const parsed = rows.map((row) => {
+          const id = String(row.stream_id);
+          return {
+            id: `xt-live:${id}`,
+            name: row.name || `Channel ${id}`,
+            logoUrl: row.stream_icon || null,
+            groupTitle: row.category_name || null,
+            streamUrl: buildXtreamStreamUrl(
+              credentials,
+              "live",
+              `${id}.${row.container_extension || "ts"}`,
+            ),
+            epgChannelId: row.epg_channel_id || null,
+            type: "TV" as const,
+          };
+        });
+        if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
+        setChannels(parsed);
+      }
+      setQuery("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load this source.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function playChannel(channel: PlaylistChannel) {
+    if (!playerRef.current || !playerReady) {
+      setError("The media player is still initializing. Try again in a moment.");
+      return;
+    }
+    const url = channel.streamUrl.toLowerCase();
+    if (url.includes(".m3u8") || url.includes(".mpd")) {
+      setError("HLS/DASH adaptive playback needs the Vega Shaka/MSE adapter. This initial build supports direct URL-mode streams such as MPEG-TS, MP4 and MKV.");
+      return;
+    }
+    setError("");
+    setSelectedChannel(channel);
+    try {
+      playerRef.current.src = channel.streamUrl;
+      await playerRef.current.play();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Playback could not start on this Vega device.");
+    }
+  }
+
+  function stopPlayback() {
+    try {
+      playerRef.current?.pause();
+      if (playerRef.current) playerRef.current.src = "";
+    } catch {
+      // Ignore a stop request while the media player is releasing resources.
+    }
+    setSelectedChannel(null);
+  }
+
+  return (
+    <SafeAreaView style={styles.root}>
+      <View style={styles.header}>
+        <Text style={styles.brand}>DRIFT</Text>
+        <Text style={styles.subtitle}>IPTV PLAYER</Text>
+      </View>
+
+      {selectedChannel && playerReady ? (
+        <View style={styles.playerScreen}>
+          <View style={styles.playerHeader}>
+            <View>
+              <Text style={styles.eyebrow}>NOW PLAYING</Text>
+              <Text style={styles.title}>{selectedChannel.name}</Text>
+            </View>
+            <Pressable onPress={stopPlayback} focusable style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Back to channels</Text>
+            </Pressable>
+          </View>
+          <KeplerVideoView style={styles.video} videoPlayer={playerRef.current as VideoPlayer} />
+          {!!error && <Text style={styles.error}>{error}</Text>}
+        </View>
+      ) : channels.length === 0 ? (
+        <View style={styles.setup}>
+          <Text style={styles.eyebrow}>GET STARTED</Text>
+          <Text style={styles.title}>Connect your source</Text>
+          <Text style={styles.muted}>DRIFT is a player only. Use a playlist or provider account you are authorised to access.</Text>
+          <View style={styles.modeRow}>
+            <Pressable focusable onPress={() => setMode("m3u")} style={[styles.modeButton, mode === "m3u" && styles.modeActive]}>
+              <Text style={styles.buttonText}>M3U / M3U8</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => setMode("xtream")} style={[styles.modeButton, mode === "xtream" && styles.modeActive]}>
+              <Text style={styles.buttonText}>Xtream Codes</Text>
+            </Pressable>
+          </View>
+          {mode === "m3u" ? (
+            <TextInput
+              value={playlistUrl}
+              onChangeText={setPlaylistUrl}
+              placeholder="https://provider.example/playlist.m3u"
+              placeholderTextColor="#8793ad"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              style={styles.input}
+            />
+          ) : (
+            <>
+              <TextInput value={server} onChangeText={setServer} placeholder="Server URL" placeholderTextColor="#8793ad" autoCapitalize="none" style={styles.input} />
+              <TextInput value={username} onChangeText={setUsername} placeholder="Username" placeholderTextColor="#8793ad" autoCapitalize="none" style={styles.input} />
+              <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#8793ad" secureTextEntry style={styles.input} />
+            </>
+          )}
+          <Pressable focusable onPress={() => void connectSource()} disabled={loading} style={styles.primaryButton}>
+            {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Connect</Text>}
+          </Pressable>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <Text style={styles.privacy}>Provider credentials remain in memory for this session and are not persisted by this foundation.</Text>
+        </View>
+      ) : (
+        <View style={styles.catalogue}>
+          <View style={styles.catalogueHeader}>
+            <View>
+              <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
+              <Text style={styles.title}>Live channels</Text>
+              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} channels</Text>
+            </View>
+            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); }} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Change source</Text>
+            </Pressable>
+          </View>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search channels or categories"
+            placeholderTextColor="#8793ad"
+            style={styles.input}
+          />
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <FlatList
+            data={visibleChannels}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <Pressable
+                focusable
+                onFocus={() => setFocusedChannelId(item.id)}
+                onBlur={() => setFocusedChannelId(null)}
+                onPress={() => void playChannel(item)}
+                style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}
+              >
+                <View style={styles.channelInfo}>
+                  <Text style={styles.channelName}>{item.name}</Text>
+                  <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
+                </View>
+                <Text style={styles.playLabel}>PLAY</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      )}
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: "#080b18", paddingHorizontal: 56, paddingVertical: 28 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 28 },
+  brand: { color: "#f5f7ff", fontSize: 34, fontWeight: "900", letterSpacing: 8 },
+  subtitle: { color: "#59d5e6", fontSize: 13, fontWeight: "800", letterSpacing: 3 },
+  setup: { width: "72%", alignSelf: "center", marginTop: 36, padding: 34, backgroundColor: "#11172d", borderRadius: 20 },
+  eyebrow: { color: "#59d5e6", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
+  title: { color: "#f5f7ff", fontSize: 30, fontWeight: "800", marginTop: 8, marginBottom: 10 },
+  muted: { color: "#9da8c6", fontSize: 15, marginTop: 4 },
+  modeRow: { flexDirection: "row", gap: 12, marginTop: 22, marginBottom: 10 },
+  modeButton: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, backgroundColor: "#202b49" },
+  modeActive: { backgroundColor: "#236e88", borderWidth: 2, borderColor: "#59d5e6" },
+  input: { minHeight: 54, borderRadius: 10, borderWidth: 1, borderColor: "#384666", backgroundColor: "#0c1226", color: "#ffffff", paddingHorizontal: 16, marginTop: 12, fontSize: 16 },
+  primaryButton: { minHeight: 54, borderRadius: 10, backgroundColor: "#267da0", alignItems: "center", justifyContent: "center", marginTop: 18 },
+  secondaryButton: { minHeight: 46, paddingHorizontal: 18, borderRadius: 10, backgroundColor: "#202b49", alignItems: "center", justifyContent: "center" },
+  buttonText: { color: "#ffffff", fontWeight: "800", fontSize: 15 },
+  privacy: { color: "#8793ad", fontSize: 12, marginTop: 18 },
+  error: { color: "#ff8998", fontSize: 14, marginTop: 12 },
+  catalogue: { flex: 1 },
+  catalogueHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
+  channel: { minHeight: 76, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#141c34", borderRadius: 12, paddingHorizontal: 18, marginVertical: 6, borderWidth: 2, borderColor: "transparent" },
+  channelFocused: { borderColor: "#59d5e6", backgroundColor: "#1d2b4d" },
+  channelInfo: { flex: 1 },
+  channelName: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
+  playLabel: { color: "#59d5e6", fontSize: 13, fontWeight: "900", letterSpacing: 2 },
+  playerScreen: { flex: 1 },
+  playerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
+  video: { flex: 1, backgroundColor: "#000000" }
+});
