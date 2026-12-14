@@ -20,6 +20,13 @@ class AdultContentTest {
         assertFalse(AdultContent.isAdultCategory(null))
     }
 
+    @Test fun detectsAdultLabelsInTitlesAndCategories() {
+        assertTrue(AdultContent.isAdultContent("Adult Premium", "Entertainment"))
+        assertTrue(AdultContent.isAdultContent("Late Night", "XXX"))
+        assertTrue(AdultContent.isAdultContent("Erotic Collection", "Movies"))
+        assertFalse(AdultContent.isAdultContent("Family Movie", "Drama"))
+    }
+
     @Test fun filtersOnlyWhenHidden() {
         val items = listOf("NL" to "Nederland", "X" to "XXX")
         assertEquals(2, AdultContent.filterChannels(items, hide = false) { it.second }.size)
