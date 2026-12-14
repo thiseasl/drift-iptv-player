@@ -137,6 +137,12 @@ struct ContentView: View {
         activePlaylistID = playlist.id
         IOSPlaylistStore.setActiveID(playlist.id)
         playlistName = ""
+        channels = []
+        epgByChannelID = [:]
+        selectedChannel = nil
+        selectedSeries = nil
+        searchText = ""
+        selectedGroup = "All"
         sourceType = playlist.sourceType
         playlistURL = configuration.playlistURL
         localPlaylistFileName = configuration.localFileName
