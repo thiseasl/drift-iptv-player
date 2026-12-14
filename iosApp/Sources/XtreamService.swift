@@ -177,7 +177,17 @@ struct XtreamService {
             URLQueryItem(name: "series_id", value: seriesID)
         ])
         guard let response = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let episodesBySeason = response["episodes"] as? [String: Any] else {
+              let rawEpisodes = response["episodes"] else {
+            throw XtreamServiceError.invalidResponse
+        }
+        // Xtream providers commonly return a season-keyed object; an empty catalogue
+        // may instead be represented as an empty JSON array.
+        let episodesBySeason: [String: Any]
+        if let object = rawEpisodes as? [String: Any] {
+            episodesBySeason = object
+        } else if let array = rawEpisodes as? [Any], array.isEmpty {
+            throw XtreamServiceError.emptyEpisodes
+        } else {
             throw XtreamServiceError.invalidResponse
         }
 
