@@ -410,14 +410,14 @@ The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`
 - Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
 - iOS device target (`iosArm64`).
 - iOS Apple Silicon simulator target (`iosSimulatorArm64`).
-- JavaScript / Node target for common-code test execution.
+- JVM target for common-code test execution on Linux CI.
 
-This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JS target is a portability/test target, not a claim that a web build can run as a certified smart-TV app.
+This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JVM target is a host-side test target, not a commitment to a JVM-based client on any additional platform.
 
 ### CI changes
 
 The Android CI workflow now runs:
-1. `./gradlew :shared-core:jsNodeTest`
+1. `./gradlew :shared-core:jvmTest`
 2. `./gradlew test`
 3. `./gradlew assembleDebug`
 
