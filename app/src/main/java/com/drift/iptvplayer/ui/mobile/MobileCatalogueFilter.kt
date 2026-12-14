@@ -25,7 +25,7 @@ internal object MobileCatalogueFilter {
         return items.filter { item ->
             val itemGroup = group(item)
             type(item) == selectedType &&
-                (!kidsMode || !AdultContent.isAdultCategory(itemGroup)) &&
+                (!kidsMode || !AdultContent.isAdultContent(name(item), itemGroup)) &&
                 (!favoritesOnly || id(item) in favoriteIds) &&
                 (selectedGroup == "All" || itemGroup?.trim() == selectedGroup) &&
                 (needle.isBlank() ||
