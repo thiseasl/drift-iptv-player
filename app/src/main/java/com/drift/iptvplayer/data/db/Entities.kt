@@ -134,6 +134,7 @@ data class ContinueWatchingMovieRow(
 
 data class ContinueWatchingEpisodeRow(
     @androidx.room.Embedded val episode: WatchedEpisodeEntity,
+    val seriesGroupTitle: String?,
     val progressUpdatedAt: Long,
     val positionMs: Long,
     val durationMs: Long,
