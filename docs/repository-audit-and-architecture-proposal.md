@@ -411,6 +411,7 @@ The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`
 - Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
 - iOS device target (`iosArm64`).
 - iOS Apple Silicon simulator target (`iosSimulatorArm64`).
+- Static `DriftShared` framework binaries configured for both Apple targets, ready for Xcode integration; not yet validated by a macOS/Xcode build.
 - JVM target for common-code test execution on Linux CI.
 
 This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JVM target is a host-side test target, not a commitment to a JVM-based client on any additional platform.
