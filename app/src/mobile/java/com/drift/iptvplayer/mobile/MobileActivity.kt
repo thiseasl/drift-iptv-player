@@ -33,6 +33,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -162,6 +163,7 @@ private fun MobileHome(
 
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
+    val refreshProgress by app.refreshUseCase.progress.collectAsState()
     val scope = rememberCoroutineScope()
     val seriesViewModel: SeriesDetailViewModel = viewModel()
     val seriesState by seriesViewModel.state.collectAsState()
@@ -394,6 +396,31 @@ private fun MobileHome(
                     }
                 }
 
+                if (refreshing) {
+                    val stageLabel = when (refreshProgress?.stage) {
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> "Downloading playlist…"
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Live -> "Loading live channels…"
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Movies -> "Loading movies…"
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> "Loading series…"
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Saving -> "Saving catalogue…"
+                        null -> "Preparing catalogue…"
+                    }
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(stageLabel, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            refreshProgress?.takeIf { it.count > 0 }?.let {
+                                Text("${it.count} items", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                }
                 refreshError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
