@@ -51,12 +51,28 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
 
+    private var isKidsProfile: Bool {
+        IOSProfileStore.loadKidsProfileIDs().contains(activeProfileID)
+    }
+
+    private func isAdultContent(_ channel: PlaylistChannel) -> Bool {
+        let metadata = [channel.groupTitle, channel.name].compactMap { $0 }
+        return metadata.contains { value in
+            let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            return ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"].contains { keyword in
+                normalized.contains(keyword) || tokens.contains(keyword)
+            }
+        }
+    }
+
     private var activeProfileName: String {
         profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
     }
 
     private var availableGroups: [String] {
         Array(Set(channels
+            .filter { !isKidsProfile || !isAdultContent($0) }
             .filter { catalogueMode != "Playlist" || selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
             .compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }))
@@ -71,6 +87,7 @@ struct ContentView: View {
 
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
+            (!isKidsProfile || !isAdultContent(channel)) &&
             (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
@@ -82,7 +99,8 @@ struct ContentView: View {
 
     private var continueWatchingChannels: [PlaylistChannel] {
         channels.compactMap { channel in
-            guard let progress = watchProgress[channel.id],
+            guard !isKidsProfile || !isAdultContent(channel),
+                  let progress = watchProgress[channel.id],
                   progress.position > 0,
                   progress.duration > 0,
                   progress.position < progress.duration - 60,
@@ -129,6 +147,11 @@ struct ContentView: View {
                             showCreateProfile = true
                         } label: {
                             Label("Add profile", systemImage: "plus")
+                        }
+                        Button {
+                            IOSProfileStore.setKidsMode(!isKidsProfile, profileID: activeProfileID)
+                        } label: {
+                            Label(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode", systemImage: "figure.child")
                         }
                         Button {
                             renameProfileName = activeProfileName
