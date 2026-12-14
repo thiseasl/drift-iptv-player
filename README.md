@@ -200,7 +200,7 @@ Useful tips:
 - **DataStore (Preferences)** for settings
 - **Coil** for image loading
 
-The Android mobile flavor now supports local M3U/M3U8 imports, up to three saved playlists, and profile-scoped catalogues/favourites/watch progress. Playlist import and playlist management are merged; mobile profile management is in review. See the [platform readiness matrix](docs/platform-readiness.md) for current release gates.
+The Android mobile flavor now supports local M3U/M3U8 imports, up to three saved playlists, and profile creation/rename/deletion with kids profiles, profile-scoped favourites and watch progress. These mobile features are merged; physical-device and release QA remain. See the [platform readiness matrix](docs/platform-readiness.md) for current release gates.
 
 The Android app intentionally avoids dependency-injection frameworks —
 `IptvApp` doubles as a small service locator.

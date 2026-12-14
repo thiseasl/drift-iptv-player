@@ -35,14 +35,14 @@ A Gradle product-flavor approach may be viable if the UI and manifest difference
 - Standard launcher entry; Leanback is optional for the mobile variant and the TV launcher category is removed.
 - Touch-first M3U URL, local M3U/M3U8 file and Xtream source setup using the existing encrypted SettingsStore, with URL/credential validation, a 50 MB local-import limit, format and entry validation, and app-private file storage.
 - Up to three saved playlists with add, switch, rename and confirmed delete actions. Duplicate names are rejected case-insensitively; local files are retained while referenced by another saved playlist.
-- Catalogue refresh, content-type filtering, category chips, searchable category-picker sheet, channel search, adaptive one-/multi-column catalogue cards, locally cached EPG now/next programme labels for mapped live channels, active-profile switching, profile-scoped favourite toggling/filtering, and kids-profile adult-category filtering, and playback launch for playable TV/VOD entries through a touch-first mobile player surface backed by the existing Media3 playback engine. The mobile player provides seek, play/pause, audio/subtitle selection, subtitle delay, aspect-ratio controls, live channel selection, error recovery and next-episode actions.
+- Catalogue refresh, content-type filtering, category chips, searchable category-picker sheet, channel search, adaptive one-/multi-column catalogue cards, locally cached EPG now/next programme labels for mapped live channels, active-profile switching, profile creation/rename/deletion, kids-profile editing, profile-scoped favourite toggling/filtering, and adult-category filtering, and playback launch for playable TV/VOD entries through a touch-first mobile player surface backed by the existing Media3 playback engine. The mobile player provides seek, play/pause, audio/subtitle selection, subtitle delay, aspect-ratio controls, live channel selection, error recovery and next-episode actions.
 - The existing `tv` flavor keeps the original application ID and TV launcher configuration.
 
 The mobile variant compiles in Android CI. This is build validation only, not a physical phone/tablet test.
 
 ## Remaining mobile work
 
-- Add automated Compose UI and accessibility coverage for source setup, playlist management, category selection, navigation and playback entry. The current playlist import and playlist-management changes are covered by Android unit/build CI, but not yet by end-to-end UI automation.
+- Add automated Compose UI and accessibility coverage for source setup, playlist management, profile management, category selection, navigation and playback entry. The current playlist import and playlist-management changes are covered by Android unit/build CI, but not yet by end-to-end UI automation.
 - Validate adaptive catalogue and detail layouts on compact phones, foldables and expanded tablets; refine breakpoints and density after device testing.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.
 - Validate the new mobile-specific player controls, orientation changes, picture-in-picture feasibility and background playback behavior on physical phones/tablets.
