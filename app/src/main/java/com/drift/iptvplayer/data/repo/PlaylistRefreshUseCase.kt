@@ -90,12 +90,16 @@ class PlaylistRefreshUseCase(
         if (mutex.isLocked || !epgMutex.tryLock()) return Result.success(Unit)
         return try {
             withContext(Dispatchers.IO) {
-                runCatchingCancellable {
+                val result = runCatchingCancellable {
                     val repo = repository() ?: return@runCatchingCancellable
                     writeEpg(repo)
-                }.onFailure {
-                    Log.w(TAG, "EPG refresh failed: ${HttpClient.safeErrorMessage(it)}")
                 }
+                result.exceptionOrNull()?.let { error ->
+                    val safeMessage = HttpClient.safeErrorMessage(error)
+                    Log.w(TAG, "EPG refresh failed: $safeMessage")
+                    return@withContext Result.failure(IllegalStateException(safeMessage))
+                }
+                result
             }
         } finally {
             epgMutex.unlock()
