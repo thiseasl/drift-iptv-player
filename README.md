@@ -126,12 +126,13 @@ certified; physical-device QA, vendor certification and store release remain.
 
 The native iOS client supports M3U and Xtream live/VOD/series catalogues, Keychain storage, XMLTV Now/Next for supported feeds, local favourites and watch progress/resume, and AVPlayer transport controls, audio/subtitle selection, playback speed, aspect/display modes and error recovery. Profiles and cross-device sync, accessibility/localization review, simulator UI tests, physical-device/provider QA, signing and App Store submission remain outstanding. The macOS workflow generates the Xcode project and builds an iOS Simulator app.
 
-The Android manifest is currently TV-specific: it requires the Leanback
-feature, exposes only a Leanback launcher entry, and locks the main activity
-to landscape. Android phones and tablets therefore need a deliberate mobile
-application/manifest and touch-first UI work; the current Android TV APK is
-not considered the mobile release. See
-[Android mobile readiness](docs/android-mobile-readiness.md).
+The Android TV flavor retains its Leanback launcher and TV-oriented
+navigation. A separate `mobile` product flavor has its own application ID,
+standard phone/tablet launcher entry, optional Leanback feature, unspecified
+orientation, touch-first source and catalogue flows, and a dedicated mobile
+player surface. The Android TV APK is not the mobile release. See
+[Android mobile readiness](docs/android-mobile-readiness.md) for implemented
+mobile functionality and the remaining device/store release gates.
 
 This is deliberately a small proof of concept. Xtream networking, Android
 Room entities, XMLTV streaming, Android Keystore, Media3 playback, Compose UI,
