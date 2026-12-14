@@ -28,6 +28,7 @@ import kotlinx.serialization.json.contentOrNull
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.db.SeriesInfoCacheEntity
 import com.drift.iptvplayer.data.remote.HttpClient
+import com.drift.iptvplayer.data.repo.runCatchingCancellable
 import com.drift.iptvplayer.data.settings.SourceConfig
 import com.drift.iptvplayer.data.xtream.XtreamApi
 import com.drift.iptvplayer.data.xtream.XtreamUrls
@@ -152,7 +153,7 @@ class SeriesDetailViewModel : ViewModel() {
                 return@launch
             }
 
-            val result = runCatching {
+            val result = runCatchingCancellable {
                 withContext(Dispatchers.IO) {
                     val raw = loadSeriesInfoCachedOrFetch(seriesId, config)
                     buildSeasons(raw, config)
@@ -180,7 +181,7 @@ class SeriesDetailViewModel : ViewModel() {
                 },
                 onFailure = { err ->
                     _state.update {
-                        it.copy(loading = false, error = err.message ?: "Laden mislukt")
+                        it.copy(loading = false, error = HttpClient.safeErrorMessage(err))
                     }
                 },
             )
@@ -263,7 +264,7 @@ class SeriesDetailViewModel : ViewModel() {
             // Fall through to a fresh fetch if the cached payload is somehow corrupt.
         }
 
-        val api = HttpClient.retrofitFor(config.host).create(XtreamApi::class.java)
+        val api = HttpClient.retrofitFor(config.host, HttpClient.iptvProvider).create(XtreamApi::class.java)
         val raw = api.getSeriesInfo(config.username, config.password, seriesId = seriesId)
         val payload = runCatching {
             HttpClient.json.encodeToString(XtreamSeriesInfoResponse.serializer(), raw)
