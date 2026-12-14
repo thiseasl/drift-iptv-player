@@ -48,7 +48,7 @@ jobs:
         run: brew install xcodegen
 
       - name: Generate iOS Xcode project
-        run: xcodegen generate --spec iosApp/project.yml --project iosApp/DRIFT.xcodeproj
+        run: xcodegen generate --spec iosApp/project.yml --project iosApp
 
       - name: Build DRIFT iOS Simulator app
         run: >-
@@ -56,5 +56,6 @@ jobs:
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
           -destination 'generic/platform=iOS Simulator'
+          ARCHS=arm64
           CODE_SIGNING_ALLOWED=NO
           build
