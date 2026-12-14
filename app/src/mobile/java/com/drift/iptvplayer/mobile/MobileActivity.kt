@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
@@ -145,7 +146,7 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
                     onSave = {
                         formError = null
                         scope.launch {
-                            runCatchingCancellable {
+                            try {
                                 if (useXtream) {
                                     require(server.isNotBlank()) { "Enter your Xtream server URL." }
                                     require(username.isNotBlank()) { "Enter your Xtream username." }
@@ -159,8 +160,10 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
                                 }
                                 val result = app.refreshUseCase(force = true)
                                 result.exceptionOrNull()?.let { throw it }
-                            }.onFailure {
-                                formError = it.message ?: "Could not load this source."
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (error: Throwable) {
+                                formError = error.message?.take(240) ?: "Could not load this source."
                             }
                         }
                     },
