@@ -43,6 +43,19 @@ class XmltvParserTest {
         assertNull(XmltvParser.parseXmltvTime("20260420183060"))
     }
 
+
+    @Test
+    fun `uses valid programme stop times and defaults invalid windows`() {
+        val start = XmltvParser.parseXmltvTime("20260420183000")!!
+        val later = XmltvParser.parseXmltvTime("20260420190000")!!
+
+        assertEquals(later, XmltvParser.resolveStopTime(start, "20260420190000"))
+        assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, null))
+        assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "20260420183000"))
+        assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "20260420180000"))
+        assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "invalid"))
+    }
+
     @Test
     fun `rejects invalid timezone offsets`() {
         assertNull(XmltvParser.parseXmltvTime("20260420183000+2400"))
