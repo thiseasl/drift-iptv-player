@@ -15,4 +15,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "drift-iptv-player"
-include(":app")
+include(":app", ":shared-core")
