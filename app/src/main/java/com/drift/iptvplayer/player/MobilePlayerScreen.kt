@@ -113,12 +113,13 @@ fun MobilePlayerScreen(
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
+    var isSeeking by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(playerProvider) {
         while (true) {
             playerProvider()?.let { player ->
-                positionMs = player.currentPosition.coerceAtLeast(0L)
+                if (!isSeeking) positionMs = player.currentPosition.coerceAtLeast(0L)
                 durationMs = player.duration.takeIf { it > 0L } ?: 0L
                 isPlaying = player.isPlaying
             }
@@ -221,9 +222,13 @@ fun MobilePlayerScreen(
                 if (controls?.isLive != true && durationMs > 0L) {
                     Slider(
                         value = positionMs.coerceIn(0L, durationMs).toFloat(),
-                        onValueChange = { positionMs = it.toLong() },
+                        onValueChange = {
+                            isSeeking = true
+                            positionMs = it.toLong()
+                        },
                         onValueChangeFinished = {
                             onSeekTo(positionMs.coerceIn(0L, durationMs))
+                            isSeeking = false
                             onControlsInteraction()
                         },
                         valueRange = 0f..durationMs.toFloat().coerceAtLeast(1f),
