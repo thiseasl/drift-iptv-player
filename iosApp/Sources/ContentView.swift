@@ -954,6 +954,7 @@ struct ContentView: View {
         IOSProfileStore.saveProfiles(profiles)
         IOSProfileStore.deleteProfileData(profileID: deletedID)
         WatchProgressStore.delete(profileID: deletedID)
+        kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
         activeProfileID = IOSProfileStore.defaultProfile.id
     }
 
