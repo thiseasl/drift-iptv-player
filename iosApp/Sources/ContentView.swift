@@ -671,13 +671,35 @@ private struct SeriesEpisodesSheet: View {
     }
 }
 
+private struct NativePlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+    let gravity: AVLayerVideoGravity
+
+    func makeUIView(context: Context) -> PlayerSurfaceView {
+        let view = PlayerSurfaceView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = gravity
+        return view
+    }
+
+    func updateUIView(_ uiView: PlayerSurfaceView, context: Context) {
+        uiView.playerLayer.player = player
+        uiView.playerLayer.videoGravity = gravity
+    }
+}
+
+private final class PlayerSurfaceView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
+}
+
 private struct PlayerSheet: View {
     let url: URL
     let title: String
     let id: String
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
-    @Environment(\.dismiss) private var dismiss
+    @Environment(\\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackError: String?
     @State private var timeObserver: Any?
@@ -685,12 +707,20 @@ private struct PlayerSheet: View {
     @State private var duration = 0.0
     @State private var isPlaying = false
     @State private var isSeeking = false
+    @State private var playbackRate = 1.0
+    @State private var videoGravity = AVLayerVideoGravity.resizeAspect
+    @State private var audioOptions: [AVMediaSelectionOption] = []
+    @State private var subtitleOptions: [AVMediaSelectionOption] = []
+    @State private var selectedAudioIndex = 0
+    @State private var selectedSubtitleIndex: Int?
+
+    private var isSeekable: Bool { duration.isFinite && duration > 0 }
 
     var body: some View {
         NavigationStack {
             Group {
                 if let player {
-                    VideoPlayer(player: player)
+                    NativePlayerSurface(player: player, gravity: videoGravity)
                         .background(.black)
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
@@ -707,51 +737,48 @@ private struct PlayerSheet: View {
                                     .background(.ultraThinMaterial)
                                 }
 
-                                VStack(spacing: 8) {
-                                    Slider(
-                                        value: $position,
-                                        in: 0...max(duration, 1),
-                                        onEditingChanged: { editing in
-                                            isSeeking = editing
-                                            if !editing {
-                                                player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+                                if isSeekable {
+                                    VStack(spacing: 8) {
+                                        Slider(
+                                            value: $position,
+                                            in: 0...max(duration, 1),
+                                            onEditingChanged: { editing in
+                                                isSeeking = editing
+                                                if !editing {
+                                                    player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+                                                }
+                                            }
+                                        )
+                                        HStack {
+                                            Text(clock(position))
+                                            Spacer()
+                                            Text("-" + clock(max(duration - position, 0)))
+                                        }
+                                        .font(.caption.monospacedDigit())
+                                        HStack(spacing: 34) {
+                                            Button { seek(by: -10) } label: {
+                                                Image(systemName: "gobackward.10").font(.title2)
+                                            }
+                                            transportButton(player)
+                                            Button { seek(by: 30) } label: {
+                                                Image(systemName: "goforward.30").font(.title2)
                                             }
                                         }
-                                    )
+                                        .buttonStyle(.plain)
+                                        .foregroundStyle(.white)
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .padding(.top, 14)
+                                    .padding(.bottom, 18)
+                                    .background(controlsGradient)
+                                } else {
                                     HStack {
-                                        Text(clock(position))
-                                        Spacer()
-                                        Text("-" + clock(max(duration - position, 0)))
+                                        transportButton(player)
                                     }
-                                    .font(.caption.monospacedDigit())
-                                    HStack(spacing: 34) {
-                                        Button { seek(by: -10) } label: {
-                                            Image(systemName: "gobackward.10").font(.title2)
-                                        }
-                                        Button {
-                                            if player.timeControlStatus == .playing { player.pause() } else { player.play() }
-                                            isPlaying = player.timeControlStatus == .playing
-                                        } label: {
-                                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                                .font(.system(size: 30, weight: .semibold))
-                                        }
-                                        Button { seek(by: 30) } label: {
-                                            Image(systemName: "goforward.30").font(.title2)
-                                        }
-                                    }
-                                    .buttonStyle(.plain)
-                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 14)
+                                    .background(controlsGradient)
                                 }
-                                .padding(.horizontal, 18)
-                                .padding(.top, 14)
-                                .padding(.bottom, 24)
-                                .background(
-                                    LinearGradient(
-                                        colors: [.clear, .black.opacity(0.82)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
                             }
                         }
                 } else {
@@ -761,7 +788,73 @@ private struct PlayerSheet: View {
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarLeading) {
+                    if !audioOptions.isEmpty {
+                        Menu {
+                            ForEach(Array(audioOptions.enumerated()), id: \\.offset) { index, option in
+                                Button {
+                                    selectAudio(index)
+                                } label: {
+                                    if index == selectedAudioIndex {
+                                        Label(option.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.displayName)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "speaker.wave.2")
+                        }
+                        .accessibilityLabel("Audio track")
+                    }
+                    if !subtitleOptions.isEmpty {
+                        Menu {
+                            Button {
+                                selectSubtitle(nil)
+                            } label: {
+                                if selectedSubtitleIndex == nil {
+                                    Label("Off", systemImage: "checkmark")
+                                } else {
+                                    Text("Off")
+                                }
+                            }
+                            ForEach(Array(subtitleOptions.enumerated()), id: \\.offset) { index, option in
+                                Button {
+                                    selectSubtitle(index)
+                                } label: {
+                                    if selectedSubtitleIndex == index {
+                                        Label(option.displayName, systemImage: "checkmark")
+                                    } else {
+                                        Text(option.displayName)
+                                    }
+                                }
+                            }
+                        } label: {
+                            Image(systemName: "captions.bubble")
+                        }
+                        .accessibilityLabel("Subtitles")
+                    }
+                }
+                ToolbarItemGroup(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Fit") { videoGravity = .resizeAspect }
+                        Button("Fill") { videoGravity = .resizeAspectFill }
+                        Button("Stretch") { videoGravity = .resize }
+                    } label: {
+                        Image(systemName: "aspectratio")
+                    }
+                    .accessibilityLabel("Aspect ratio")
+                    if isSeekable {
+                        Menu {
+                            ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \\.self) { rate in
+                                Button(rateLabel(rate)) { setPlaybackRate(rate) }
+                            }
+                        } label: {
+                            Text(rateLabel(playbackRate))
+                                .font(.caption.weight(.semibold))
+                        }
+                        .accessibilityLabel("Playback speed")
+                    }
                     Button("Done") {
                         saveCurrentProgress()
                         player?.pause()
@@ -789,12 +882,59 @@ private struct PlayerSheet: View {
         }
     }
 
+    private var controlsGradient: LinearGradient {
+        LinearGradient(
+            colors: [.clear, .black.opacity(0.86)],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    @ViewBuilder
+    private func transportButton(_ player: AVPlayer) -> some View {
+        Button {
+            if player.timeControlStatus == .playing {
+                player.pause()
+                isPlaying = false
+            } else {
+                player.playImmediately(atRate: Float(playbackRate))
+                isPlaying = true
+            }
+        } label: {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 30, weight: .semibold))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .accessibilityLabel(isPlaying ? "Pause" : "Play")
+    }
+
     private func startPlayback() {
         playbackError = nil
         removeTimeObserver()
         player?.pause()
         let instance = AVPlayer(url: url)
         player = instance
+        duration = 0
+        audioOptions = []
+        subtitleOptions = []
+        selectedAudioIndex = 0
+        selectedSubtitleIndex = nil
+        if let item = instance.currentItem {
+            if let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible) {
+                audioOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group),
+                   let index = group.options.firstIndex(of: selected) {
+                    selectedAudioIndex = index
+                }
+            }
+            if let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) {
+                subtitleOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group) {
+                    selectedSubtitleIndex = group.options.firstIndex(of: selected)
+                }
+            }
+        }
         timeObserver = instance.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 600),
             queue: .main
@@ -802,19 +942,46 @@ private struct PlayerSheet: View {
             saveProgress(position: time.seconds)
             if !isSeeking, time.seconds.isFinite { position = max(time.seconds, 0) }
             let itemDuration = instance.currentItem?.duration.seconds ?? 0
-            if itemDuration.isFinite, itemDuration > 0 { duration = itemDuration }
+            duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
         }
         position = max(resumePosition, 0)
         if resumePosition > 0 {
             instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
-                instance.play()
+                instance.playImmediately(atRate: Float(playbackRate))
                 isPlaying = true
             }
         } else {
-            instance.play()
+            instance.playImmediately(atRate: Float(playbackRate))
             isPlaying = true
         }
+    }
+
+    private func selectAudio(_ index: Int) {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible),
+              group.options.indices.contains(index) else { return }
+        item.select(group.options[index], in: group)
+        selectedAudioIndex = index
+    }
+
+    private func selectSubtitle(_ index: Int?) {
+        guard let item = player?.currentItem,
+              let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) else { return }
+        let option = index.flatMap { group.options.indices.contains($0) ? group.options[$0] : nil }
+        item.select(option, in: group)
+        selectedSubtitleIndex = index
+    }
+
+    private func setPlaybackRate(_ rate: Double) {
+        playbackRate = rate
+        if let player, player.timeControlStatus == .playing {
+            player.rate = Float(rate)
+        }
+    }
+
+    private func rateLabel(_ rate: Double) -> String {
+        rate == 1 ? "1×" : String(format: "%.2g×", rate)
     }
 
     private func saveCurrentProgress() {
@@ -823,7 +990,7 @@ private struct PlayerSheet: View {
     }
 
     private func saveProgress(position: Double) {
-        guard position.isFinite, position >= 0,
+        guard position.isFinite, position >= 0, isSeekable,
               let duration = player?.currentItem?.duration.seconds,
               duration.isFinite, duration > 0 else { return }
         let progress = PlaybackProgress(
@@ -844,8 +1011,8 @@ private struct PlayerSheet: View {
     }
 
     private func seek(by seconds: Double) {
-        guard let player else { return }
-        let target = min(max(position + seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+        guard let player, isSeekable else { return }
+        let target = min(max(position + seconds, 0), duration)
         position = target
         player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
     }
