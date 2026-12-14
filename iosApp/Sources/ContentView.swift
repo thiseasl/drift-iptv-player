@@ -1612,7 +1612,7 @@ private struct PlayerSheet: View {
     }
 
     private func scheduleAutoRetry(message: String) {
-        guard retryCount < 2 else {
+        guard retryCount < IOSPlaybackRetryPolicy.maximumAttempts else {
             playbackError = message
             return
         }
@@ -1628,7 +1628,7 @@ private struct PlayerSheet: View {
         let currentPlayer = player
         retryTask?.cancel()
         retryTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(attempt) * 1_500_000_000)
+            try? await Task.sleep(nanoseconds: IOSPlaybackRetryPolicy.delayNanoseconds(forAttempt: attempt))
             guard !Task.isCancelled, player === currentPlayer else { return }
             startPlayback()
         }
