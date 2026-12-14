@@ -120,7 +120,7 @@ Do not assume that one framework can deliver every target with equal quality. Ch
 
 A first Kotlin Multiplatform module is now merged as `:shared-core`. It currently shares the `Channel` / `ContentType` model, M3U/M3U8 parser, and Xtream category-prefix filtering. Android, iOS device, iOS Simulator, and JVM test targets are configured; a static `DriftShared.framework` is exposed for Swift.
 
-A separate TypeScript package at `platforms/web-tv-core` provides M3U parsing, category filtering and Xtream URL builders for future web-runtime TV clients. Its type-check and conformance tests pass in CI. It is a domain package, not a Tizen/webOS/VIDAA/Whale/Titan application. These two shared-code approaches are deliberately separated by platform runtime rather than forcing one framework everywhere.
+A separate TypeScript package at `platforms/web-tv-core` provides M3U parsing, category filtering and Xtream URL builders for web-runtime TV clients. An initial browser app at `platforms/web-tv-app` now supports M3U/Xtream live loading, catalogue search/filtering, browser video playback and remote-keyboard focus navigation. Type-check and build CI passes. This is not yet a Tizen/webOS/VIDAA/Whale/Titan certified app; vendor media adapters, packaging, certification and device QA remain. These shared-code approaches are deliberately separated by platform runtime rather than forcing one framework everywhere.
 
 Where technically appropriate, share:
 - Domain models and common product rules.
