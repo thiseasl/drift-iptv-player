@@ -116,7 +116,7 @@ fun MobilePlayerScreen(
     var isSeeking by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
 
-    LaunchedEffect(playerProvider) {
+    LaunchedEffect(Unit) {
         while (true) {
             playerProvider()?.let { player ->
                 if (!isSeeking) positionMs = player.currentPosition.coerceAtLeast(0L)
