@@ -29,6 +29,7 @@ object M3uParser {
     fun parse(lines: Sequence<String>): List<Channel> {
         val channels = mutableListOf<Channel>()
         val usedIds = HashMap<String, Int>()
+        val allocatedIds = HashSet<String>()
         var pending: PendingEntry? = null
         var groupFromExtGrp: String? = null
 
@@ -48,7 +49,7 @@ object M3uParser {
                     val withGroup = if (entry.group == null && groupFromExtGrp != null) {
                         entry.copy(group = groupFromExtGrp)
                     } else entry
-                    channels += withGroup.toChannel(line, usedIds)
+                    channels += withGroup.toChannel(line, usedIds, allocatedIds)
                     pending = null
                     groupFromExtGrp = null
                 }
@@ -97,11 +98,22 @@ object M3uParser {
         val logo: String?,
         val group: String?,
     ) {
-        fun toChannel(url: String, usedIds: HashMap<String, Int>): Channel {
+        fun toChannel(
+            url: String,
+            usedIds: HashMap<String, Int>,
+            allocatedIds: MutableSet<String>,
+        ): Channel {
             val base = tvgId ?: "${name.lowercase()}#${url.stableJavaHashHex()}"
-            val seen = (usedIds[base] ?: 0) + 1
+            var seen = (usedIds[base] ?: 0) + 1
+            var id = if (seen == 1) base else "$base#$seen"
+            // Explicit tvg-id values can collide with generated duplicate suffixes (for
+            // example, a real tvg-id of "news#2" after two entries with tvg-id "news").
+            // Track every allocated ID globally and keep advancing until it is unique.
+            while (!allocatedIds.add(id)) {
+                seen++
+                id = "$base#$seen"
+            }
             usedIds[base] = seen
-            val id = if (seen == 1) base else "$base#$seen"
             return Channel(
                 id = id,
                 name = name.ifBlank { "Kanaal ${usedIds.size}" },
