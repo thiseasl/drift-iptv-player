@@ -56,7 +56,7 @@ The agreed launch pricing strategy is:
 |---|---:|---|
 | Free trial | **€0 for 7 days** | Full-feature trial, subject to each store's trial and billing rules |
 | Yearly Premium | **€9.99/year** | Recurring annual subscription |
-| Lifetime Premium | **€14.99 once** | One-time purchase for lifetime access to the DRIFT app |
+| Lifetime Premium | **€24.99 once** | One-time purchase for lifetime access to the DRIFT app |
 
 Commercial rules and implementation notes:
 
@@ -77,7 +77,7 @@ Commercial rules and implementation notes:
   Do not enable purchases until billing, server-side verification, restore
   purchases, account/device rules, customer support and legal disclosures have
   been implemented and tested.
-- The approved launch price is €14.99 lifetime; do not introduce a separate
+- The approved launch price is €24.99 lifetime; do not introduce a separate
   launch promotion without explicit approval.
 
 ## Release strategy
@@ -131,7 +131,7 @@ rather than claiming it is available.
   cross-platform purchase/unlock rules before implementing licensing.
 - [ ] Define trial eligibility, cancellation, renewal and refund behavior for
   every storefront.
-- [ ] Configure the €14.99 lifetime price and €9.99 yearly subscription in
+- [ ] Configure the €24.99 lifetime price and €9.99 yearly subscription in
   each applicable storefront, with the 7-day trial where supported.
 - [ ] Finalize terms, privacy policy, EULA, content responsibility notice and
   store-specific disclosures before enabling purchases.
