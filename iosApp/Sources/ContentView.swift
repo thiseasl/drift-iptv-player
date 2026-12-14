@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
     @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
+    @State private var sourceType = KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream"
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
@@ -79,75 +80,72 @@ struct ContentView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                VStack(spacing: 10) {
-                    TextField("M3U / M3U8 playlist URL", text: $playlistURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-
-                    TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-
-                    Button {
-                        Task { await loadPlaylist() }
-                    } label: {
-                        HStack {
-                            if isLoading { ProgressView().tint(.white) }
-                            Text(isLoading ? "Connecting…" : "Save and connect")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Picker("Source type", selection: $sourceType) {
+                    Text("M3U playlist").tag("M3U")
+                    Text("Xtream Codes").tag("Xtream")
                 }
+                .pickerStyle(.segmented)
 
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("XTREAM CODES")
-                        .font(.caption.weight(.semibold))
-                        .tracking(1.2)
-                        .foregroundStyle(.secondary)
-                    TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
-                        .textFieldStyle(.roundedBorder)
-                    TextField("Username", text: $xtreamUsername)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
-                    SecureField("Password", text: $xtreamPassword)
-                        .textFieldStyle(.roundedBorder)
-                    Button {
-                        Task { await connectXtream() }
-                    } label: {
-                        HStack {
-                            if isLoading { ProgressView().tint(.white) }
-                            Text(isLoading ? "Connecting…" : "Connect Xtream account")
+                if sourceType == "M3U" {
+                    VStack(spacing: 10) {
+                        TextField("M3U / M3U8 playlist URL", text: $playlistURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+
+                        TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+
+                        Button {
+                            Task { await loadPlaylist() }
+                        } label: {
+                            HStack {
+                                if isLoading { ProgressView().tint(.white) }
+                                Text(isLoading ? "Connecting…" : "Save and connect")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 8) {
+                        TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .keyboardType(.URL)
+                            .textFieldStyle(.roundedBorder)
+                        TextField("Username", text: $xtreamUsername)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                            .textFieldStyle(.roundedBorder)
+                        SecureField("Password", text: $xtreamPassword)
+                            .textFieldStyle(.roundedBorder)
+                        Button {
+                            Task { await connectXtream() }
+                        } label: {
+                            HStack {
+                                if isLoading { ProgressView().tint(.white) }
+                                Text(isLoading ? "Connecting…" : "Connect live TV")
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                        HStack(spacing: 8) {
+                            Button("Load movies") { Task { await loadXtreamMovies() } }
+                                .buttonStyle(.bordered)
+                                .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                            Button("Load series") { Task { await loadXtreamSeries() } }
+                                .buttonStyle(.bordered)
+                                .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         }
                         .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
-                    Button {
-                        Task { await loadXtreamMovies() }
-                    } label: {
-                        Text("Load movies")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
-                    Button {
-                        Task { await loadXtreamSeries() }
-                    } label: {
-                        Text("Load series")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                 }
 
                 if let errorMessage {
