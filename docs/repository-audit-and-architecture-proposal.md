@@ -445,6 +445,13 @@ GitHub Actions passed for commit `60ba36828c12c720721a0bf40813e07d6ce165a9` (run
 
 This validates the initial Android integration and common-code tests on the JVM. It does **not** validate iOS binaries, iOS simulator/device tests, physical Android TV playback, or any non-Android TV platform. iOS targets remain configured but require macOS/Xcode validation.
 
+A subsequent CI run for the updated PR head `e0c3a1d2634387e9171ac2ac286b5716638963c7` also passed (run `49265255986`):
+- Shared KMP JVM tests — passed, including Java-compatible hash edge cases.
+- Android unit tests — passed.
+- Android debug APK assembly — passed.
+
+The same run validates the added common tests and README/mobile-readiness documentation changes. It still does not validate iOS binaries or physical-device behavior.
+
 ### Technical references
 
 - [Kotlin Multiplatform supported platforms](https://kotlinlang.org/docs/mpp-supported-platforms.html)
