@@ -60,6 +60,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
+import com.drift.iptvplayer.data.AdultContent
 import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
 import com.drift.iptvplayer.data.db.toDomain
@@ -131,6 +132,7 @@ private fun MobileHome(
     val profiles by remember { app.database.profileDao().observeProfiles() }
         .collectAsState(initial = emptyList())
     val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
+    val kidsMode by app.kidsMode.collectAsState()
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
     }.collectAsState(initial = emptyList())
@@ -151,6 +153,13 @@ private fun MobileHome(
             limit = 10,
         )
     }.collectAsState(initial = emptyList())
+    val visibleContinueWatchingMovies = if (kidsMode) {
+        continueWatchingMovies.filterNot { AdultContent.isAdultCategory(it.channel.groupTitle) }
+    } else continueWatchingMovies
+    val visibleContinueWatchingEpisodes = if (kidsMode) {
+        continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.episode.seriesName) }
+    } else continueWatchingEpisodes
+
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val scope = rememberCoroutineScope()
@@ -229,6 +238,7 @@ private fun MobileHome(
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
+                .filter { !kidsMode || !AdultContent.isAdultCategory(it.groupTitle) }
                 .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
@@ -243,11 +253,12 @@ private fun MobileHome(
         }
     }
 
-    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly) {
+    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
         derivedStateOf {
             val favoriteSet = favoriteIds.toSet()
             channels.filter { channel ->
                 channel.type == selectedType &&
+                    (!kidsMode || !AdultContent.isAdultCategory(channel.groupTitle)) &&
                     (!favoritesOnly || channel.id in favoriteSet) &&
                     (selectedGroup == "All" || channel.groupTitle?.trim() == selectedGroup) &&
                     (search.isBlank() ||
@@ -387,7 +398,7 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
-                if (selectedType == ContentType.MOVIE.name && continueWatchingMovies.isNotEmpty()) {
+                if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
                         color = IptvPalette.TextSecondary,
@@ -401,7 +412,7 @@ private fun MobileHome(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        continueWatchingMovies.forEach { progress ->
+                        visibleContinueWatchingMovies.forEach { progress ->
                             val fraction = if (progress.durationMs > 0L) {
                                 (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                             } else 0f
@@ -427,7 +438,7 @@ private fun MobileHome(
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-                if (selectedType == ContentType.SERIES.name && continueWatchingEpisodes.isNotEmpty()) {
+                if (selectedType == ContentType.SERIES.name && visibleContinueWatchingEpisodes.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
                         color = IptvPalette.TextSecondary,
@@ -441,7 +452,7 @@ private fun MobileHome(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        continueWatchingEpisodes.forEach { progress ->
+                        visibleContinueWatchingEpisodes.forEach { progress ->
                             val fraction = if (progress.durationMs > 0L) {
                                 (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                             } else 0f
