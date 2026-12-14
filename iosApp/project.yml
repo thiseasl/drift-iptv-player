@@ -44,3 +44,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.ios.tests
         GENERATE_INFOPLIST_FILE: YES
         CODE_SIGNING_ALLOWED: NO
+
+schemes:
+  DRIFT:
+    build:
+      targets:
+        DRIFT: all
+    test:
+      targets:
+        - DRIFTTests
