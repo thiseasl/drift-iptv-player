@@ -1,5 +1,3 @@
-import type { } from "./types.js";
-
 export interface MediaEngine {
   play(url: string): Promise<void>;
   stop(): void;
