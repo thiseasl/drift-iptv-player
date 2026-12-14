@@ -7,6 +7,7 @@ The repository currently contains:
 - A separate touch-first Android phone/tablet variant with M3U/Xtream setup, catalogue search, TV/VOD playback, and an initial series detail/episode flow.
 - A Kotlin Multiplatform `:shared-core` module for channel models, M3U parsing and Xtream category-prefix filtering.
 - An initial native SwiftUI iOS client foundation using the shared parser, Keychain and AVPlayer.
+- A TypeScript browser-runtime TV client foundation with M3U/Xtream live catalogue loading, search, category filtering, basic browser playback and keyboard/remote focus navigation.
 
 These are development foundations, not store-ready releases. The Android app is not a universal binary for other TV operating systems. A successful CI build does not verify physical-device playback, accessibility, certification or store approval.
 
