@@ -166,7 +166,9 @@ function renderCatalogue(): void {
   const query = searchInput.value.trim().toLocaleLowerCase();
   const category = categoryFilter.value;
   const filtered = channels.filter((channel) =>
-    (!query || channel.name.toLocaleLowerCase().includes(query)) &&
+    (!query ||
+      channel.name.toLocaleLowerCase().includes(query) ||
+      (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) &&
     (!category || channel.groupTitle === category),
   );
 
