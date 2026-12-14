@@ -1,0 +1,11 @@
+{
+  "name": "@drift/roku-client",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "bsc --project bsconfig.json"
+  },
+  "devDependencies": {
+    "brighterscript": "0.73.8"
+  }
+}
