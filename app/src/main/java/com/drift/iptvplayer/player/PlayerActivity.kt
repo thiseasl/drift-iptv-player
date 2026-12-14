@@ -831,6 +831,15 @@ class PlayerActivity : ComponentActivity() {
     private fun retryCurrent() {
         errorOverlay = null
         val p = player ?: return
+        val item = p.currentMediaItem ?: return
+        // Recreate the failed media item at its last seekable position. Calling prepare()
+        // alone can restart VOD at the beginning on some Media3 error paths.
+        val resumePosition = if (p.isCurrentMediaItemSeekable) {
+            p.currentPosition.coerceAtLeast(0L)
+        } else {
+            C.TIME_UNSET
+        }
+        p.setMediaItem(item, resumePosition)
         p.prepare()
         p.playWhenReady = true
     }
