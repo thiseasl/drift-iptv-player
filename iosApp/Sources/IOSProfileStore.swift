@@ -9,6 +9,7 @@ enum IOSProfileStore {
     private static let profilesKey = "drift.ios.profiles.v1"
     private static let activeProfileKey = "drift.ios.active-profile.v1"
     private static let legacyFavoritesKey = "drift.ios.favorite-channel-ids"
+    private static let kidsProfileIDsKey = "drift.ios.kids-profile-ids.v1"
 
     static let defaultProfile = IOSProfile(id: "default", name: "Default")
 
@@ -64,8 +65,23 @@ enum IOSProfileStore {
         UserDefaults.standard.set(ids.sorted(), forKey: favoritesKey(profileID: profileID))
     }
 
+    static func loadKidsProfileIDs() -> Set<String> {
+        Set(UserDefaults.standard.stringArray(forKey: kidsProfileIDsKey) ?? [])
+    }
+
+    static func setKidsMode(_ enabled: Bool, profileID: String) {
+        var ids = loadKidsProfileIDs()
+        if enabled {
+            ids.insert(profileID)
+        } else {
+            ids.remove(profileID)
+        }
+        UserDefaults.standard.set(ids.sorted(), forKey: kidsProfileIDsKey)
+    }
+
     static func deleteProfileData(profileID: String) {
         guard profileID != defaultProfile.id else { return }
         UserDefaults.standard.removeObject(forKey: favoritesKey(profileID: profileID))
+        setKidsMode(false, profileID: profileID)
     }
 }
