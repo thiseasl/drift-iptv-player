@@ -122,4 +122,46 @@ final class IOSPlaylistStoreTests: XCTestCase {
         let duplicateTargetID = createdIDs.last ?? saved.id
         XCTAssertThrowsError(try IOSPlaylistStore.rename(id: duplicateTargetID, name: duplicateName))
     }
-}
+
+    func testPlaylistLimitAndLastPlaylistProtection() throws {
+        let defaults = UserDefaults.standard
+        let restore = makeRestoreAction()
+        var createdIDs: [String] = []
+        defer {
+            restore()
+            for id in createdIDs {
+                for key in credentialKeys {
+                    _ = KeychainStore.delete(account: "saved-playlist.\(id).\(key)")
+                }
+            }
+        }
+
+        // Run against an isolated empty store and restore the user's state afterwards.
+        defaults.removeObject(forKey: recordsKey)
+        defaults.removeObject(forKey: activeIDKey)
+
+        for index in 1...IOSPlaylistStore.maximumPlaylists {
+            let saved = try IOSPlaylistStore.save(
+                name: "Limit test \(index) \(UUID().uuidString.prefix(4))",
+                existingID: nil,
+                sourceType: "M3U",
+                configuration: IOSPlaylistConfiguration(
+                    playlistURL: "https://example.invalid/\(index).m3u"
+                )
+            )
+            createdIDs.append(saved.id)
+        }
+
+        XCTAssertEqual(IOSPlaylistStore.load().count, IOSPlaylistStore.maximumPlaylists)
+        XCTAssertThrowsError(try IOSPlaylistStore.save(
+            name: "Overflow test",
+            existingID: nil,
+            sourceType: "M3U",
+            configuration: IOSPlaylistConfiguration(playlistURL: "https://example.invalid/overflow.m3u")
+        ))
+
+        for id in createdIDs.dropLast() {
+            _ = try IOSPlaylistStore.delete(id: id)
+        }
+        XCTAssertEqual(IOSPlaylistStore.load().count, 1)
+        XCTAssertThrowsError(try IOSPlaylistStore.delete(id: createdIDs.last!))
