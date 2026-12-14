@@ -243,6 +243,8 @@ private fun MobileHome(
     var playlistName by remember { mutableStateOf("") }
     var showPlaylistMenu by remember { mutableStateOf(false) }
     var showDeletePlaylistConfirmation by remember { mutableStateOf(false) }
+    var showRenamePlaylistDialog by remember { mutableStateOf(false) }
+    var renamePlaylistName by remember { mutableStateOf("") }
     var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
     var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
     val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -396,6 +398,16 @@ private fun MobileHome(
                                     },
                                 )
                             }
+                            if (savedPlaylists.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Rename active playlist") },
+                                    onClick = {
+                                        showPlaylistMenu = false
+                                        renamePlaylistName = savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name.orEmpty()
+                                        showRenamePlaylistDialog = true
+                                    },
+                                )
+                            }
                             if (savedPlaylists.size > 1) {
                                 DropdownMenuItem(
                                     text = { Text("Delete active playlist", color = MaterialTheme.colorScheme.error) },
@@ -436,6 +448,39 @@ private fun MobileHome(
                     }
                     }
                 }
+            }
+            if (showRenamePlaylistDialog) {
+                AlertDialog(
+                    onDismissRequest = { showRenamePlaylistDialog = false },
+                    title = { Text("Rename playlist") },
+                    text = {
+                        OutlinedTextField(
+                            value = renamePlaylistName,
+                            onValueChange = { renamePlaylistName = it.take(80) },
+                            label = { Text("Playlist name") },
+                            singleLine = true,
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            scope.launch {
+                                val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
+                                runCatching {
+                                    require(active != null) { "No active playlist is selected." }
+                                    app.settings.renamePlaylist(active.id, renamePlaylistName)
+                                }.onSuccess {
+                                    showRenamePlaylistDialog = false
+                                    formError = null
+                                }.onFailure { error ->
+                                    formError = error.message ?: "Could not rename playlist."
+                                }
+                            }
+                        }, enabled = renamePlaylistName.isNotBlank()) { Text("Save") }
+                    },
+                    dismissButton = {
+                        Button(onClick = { showRenamePlaylistDialog = false }) { Text("Cancel") }
+                    },
+                )
             }
             if (showDeletePlaylistConfirmation) {
                 AlertDialog(
