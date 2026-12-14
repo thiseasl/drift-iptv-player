@@ -5,15 +5,17 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 ## Current functionality
 
 - M3U/M3U8 URL entry using Roku's TextEditBox.
-- Playlist download in a SceneGraph Task using `roUrlTransfer`.
-- Basic EXTINF, tvg-id, tvg-logo, group-title and EXTGRP parsing.
+- Xtream Codes server, username and password entry, with credentials held in memory only.
+- M3U playlist download in a SceneGraph Task using `roUrlTransfer`, HTTP response validation, UTF-8 BOM handling and EXT-M3U header validation.
+- Basic EXTINF, tvg-id, tvg-logo, group-title and EXTGRP parsing, including unique IDs for duplicate provider IDs.
+- Xtream live-channel retrieval through `get_live_streams`, live-category name mapping and stream URL construction.
 - Touch-free channel list navigation using the Roku remote.
 - Native SceneGraph Video node playback for HLS, MP4 and DASH URLs.
 - Back key returns from playback to the channel list.
 
 ## Limitations
 
-This is an early M3U-only foundation. Xtream Codes, VOD/series details, EPG, profiles, favourites, watch progress, parental controls, secure persistent credential storage, advanced player controls, audio/subtitle selection and device-specific format support are not implemented.
+This is an early live-TV foundation. Xtream live-channel support is implemented, but Xtream VOD/series details, EPG, profiles, favourites, watch progress, parental controls, secure persistent credential storage, advanced player controls, audio/subtitle selection and device-specific format support are not implemented.
 
 Direct MPEG-TS URLs are not treated as HLS automatically. Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
 
