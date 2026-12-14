@@ -23,6 +23,7 @@ enum IOSPlaylistStoreError: LocalizedError {
     case cannotDeleteLast
     case playlistNotFound
     case secureSaveFailed
+    case metadataSaveFailed
 
     var errorDescription: String? {
         switch self {
@@ -33,18 +34,25 @@ enum IOSPlaylistStoreError: LocalizedError {
         case .cannotDeleteLast: return "At least one saved playlist must remain."
         case .playlistNotFound: return "The selected playlist could not be found."
         case .secureSaveFailed: return "DRIFT could not securely save the playlist details."
+        case .metadataSaveFailed: return "DRIFT could not save the playlist list. Your previous playlists were preserved."
         }
     }
 }
 
 /**
- * Stores non-secret playlist metadata in UserDefaults and all source URLs,
+ * Stores non-secret playlist metadata in UserDefaults and source URLs,
  * provider credentials and local-file references in Keychain.
  */
 enum IOSPlaylistStore {
     static let maximumPlaylists = 3
     private static let recordsKey = "drift.saved.playlists.v1"
     private static let activeIDKey = "drift.active.playlist.id"
+    private static let legacyMigrationKey = "drift.saved.playlists.legacy-migrated.v1"
+
+    private static let credentialKeys = [
+        "m3u-url", "file-name", "xmltv-url",
+        "xtream-server", "xtream-username", "xtream-password"
+    ]
 
     static func load() -> [IOSSavedPlaylist] {
         guard let data = UserDefaults.standard.data(forKey: recordsKey),
@@ -52,6 +60,54 @@ enum IOSPlaylistStore {
             return []
         }
         return records
+    }
+
+    /// Imports the single-source settings used by earlier DRIFT iOS builds.
+    /// This keeps existing users' configured playlists after upgrading.
+    static func loadMigratingLegacySource() -> [IOSSavedPlaylist] {
+        let records = load()
+        guard records.isEmpty,
+              !UserDefaults.standard.bool(forKey: legacyMigrationKey) else {
+            return records
+        }
+
+        let legacyURL = KeychainStore.load(account: "active-playlist-url") ?? ""
+        let legacyFile = KeychainStore.load(account: "active-playlist-file") ?? ""
+        let legacyXMLTV = KeychainStore.load(account: "playlist-xmltv-url") ?? ""
+        let legacyServer = KeychainStore.load(account: "xtream-server") ?? ""
+        let legacyUsername = KeychainStore.load(account: "xtream-username") ?? ""
+        let legacyPassword = KeychainStore.load(account: "xtream-password") ?? ""
+        let legacyType = KeychainStore.load(account: "active-source-type") ??
+            (legacyServer.isEmpty ? (legacyFile.isEmpty ? "M3U" : "M3UFile") : "Xtream")
+
+        let hasSource = !legacyURL.isEmpty || !legacyFile.isEmpty ||
+            (!legacyServer.isEmpty && !legacyUsername.isEmpty && !legacyPassword.isEmpty)
+        guard hasSource else {
+            UserDefaults.standard.set(true, forKey: legacyMigrationKey)
+            return records
+        }
+
+        let configuration = IOSPlaylistConfiguration(
+            playlistURL: legacyURL,
+            localFileName: legacyFile,
+            xmltvURL: legacyXMLTV,
+            xtreamServer: legacyServer,
+            xtreamUsername: legacyUsername,
+            xtreamPassword: legacyPassword
+        )
+        do {
+            let saved = try save(
+                name: "My playlist",
+                existingID: nil,
+                sourceType: legacyType,
+                configuration: configuration
+            )
+            UserDefaults.standard.set(true, forKey: legacyMigrationKey)
+            return [saved]
+        } catch {
+            // Leave the migration marker unset so a later launch can retry.
+            return records
+        }
     }
 
     static func activeID() -> String? {
@@ -112,11 +168,26 @@ enum IOSPlaylistStore {
             ("xtream-username", configuration.xtreamUsername),
             ("xtream-password", configuration.xtreamPassword)
         ]
+        let previousValues = Dictionary(uniqueKeysWithValues: credentialKeys.map {
+            ($0, KeychainStore.load(account: prefix + $0))
+        })
+
         for (key, value) in values {
             let saved = value.isEmpty
                 ? KeychainStore.delete(account: prefix + key)
                 : KeychainStore.save(value, account: prefix + key)
-            guard saved else { throw IOSPlaylistStoreError.secureSaveFailed }
+            guard saved else {
+                // Roll back every item already touched so a partial write cannot
+                // leave credentials and source metadata from different versions.
+                for rollbackKey in credentialKeys {
+                    if let previous = previousValues[rollbackKey] ?? nil {
+                        _ = KeychainStore.save(previous, account: prefix + rollbackKey)
+                    } else {
+                        _ = KeychainStore.delete(account: prefix + rollbackKey)
+                    }
+                }
+                throw IOSPlaylistStoreError.secureSaveFailed
+            }
         }
 
         let record = IOSSavedPlaylist(id: id, name: normalizedName, sourceType: sourceType)
@@ -125,7 +196,18 @@ enum IOSPlaylistStore {
         } else {
             records.append(record)
         }
-        persist(records)
+        do {
+            try persist(records)
+        } catch {
+            for rollbackKey in credentialKeys {
+                if let previous = previousValues[rollbackKey] ?? nil {
+                    _ = KeychainStore.save(previous, account: prefix + rollbackKey)
+                } else {
+                    _ = KeychainStore.delete(account: prefix + rollbackKey)
+                }
+            }
+            throw error
+        }
         setActiveID(id)
         return record
     }
@@ -144,7 +226,7 @@ enum IOSPlaylistStore {
             throw IOSPlaylistStoreError.duplicateName
         }
         records[index].name = name
-        persist(records)
+        try persist(records)
         return records
     }
 
@@ -154,21 +236,29 @@ enum IOSPlaylistStore {
         guard let removed = records.first(where: { $0.id == id }) else {
             throw IOSPlaylistStoreError.playlistNotFound
         }
-        records.removeAll { $0.id == id }
+
         let prefix = accountPrefix(id)
-        for key in ["m3u-url", "file-name", "xmltv-url", "xtream-server", "xtream-username", "xtream-password"] {
-            _ = KeychainStore.delete(account: prefix + key)
+        for key in credentialKeys {
+            guard KeychainStore.delete(account: prefix + key) else {
+                throw IOSPlaylistStoreError.secureSaveFailed
+            }
         }
-        persist(records)
+        records.removeAll { $0.id == id }
+        try persist(records)
         if activeID() == id, let next = records.first {
             setActiveID(next.id)
         }
         return (removed, records)
     }
 
-    private static func persist(_ records: [IOSSavedPlaylist]) {
-        guard let data = try? JSONEncoder().encode(records) else { return }
+    private static func persist(_ records: [IOSSavedPlaylist]) throws {
+        guard let data = try? JSONEncoder().encode(records) else {
+            throw IOSPlaylistStoreError.metadataSaveFailed
+        }
         UserDefaults.standard.set(data, forKey: recordsKey)
+        guard UserDefaults.standard.data(forKey: recordsKey) == data else {
+            throw IOSPlaylistStoreError.metadataSaveFailed
+        }
     }
 
     private static func accountPrefix(_ id: String) -> String {
