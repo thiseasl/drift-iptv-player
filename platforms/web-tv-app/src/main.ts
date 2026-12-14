@@ -4,7 +4,7 @@ import {
   parseM3u,
   type PlaylistChannel,
   type XtreamCredentials,
-} from "../../web-tv-core/src/index.js";
+} from "../../web-tv-core/src/index.ts";
 import "./styles.css";
 
 interface XtreamLiveStream {
