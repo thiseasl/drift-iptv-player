@@ -9,6 +9,10 @@ This folder contains the initial Tizen TV widget manifest. The shared web client
 - AVPlay display coordinates are scaled to Samsung's fixed 1920×1080 coordinate space.
 - The static client is built from `platforms/web-tv-app`.
 
+## Stage the app
+
+From `platforms/web-tv-app` run `npm run stage:tizen`. This builds the shared web client and copies `dist/` plus this manifest into `platforms/tizen/package/`. The staging folder is generated and is not committed.
+
 ## Still required
 
 - Build the web client and stage its `dist/` output beside `config.xml`.
