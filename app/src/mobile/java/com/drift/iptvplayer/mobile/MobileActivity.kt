@@ -3,6 +3,7 @@ package com.drift.iptvplayer.mobile
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -173,6 +174,7 @@ private fun MobileHome(
 
             if (selectedSeries != null) {
                 SeriesDetailMobile(
+                    modifier = Modifier.weight(1f),
                     state = seriesState,
                     onBack = { selectedSeries = null },
                     onSelectSeason = seriesViewModel::selectSeason,
@@ -377,6 +379,7 @@ private fun SourceSetup(
 
 @Composable
 private fun SeriesDetailMobile(
+    modifier: Modifier = Modifier,
     state: SeriesDetailState,
     onBack: () -> Unit,
     onSelectSeason: (Int) -> Unit,
@@ -384,8 +387,9 @@ private fun SeriesDetailMobile(
     onPlayEpisode: (Episode, SeriesSeason, Long) -> Unit,
 ) {
     val season = state.selectedSeason
+    BackHandler(onBack = onBack)
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
