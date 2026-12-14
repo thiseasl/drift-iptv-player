@@ -20,7 +20,7 @@ class HttpClientTest {
     @Test
     fun `redacts auth tokens and URL user info`() {
         assertEquals(
-            "--> GET https://user:***@host/api?access_token=***&api_key=***",
+            "--> GET https://***:***@host/api?access_token=***&api_key=***",
             HttpClient.redact("--> GET https://user:secret@host/api?access_token=eyJhbGci&api_key=abc123"),
         )
     }
