@@ -28,4 +28,18 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithText("Playlists").performClick()
         composeRule.onNodeWithText("Add playlist").assertIsDisplayed()
     }
+
+    @Test
+    fun sourceSetupSwitchesBetweenM3uAndXtreamFields() {
+        composeRule.onNodeWithText("Connect your IPTV source").assertIsDisplayed()
+        composeRule.onNodeWithText("M3U playlist URL").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Xtream Codes").performClick()
+        composeRule.onNodeWithText("Server URL").assertIsDisplayed()
+        composeRule.onNodeWithText("Username").assertIsDisplayed()
+        composeRule.onNodeWithText("Password").assertIsDisplayed()
+
+        composeRule.onNodeWithText("M3U file").performClick()
+        composeRule.onNodeWithText("Choose M3U / M3U8 file").assertIsDisplayed()
+    }
 }
