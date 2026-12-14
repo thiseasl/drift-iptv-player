@@ -1,5 +1,7 @@
 name: Web TV App CI
 
+# Build and type-check the browser-runtime client for TV platforms.
+
 on:
   pull_request:
     branches: [main]
