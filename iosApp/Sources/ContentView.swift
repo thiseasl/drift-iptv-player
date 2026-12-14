@@ -73,6 +73,8 @@ struct ContentView: View {
         let enabled = !isKidsProfile
         IOSProfileStore.setKidsMode(enabled, profileID: activeProfileID)
         kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
+        // A selected adult-only category may disappear when Kids Mode is enabled.
+        selectedGroup = "All"
     }
 
     private var activePlaylistName: String {
