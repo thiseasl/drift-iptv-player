@@ -384,3 +384,63 @@ This direction best balances code reuse, platform compatibility, playback reliab
 This review used the repository's strategy, roadmap, platform-readiness, project, requirements, state, README, Gradle configuration, CI workflow, and selected core source/test files available through GitHub. It was not a complete line-by-line review of every source file, dependency, Android manifest/resource, database migration, or runtime path. The next engineering audit should inspect those areas before implementation begins.
 
 All implementation status should be re-verified against the live `main` branch before work is assigned.
+
+
+---
+
+## 13. Kotlin Multiplatform proof-of-concept implementation
+
+A small implementation pilot has now been created on branch `architecture/kmp-core-poc`.
+
+### Scope moved into the shared module
+
+- `Channel` and `ContentType` now live in `shared-core/src/commonMain`.
+- `M3uParser` now lives in `shared-core/src/commonMain`.
+- Their original package names are preserved, so existing Android call sites and Room mapping code continue to reference the same fully qualified types.
+- The Android app now depends on `:shared-core`; the previous Android-only copies of these two source files were removed.
+- The original Android parser tests remain as app-level regression tests.
+- New common tests cover parsing, optional attributes, duplicate IDs, EXTGRP, quoted commas, content classification, and legacy ID stability.
+
+### Portability changes
+
+The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`. The shared implementation replaces these with Kotlin common APIs. Its string-hash helper explicitly reproduces Java's 32-bit `String.hashCode()` and unsigned hexadecimal representation so existing persisted channel IDs remain stable across the extraction.
+
+### Configured KMP targets
+
+- Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
+- iOS device target (`iosArm64`).
+- iOS Apple Silicon simulator target (`iosSimulatorArm64`).
+- JavaScript / Node target for common-code test execution.
+
+This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JS target is a portability/test target, not a claim that a web build can run as a certified smart-TV app.
+
+### CI changes
+
+The Android CI workflow now runs:
+1. `./gradlew :shared-core:jsNodeTest`
+2. `./gradlew test`
+3. `./gradlew assembleDebug`
+
+The KMP Android target is also compiled as part of the Android app dependency graph. iOS targets are configured but are not yet compiled by the Linux CI runner; iOS validation requires a macOS runner with Xcode.
+
+### Not moved yet
+
+The following remain Android-specific by design:
+- XMLTV parser, because it currently depends on Android XML Pull Parser and returns a Room entity.
+- Xtream Retrofit API and repositories, because they are coupled to OkHttp/Retrofit, Android logging, streaming response bodies, and Android coroutine dispatchers.
+- Room entities, DAOs, migrations, and persistence.
+- Android Keystore credential encryption and Preferences DataStore.
+- Media3 playback, Compose for TV UI, Android lifecycle, and WorkManager.
+
+These are future extraction candidates only after their domain contracts and platform adapters are specified. Do not move them wholesale into `commonMain`.
+
+### Validation status
+
+The branch is prepared for pull-request CI validation. Until GitHub Actions completes successfully, this pilot must be treated as **implemented but not yet build-verified**. A passing JS test and Android debug build would validate the initial integration only; it would not validate iOS binaries or any non-Android TV platform.
+
+### Technical references
+
+- [Kotlin Multiplatform supported platforms](https://kotlinlang.org/docs/mpp-supported-platforms.html)
+- [Kotlin/Native target support and host requirements](https://kotlinlang.org/docs/native-target-support.html)
+- [Google's Android Gradle library plugin for KMP](https://developer.android.com/kotlin/multiplatform/plugin)
+- [Kotlin Multiplatform compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html)
