@@ -67,6 +67,12 @@ class M3uParserCommonTest {
     }
 
     @Test
+    fun fallbackIdsPreserveExistingJavaHashEncoding() {
+        val channel = M3uParser.parse("#EXTINF:-1,Foo\\nhttps://x/foo").single()
+        assertEquals("foo#ea68ad40", channel.id)
+    }
+
+    @Test
     fun urlClassificationMatchesCurrentAndroidBehaviour() {
         val channels = M3uParser.parse(
             "#EXTINF:-1,Film\nhttps://x/movie/u/p/1.mp4\n" +
