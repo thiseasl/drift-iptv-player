@@ -558,7 +558,6 @@ struct ContentView: View {
             let result = try await service.loadLiveCatalogue()
             catalogueMode = "Live"
             sourceType = "Xtream"
-            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -593,7 +592,6 @@ struct ContentView: View {
             )
             let movies = try await service.loadVodCatalogue()
             sourceType = "Xtream"
-            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = movies.map { item in
                 PlaylistChannel(
                     id: "xt-movie:\(item.id)",
@@ -633,7 +631,6 @@ struct ContentView: View {
             )
             let series = try await service.loadSeriesCatalogue()
             sourceType = "Xtream"
-            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = series.map { item in
                 PlaylistChannel(
                     id: "xt-series:\(item.id)",
@@ -818,19 +815,15 @@ struct ContentView: View {
                 let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 let importedURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
                     .appendingPathComponent(fileName)
-                guard KeychainStore.save(fileName, account: "active-playlist-file") else {
-                    try? FileManager.default.removeItem(at: importedURL)
-                    throw PlaylistLoadError.secureSaveFailed
-                }
-                guard KeychainStore.save("M3UFile", account: "active-source-type") else {
-                    KeychainStore.delete(account: "active-playlist-file")
-                    try? FileManager.default.removeItem(at: importedURL)
-                    throw PlaylistLoadError.secureSaveFailed
-                }
+                let previousFile = localPlaylistFileName
                 localPlaylistFileName = fileName
                 sourceType = "M3UFile"
                 isLoading = false
                 await loadPlaylist()
+                if errorMessage != nil {
+                    localPlaylistFileName = previousFile
+                    try? FileManager.default.removeItem(at: importedURL)
+                }
             } catch {
                 isLoading = false
                 errorMessage = error.localizedDescription
@@ -901,7 +894,6 @@ struct ContentView: View {
             catalogueMode = "Playlist"
             selectedPlaylistType = "All"
             sourceType = isLocalFile ? "M3UFile" : "M3U"
-            _ = KeychainStore.save(sourceType, account: "active-source-type")
             selectedGroup = "All"
             searchText = ""
             if !isLocalFile {
@@ -912,6 +904,9 @@ struct ContentView: View {
             }
             epgByChannelID = [:]
             epgRefreshError = nil
+            if !persistLegacySourceCredentials() {
+                errorMessage = "Playlist connected, but DRIFT could not securely save its source details. You may need to enter them again next time."
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
