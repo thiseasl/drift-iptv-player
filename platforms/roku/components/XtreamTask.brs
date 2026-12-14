@@ -80,6 +80,7 @@ sub loadXtreamLive()
         m.top.error = "The Xtream provider returned no live channels."
         return
     end if
+    m.top.error = ""
     m.top.channels = result
 end sub
 
@@ -127,7 +128,7 @@ end function
 
 function valueToString(value as Dynamic) as String
     if value = invalid then return ""
-    if type(value) = "roString" then return value
+    if type(value) = "String" or type(value) = "roString" then return value
     return trimWhitespace(StrI(value))
 end function
 
