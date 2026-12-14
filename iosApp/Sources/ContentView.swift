@@ -28,6 +28,9 @@ struct ContentView: View {
     @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
     @State private var showCreateProfile = false
     @State private var newProfileName = ""
+    @State private var showRenameProfile = false
+    @State private var renameProfileName = ""
+    @State private var showDeleteProfileConfirmation = false
     @State private var favoriteIDs = IOSProfileStore.loadFavoriteIDs(
         profileID: IOSProfileStore.loadActiveProfileID()
     )
@@ -112,6 +115,18 @@ struct ContentView: View {
                         } label: {
                             Label("Add profile", systemImage: "plus")
                         }
+                        Button {
+                            renameProfileName = activeProfileName
+                            showRenameProfile = true
+                        } label: {
+                            Label("Rename current profile", systemImage: "pencil")
+                        }
+                        Button(role: .destructive) {
+                            showDeleteProfileConfirmation = true
+                        } label: {
+                            Label("Delete current profile", systemImage: "trash")
+                        }
+                        .disabled(activeProfileID == IOSProfileStore.defaultProfile.id)
                     } label: {
                         Label(activeProfileName, systemImage: "person.crop.circle")
                             .lineLimit(1)
@@ -374,6 +389,24 @@ struct ContentView: View {
             } message: {
                 Text("Favourites and watch progress are stored separately on this device for each profile.")
             }
+            .alert("Rename profile", isPresented: $showRenameProfile) {
+                TextField("Profile name", text: $renameProfileName)
+                Button("Cancel", role: .cancel) { }
+                Button("Save") { renameActiveProfile() }
+            } message: {
+                Text("Choose a name for this profile.")
+            }
+            .confirmationDialog(
+                "Delete \(activeProfileName)?",
+                isPresented: $showDeleteProfileConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete profile and its local data", role: .destructive) {
+                    deleteActiveProfile()
+                }
+            } message: {
+                Text("This permanently deletes this profile's favourites and watch progress from this device. The Default profile cannot be deleted.")
+            }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
                     PlayerSheet(
@@ -597,6 +630,34 @@ struct ContentView: View {
         IOSProfileStore.saveProfiles(profiles)
         activeProfileID = profile.id
         newProfileName = ""
+    }
+
+    private func renameActiveProfile() {
+        let name = renameProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else {
+            errorMessage = "Enter a profile name."
+            return
+        }
+        guard !profiles.contains(where: {
+            $0.id != activeProfileID && $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) else {
+            errorMessage = "A profile with that name already exists."
+            return
+        }
+        guard let index = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
+        profiles[index].name = name
+        IOSProfileStore.saveProfiles(profiles)
+        renameProfileName = ""
+    }
+
+    private func deleteActiveProfile() {
+        guard activeProfileID != IOSProfileStore.defaultProfile.id else { return }
+        let deletedID = activeProfileID
+        profiles.removeAll { $0.id == deletedID }
+        IOSProfileStore.saveProfiles(profiles)
+        IOSProfileStore.deleteProfileData(profileID: deletedID)
+        WatchProgressStore.delete(profileID: deletedID)
+        activeProfileID = IOSProfileStore.defaultProfile.id
     }
 
     private func toggleFavorite(_ id: String) {
