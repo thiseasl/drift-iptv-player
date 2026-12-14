@@ -234,7 +234,7 @@ private fun MobileHome(
         }
     }
 
-    val availableGroups by remember(channels, selectedType) {
+    val availableGroups by remember(channels, selectedType, kidsMode) {
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
