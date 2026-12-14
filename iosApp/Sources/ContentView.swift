@@ -24,6 +24,12 @@ struct ContentView: View {
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
     @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
         (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
+    @State private var savedPlaylists = IOSPlaylistStore.load()
+    @State private var activePlaylistID = IOSPlaylistStore.activeID()
+    @State private var playlistName = ""
+    @State private var showRenamePlaylist = false
+    @State private var renamePlaylistName = ""
+    @State private var showDeletePlaylistConfirmation = false
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
@@ -53,6 +59,10 @@ struct ContentView: View {
 
     private var activeProfileName: String {
         profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
+    }
+
+    private var activePlaylistName: String {
+        savedPlaylists.first(where: { $0.id == activePlaylistID })?.name ?? "Playlists"
     }
 
     private var availableGroups: [String] {
@@ -111,6 +121,40 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
+                    Menu {
+                        ForEach(savedPlaylists) { playlist in
+                            Button {
+                                Task { await selectPlaylist(playlist) }
+                            } label: {
+                                if playlist.id == activePlaylistID {
+                                    Label(playlist.name, systemImage: "checkmark")
+                                } else {
+                                    Text(playlist.name)
+                                }
+                            }
+                        }
+                        if !savedPlaylists.isEmpty {
+                            Divider()
+                            Button {
+                                renamePlaylistName = activePlaylistName
+                                showRenamePlaylist = true
+                            } label: {
+                                Label("Rename active playlist", systemImage: "pencil")
+                            }
+                            Button(role: .destructive) {
+                                showDeletePlaylistConfirmation = true
+                            } label: {
+                                Label("Delete active playlist", systemImage: "trash")
+                            }
+                            .disabled(savedPlaylists.count <= 1)
+                        }
+                    } label: {
+                        Label(activePlaylistName, systemImage: "list.bullet")
+                            .lineLimit(1)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityLabel("Active playlist: \(activePlaylistName)")
+
                     Menu {
                         ForEach(profiles) { profile in
                             Button {
@@ -235,6 +279,17 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+
+                TextField("Save as a new playlist (optional)", text: $playlistName)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists && playlistName.isEmpty)
+                Text(
+                    savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists
+                        ? "Three playlists are saved. Update the active source or delete a playlist to add another."
+                        : "Leave the name blank to update the active playlist, or enter a name to save a new one."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
                 if let errorMessage {
                     Text(errorMessage)
@@ -472,6 +527,24 @@ struct ContentView: View {
                 }
             } message: {
                 Text("This permanently deletes this profile's favourites and watch progress from this device. The Default profile cannot be deleted.")
+            }
+            .alert("Rename playlist", isPresented: $showRenamePlaylist) {
+                TextField("Playlist name", text: $renamePlaylistName)
+                Button("Cancel", role: .cancel) { }
+                Button("Save") { renameActivePlaylist() }
+            } message: {
+                Text("Choose a name for this saved playlist.")
+            }
+            .confirmationDialog(
+                "Delete \(activePlaylistName)?",
+                isPresented: $showDeletePlaylistConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete playlist", role: .destructive) {
+                    deleteActivePlaylist()
+                }
+            } message: {
+                Text("This removes the saved source from this device. The imported local file is deleted only when no other saved playlist uses it.")
             }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
