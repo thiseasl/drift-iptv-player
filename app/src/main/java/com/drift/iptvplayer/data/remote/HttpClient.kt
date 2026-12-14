@@ -15,6 +15,8 @@ import java.util.concurrent.TimeUnit
 
 object HttpClient {
 
+    private const val TAG = "DriftHttpClient"
+
     val json: Json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -33,7 +35,13 @@ object HttpClient {
 
     fun init(context: Context) {
         if (_okHttp != null) return
-        val cacheDir = File(context.cacheDir, "http").apply { mkdirs() }
+        // Older versions cached IPTV GET requests whose URLs contained provider credentials.
+        // Remove that legacy cache before creating a cache reserved for non-provider traffic.
+        val legacyCacheDir = File(context.cacheDir, "http")
+        if (legacyCacheDir.exists() && !legacyCacheDir.deleteRecursively()) {
+            Log.w(TAG, "Could not clear the legacy HTTP cache")
+        }
+        val cacheDir = File(context.cacheDir, "http_non_provider_v1").apply { mkdirs() }
         _okHttp = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
