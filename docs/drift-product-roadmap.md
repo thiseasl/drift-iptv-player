@@ -32,10 +32,7 @@ responsible for having the rights to access that content.
 | Whale TV | Whale TV app ecosystem | Platform-specific client; partner access and certification required |
 | Titan OS | Titan OS app ecosystem | Platform-specific client; partner access and certification required |
 
-The current repository implements the Android TV edition. The other targets
-require platform work and are not represented as supported builds yet. The
-platform readiness document tracks the implementation and certification work
-for each target.
+The repository now contains development foundations for Android TV and mobile, iOS/iPadOS, Android-based Fire TV, Fire TV Vega OS, and browser-runtime TV clients staged for Samsung Tizen and LG webOS. These foundations are not equivalent to store-ready support. Windows distribution and Roku/VIDAA/Whale TV/Titan OS still require further platform-specific implementation. The platform readiness document tracks the actual implementation and certification work for each target.
 
 ## Player features
 
@@ -46,7 +43,7 @@ for each target.
   platform's secure storage facilities.
 - The player supplies no media content.
 
-The Android TV codebase already implements much of the player feature set.
+The Android TV codebase implements the broadest player feature set today. Other clients are at earlier stages and must reach feature parity through platform-specific work rather than assuming that shared parsing or a successful CI build means full support.
 Cross-platform work should reuse domain behavior, shared specifications and
 test fixtures where practical, while keeping playback, storage, lifecycle and
 remote/touch interfaces native to each platform.

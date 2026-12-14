@@ -20,7 +20,10 @@ struct ContentView: View {
 
     private var filteredChannels: [PlaylistChannel] {
         guard !searchText.isEmpty else { return channels }
-        return channels.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+        return channels.filter { channel in
+            channel.name.localizedCaseInsensitiveContains(searchText) ||
+            (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false)
+        }
     }
 
     var body: some View {
