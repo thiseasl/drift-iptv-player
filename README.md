@@ -147,7 +147,7 @@ Useful tips:
 
 - A USB keyboard paired to the TV saves a lot of D-pad typing when entering
   URLs or credentials.
-- On-screen text fields also accept `adb shell input text "...`` from a
+- On-screen text fields also accept `adb shell input text "..."` from a
   connected dev machine.
 - Additional profiles can be created under Settings → Profiles.
 
