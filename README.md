@@ -98,9 +98,10 @@ parser, and Xtream category-prefix filtering logic. The Android app consumes the
 changing their package names, keeping existing call sites and Room mapping
 code compatible.
 
-The pilot configures Android, JVM, iOS device, and iOS simulator targets. The
-JVM target is used to execute common tests in Linux CI; it is not a commitment
-to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
+The pilot configures Android, JVM, iOS device, and iOS simulator targets.
+The Apple targets expose a static `DriftShared` framework for a future native
+Swift client. The JVM target is used to execute common tests in Linux CI; it is
+not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
 The Android manifest is currently TV-specific: it requires the Leanback
