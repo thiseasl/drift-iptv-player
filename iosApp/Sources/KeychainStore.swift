@@ -4,19 +4,34 @@ import Security
 enum KeychainStore {
     private static let service = Bundle.main.bundleIdentifier ?? "com.drift.iptvplayer.ios"
 
-    static func save(_ value: String, account: String) {
-        guard let data = value.data(using: .utf8) else { return }
-        let query: [String: Any] = [
+    /// Saves or replaces a value without creating duplicate generic-password items.
+    /// Returns false when Keychain rejects the operation so callers can surface a
+    /// persistence error instead of silently claiming that credentials were saved.
+    @discardableResult
+    static func save(_ value: String, account: String) -> Bool {
+        guard let data = value.data(using: .utf8) else { return false }
+
+        let identity: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        SecItemDelete(query as CFDictionary)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
 
-        var item = query
-        item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(item as CFDictionary, nil)
+        let updateStatus = SecItemUpdate(identity as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess {
+            return true
+        }
+        guard updateStatus == errSecItemNotFound else {
+            return false
+        }
+
+        var item = identity
+        attributes.forEach { item[$0.key] = $0.value }
+        return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
 
     static func load(account: String) -> String? {
@@ -34,5 +49,16 @@ enum KeychainStore {
             return nil
         }
         return String(data: data, encoding: .utf8)
+    }
+
+    @discardableResult
+    static func delete(account: String) -> Bool {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
