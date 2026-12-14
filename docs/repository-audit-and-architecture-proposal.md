@@ -406,6 +406,16 @@ A small implementation pilot has now been created on branch `architecture/kmp-co
 
 The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`. The shared implementation replaces these with Kotlin common APIs. Its string-hash helper explicitly reproduces Java's 32-bit `String.hashCode()` and unsigned hexadecimal representation so existing persisted channel IDs remain stable across the extraction.
 
+### Initial native iOS client foundation
+
+The repository now includes an XcodeGen-defined SwiftUI application under `iosApp/`. Its first supported journey is intentionally narrow:
+- Enter an M3U/M3U8 URL and fetch the playlist with URLSession.
+- Parse it through the shared Kotlin `M3uParser`.
+- Persist the playlist URL in iOS Keychain.
+- Search the parsed catalogue and launch supported stream URLs with AVPlayer.
+
+This is an initial client foundation, not feature parity. Xtream account setup, VOD/series details, profiles, EPG, advanced playback controls, localization, accessibility review, and physical-device QA remain outstanding.
+
 ### Configured KMP targets
 
 - Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
