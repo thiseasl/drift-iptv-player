@@ -75,7 +75,7 @@ This project includes code distributed under the Apache License 2.0. See
 ## Building
 
 Copy `local.properties.example` to `local.properties` and point `sdk.dir` at
-your Android SDK (the file is git-ignored, so secrets stay local). Then:
+your Android SDK (the file is git-ignored and is not committed). Then:
 
 ```sh
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
@@ -91,9 +91,9 @@ Run the unit tests:
 
 ### TMDB token (optional)
 
-To enable poster and metadata enrichment, get a TMDB **v4 API Read Access
+To enable poster and metadata enrichment in a developer build, get a TMDB **v4 API Read Access
 Token** from <https://www.themoviedb.org/settings/api> and add it to
-`local.properties` (git-ignored):
+`local.properties` (git-ignored). **The token is embedded in the APK through BuildConfig and can be extracted.** Do not treat it as a secret or use a privileged token in a distributed client. A production release should call TMDB through a controlled backend/proxy or use a token explicitly intended for public client distribution:
 
 ```
 TMDB_BEARER_TOKEN=eyJhbGciOi...
@@ -190,9 +190,13 @@ the rest of the codebase leans on manual exploratory testing on the device.
 - **Text entry on a remote is painful.** Use a USB keyboard or
   `adb shell input text`. A leanback-friendly input dialog is not yet
   implemented.
-- **Cleartext HTTP is enabled app-wide** because many IPTV providers still
-  serve plain HTTP. See
-  [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml).
+- **Cleartext HTTP is enabled app-wide** because some IPTV providers still
+  serve plain HTTP. This means credentials and streams sent to an HTTP provider
+  can be observed or modified by someone on the network. Prefer HTTPS providers.
+  See [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml).
+- **Local source credentials and the parental PIN are encrypted at rest** using
+  an AES-GCM key held in Android Keystore. This protects local DataStore contents,
+  but cannot protect credentials while they are sent to an HTTP provider.
 - **Compose for TV is on `1.0.0-alpha10`.** A known focus-search crash inside
   the episode list is swallowed in `MainActivity.dispatchKeyEvent`; it goes
   away when the Compose BOM can be bumped.

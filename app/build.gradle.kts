@@ -10,8 +10,9 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-// TMDB bearer token is read from local.properties (git-ignored). If missing, the TMDB
-// integration silently disables itself — the rest of the app keeps working.
+// TMDB bearer token is read from local.properties (git-ignored) for developer builds.
+// IMPORTANT: BuildConfig values are packaged in the APK and are extractable; this is not
+// a secure secret store. Use only a restricted/public client token or a server-side proxy.
 val localProps: Properties = Properties().apply {
     val file = rootProject.file("local.properties")
     if (file.exists()) FileInputStream(file).use { load(it) }

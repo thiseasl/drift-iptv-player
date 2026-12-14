@@ -50,13 +50,24 @@ object HttpClient {
         .addInterceptor(loggingInterceptor())
         .build()
 
-    private val credentialQuery = Regex("""((?:username|password)=)[^&\s]*""")
-    private val credentialPath = Regex("""/(live|movie|series|timeshift)/[^/\s]+/[^/\s]+/""")
+    private val credentialQuery = Regex(
+        """((?:username|password|token|access_token|api[_-]?key|apikey|api[_-]?secret|client_secret|authorization|auth|secret|session)=)[^&\s]*""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val credentialPath = Regex(
+        """(/(?:live|movie|series|timeshift)/)[^/?#\s]+/[^/?#\s]+/""",
+        RegexOption.IGNORE_CASE,
+    )
+    private val credentialUserInfo = Regex(
+        """(https?://)[^/@\s:]+:[^/@\s]+@""",
+        RegexOption.IGNORE_CASE,
+    )
 
-    /** Scrubs Xtream credentials from both query strings and stream paths before logging. */
+    /** Scrubs credentials from query strings, URL user-info and Xtream stream paths. */
     internal fun redact(line: String): String = line
-        .replace(credentialQuery, "$1***")
-        .replace(credentialPath, "/$1/***/***/")
+        .replace(credentialUserInfo) { match -> "${match.groupValues[1]}***:***@" }
+        .replace(credentialQuery) { match -> "${match.groupValues[1]}***" }
+        .replace(credentialPath) { match -> "${match.groupValues[1]}***/***/" }
 
     private fun loggingInterceptor(): HttpLoggingInterceptor =
         HttpLoggingInterceptor { message -> Log.i("OkHttp", redact(message)) }.apply {

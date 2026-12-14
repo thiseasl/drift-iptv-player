@@ -1,5 +1,6 @@
 # Copy this file to `local.properties` and fill in your own values.
-# `local.properties` is git-ignored so your secrets stay local.
+# `local.properties` is git-ignored and is not committed to source control.
+# Values copied into BuildConfig (including TMDB_BEARER_TOKEN) are still extractable from an APK.
 
 # Path to your Android SDK. Gradle needs this.
 sdk.dir=/path/to/your/Android/sdk
@@ -9,7 +10,7 @@ sdk.dir=/path/to/your/Android/sdk
 # Get one at https://www.themoviedb.org/settings/api
 TMDB_BEARER_TOKEN=
 
-# Optional release signing. Without these, release builds are signed with the debug key.
+# Required for release builds. The Gradle release tasks fail if a release keystore is not configured.
 # RELEASE_STORE_FILE=keystore/release.jks
 # RELEASE_STORE_PASSWORD=
 # RELEASE_KEY_ALIAS=
