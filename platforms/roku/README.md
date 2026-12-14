@@ -24,6 +24,6 @@ npm install
 npm run build
 ```
 
-The BrighterScript compiler checks BrightScript syntax and SceneGraph XML and stages a package under `out/`. Sideloading, physical-device playback, icon/splash artwork, channel packaging and Roku certification require the Roku developer tools and a Roku device/account.
+The BrighterScript compiler checks BrightScript syntax and SceneGraph XML and stages a package under `out/`. The GitHub Actions workflow runs this build for pull requests and main-branch changes. Sideloading, physical-device playback, icon/splash artwork, channel packaging and Roku certification require the Roku developer tools and a Roku device/account.
 
 This project uses classic SceneGraph/BrightScript, not the RSG 2.0 public beta, because Roku's current beta documentation states that apps built with that beta cannot be published to the Streaming Store during the beta. It also avoids SGDEX, whose support is scheduled to end in January 2027.
