@@ -85,6 +85,9 @@ class SettingsViewModel : ViewModel() {
             initialSource = current
             when (current) {
                 is SourceConfig.M3u -> _state.update { it.copy(type = SourceType.M3u, m3uUrl = current.url) }
+                is SourceConfig.M3uFile -> _state.update {
+                    it.copy(type = SourceType.M3u, m3uUrl = "", validationError = "This playlist was imported from a local file. Manage it in the mobile app.")
+                }
                 is SourceConfig.Xtream -> _state.update {
                     it.copy(
                         type = SourceType.Xtream,
@@ -247,6 +250,7 @@ class SettingsViewModel : ViewModel() {
                 is SourceConfig.M3u -> app.settings.saveM3u(newSource.url, parseExpirationDate(s.playlistExpirationDate))
                 is SourceConfig.Xtream ->
                     app.settings.saveXtream(newSource.host, newSource.username, newSource.password, parseExpirationDate(s.playlistExpirationDate))
+                is SourceConfig.M3uFile -> Unit
             }
             val filterChanged = s.categoryFilter.trim() != initialCategoryFilter.trim()
             if (filterChanged) app.settings.setCategoryFilter(s.categoryFilter)
@@ -323,6 +327,16 @@ class SettingsViewModel : ViewModel() {
                     playlistExpirationDate = expiration,
                     testResult = null,
                     validationError = null,
+                )
+                is SourceConfig.M3uFile -> it.copy(
+                    type = SourceType.M3u,
+                    m3uUrl = "",
+                    host = "",
+                    username = "",
+                    password = "",
+                    playlistExpirationDate = expiration,
+                    testResult = null,
+                    validationError = "This playlist was imported from a local file. Manage it in the mobile app.",
                 )
                 is SourceConfig.Xtream -> it.copy(
                     type = SourceType.Xtream,
