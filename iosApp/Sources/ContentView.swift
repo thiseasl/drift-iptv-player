@@ -468,6 +468,7 @@ struct ContentView: View {
                 IOSProfileStore.saveActiveProfileID(newProfileID)
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
+                kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
                 selectedGroup = "All"
                 favoritesOnly = false
             }
