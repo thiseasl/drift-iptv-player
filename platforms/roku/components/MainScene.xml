@@ -9,7 +9,7 @@
 
         <Label
             id="brand"
-            translation="[80,55]"
+            translation="[80,45]"
             width="600"
             height="90"
             text="DRIFT"
@@ -18,7 +18,7 @@
 
         <Label
             id="tagline"
-            translation="[84,140]"
+            translation="[84,125]"
             width="1000"
             height="45"
             text="Your entertainment, organised."
@@ -27,28 +27,55 @@
 
         <TextEditBox
             id="playlistUrl"
-            translation="[80,225]"
+            translation="[80,195]"
             width="1320"
-            height="70"
+            height="66"
             hintText="M3U / M3U8 playlist URL" />
 
         <Button
             id="connectButton"
-            translation="[1430,225]"
-            text="Connect" />
+            translation="[1430,195]"
+            text="Connect M3U" />
+
+        <TextEditBox
+            id="xtreamServer"
+            translation="[80,280]"
+            width="660"
+            height="66"
+            hintText="Xtream server URL" />
+
+        <TextEditBox
+            id="xtreamUsername"
+            translation="[770,280]"
+            width="390"
+            height="66"
+            hintText="Username" />
+
+        <TextEditBox
+            id="xtreamPassword"
+            translation="[1185,280]"
+            width="390"
+            height="66"
+            hintText="Password"
+            secureMode="true" />
+
+        <Button
+            id="connectXtreamButton"
+            translation="[1610,280]"
+            text="Connect Xtream" />
 
         <Label
             id="status"
-            translation="[80,315]"
-            width="1700"
+            translation="[80,370]"
+            width="1740"
             height="55"
-            text="DRIFT is a player only. Add an M3U playlist you are authorised to use."
+            text="DRIFT is a player only. Add an M3U playlist or Xtream account you are authorised to use."
             color="0xB9C4DEFF"
             font="font:MediumSystemFont" />
 
         <LabelList
             id="channelList"
-            translation="[80,390]"
+            translation="[80,445]"
             itemSize="[1680,72]"
             numRows="8"
             visible="true" />
