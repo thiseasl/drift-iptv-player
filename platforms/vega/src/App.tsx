@@ -46,6 +46,7 @@ export default function App() {
   const [error, setError] = useState("");
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
   const [playerReady, setPlayerReady] = useState(false);
+  const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
   const playerRef = useRef<VideoPlayer | null>(null);
 
   const initializePlayer = useCallback(async () => {
@@ -277,7 +278,13 @@ export default function App() {
             data={visibleChannels}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
-              <Pressable focusable onPress={() => void playChannel(item)} style={({ focused }) => [styles.channel, focused && styles.channelFocused]}>
+              <Pressable
+                focusable
+                onFocus={() => setFocusedChannelId(item.id)}
+                onBlur={() => setFocusedChannelId(null)}
+                onPress={() => void playChannel(item)}
+                style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}
+              >
                 <View style={styles.channelInfo}>
                   <Text style={styles.channelName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
