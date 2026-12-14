@@ -154,11 +154,6 @@ struct ContentView: View {
                             Label(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode", systemImage: "figure.child")
                         }
                         Button {
-                            IOSProfileStore.setKidsMode(!isKidsProfile, profileID: activeProfileID)
-                        } label: {
-                            Label(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode", systemImage: "figure.child")
-                        }
-                        Button {
                             renameProfileName = activeProfileName
                             showRenameProfile = true
                         } label: {
