@@ -110,36 +110,39 @@ object XmltvParser {
      * Returns epoch millis, or null if unparseable.
      */
     internal fun parseXmltvTime(raw: String): Long? {
-        val trimmed = raw.trim()
-        val digits = trimmed.takeWhile { it.isDigit() }.length
-        if (digits < 12) return null
-        val year = trimmed.substring(0, 4).toIntOrNull() ?: return null
-        val month = trimmed.substring(4, 6).toIntOrNull() ?: return null
-        val day = trimmed.substring(6, 8).toIntOrNull() ?: return null
-        val hour = trimmed.substring(8, 10).toIntOrNull() ?: return null
-        val minute = trimmed.substring(10, 12).toIntOrNull() ?: return null
-        val second = if (digits >= 14) trimmed.substring(12, 14).toIntOrNull() ?: return null else 0
-
-        val offsetMin = if (trimmed.length >= digits + 5 && trimmed.last().isDigit()) {
-            // Format: " +0200" or " -0130"
-            val sign = when (trimmed[trimmed.length - 5]) {
-                '+' -> 1
-                '-' -> -1
-                else -> return null
-            }
-            val h = trimmed.substring(trimmed.length - 4, trimmed.length - 2).toIntOrNull() ?: return null
-            val m = trimmed.substring(trimmed.length - 2).toIntOrNull() ?: return null
-            sign * (h * 60 + m)
+        val match = XMLTV_TIMESTAMP.matchEntire(raw.trim()) ?: return null
+        val timestamp = match.groupValues[1]
+        val year = timestamp.substring(0, 4).toIntOrNull() ?: return null
+        val month = timestamp.substring(4, 6).toIntOrNull() ?: return null
+        val day = timestamp.substring(6, 8).toIntOrNull() ?: return null
+        val hour = timestamp.substring(8, 10).toIntOrNull() ?: return null
+        val minute = timestamp.substring(10, 12).toIntOrNull() ?: return null
+        val second = if (timestamp.length == 14) {
+            timestamp.substring(12, 14).toIntOrNull() ?: return null
         } else {
             0
         }
 
-        val cal = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC"))
-        cal.clear()
-        cal.set(year, month - 1, day, hour, minute, second)
-        cal.set(java.util.Calendar.MILLISECOND, 0)
-        return cal.timeInMillis - offsetMin * 60_000L
+        val sign = when (match.groupValues[2]) {
+            "+" -> 1
+            "-" -> -1
+            else -> 0
+        }
+        val offsetHours = match.groupValues[3].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
+        val offsetMinutes = match.groupValues[4].takeIf { it.isNotEmpty() }?.toIntOrNull() ?: 0
+        if (offsetHours !in 0..23 || offsetMinutes !in 0..59) return null
+        val offsetTotalMinutes = sign * (offsetHours * 60 + offsetMinutes)
+
+        val calendar = java.util.Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+            isLenient = false
+            clear()
+            set(year, month - 1, day, hour, minute, second)
+            set(java.util.Calendar.MILLISECOND, 0)
+        }
+        val localTimestampMs = runCatching { calendar.timeInMillis }.getOrNull() ?: return null
+        return localTimestampMs - offsetTotalMinutes * 60_000L
     }
 
+    private val XMLTV_TIMESTAMP = Regex("""^(\d{12}|\d{14})(?: ?([+-])(\d{2})(\d{2}))?$""")
     private const val DEFAULT_DURATION_MS = 30L * 60_000L
 }
