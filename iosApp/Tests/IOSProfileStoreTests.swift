@@ -49,10 +49,13 @@ final class IOSProfileStoreTests: XCTestCase {
         let profilesBefore = IOSProfileStore.loadProfiles()
         IOSProfileStore.saveProfiles(profilesBefore + [IOSProfile(id: profileID, name: "Temporary test profile")])
         IOSProfileStore.setKidsMode(true, profileID: profileID)
+        IOSProfileStore.saveFavoriteIDs(["channel-1"], profileID: profileID)
 
-        IOSProfileStore.deleteProfileData(profileID: profileID)
+        // Match the app's deletion order: remove the profile row before its scoped data.
         IOSProfileStore.saveProfiles(profilesBefore)
+        IOSProfileStore.deleteProfileData(profileID: profileID)
 
         XCTAssertFalse(IOSProfileStore.loadKidsProfileIDs().contains(profileID))
+        XCTAssertTrue(IOSProfileStore.loadFavoriteIDs(profileID: profileID).isEmpty)
     }
 }
