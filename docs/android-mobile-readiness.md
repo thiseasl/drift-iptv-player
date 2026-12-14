@@ -59,6 +59,7 @@ Do not mark Android mobile ready until:
 - Core journeys work without a remote control.
 - Compact and expanded layouts pass accessibility and usability review.
 - Live/VOD/series playback, audio/subtitle selection, resume and error handling are tested on representative devices.
+- The mobile catalogue exposes a profile-scoped Continue Watching rail for in-progress series episodes. Selecting an episode returns to its series detail, where the existing next-up logic resumes the saved episode position.
 - Existing Android TV installation, data, navigation and playback remain unaffected.
 - Google Play metadata, privacy disclosures, signing and policy review are complete.
 
