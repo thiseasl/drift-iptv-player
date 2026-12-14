@@ -6,8 +6,7 @@ object XtreamUrls {
 
     /** `{host}/{kind}/{user}/{pass}/{file}` with each segment percent-encoded. */
     fun stream(host: String, kind: String, username: String, password: String, file: String): String {
-        val base = host.trimEnd('/').toHttpUrlOrNull()
-            ?: return "${host.trimEnd('/')}/$kind/$username/$password/$file"
+        val base = requireBaseUrl(host)
         return base.newBuilder()
             .addPathSegment(kind)
             .addPathSegment(username)
@@ -32,8 +31,7 @@ object XtreamUrls {
         serverZone: java.time.ZoneId,
     ): String {
         val stamp = java.time.Instant.ofEpochMilli(startMs).atZone(serverZone).format(TIMESHIFT_FORMAT)
-        val base = host.trimEnd('/').toHttpUrlOrNull()
-            ?: return "${host.trimEnd('/')}/timeshift/$username/$password/$durationMinutes/$stamp/$streamId.m3u8"
+        val base = requireBaseUrl(host)
         return base.newBuilder()
             .addPathSegment("timeshift")
             .addPathSegment(username)
@@ -44,6 +42,10 @@ object XtreamUrls {
             .build()
             .toString()
     }
+
+    private fun requireBaseUrl(host: String) =
+        host.trimEnd('/').toHttpUrlOrNull()
+            ?: throw IllegalArgumentException("Invalid Xtream server URL")
 
     private val TIMESHIFT_FORMAT = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd:HH-mm")
 }
