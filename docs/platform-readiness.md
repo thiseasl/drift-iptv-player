@@ -2,22 +2,20 @@
 
 ## Current state
 
-The repository currently builds one native app: Android TV, using Kotlin,
-Compose for TV, Room, and Media3. The settings flow also supports M3U and
-Xtream Codes playlists. The Android app is not a universal binary that can be
-installed on other TV operating systems.
+The repository currently contains:
+- A native Android TV variant using Kotlin, Compose for TV, Room and Media3.
+- A separate touch-first Android phone/tablet variant with M3U/Xtream setup, catalogue search, TV/VOD playback, and an initial series detail/episode flow.
+- A Kotlin Multiplatform `:shared-core` module for channel models, M3U parsing and Xtream category-prefix filtering.
+- An initial native SwiftUI iOS client foundation using the shared parser, Keychain and AVPlayer.
 
-The project has no platform projects, signing profiles, store listings, or
-device certification results for the other targets below. A successful Android
-build does not verify playback or remote navigation on another operating
-system.
+These are development foundations, not store-ready releases. The Android app is not a universal binary for other TV operating systems. A successful CI build does not verify physical-device playback, accessibility, certification or store approval.
 
 ## Requested targets
 
 | Target | Current implementation | Work required |
 | --- | --- | --- |
 | Android TV | Native Android TV app exists (`minSdk 29`, `targetSdk 36`) | Finish device QA, release signing, store assets, privacy/policy review, and Play submission. |
-| Android phones/tablets | Initial touch-first variant implemented in `:app` as the `mobile` product flavor, with application ID suffix `.mobile`; M3U/Xtream setup, catalogue refresh/search, and TV/VOD playback are present. | Complete series detail/episode UX, adaptive phone/tablet layouts, mobile player controls, accessibility and lifecycle review, device QA, separate store assets, privacy/policy review, release signing, and Play submission. |
+| Android phones/tablets | Initial touch-first `mobile` product flavor with separate application ID; M3U/Xtream setup, catalogue refresh/search, TV/VOD playback and initial series/episode detail flow. | Complete remaining series/VOD UX, adaptive phone/tablet layouts, mobile player controls, accessibility/lifecycle review, device QA, store assets, privacy/policy review, release signing and Play submission. |
 | Fire TV (Android-based models) | Android app targets API 36; no Fire TV device QA | The current APK may install on Android-based Fire TV models meeting `minSdk 29`, but no Amazon-specific build or device testing has been done. Fire OS 6/7 are below the minimum; check Amazon APIs, remote input, and Appstore requirements. |
 | Fire TV (Vega OS models) | Not implemented | Vega is a separate target and cannot run this Android APK; create a Vega app using its current SDK and publishing flow. |
 | Samsung Smart TV (Tizen) | No Tizen project | Build a TV web app with Tizen APIs, remote input and media playback integration; add Tizen packaging, certificate profile, simulator/device testing, and Seller Office submission. |
@@ -25,7 +23,7 @@ system.
 | VIDAA | No VIDAA project | Obtain VIDAA partner/developer access and its supported SDK, implement the client and playback integration, test on VIDAA devices, then complete partner-led app review and publishing. |
 | Roku | No Roku project | Build a separate BrightScript/SceneGraph client and Roku video player integration; test with the Roku developer tools/device and complete Roku certification. |
 | Microsoft Store | No Windows project | Create a Windows client and package it for Store distribution (for example MSIX), test playback and remote/keyboard use, then submit through Partner Center. |
-| Apple App Store | No iOS/iPadOS project | Create a Swift/SwiftUI client, implement iPhone/iPad playback and setup UX, build and test in Xcode, configure signing, and submit through App Store Connect. If Apple TV is also intended, add and test a separate tvOS target. |
+| Apple App Store | Initial SwiftUI iOS client under `iosApp/`; M3U URL setup, URLSession download, shared Kotlin parser, Keychain URL storage, catalogue search and AVPlayer playback foundation. XcodeGen project and macOS CI build are being validated. | Add Xtream setup, full Live/VOD/series and EPG flows, profiles/watch progress, native player controls, error recovery, accessibility/localization, simulator UI tests, physical-device QA, signing and App Store Connect submission. If Apple TV is intended, add a separate tvOS target. |
 | Whale TV | No Whale TV project | Obtain partner portal access and device/API materials, implement the Whale TV app, validate supported codecs and input behavior, and complete Whale TV certification. |
 | Titan OS | No Titan OS project | Obtain Titan OS partner access and current technical requirements, build the platform client, test on supported TVs, and complete partner review/publishing. |
 
@@ -33,7 +31,8 @@ system.
 
 The playlist formats, Xtream endpoint model, category semantics, playback
 state, and product rules should be specified once and covered by cross-platform
-fixtures. Each client still needs platform-specific focus navigation, storage,
+fixtures. The merged Kotlin shared core currently covers channel models, M3U
+parsing and category-prefix filtering for Android and Apple clients. Each client still needs platform-specific focus navigation, storage,
 video playback, lifecycle behavior, and packaging. Tizen, webOS, VIDAA, Whale
 TV, and Titan OS have web-oriented development paths, but that does not make
 their apps interchangeable: APIs, media engines, supported browser features,
