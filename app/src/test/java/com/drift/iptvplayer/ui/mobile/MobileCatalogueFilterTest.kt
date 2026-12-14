@@ -59,6 +59,30 @@ class MobileCatalogueFilterTest {
     }
 
     @Test
+    fun kidsModeHidesAdultLabelsButKeepsUnlabelledAndOrdinaryGroups() {
+        val mixed = listOf(
+            Item("adult", "TV", "Restricted", "Adult Entertainment"),
+            Item("xxx", "TV", "Restricted", "XXX"),
+            Item("safe", "TV", "Family", "Family"),
+            Item("unknown", "TV", "Uncategorised", null),
+        )
+        val visible = MobileCatalogueFilter.filter(
+            items = mixed,
+            selectedType = "TV",
+            selectedGroup = "All",
+            search = "",
+            favoriteIds = emptySet(),
+            favoritesOnly = false,
+            kidsMode = true,
+            id = Item::id,
+            type = Item::type,
+            name = Item::name,
+            group = Item::group,
+        )
+        assertEquals(listOf("safe", "unknown"), visible.map(Item::id))
+    }
+
+    @Test
     fun allCategoryIncludesItemsWithoutAGroup() {
         val ungrouped = listOf(Item("5", "TV", "Local", null))
         assertEquals(listOf("5"), MobileCatalogueFilter.filter(
