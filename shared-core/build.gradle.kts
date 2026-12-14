@@ -15,9 +15,14 @@ kotlin {
         }
     }
 
-    // Apple device and Apple Silicon simulator targets for the future native iOS/iPadOS client.
-    iosArm64()
-    iosSimulatorArm64()
+    // Apple device and Apple Silicon simulator targets for the native iOS/iPadOS client.
+    // Export a stable framework name so Xcode can link the shared domain/parser module.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "DriftShared"
+            isStatic = true
+        }
+    }
 
     // JVM is the Linux CI test target for common code. It is not a client-platform commitment.
     jvm()
