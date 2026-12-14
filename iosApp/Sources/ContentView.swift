@@ -125,6 +125,8 @@ struct ContentView: View {
         _ = KeychainStore.save(playlist.sourceType, account: "active-source-type")
         if !configuration.localFileName.isEmpty {
             _ = KeychainStore.save(configuration.localFileName, account: "active-playlist-file")
+        } else {
+            _ = KeychainStore.delete(account: "active-playlist-file")
         }
         if playlist.sourceType == "Xtream" {
             await connectXtream()
@@ -138,6 +140,9 @@ struct ContentView: View {
         let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
         let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
         let existingID = requestedName.isEmpty ? existing?.id : nil
+        let previousLocalFile = existing?.sourceType == "M3UFile"
+            ? IOSPlaylistStore.configuration(for: existing!.id).localFileName
+            : ""
         let isM3USource = sourceType == "M3U" || sourceType == "M3UFile"
         let isXtreamSource = sourceType == "Xtream"
         let configuration = IOSPlaylistConfiguration(
@@ -158,6 +163,18 @@ struct ContentView: View {
             savedPlaylists = IOSPlaylistStore.load()
             activePlaylistID = saved.id
             playlistName = ""
+            if !previousLocalFile.isEmpty, previousLocalFile != configuration.localFileName {
+                let stillReferenced = savedPlaylists.contains { playlist in
+                    playlist.id != saved.id &&
+                        IOSPlaylistStore.configuration(for: playlist.id).localFileName == previousLocalFile
+                }
+                if !stillReferenced {
+                    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    let oldFileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                        .appendingPathComponent(previousLocalFile)
+                    try? FileManager.default.removeItem(at: oldFileURL)
+                }
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
