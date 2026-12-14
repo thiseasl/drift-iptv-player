@@ -237,6 +237,7 @@ struct ContentView: View {
                     } label: {
                         Label(activePlaylistName, systemImage: "list.bullet")
                             .lineLimit(1)
+                            .frame(maxWidth: 112)
                             .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityLabel("Active playlist: \(activePlaylistName)")
@@ -275,6 +276,7 @@ struct ContentView: View {
                     } label: {
                         Label(activeProfileName, systemImage: "person.crop.circle")
                             .lineLimit(1)
+                            .frame(maxWidth: 112)
                             .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityLabel("Active profile: \(activeProfileName)")
