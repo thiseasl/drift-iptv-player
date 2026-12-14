@@ -18,7 +18,9 @@ struct ContentView: View {
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
+    @State private var catalogueMode = "Live"
     @State private var selectedChannel: PlaylistChannel?
+    @State private var selectedSeries: XtreamSeriesItem?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -95,6 +97,22 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                    Button {
+                        Task { await loadXtreamMovies() }
+                    } label: {
+                        Text("Load movies")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                    Button {
+                        Task { await loadXtreamSeries() }
+                    } label: {
+                        Text("Load series")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                 }
 
                 if let errorMessage {
@@ -120,7 +138,7 @@ struct ContentView: View {
                     }
 
                     HStack {
-                        Text("CATALOGUE")
+                        Text(catalogueMode.uppercased() + " CATALOGUE")
                             .font(.caption.weight(.semibold))
                             .tracking(1.2)
                             .foregroundStyle(.secondary)
@@ -146,7 +164,7 @@ struct ContentView: View {
                             }
                             .padding(.vertical, 4)
                         }
-                        .disabled(channel.streamURL == nil)
+                        .disabled(catalogueMode != "Series" && channel.streamURL == nil)
                         .listRowBackground(Color.white.opacity(0.04))
                     }
                     .listStyle(.plain)
@@ -173,6 +191,9 @@ struct ContentView: View {
                     PlayerSheet(url: url, title: channel.name)
                 }
             }
+            .sheet(item: $selectedSeries) { series in
+                SeriesEpisodesSheet(series: series, service: makeXtreamService())
+            }
         }
     }
 
@@ -189,6 +210,7 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let result = try await service.loadLiveCatalogue()
+            catalogueMode = "Live"
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -204,6 +226,80 @@ struct ContentView: View {
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
             if !saved {
                 errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadXtreamMovies() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = try XtreamService(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let movies = try await service.loadVodCatalogue()
+            channels = movies.map { item in
+                PlaylistChannel(
+                    id: "xt-movie:\(item.id)",
+                    name: item.name,
+                    groupTitle: item.groupTitle,
+                    streamURL: item.streamURL
+                )
+            }
+            catalogueMode = "Movies"
+            searchText = ""
+            selectedGroup = "All"
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
+                errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func makeXtreamService() -> XtreamService? {
+        try? XtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+    }
+
+    @MainActor
+    private func loadXtreamSeries() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = try XtreamService(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let series = try await service.loadSeriesCatalogue()
+            channels = series.map { item in
+                PlaylistChannel(
+                    id: "xt-series:\(item.id)",
+                    name: item.name,
+                    groupTitle: item.groupTitle,
+                    streamURL: nil
+                )
+            }
+            catalogueMode = "Series"
+            searchText = ""
+            selectedGroup = "All"
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
+                errorMessage = "Series loaded, but DRIFT could not securely save all account details."
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -251,6 +347,7 @@ struct ContentView: View {
             }
 
             channels = mapped
+            catalogueMode = "Playlist"
             selectedGroup = "All"
             searchText = ""
             playlistURL = trimmed
@@ -273,6 +370,65 @@ private enum PlaylistLoadError: LocalizedError {
         case .invalidResponse: return "The playlist server returned an unsuccessful response."
         case .invalidEncoding: return "The playlist is not valid UTF-8 text."
         case .emptyPlaylist: return "No playable entries were found in this playlist."
+        }
+    }
+}
+
+private struct SeriesEpisodesSheet: View {
+    let series: XtreamSeriesItem
+    let service: XtreamService?
+    @Environment(\.dismiss) private var dismiss
+    @State private var episodes: [XtreamEpisode] = []
+    @State private var selectedEpisode: XtreamEpisode?
+    @State private var isLoading = true
+    @State private var errorMessage: String?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let selectedEpisode {
+                    PlayerSheet(url: selectedEpisode.streamURL, title: selectedEpisode.name)
+                } else if isLoading {
+                    ProgressView("Loading episodes…")
+                } else if let errorMessage {
+                    ContentUnavailableView("Unable to load episodes", systemImage: "exclamationmark.triangle", description: Text(errorMessage))
+                } else {
+                    List(episodes) { episode in
+                        Button {
+                            selectedEpisode = episode
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(episode.name)
+                                Text("Season \(episode.season) · Episode \(episode.episodeNumber)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle(series.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(selectedEpisode == nil ? "Done" : "Episodes") {
+                        if selectedEpisode != nil { selectedEpisode = nil } else { dismiss() }
+                    }
+                }
+            }
+            .task {
+                guard let service else {
+                    errorMessage = "The Xtream connection details are invalid."
+                    isLoading = false
+                    return
+                }
+                do {
+                    episodes = try await service.loadEpisodes(seriesID: series.id)
+                } catch {
+                    errorMessage = error.localizedDescription
+                }
+                isLoading = false
+            }
         }
     }
 }

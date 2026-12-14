@@ -7,11 +7,35 @@ struct XtreamLiveChannel: Identifiable {
     let streamURL: URL
 }
 
+struct XtreamVodMovie: Identifiable {
+    let id: String
+    let name: String
+    let groupTitle: String?
+    let streamURL: URL
+}
+
+struct XtreamSeriesItem: Identifiable {
+    let id: String
+    let name: String
+    let groupTitle: String?
+}
+
+struct XtreamEpisode: Identifiable {
+    let id: String
+    let name: String
+    let season: String
+    let episodeNumber: String
+    let streamURL: URL
+}
+
 enum XtreamServiceError: LocalizedError {
     case invalidServer
     case unauthorized
     case invalidResponse
     case emptyCatalogue
+    case emptyVodCatalogue
+    case emptySeriesCatalogue
+    case emptyEpisodes
 
     var errorDescription: String? {
         switch self {
@@ -19,6 +43,9 @@ enum XtreamServiceError: LocalizedError {
         case .unauthorized: return "The Xtream server rejected these credentials."
         case .invalidResponse: return "The Xtream server returned an unexpected response."
         case .emptyCatalogue: return "The Xtream account connected, but no live channels were returned."
+        case .emptyVodCatalogue: return "The Xtream account connected, but no movies were returned."
+        case .emptySeriesCatalogue: return "The Xtream account connected, but no series were returned."
+        case .emptyEpisodes: return "No playable episodes were returned for this series."
         }
     }
 }
@@ -84,7 +111,129 @@ struct XtreamService {
         return channels
     }
 
-    private func request(path: String, action: String? = nil) async throws -> Data {
+    func loadVodCatalogue() async throws -> [XtreamVodMovie] {
+        let categoriesData = try await request(path: "player_api.php", action: "get_vod_categories")
+        let streamsData = try await request(path: "player_api.php", action: "get_vod_streams")
+        guard let categories = try JSONSerialization.jsonObject(with: categoriesData) as? [[String: Any]],
+              let streams = try JSONSerialization.jsonObject(with: streamsData) as? [[String: Any]] else {
+            throw XtreamServiceError.invalidResponse
+        }
+
+        let categoryNames = Dictionary(
+            categories.compactMap { category -> (String, String)? in
+                guard let id = Self.string(category["category_id"]),
+                      let name = Self.string(category["category_name"]) else { return nil }
+                return (id, name)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+
+        let movies = streams.compactMap { stream -> XtreamVodMovie? in
+            guard let id = Self.string(stream["stream_id"]),
+                  let name = Self.string(stream["name"]) else { return nil }
+            let extensionName = (stream["container_extension"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let fileName = id + "." + ((extensionName?.isEmpty == false) ? extensionName! : "mp4")
+            guard let url = vodStreamURL(fileName: fileName) else { return nil }
+            let categoryID = Self.string(stream["category_id"])
+            return XtreamVodMovie(
+                id: id,
+                name: name,
+                groupTitle: categoryID.flatMap { categoryNames[$0] },
+                streamURL: url
+            )
+        }
+
+        guard !movies.isEmpty else { throw XtreamServiceError.emptyVodCatalogue }
+        return movies
+    }
+
+    func loadSeriesCatalogue() async throws -> [XtreamSeriesItem] {
+        let categoriesData = try await request(path: "player_api.php", action: "get_series_categories")
+        let seriesData = try await request(path: "player_api.php", action: "get_series")
+        guard let categories = try JSONSerialization.jsonObject(with: categoriesData) as? [[String: Any]],
+              let rows = try JSONSerialization.jsonObject(with: seriesData) as? [[String: Any]] else {
+            throw XtreamServiceError.invalidResponse
+        }
+        let categoryNames = Dictionary(
+            categories.compactMap { category -> (String, String)? in
+                guard let id = Self.string(category["category_id"]),
+                      let name = Self.string(category["category_name"]) else { return nil }
+                return (id, name)
+            },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let result = rows.compactMap { row -> XtreamSeriesItem? in
+            guard let id = Self.string(row["series_id"]),
+                  let name = Self.string(row["name"]) else { return nil }
+            let categoryID = Self.string(row["category_id"])
+            return XtreamSeriesItem(id: id, name: name, groupTitle: categoryID.flatMap { categoryNames[$0] })
+        }
+        guard !result.isEmpty else { throw XtreamServiceError.emptySeriesCatalogue }
+        return result
+    }
+
+    func loadEpisodes(seriesID: String) async throws -> [XtreamEpisode] {
+        let data = try await request(path: "player_api.php", action: "get_series_info", extra: [
+            URLQueryItem(name: "series_id", value: seriesID)
+        ])
+        guard let response = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rawEpisodes = response["episodes"] else {
+            throw XtreamServiceError.invalidResponse
+        }
+        // Xtream providers commonly return a season-keyed object; an empty catalogue
+        // may instead be represented as an empty JSON array.
+        let episodesBySeason: [String: Any]
+        if let object = rawEpisodes as? [String: Any] {
+            episodesBySeason = object
+        } else if let array = rawEpisodes as? [Any], array.isEmpty {
+            throw XtreamServiceError.emptyEpisodes
+        } else {
+            throw XtreamServiceError.invalidResponse
+        }
+
+        var result: [XtreamEpisode] = []
+        for (season, value) in episodesBySeason {
+            guard let episodes = value as? [[String: Any]] else { continue }
+            for episode in episodes {
+                guard let id = Self.string(episode["id"]) else { continue }
+                let extensionName = (episode["container_extension"] as? String)?
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let fileName = id + "." + ((extensionName?.isEmpty == false) ? extensionName! : "mp4")
+                guard let url = seriesStreamURL(fileName: fileName) else { continue }
+                result.append(XtreamEpisode(
+                    id: id,
+                    name: (episode["title"] as? String) ?? "Episode",
+                    season: season,
+                    episodeNumber: Self.string(episode["episode_num"]) ?? "",
+                    streamURL: url
+                ))
+            }
+        }
+        result.sort {
+            if $0.season != $1.season { return $0.season.localizedStandardCompare($1.season) == .orderedAscending }
+            return $0.episodeNumber.localizedStandardCompare($1.episodeNumber) == .orderedAscending
+        }
+        guard !result.isEmpty else { throw XtreamServiceError.emptyEpisodes }
+        return result
+    }
+
+    private func seriesStreamURL(fileName: String) -> URL? {
+        server
+            .appendingPathComponent("series")
+            .appendingPathComponent(username)
+            .appendingPathComponent(password)
+            .appendingPathComponent(fileName)
+    }
+
+    private func vodStreamURL(fileName: String) -> URL? {
+        server
+            .appendingPathComponent("movie")
+            .appendingPathComponent(username)
+            .appendingPathComponent(password)
+            .appendingPathComponent(fileName)
+    }
+
+    private func request(path: String, action: String? = nil, extra: [URLQueryItem] = []) async throws -> Data {
         guard var components = URLComponents(url: server.appendingPathComponent(path), resolvingAgainstBaseURL: false) else {
             throw XtreamServiceError.invalidServer
         }
@@ -93,6 +242,7 @@ struct XtreamService {
             URLQueryItem(name: "password", value: password)
         ]
         if let action { query.append(URLQueryItem(name: "action", value: action)) }
+        query.append(contentsOf: extra)
         components.queryItems = query
         guard let url = components.url else { throw XtreamServiceError.invalidServer }
 
