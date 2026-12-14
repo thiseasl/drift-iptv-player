@@ -63,7 +63,7 @@ class XtreamPlaylistRepository(
         Log.i(TAG, "Live: ${live.size} channels kept, ${liveCats.size} categories")
         onProgress(ImportProgress(ImportProgress.Stage.Live, live.size))
 
-        val vod: List<Channel> = runCatching {
+        val vod: List<Channel> = runCatchingCancellable {
             val cats = api.getVodCategories(username, password)
             val streams = api.getVodStreamsStream(username, password)
                 .useStream { ListSerializer(XtreamVodStream.serializer()).decodeFrom(it) }
@@ -74,7 +74,7 @@ class XtreamPlaylistRepository(
         }.onFailure { Log.e(TAG, "VOD fetch/decode failed", it) }
             .getOrElse { emptyList() }
 
-        val series: List<Channel> = runCatching {
+        val series: List<Channel> = runCatchingCancellable {
             val cats = api.getSeriesCategories(username, password)
             val list = api.getSeriesStream(username, password)
                 .useStream { ListSerializer(XtreamSeries.serializer()).decodeFrom(it) }
@@ -93,7 +93,7 @@ class XtreamPlaylistRepository(
         // would otherwise still leave their EPG entries taking ~150MB of DB space for no
         // reason (they'd never be rendered).
         val keptEpgIds = live.mapNotNullTo(HashSet()) { it.epgChannelId }
-        val programmes: List<ProgrammeEntity> = runCatching {
+        val programmes: List<ProgrammeEntity> = runCatchingCancellable {
             api.getXmltv(username, password).useStream { stream ->
                 XmltvParser.parse(stream) { key -> key in keptEpgIds }
             }
