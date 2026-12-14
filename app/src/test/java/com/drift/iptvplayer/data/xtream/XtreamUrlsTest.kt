@@ -13,6 +13,24 @@ class XtreamUrlsTest {
         )
     }
 
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects invalid server URLs for stream paths`() {
+        XtreamUrls.stream("host.tv", "live", "user", "pass", "1.ts")
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun `rejects invalid server URLs for catch-up paths`() {
+        XtreamUrls.timeshift(
+            "host.tv",
+            "user",
+            "pass",
+            "1",
+            1_777_000_000_000L,
+            60,
+            java.time.ZoneId.of("UTC"),
+        )
+    }
+
     @Test
     fun `encodes credentials with reserved characters`() {
         assertEquals(
