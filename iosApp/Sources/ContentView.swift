@@ -174,8 +174,8 @@ struct ContentView: View {
                         .tint(.white)
                     }
 
-                    if catalogueMode == "Live" &&
-                        (!xtreamServer.isEmpty || !playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
+                    if (catalogueMode == "Live" && !xtreamServer.isEmpty) ||
+                        (catalogueMode == "Playlist" && !playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                         HStack {
                             Button {
                                 Task { await refreshTVGuide() }
