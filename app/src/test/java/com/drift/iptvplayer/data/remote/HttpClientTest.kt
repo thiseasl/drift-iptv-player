@@ -16,4 +16,12 @@ class HttpClientTest {
             HttpClient.redact("--> GET http://h/live/jan/geheim/1.ts"),
         )
     }
+
+    @Test
+    fun `redacts auth tokens and URL user info`() {
+        assertEquals(
+            "--> GET https://user:***@host/api?access_token=***&api_key=***",
+            HttpClient.redact("--> GET https://user:secret@host/api?access_token=eyJhbGci&api_key=abc123"),
+        )
+    }
 }
