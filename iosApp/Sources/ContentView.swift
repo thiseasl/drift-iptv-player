@@ -66,13 +66,7 @@ struct ContentView: View {
     }
 
     private func isAdultContent(_ channel: PlaylistChannel) -> Bool {
-        [channel.groupTitle, channel.name].compactMap { $0 }.contains { value in
-            let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-            return ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"].contains { keyword in
-                normalized.contains(keyword) || tokens.contains(keyword)
-            }
-        }
+        IOSAdultContentPolicy.isAdultContent(title: channel.name, category: channel.groupTitle)
     }
 
     private func toggleKidsMode() {
