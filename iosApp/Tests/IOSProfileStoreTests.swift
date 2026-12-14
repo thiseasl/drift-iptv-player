@@ -34,9 +34,12 @@ final class IOSProfileStoreTests: XCTestCase {
 
     func testDeletingProfileClearsItsKidsMode() {
         let profileID = "test-delete-\(UUID().uuidString)"
+        let profilesBefore = IOSProfileStore.loadProfiles()
+        IOSProfileStore.saveProfiles(profilesBefore + [IOSProfile(id: profileID, name: "Temporary test profile")])
         IOSProfileStore.setKidsMode(true, profileID: profileID)
 
         IOSProfileStore.deleteProfileData(profileID: profileID)
+        IOSProfileStore.saveProfiles(profilesBefore)
 
         XCTAssertFalse(IOSProfileStore.loadKidsProfileIDs().contains(profileID))
     }
