@@ -18,7 +18,8 @@ struct ContentView: View {
     @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
     @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
-    @State private var sourceType = KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream"
+    @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
+        (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
@@ -307,9 +308,16 @@ struct ContentView: View {
             .navigationBarHidden(true)
             .task {
                 guard channels.isEmpty else { return }
-                if !playlistURL.isEmpty {
+                if sourceType == "M3U", !playlistURL.isEmpty {
+                    await loadPlaylist()
+                } else if sourceType == "Xtream",
+                          !xtreamServer.isEmpty, !xtreamUsername.isEmpty, !xtreamPassword.isEmpty {
+                    await connectXtream()
+                } else if !playlistURL.isEmpty {
+                    sourceType = "M3U"
                     await loadPlaylist()
                 } else if !xtreamServer.isEmpty && !xtreamUsername.isEmpty && !xtreamPassword.isEmpty {
+                    sourceType = "Xtream"
                     await connectXtream()
                 }
             }
@@ -349,6 +357,8 @@ struct ContentView: View {
             )
             let result = try await service.loadLiveCatalogue()
             catalogueMode = "Live"
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -384,6 +394,8 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let movies = try await service.loadVodCatalogue()
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = movies.map { item in
                 PlaylistChannel(
                     id: "xt-movie:\(item.id)",
@@ -424,6 +436,8 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let series = try await service.loadSeriesCatalogue()
+            sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = series.map { item in
                 PlaylistChannel(
                     id: "xt-series:\(item.id)",
@@ -567,6 +581,8 @@ struct ContentView: View {
 
             channels = mapped
             catalogueMode = "Playlist"
+            sourceType = "M3U"
+            _ = KeychainStore.save("M3U", account: "active-source-type")
             selectedGroup = "All"
             searchText = ""
             playlistURL = trimmed
