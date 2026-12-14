@@ -1254,6 +1254,7 @@ private struct PlayerSheet: View {
     @State private var retryCount = 0
     @State private var retryPosition = 0.0
     @State private var retryTask: Task<Void, Never>?
+    @State private var retryResetTask: Task<Void, Never>?
     @State private var timeObserver: Any?
     @State private var position = 0.0
     @State private var duration = 0.0
@@ -1435,6 +1436,8 @@ private struct PlayerSheet: View {
         .onDisappear {
             retryTask?.cancel()
             retryTask = nil
+            retryResetTask?.cancel()
+            retryResetTask = nil
             saveCurrentProgress()
             player?.pause()
             removeTimeObserver()
@@ -1474,6 +1477,8 @@ private struct PlayerSheet: View {
             retryCount = 0
             retryTask?.cancel()
             retryTask = nil
+            retryResetTask?.cancel()
+            retryResetTask = nil
         }
         playbackError = nil
         removeTimeObserver()
@@ -1499,10 +1504,27 @@ private struct PlayerSheet: View {
             duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
             if isPlaying {
-                retryCount = 0
                 retryTask?.cancel()
                 retryTask = nil
                 playbackError = nil
+                // Do not reset the retry budget on the first brief playback tick:
+                // a flaky stream can report "playing" just before stalling again.
+                if retryCount > 0, retryResetTask == nil {
+                    retryResetTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 10_000_000_000)
+                        guard !Task.isCancelled,
+                              player === instance,
+                              instance.timeControlStatus == .playing else {
+                            retryResetTask = nil
+                            return
+                        }
+                        retryCount = 0
+                        retryResetTask = nil
+                    }
+                }
+            } else if retryResetTask != nil {
+                retryResetTask?.cancel()
+                retryResetTask = nil
             }
         }
         let startPosition = retryPosition > 0 ? retryPosition : max(resumePosition, 0)
@@ -1616,6 +1638,8 @@ private struct PlayerSheet: View {
             playbackError = message
             return
         }
+        retryResetTask?.cancel()
+        retryResetTask = nil
         retryCount += 1
         let attempt = retryCount
         let currentPosition = player?.currentTime().seconds ?? position
