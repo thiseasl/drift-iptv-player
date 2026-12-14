@@ -7,12 +7,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
@@ -26,7 +29,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -40,9 +47,11 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,10 +60,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
+import com.drift.iptvplayer.data.AdultContent
 import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
 import com.drift.iptvplayer.data.db.toDomain
 import com.drift.iptvplayer.data.settings.SourceConfig
+import com.drift.iptvplayer.data.settings.MobileSourceValidator
 import com.drift.iptvplayer.player.PlayerActivity
 import com.drift.iptvplayer.ui.seriesdetail.Episode
 import com.drift.iptvplayer.ui.seriesdetail.SeriesDetailState
@@ -108,6 +119,7 @@ class MobileActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MobileHome(
     onPlay: (ChannelEntity, Long) -> Unit,
@@ -117,6 +129,10 @@ private fun MobileHome(
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val profileId by app.activeProfileId.collectAsState()
+    val profiles by remember { app.database.profileDao().observeProfiles() }
+        .collectAsState(initial = emptyList())
+    val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
+    val kidsMode by app.kidsMode.collectAsState()
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
     }.collectAsState(initial = emptyList())
@@ -137,6 +153,13 @@ private fun MobileHome(
             limit = 10,
         )
     }.collectAsState(initial = emptyList())
+    val visibleContinueWatchingMovies = if (kidsMode) {
+        continueWatchingMovies.filterNot { AdultContent.isAdultCategory(it.channel.groupTitle) }
+    } else continueWatchingMovies
+    val visibleContinueWatchingEpisodes = if (kidsMode) {
+        continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.episode.seriesName) }
+    } else continueWatchingEpisodes
+
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val scope = rememberCoroutineScope()
@@ -191,9 +214,11 @@ private fun MobileHome(
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var showProfileMenu by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var groupSearch by remember { mutableStateOf("") }
+    var showCategoryPicker by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -209,10 +234,11 @@ private fun MobileHome(
         }
     }
 
-    val availableGroups by remember(channels, selectedType) {
+    val availableGroups by remember(channels, selectedType, kidsMode) {
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
+                .filter { !kidsMode || !AdultContent.isAdultCategory(it.groupTitle) }
                 .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
@@ -227,11 +253,12 @@ private fun MobileHome(
         }
     }
 
-    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly) {
+    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
         derivedStateOf {
             val favoriteSet = favoriteIds.toSet()
             channels.filter { channel ->
                 channel.type == selectedType &&
+                    (!kidsMode || !AdultContent.isAdultCategory(channel.groupTitle)) &&
                     (!favoritesOnly || channel.id in favoriteSet) &&
                     (selectedGroup == "All" || channel.groupTitle?.trim() == selectedGroup) &&
                     (search.isBlank() ||
@@ -251,19 +278,47 @@ private fun MobileHome(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 24.dp),
+                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .imePadding(),
         ) {
-            Text(
-                text = "DRIFT",
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Your entertainment, organised.",
-                color = IptvPalette.TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "DRIFT",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Your entertainment, organised.",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Box {
+                    Button(onClick = { showProfileMenu = true }) {
+                        Text(activeProfileName.take(18))
+                    }
+                    DropdownMenu(
+                        expanded = showProfileMenu,
+                        onDismissRequest = { showProfileMenu = false },
+                    ) {
+                        profiles.forEach { profile ->
+                            DropdownMenuItem(
+                                text = { Text(if (profile.id == profileId) "✓ ${profile.name}" else profile.name) },
+                                onClick = {
+                                    showProfileMenu = false
+                                    scope.launch { app.settings.setActiveProfile(profile.id) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
 
             if (selectedSeries != null) {
@@ -299,15 +354,15 @@ private fun MobileHome(
                         scope.launch {
                             try {
                                 if (useXtream) {
-                                    require(server.isNotBlank()) { "Enter your Xtream server URL." }
-                                    require(username.isNotBlank()) { "Enter your Xtream username." }
-                                    app.settings.saveXtream(server, username, password)
-                                } else {
-                                    require(playlistUrl.startsWith("http://", true) ||
-                                        playlistUrl.startsWith("https://", true)) {
-                                        "Enter a valid HTTP or HTTPS playlist URL."
+                                    MobileSourceValidator.validateXtream(server, username, password)?.let {
+                                        throw IllegalArgumentException(it)
                                     }
-                                    app.settings.saveM3u(playlistUrl)
+                                    app.settings.saveXtream(server.trim().trimEnd('/'), username.trim(), password)
+                                } else {
+                                    MobileSourceValidator.validateM3uUrl(playlistUrl)?.let {
+                                        throw IllegalArgumentException(it)
+                                    }
+                                    app.settings.saveM3u(playlistUrl.trim())
                                 }
                                 val result = app.refreshUseCase(force = true)
                                 result.exceptionOrNull()?.let { throw it }
@@ -343,7 +398,7 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
-                if (selectedType == ContentType.MOVIE.name && continueWatchingMovies.isNotEmpty()) {
+                if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
                         color = IptvPalette.TextSecondary,
@@ -357,7 +412,7 @@ private fun MobileHome(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        continueWatchingMovies.forEach { progress ->
+                        visibleContinueWatchingMovies.forEach { progress ->
                             val fraction = if (progress.durationMs > 0L) {
                                 (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                             } else 0f
@@ -383,7 +438,7 @@ private fun MobileHome(
                     }
                     Spacer(Modifier.height(16.dp))
                 }
-                if (selectedType == ContentType.SERIES.name && continueWatchingEpisodes.isNotEmpty()) {
+                if (selectedType == ContentType.SERIES.name && visibleContinueWatchingEpisodes.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
                         color = IptvPalette.TextSecondary,
@@ -397,7 +452,7 @@ private fun MobileHome(
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        continueWatchingEpisodes.forEach { progress ->
+                        visibleContinueWatchingEpisodes.forEach { progress ->
                             val fraction = if (progress.durationMs > 0L) {
                                 (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                             } else 0f
@@ -436,9 +491,11 @@ private fun MobileHome(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContentType.entries.forEach { type ->
-                        Button(onClick = { selectedType = type.name; selectedGroup = "All" }) {
-                            Text(if (selectedType == type.name) "• ${type.name}" else type.name)
-                        }
+                        FilterChip(
+                            selected = selectedType == type.name,
+                            onClick = { selectedType = type.name; selectedGroup = "All" },
+                            label = { Text(type.name) },
+                        )
                     }
                     FilterChip(
                         selected = favoritesOnly,
@@ -448,39 +505,57 @@ private fun MobileHome(
                 }
                 Spacer(Modifier.height(12.dp))
                 if (availableGroups.isNotEmpty()) {
-                    if (availableGroups.size > 8) {
-                        OutlinedTextField(
-                            value = groupSearch,
-                            onValueChange = { groupSearch = it },
-                            label = { Text("Find a category") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Button(
+                        onClick = { groupSearch = ""; showCategoryPicker = true },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        FilterChip(
-                            selected = selectedGroup == "All",
-                            onClick = { selectedGroup = "All" },
-                            label = { Text("All") },
-                        )
-                        visibleGroups.forEach { group ->
-                            FilterChip(
-                                selected = selectedGroup == group,
-                                onClick = { selectedGroup = if (selectedGroup == group) "All" else group },
-                                label = { Text(group) },
-                            )
-                        }
-                    }
-                    if (groupSearch.isNotBlank() && visibleGroups.isEmpty()) {
-                        Text("No matching categories.", color = IptvPalette.TextSecondary)
+                        Text(if (selectedGroup == "All") "Choose category · ${availableGroups.size}" else selectedGroup)
                     }
                     Spacer(Modifier.height(12.dp))
+                }
+                if (showCategoryPicker) {
+                    ModalBottomSheet(onDismissRequest = { showCategoryPicker = false }) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("Choose a category", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(
+                                value = groupSearch,
+                                onValueChange = { groupSearch = it },
+                                label = { Text("Search categories") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 480.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                item {
+                                    FilterChip(
+                                        selected = selectedGroup == "All",
+                                        onClick = { selectedGroup = "All"; showCategoryPicker = false },
+                                        label = { Text("All categories") },
+                                    )
+                                }
+                                items(visibleGroups) { group ->
+                                    FilterChip(
+                                        selected = selectedGroup == group,
+                                        onClick = { selectedGroup = group; showCategoryPicker = false },
+                                        label = { Text(group) },
+                                    )
+                                }
+                                if (visibleGroups.isEmpty()) {
+                                    item { Text("No matching categories.", color = IptvPalette.TextSecondary) }
+                                }
+                            }
+                        }
+                    }
                 }
                 OutlinedTextField(
                     value = search,
@@ -607,11 +682,18 @@ private fun SourceSetup(
             color = IptvPalette.TextSecondary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onTypeChanged(false) }) { Text("M3U") }
-            Button(onClick = { onTypeChanged(true) }) { Text("Xtream") }
+            FilterChip(selected = !useXtream, onClick = { onTypeChanged(false) }, label = { Text("M3U playlist") })
+            FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text("Xtream Codes") })
         }
         if (useXtream) {
-            OutlinedTextField(server, onServerChanged, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = server,
+                onValueChange = onServerChanged,
+                label = { Text("Server URL") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
             OutlinedTextField(username, onUsernameChanged, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = password,
@@ -622,7 +704,14 @@ private fun SourceSetup(
                 modifier = Modifier.fillMaxWidth(),
             )
         } else {
-            OutlinedTextField(playlistUrl, onPlaylistUrlChanged, label = { Text("M3U playlist URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = playlistUrl,
+                onValueChange = onPlaylistUrlChanged,
+                label = { Text("M3U playlist URL") },
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
         Text(
             "Source credentials are encrypted on this device.",
