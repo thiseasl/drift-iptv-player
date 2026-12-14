@@ -103,6 +103,13 @@ JVM target is used to execute common tests in Linux CI; it is not a commitment
 to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
+The Android manifest is currently TV-specific: it requires the Leanback
+feature, exposes only a Leanback launcher entry, and locks the main activity
+to landscape. Android phones and tablets therefore need a deliberate mobile
+application/manifest and touch-first UI work; the current Android TV APK is
+not considered the mobile release. See
+[Android mobile readiness](docs/android-mobile-readiness.md).
+
 This is deliberately a small proof of concept. Xtream networking, Android
 Room entities, XMLTV streaming, Android Keystore, Media3 playback, Compose UI,
 and WorkManager remain in the Android application until their own boundaries
