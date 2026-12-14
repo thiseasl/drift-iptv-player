@@ -1,9 +1,13 @@
 package com.drift.iptvplayer.mobile
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -48,6 +52,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -58,7 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
 import com.drift.iptvplayer.data.AdultContent
@@ -127,6 +136,7 @@ private fun MobileHome(
     onPlayEpisode: (Episode, SeriesSeason, SeriesRef, Long) -> Unit,
 ) {
     val app = IptvApp.get()
+    val context = LocalContext.current
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val profileId by app.activeProfileId.collectAsState()
@@ -165,6 +175,54 @@ private fun MobileHome(
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val refreshProgress by app.refreshUseCase.progress.collectAsState()
     val scope = rememberCoroutineScope()
+    var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
+    var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
+    val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                formError = null
+                try {
+                    val imported = withContext(Dispatchers.IO) {
+                        val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "playlist.m3u8"
+                        val safeName = UUID.randomUUID().toString() + ".m3u8"
+                        val directory = File(context.filesDir, "playlist-imports").apply { mkdirs() }
+                        val target = File(directory, safeName)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                target.outputStream().buffered().use { output ->
+                                    val buffer = ByteArray(16 * 1024)
+                                    var total = 0L
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read < 0) break
+                                        total += read
+                                        require(total <= 50L * 1024L * 1024L) { "Playlist files must be 50 MB or smaller." }
+                                        output.write(buffer, 0, read)
+                                    }
+                                }
+                            } ?: error("Could not open the selected file.")
+                            val header = target.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty().trimStart('\uFEFF') }
+                            require(header.startsWith("#EXTM3U")) { "The selected file is not a valid M3U playlist." }
+                            safeName to displayName
+                        } catch (error: Throwable) {
+                            target.delete()
+                            throw error
+                        }
+                    }
+                    importedFileName = imported.first
+                    importedFileLabel = imported.second
+                    useXtream = false
+                    useFile = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    formError = error.message?.take(240) ?: "Could not import this playlist file."
+                }
+            }
+        }
+    }
     val seriesViewModel: SeriesDetailViewModel = viewModel()
     val seriesState by seriesViewModel.state.collectAsState()
     var selectedSeries by remember { mutableStateOf<ChannelEntity?>(null) }
@@ -203,6 +261,7 @@ private fun MobileHome(
 
     var editing by remember(source) { mutableStateOf(source == null) }
     var useXtream by remember(source) { mutableStateOf(source is SourceConfig.Xtream) }
+    var useFile by remember(source) { mutableStateOf(source is SourceConfig.M3uFile) }
     var playlistUrl by remember(source) {
         mutableStateOf((source as? SourceConfig.M3u)?.url.orEmpty())
     }
@@ -340,7 +399,11 @@ private fun MobileHome(
             } else if (editing) {
                 SourceSetup(
                     useXtream = useXtream,
-                    onTypeChanged = { useXtream = it; formError = null },
+                    useFile = useFile,
+                    onTypeChanged = { useXtream = it; useFile = false; formError = null },
+                    onFileTypeChanged = { useFile = it; useXtream = false; formError = null },
+                    selectedFileLabel = importedFileLabel,
+                    onPickFile = { m3uFilePicker.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream", "*/*")) },
                     playlistUrl = playlistUrl,
                     onPlaylistUrlChanged = { playlistUrl = it },
                     server = server,
@@ -355,7 +418,10 @@ private fun MobileHome(
                         formError = null
                         scope.launch {
                             try {
-                                if (useXtream) {
+                                if (useFile) {
+                                    val fileName = importedFileName ?: throw IllegalArgumentException("Choose an M3U playlist file first.")
+                                    app.settings.saveM3uFile(fileName, importedFileLabel ?: "Imported playlist")
+                                } else if (useXtream) {
                                     MobileSourceValidator.validateXtream(server, username, password)?.let {
                                         throw IllegalArgumentException(it)
                                     }
@@ -688,7 +754,11 @@ private fun MobileHome(
 @Composable
 private fun SourceSetup(
     useXtream: Boolean,
+    useFile: Boolean,
     onTypeChanged: (Boolean) -> Unit,
+    onFileTypeChanged: (Boolean) -> Unit,
+    selectedFileLabel: String?,
+    onPickFile: () -> Unit,
     playlistUrl: String,
     onPlaylistUrlChanged: (String) -> Unit,
     server: String,
@@ -709,10 +779,17 @@ private fun SourceSetup(
             color = IptvPalette.TextSecondary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !useXtream, onClick = { onTypeChanged(false) }, label = { Text("M3U playlist") })
+            FilterChip(selected = !useXtream && !useFile, onClick = { onTypeChanged(false) }, label = { Text("M3U URL") })
+            FilterChip(selected = useFile, onClick = { onFileTypeChanged(true) }, label = { Text("M3U file") })
             FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text("Xtream Codes") })
         }
-        if (useXtream) {
+        if (useFile) {
+            Text(selectedFileLabel ?: "No playlist file selected", color = IptvPalette.TextSecondary)
+            Button(onClick = onPickFile, modifier = Modifier.fillMaxWidth()) {
+                Text(if (selectedFileLabel == null) "Choose M3U / M3U8 file" else "Choose a different file")
+            }
+            Text("The playlist is copied into DRIFT's private storage. Maximum file size: 50 MB.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        } else if (useXtream) {
             OutlinedTextField(
                 value = server,
                 onValueChange = onServerChanged,
