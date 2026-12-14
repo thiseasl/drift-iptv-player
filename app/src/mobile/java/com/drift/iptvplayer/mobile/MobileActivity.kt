@@ -145,7 +145,7 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
                     onSave = {
                         formError = null
                         scope.launch {
-                            runCatching {
+                            runCatchingCancellable {
                                 if (useXtream) {
                                     require(server.isNotBlank()) { "Enter your Xtream server URL." }
                                     require(username.isNotBlank()) { "Enter your Xtream username." }
