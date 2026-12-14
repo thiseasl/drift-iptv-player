@@ -138,13 +138,15 @@ struct ContentView: View {
         let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
         let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
         let existingID = requestedName.isEmpty ? existing?.id : nil
+        let isM3USource = sourceType == "M3U" || sourceType == "M3UFile"
+        let isXtreamSource = sourceType == "Xtream"
         let configuration = IOSPlaylistConfiguration(
-            playlistURL: playlistURL,
+            playlistURL: sourceType == "M3U" ? playlistURL : "",
             localFileName: sourceType == "M3UFile" ? localPlaylistFileName : "",
-            xmltvURL: playlistXMLTVURL,
-            xtreamServer: xtreamServer,
-            xtreamUsername: xtreamUsername,
-            xtreamPassword: xtreamPassword
+            xmltvURL: isM3USource ? playlistXMLTVURL : "",
+            xtreamServer: isXtreamSource ? xtreamServer : "",
+            xtreamUsername: isXtreamSource ? xtreamUsername : "",
+            xtreamPassword: isXtreamSource ? xtreamPassword : ""
         )
         do {
             let saved = try IOSPlaylistStore.save(
