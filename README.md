@@ -93,8 +93,8 @@ Run the unit tests:
 ### Kotlin Multiplatform core pilot
 
 The `:shared-core` module is an incremental architecture pilot. It currently
-contains the platform-neutral `Channel` / `ContentType` model and the M3U/M3U8
-parser. The Android app consumes these classes from the shared module without
+contains the platform-neutral `Channel` / `ContentType` model, M3U/M3U8
+parser, and Xtream category-prefix filtering logic. The Android app consumes these classes from the shared module without
 changing their package names, keeping existing call sites and Room mapping
 code compatible.
 
@@ -181,8 +181,10 @@ shared-core/
   src/commonMain/
     .../data/Channel.kt          Portable TV / MOVIE / SERIES model
     .../data/m3u/M3uParser.kt    Platform-neutral M3U / M3U8 parser
+    .../data/xtream/CategoryFilter.kt  Shared Xtream category-prefix rules
   src/commonTest/
     .../data/m3u/                Shared parser conformance tests
+    .../data/xtream/             Shared category-filter tests
 
 app/src/main/java/com/drift/iptvplayer/
   IptvApp.kt                    Application class: service locator, Coil
