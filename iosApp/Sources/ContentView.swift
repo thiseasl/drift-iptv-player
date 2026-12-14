@@ -753,6 +753,8 @@ private struct PlayerSheet: View {
                                                 }
                                             }
                                         )
+                                        .accessibilityLabel("Playback position")
+                                        .accessibilityValue(clock(position))
                                         HStack {
                                             Text(clock(position))
                                             Spacer()
@@ -763,10 +765,12 @@ private struct PlayerSheet: View {
                                             Button { seek(by: -10) } label: {
                                                 Image(systemName: "gobackward.10").font(.title2)
                                             }
+                                            .accessibilityLabel("Rewind 10 seconds")
                                             transportButton(player)
                                             Button { seek(by: 30) } label: {
                                                 Image(systemName: "goforward.30").font(.title2)
                                             }
+                                            .accessibilityLabel("Forward 30 seconds")
                                         }
                                         .buttonStyle(.plain)
                                         .foregroundStyle(.white)
