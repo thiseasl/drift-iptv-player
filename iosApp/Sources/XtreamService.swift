@@ -4,6 +4,7 @@ struct XtreamLiveChannel: Identifiable {
     let id: String
     let name: String
     let groupTitle: String?
+    let epgChannelId: String?
     let streamURL: URL
 }
 
@@ -103,6 +104,7 @@ struct XtreamService {
                 id: id,
                 name: name,
                 groupTitle: categoryID.flatMap { categoryNames[$0] },
+                epgChannelId: Self.string(stream["epg_channel_id"]),
                 streamURL: url
             )
         }
@@ -215,6 +217,36 @@ struct XtreamService {
         }
         guard !result.isEmpty else { throw XtreamServiceError.emptyEpisodes }
         return result
+    }
+
+    func loadXmltv(for channelIDs: Set<String>) async throws -> [String: [EPGProgramme]] {
+        guard !channelIDs.isEmpty else { return [:] }
+        guard var components = URLComponents(
+            url: server.appendingPathComponent("xmltv.php"),
+            resolvingAgainstBaseURL: false
+        ) else {
+            throw XtreamServiceError.invalidServer
+        }
+        components.queryItems = [
+            URLQueryItem(name: "username", value: username),
+            URLQueryItem(name: "password", value: password)
+        ]
+        guard let url = components.url else { throw XtreamServiceError.invalidServer }
+
+        // Download to a temporary file and parse incrementally; provider XMLTV feeds
+        // can be tens of megabytes and should not be retained as a Data buffer.
+        let (fileURL, response) = try await session.download(from: url)
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw XtreamServiceError.invalidResponse
+        }
+        let delegate = XMLTVParserDelegate(channelIDs: channelIDs)
+        let parser = XMLParser(contentsOf: fileURL)
+        guard let parser else { throw XtreamServiceError.invalidResponse }
+        parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
+        guard parser.parse() else { throw XtreamServiceError.invalidResponse }
+        return Dictionary(grouping: delegate.programmes, by: \.channelID)
     }
 
     private func seriesStreamURL(fileName: String) -> URL? {
