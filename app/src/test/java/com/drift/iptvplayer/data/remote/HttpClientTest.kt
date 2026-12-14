@@ -6,6 +6,11 @@ import org.junit.Test
 class HttpClientTest {
 
     @Test
+    fun `IPTV provider client does not use a disk cache`() {
+        assertEquals(null, HttpClient.iptvProvider.cache)
+    }
+
+    @Test
     fun `redacts credentials in query strings and stream paths`() {
         assertEquals(
             "--> GET http://h/player_api.php?username=***&password=***&action=get_live_streams",
