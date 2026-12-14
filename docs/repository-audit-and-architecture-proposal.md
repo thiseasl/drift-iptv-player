@@ -445,7 +445,14 @@ GitHub Actions passed for commit `60ba36828c12c720721a0bf40813e07d6ce165a9` (run
 - `./gradlew assembleDebug` — passed.
 - The Android KMP target was compiled and packaged as part of the Android app dependency graph.
 
-This validates the initial Android integration and common-code tests on the JVM. It does **not** validate iOS binaries, iOS simulator/device tests, physical Android TV playback, or any non-Android TV platform. iOS targets remain configured but require macOS/Xcode validation.
+This validates the initial Android integration and common-code tests on the JVM. It does **not** validate physical Android TV playback or any non-Android TV platform.
+
+A macOS GitHub Actions run for commit `8209e1d20e6c24693dc8f60a03206eef570e9e8a` (run `49269044006`) also succeeded:
+- Xcode version verification — passed.
+- `:shared-core:linkDebugFrameworkIosSimulatorArm64` — passed.
+- The static `DriftShared.framework` was built for the iOS Simulator target.
+
+This is the first verified Apple-toolchain build of the shared module. It validates framework compilation only; it does **not** validate a SwiftUI app, Swift interoperability in a real app target, simulator launch, physical-device playback, signing, or App Store readiness.
 
 A subsequent CI run for the updated PR head `e0c3a1d2634387e9171ac2ac286b5716638963c7` also passed (run `49265255986`):
 - Shared KMP JVM tests — passed, including Java-compatible hash edge cases.
