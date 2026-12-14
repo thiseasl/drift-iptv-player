@@ -12,6 +12,9 @@ private struct PlaylistChannel: Identifiable {
 
 struct ContentView: View {
     @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
+    @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
+    @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
+    @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedChannel: PlaylistChannel?
@@ -56,6 +59,35 @@ struct ContentView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("XTREAM CODES")
+                        .font(.caption.weight(.semibold))
+                        .tracking(1.2)
+                        .foregroundStyle(.secondary)
+                    TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("Username", text: $xtreamUsername)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    SecureField("Password", text: $xtreamPassword)
+                        .textFieldStyle(.roundedBorder)
+                    Button {
+                        Task { await connectXtream() }
+                    } label: {
+                        HStack {
+                            if isLoading { ProgressView().tint(.white) }
+                            Text(isLoading ? "Connecting…" : "Connect Xtream account")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                 }
 
                 if let errorMessage {
@@ -123,6 +155,39 @@ struct ContentView: View {
                     PlayerSheet(url: url, title: channel.name)
                 }
             }
+        }
+    }
+
+    @MainActor
+    private func connectXtream() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = try XtreamService(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let result = try await service.loadLiveCatalogue()
+            channels = result.map { item in
+                PlaylistChannel(
+                    id: item.id,
+                    name: item.name,
+                    groupTitle: item.groupTitle,
+                    streamURL: item.streamURL
+                )
+            }
+            searchText = ""
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
+                errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
