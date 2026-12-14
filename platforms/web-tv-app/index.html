@@ -59,6 +59,7 @@
           <div class="toolbar">
             <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" />
             <button id="load-movies" class="secondary-button" type="button" hidden>Load movies</button>
+            <button id="load-series" class="secondary-button" type="button" hidden>Load series</button>
             <select id="category-filter" aria-label="Filter by category">
               <option value="">All categories</option>
             </select>
@@ -67,6 +68,18 @@
           <div id="channel-grid" class="channel-grid"></div>
         </section>
       </main>
+
+      <div id="series-modal" class="player-modal" hidden>
+        <div class="player-header">
+          <div>
+            <div class="section-kicker">SERIES</div>
+            <h2 id="series-title">Episodes</h2>
+          </div>
+          <button id="close-series" class="secondary-button" type="button">Close</button>
+        </div>
+        <div id="series-episodes" class="channel-grid"></div>
+        <p id="series-error" class="error-message" role="alert"></p>
+      </div>
 
       <div id="player-modal" class="player-modal" hidden>
         <div class="player-header">
