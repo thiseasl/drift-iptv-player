@@ -37,6 +37,7 @@ struct ContentView: View {
     @State private var selectedPlaylistType = "All"
     @State private var profiles = IOSProfileStore.loadProfiles()
     @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
+    @State private var kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
     @State private var showCreateProfile = false
     @State private var newProfileName = ""
     @State private var showRenameProfile = false
@@ -61,12 +62,31 @@ struct ContentView: View {
         profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
     }
 
+    private var isKidsProfile: Bool {
+        kidsProfileIDs.contains(activeProfileID)
+    }
+
+    private func isAdultCategory(_ group: String?) -> Bool {
+        guard let group else { return false }
+        let normalized = group.lowercased()
+        return ["adult", "xxx", "18+", "porn", "erotic", "red light"].contains {
+            normalized.contains($0)
+        }
+    }
+
+    private func toggleKidsMode() {
+        let enabled = !isKidsProfile
+        IOSProfileStore.setKidsMode(enabled, profileID: activeProfileID)
+        kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
+    }
+
     private var activePlaylistName: String {
         savedPlaylists.first(where: { $0.id == activePlaylistID })?.name ?? "Playlists"
     }
 
     private var availableGroups: [String] {
         Array(Set(channels
+            .filter { !isKidsProfile || !isAdultCategory($0.groupTitle) }
             .filter { catalogueMode != "Playlist" || selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
             .compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }))
@@ -81,6 +101,7 @@ struct ContentView: View {
 
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
+            (!isKidsProfile || !isAdultCategory(channel.groupTitle)) &&
             (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
@@ -281,6 +302,14 @@ struct ContentView: View {
                             showCreateProfile = true
                         } label: {
                             Label("Add profile", systemImage: "plus")
+                        }
+                        Button {
+                            toggleKidsMode()
+                        } label: {
+                            Label(
+                                isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode",
+                                systemImage: "figure.child"
+                            )
                         }
                         Button {
                             renameProfileName = activeProfileName
