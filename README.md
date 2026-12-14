@@ -111,9 +111,11 @@ not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, w
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
 The TypeScript web TV core is a tested domain package for M3U parsing,
-category filtering and Xtream URL construction. It does not yet include a
-Tizen/webOS/VIDAA/Whale/Titan application, platform media adapters or
-packaging.
+category filtering and Xtream URL construction. An initial browser-runtime TV
+client now supports M3U/Xtream live catalogue loading, search, categories,
+basic browser playback and keyboard/remote focus navigation. It is not yet a
+certified Tizen/webOS/VIDAA/Whale/Titan application; vendor media adapters,
+packaging and device QA remain.
 
 The first iOS client foundation supports M3U URL entry, Keychain storage,
 shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
