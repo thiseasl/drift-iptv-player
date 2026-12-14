@@ -37,6 +37,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -586,7 +587,11 @@ class PlayerActivity : ComponentActivity() {
                     }
                     return
                 }
-                val isTransient = PlaybackRetryPolicy.shouldRetry(code)
+                val httpResponseCode = generateSequence(error as Throwable?) { it.cause }
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()
+                    ?.responseCode
+                val isTransient = PlaybackRetryPolicy.shouldRetry(code, httpResponseCode)
                 if (isTransient && autoRetryCount < PlaybackRetryPolicy.MAX_ATTEMPTS) {
                     autoRetryCount++
                     val attempt = autoRetryCount
