@@ -3,6 +3,7 @@ package com.drift.iptvplayer.data.repo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.drift.iptvplayer.data.m3u.M3uParser
+import com.drift.iptvplayer.data.ContentType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -35,7 +36,12 @@ class M3uPlaylistRepository(
                 }
                 val body = response.body ?: error("Lege playlist")
                 val channels = body.charStream().buffered().useLines { M3uParser.parse(it) }
-                onProgress(ImportProgress(ImportProgress.Stage.Live, channels.size))
+                // M3U files contain all content types in one document. Report the resulting
+                // counts by catalogue section so the mobile UI can show the same import stages
+                // as the Xtream flow rather than presenting every item as a live channel.
+                onProgress(ImportProgress(ImportProgress.Stage.Live, channels.count { it.type == ContentType.TV }))
+                onProgress(ImportProgress(ImportProgress.Stage.Movies, channels.count { it.type == ContentType.MOVIE }))
+                onProgress(ImportProgress(ImportProgress.Stage.Series, channels.count { it.type == ContentType.SERIES }))
                 PlaylistSnapshot(
                     channels = channels,
                     etag = response.header("ETag"),
