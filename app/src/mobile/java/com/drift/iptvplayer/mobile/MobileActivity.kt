@@ -174,7 +174,7 @@ private fun MobileHome(
         )
     }.collectAsState(initial = emptyList())
     val visibleContinueWatchingMovies = if (kidsMode) {
-        continueWatchingMovies.filterNot { AdultContent.isAdultCategory(it.channel.groupTitle) }
+        continueWatchingMovies.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
     } else continueWatchingMovies
     val visibleContinueWatchingEpisodes = if (kidsMode) {
         continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.seriesGroupTitle) }
@@ -318,7 +318,7 @@ private fun MobileHome(
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
-                .filter { !kidsMode || !AdultContent.isAdultCategory(it.groupTitle) }
+                .filter { !kidsMode || !AdultContent.isAdultContent(it.name, it.groupTitle) }
                 .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
