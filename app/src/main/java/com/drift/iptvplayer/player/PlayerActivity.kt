@@ -437,6 +437,7 @@ class PlayerActivity : ComponentActivity() {
         pendingResumeMs = 0L
         initPlayer(resume)
         channels.getOrNull(currentIndex)?.let(::showBanner)
+        if (intent.getBooleanExtra(EXTRA_MOBILE_MODE, false)) showControls()
     }
 
     private fun initPlayer(initialResumeMs: Long) {
