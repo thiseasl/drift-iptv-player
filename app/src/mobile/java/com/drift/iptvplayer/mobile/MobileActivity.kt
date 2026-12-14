@@ -35,6 +35,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -118,6 +119,7 @@ private fun MobileHome(
     val seriesState by seriesViewModel.state.collectAsState()
     var selectedSeries by remember { mutableStateOf<ChannelEntity?>(null) }
     var programmesByEpgKey by remember { mutableStateOf<Map<String, List<ProgrammeEntity>>>(emptyMap()) }
+    var epgNow by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     // The EPG refresh worker owns feed downloads and persistence. The mobile catalogue
     // reads the local programme cache and refreshes the schedule once a minute.
@@ -135,6 +137,7 @@ private fun MobileHome(
                 to = now + 24L * 60 * 60 * 1000,
             )
             programmesByEpgKey = programmes.groupBy { it.channelKey }
+            epgNow = now
             kotlinx.coroutines.delay(60_000L)
         }
     }
@@ -404,7 +407,7 @@ private fun MobileHome(
                                     }
                                     channel.epgChannelId?.let { epgKey ->
                                         val schedule = programmesByEpgKey[epgKey].orEmpty()
-                                        val now = System.currentTimeMillis()
+                                        val now = epgNow
                                         val current = schedule.firstOrNull { it.startMs <= now && it.stopMs > now }
                                         val next = schedule.filter { it.startMs > now }.minByOrNull { it.startMs }
                                         current?.let {
