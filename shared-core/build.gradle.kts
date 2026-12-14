@@ -5,15 +5,6 @@ plugins {
     alias(libs.plugins.android.multiplatform.library)
 }
 
-// Use the Node.js runtime supplied by the CI/developer machine. This avoids
-// Gradle's legacy Node distribution repository, which conflicts with the
-// repository-centralization policy configured in settings.gradle.kts.
-project.plugins.withType<org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsPlugin> {
-    project.extensions.getByType(
-        org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsEnvSpec::class.java,
-    ).download = false
-}
-
 kotlin {
     android {
         namespace = "com.drift.iptvplayer.shared"
@@ -28,11 +19,8 @@ kotlin {
     iosArm64()
     iosSimulatorArm64()
 
-    // A JS target is useful for validating portable domain code and may support
-    // selected web-oriented clients. It does not imply Roku/vendor-TV compatibility.
-    js {
-        nodejs()
-    }
+    // JVM is the Linux CI test target for common code. It is not a client-platform commitment.
+    jvm()
 
     sourceSets {
         commonTest.dependencies {
