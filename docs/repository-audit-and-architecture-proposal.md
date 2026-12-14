@@ -396,10 +396,11 @@ A small implementation pilot has now been created on branch `architecture/kmp-co
 
 - `Channel` and `ContentType` now live in `shared-core/src/commonMain`.
 - `M3uParser` now lives in `shared-core/src/commonMain`.
+- `CategoryFilter` now lives in `shared-core/src/commonMain`, preserving its original package and call sites.
 - Their original package names are preserved, so existing Android call sites and Room mapping code continue to reference the same fully qualified types.
 - The Android app now depends on `:shared-core`; the previous Android-only copies of these two source files were removed.
 - The original Android parser tests remain as app-level regression tests.
-- New common tests cover parsing, optional attributes, duplicate IDs, EXTGRP, quoted commas, content classification, and legacy ID stability.
+- New common tests cover parsing, optional attributes, duplicate IDs, EXTGRP, quoted commas, content classification, legacy ID stability, and Xtream category-prefix matching.
 
 ### Portability changes
 
