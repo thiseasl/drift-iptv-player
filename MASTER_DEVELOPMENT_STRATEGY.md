@@ -34,11 +34,11 @@ The product strategy covers all of the following targets:
 
 | Platform | Target form factor | Current implementation status |
 |---|---|---|
-| Android | Phones and tablets | Initial touch-first variant merged; source setup, catalogue search, TV/VOD playback, and first series detail/episode flow are implemented in progress. Not release-ready; device QA and parity work remain. |
+| Android | Phones and tablets | A separate touch-first `mobile` product flavor exists with M3U/Xtream setup, searchable/filterable Live/Movies/Series catalogues, favourites, EPG Now/Next, Continue Watching for movies/episodes, adaptive cards, and a dedicated mobile player. Android CI has passed on the inspected branch. Not release-ready: playlist-file import, UI/accessibility tests, lifecycle/PiP assessment, physical-device/provider QA, signing, store assets, privacy review, and Play submission remain. |
 | Android TV | Smart TVs and TV devices | Existing native implementation remains the reference Android TV client; regression QA continues. |
 | Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS | Android TV compatibility foundation only; device-specific QA and Amazon Appstore release remain. |
 | Fire TV Vega OS | Fire TV devices running Vega OS | Not implemented; separate SDK/client required. |
-| iOS and iPadOS | iPhone and iPad | Initial native SwiftUI M3U client foundation merged, using the shared Kotlin parser, Keychain and AVPlayer. Xtream, full catalogue parity, EPG, and device QA remain. |
+| iOS and iPadOS | iPhone and iPad | Native SwiftUI client work is in open PR #61: M3U/Xtream source setup, live/VOD/series catalogue flows, XMLTV Now/Next, Keychain credentials, local profiles/favourites/watch progress, and AVPlayer transport, audio/subtitle, speed, display and recovery controls. Android CI passed for the PR head; iOS Simulator CI was queued at the last inspection, so it is not yet validated/merged. Profile rename/delete, accessibility/localization, UI automation, physical-device/provider QA, signing, privacy declarations and App Store submission remain. |
 | Samsung Tizen | Samsung Smart TVs | Not implemented; vendor SDK and media API validation required. |
 | LG webOS | LG Smart TVs | Not implemented; vendor SDK and media API validation required. |
 | Windows | Desktop and compatible Windows devices | Not implemented; client stack and playback integration to be selected. |
