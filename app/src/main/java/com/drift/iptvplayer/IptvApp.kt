@@ -35,6 +35,7 @@ class IptvApp : Application(), ImageLoaderFactory {
     val database: IptvDatabase by lazy { IptvDatabase.get(this) }
     val refreshUseCase: PlaylistRefreshUseCase by lazy {
         PlaylistRefreshUseCase(
+            context = this,
             settings = settings,
             dao = database.channelDao(),
             onCatalogueChanged = { tmdbMovieDetails.invalidateMovieIndex() },
