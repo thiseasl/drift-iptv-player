@@ -1012,6 +1012,9 @@ private struct PlayerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackError: String?
+    @State private var retryCount = 0
+    @State private var retryPosition = 0.0
+    @State private var retryTask: Task<Void, Never>?
     @State private var timeObserver: Any?
     @State private var position = 0.0
     @State private var duration = 0.0
@@ -1180,15 +1183,19 @@ private struct PlayerSheet: View {
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
-            playbackError = item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+            scheduleAutoRetry(
+                message: item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
-            playbackError = "The stream stalled. Check your connection or retry playback."
+            scheduleAutoRetry(message: "The stream stalled. Check your connection or retry playback.")
         }
-        .onAppear { startPlayback() }
+        .onAppear { startPlayback(resetRetryBudget: true) }
         .onDisappear {
+            retryTask?.cancel()
+            retryTask = nil
             saveCurrentProgress()
             player?.pause()
             removeTimeObserver()
@@ -1223,7 +1230,12 @@ private struct PlayerSheet: View {
         .accessibilityLabel(isPlaying ? "Pause" : "Play")
     }
 
-    private func startPlayback() {
+    private func startPlayback(resetRetryBudget: Bool = false) {
+        if resetRetryBudget {
+            retryCount = 0
+            retryTask?.cancel()
+            retryTask = nil
+        }
         playbackError = nil
         removeTimeObserver()
         player?.pause()
@@ -1240,14 +1252,24 @@ private struct PlayerSheet: View {
             queue: .main
         ) { time in
             saveProgress(position: time.seconds)
-            if !isSeeking, time.seconds.isFinite { position = max(time.seconds, 0) }
+            if time.seconds.isFinite, time.seconds >= 0 {
+                retryPosition = time.seconds
+                if !isSeeking { position = time.seconds }
+            }
             let itemDuration = instance.currentItem?.duration.seconds ?? 0
             duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
+            if isPlaying {
+                retryCount = 0
+                retryTask?.cancel()
+                retryTask = nil
+                playbackError = nil
+            }
         }
-        position = max(resumePosition, 0)
-        if resumePosition > 0 {
-            instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
+        let startPosition = retryPosition > 0 ? retryPosition : max(resumePosition, 0)
+        position = startPosition
+        if startPosition > 0 {
+            instance.seek(to: CMTime(seconds: startPosition, preferredTimescale: 600)) { _ in
                 instance.playImmediately(atRate: Float(playbackRate))
                 isPlaying = true
             }
@@ -1350,8 +1372,33 @@ private struct PlayerSheet: View {
             : String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    private func scheduleAutoRetry(message: String) {
+        guard retryCount < 2 else {
+            playbackError = message
+            return
+        }
+        retryCount += 1
+        let attempt = retryCount
+        let currentPosition = player?.currentTime().seconds ?? position
+        if currentPosition.isFinite, currentPosition >= 0 {
+            retryPosition = currentPosition
+        }
+        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/2)…"
+        let currentPlayer = player
+        retryTask?.cancel()
+        retryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(attempt) * 1_500_000_000)
+            guard !Task.isCancelled, player === currentPlayer else { return }
+            startPlayback()
+        }
+    }
+
     private func retryPlayback() {
+        let currentPosition = player?.currentTime().seconds ?? position
+        if currentPosition.isFinite, currentPosition >= 0 {
+            retryPosition = currentPosition
+        }
         player?.pause()
-        startPlayback()
+        startPlayback(resetRetryBudget: true)
     }
 }
