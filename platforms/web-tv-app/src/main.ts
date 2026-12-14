@@ -109,6 +109,9 @@ async function connectSource(): Promise<void> {
   activeCredentials = null;
 
   try {
+    cataloguePanel.querySelector("h1")!.textContent = "Live catalogue";
+    searchInput.placeholder = "Search channels";
+    loadMoviesButton.hidden = true;
     if (sourceMode.value === "xtream") {
       const credentials: XtreamCredentials = {
         host: serverInput.value.trim(),
