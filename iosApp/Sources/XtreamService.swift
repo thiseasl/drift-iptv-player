@@ -194,8 +194,8 @@ struct XtreamService {
                     id: id,
                     name: (episode["title"] as? String) ?? "Episode",
                     season: season,
-                    episodeNumber: Self.string(episode["episode_num"]) ?? ""
-                    ,streamURL: url
+                    episodeNumber: Self.string(episode["episode_num"]) ?? "",
+                    streamURL: url
                 ))
             }
         }
