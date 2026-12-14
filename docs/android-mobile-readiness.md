@@ -34,14 +34,14 @@ A Gradle product-flavor approach may be viable if the UI and manifest difference
 - Separate `mobile` product flavor and `com.drift.iptvplayer.mobile` application ID.
 - Standard launcher entry; Leanback is optional for the mobile variant and the TV launcher category is removed.
 - Touch-first M3U and Xtream source setup using the existing encrypted SettingsStore.
-- Catalogue refresh, content-type filtering, category chips, search and playback launch for playable TV/VOD entries through the existing Media3 player.
+- Catalogue refresh, content-type filtering, category chips, large-catalogue category search, channel search and playback launch for playable TV/VOD entries through the existing Media3 player.
 - The existing `tv` flavor keeps the original application ID and TV launcher configuration.
 
 The mobile variant compiles in Android CI. This is build validation only, not a physical phone/tablet test.
 
 ## Remaining mobile work
 
-- Add category overflow/search for providers with very large category lists.
+- Replace the inline category search with a dedicated searchable category picker when category counts grow further.
 - Improve onboarding and source validation/error recovery.
 - Add adaptive layouts for compact phones and expanded tablets.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.

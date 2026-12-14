@@ -139,6 +139,7 @@ private fun MobileHome(
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
     var selectedGroup by remember { mutableStateOf("All") }
+    var groupSearch by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -162,6 +163,13 @@ private fun MobileHome(
                 .distinct()
                 .sortedBy { it.lowercase() }
                 .toList()
+        }
+    }
+
+    val visibleGroups by remember(availableGroups, groupSearch) {
+        derivedStateOf {
+            if (groupSearch.isBlank()) availableGroups
+            else availableGroups.filter { it.contains(groupSearch, ignoreCase = true) }
         }
     }
 
@@ -288,6 +296,16 @@ private fun MobileHome(
                 }
                 Spacer(Modifier.height(12.dp))
                 if (availableGroups.isNotEmpty()) {
+                    if (availableGroups.size > 8) {
+                        OutlinedTextField(
+                            value = groupSearch,
+                            onValueChange = { groupSearch = it },
+                            label = { Text("Find a category") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(8.dp))
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -299,13 +317,16 @@ private fun MobileHome(
                             onClick = { selectedGroup = "All" },
                             label = { Text("All") },
                         )
-                        availableGroups.forEach { group ->
+                        visibleGroups.forEach { group ->
                             FilterChip(
                                 selected = selectedGroup == group,
                                 onClick = { selectedGroup = if (selectedGroup == group) "All" else group },
                                 label = { Text(group) },
                             )
                         }
+                    }
+                    if (groupSearch.isNotBlank() && visibleGroups.isEmpty()) {
+                        Text("No matching categories.", color = IptvPalette.TextSecondary)
                     }
                     Spacer(Modifier.height(12.dp))
                 }
