@@ -9,12 +9,10 @@ final class IOSPlaylistStoreTests: XCTestCase {
         "xtream-server", "xtream-username", "xtream-password"
     ]
 
-    private func preserveStoreState(_ body: () -> Void) -> () -> Void {
+    private func makeRestoreAction() -> () -> Void {
         let defaults = UserDefaults.standard
         let records = defaults.data(forKey: recordsKey)
         let activeID = defaults.string(forKey: activeIDKey)
-        var createdIDs: [String] = []
-        body()
         return {
             if let records {
                 defaults.set(records, forKey: self.recordsKey)
@@ -39,7 +37,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
         guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
         }
-        let restore = preserveStoreState {}
+        let restore = makeRestoreAction()
         var createdIDs: [String] = []
         defer {
             // Restore UserDefaults and remove only the Keychain entries created by this test.
@@ -126,6 +124,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
         }
 
         XCTAssertThrowsError(try IOSPlaylistStore.rename(id: saved.id, name: "   "))
-        XCTAssertThrowsError(try IOSPlaylistStore.rename(id: createdIDs.last == saved.id ? saved.id : createdIDs.last!, name: duplicateName))
+        let duplicateTargetID = createdIDs.last ?? saved.id
+        XCTAssertThrowsError(try IOSPlaylistStore.rename(id: duplicateTargetID, name: duplicateName))
     }
 }
