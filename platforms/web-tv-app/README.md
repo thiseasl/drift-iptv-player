@@ -5,7 +5,7 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 ## Current functionality
 
 - M3U/M3U8 playlist URL setup.
-- Xtream Codes live-channel retrieval.
+- Xtream Codes live-channel and VOD movie catalogue retrieval, including category mapping and movie playback URL construction.
 - M3U parsing, Xtream URL construction and category/domain logic imported from `../web-tv-core`.
 - Channel search and category filtering.
 - Browser HTML video playback for streams supported by the device media engine.
@@ -25,7 +25,7 @@ Browser networking is subject to provider CORS policy. Many IPTV providers do no
 
 The HTML video element does not support every IPTV format or codec. The Tizen adapter is not yet validated on physical Samsung hardware. webOS media APIs still need a dedicated adapter and device validation before either platform can be called supported.
 
-Xtream currently loads live channels only. Movie/series catalogues, EPG, profiles, favourites, watch progress, parental controls, advanced playback controls and secure persistent credential storage are not implemented in this web client yet.
+Xtream live and movie catalogues are implemented. Series catalogues and episode browsing, EPG, profiles, favourites, watch progress, parental controls, advanced playback controls and secure persistent credential storage are not implemented in this web client yet.
 
 ## Build
 

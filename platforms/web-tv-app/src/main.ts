@@ -31,6 +31,14 @@ interface XtreamLiveStream {
   container_extension?: string | null;
 }
 
+interface XtreamVodStream {
+  stream_id: number | string;
+  name: string;
+  stream_icon?: string | null;
+  category_id?: number | string | null;
+  container_extension?: string | null;
+}
+
 const element = <T extends HTMLElement>(id: string): T => {
   const found = document.getElementById(id);
   if (!found) throw new Error(`Missing app element: ${id}`);
@@ -52,6 +60,7 @@ const cataloguePanel = element<HTMLElement>("catalogue-panel");
 const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
 const searchInput = element<HTMLInputElement>("search");
 const categoryFilter = element<HTMLSelectElement>("category-filter");
+const loadMoviesButton = element<HTMLButtonElement>("load-movies");
 const channelGrid = element<HTMLDivElement>("channel-grid");
 const catalogueError = element<HTMLDivElement>("catalogue-error");
 const changeSourceButton = element<HTMLButtonElement>("change-source");
@@ -79,6 +88,7 @@ sourceForm.addEventListener("submit", (event) => {
 
 searchInput.addEventListener("input", renderCatalogue);
 categoryFilter.addEventListener("change", renderCatalogue);
+loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 changeSourceButton.addEventListener("click", () => {
   stopPlayback();
   cataloguePanel.hidden = true;
@@ -99,6 +109,9 @@ async function connectSource(): Promise<void> {
   activeCredentials = null;
 
   try {
+    cataloguePanel.querySelector("h1")!.textContent = "Live catalogue";
+    searchInput.placeholder = "Search channels";
+    loadMoviesButton.hidden = true;
     if (sourceMode.value === "xtream") {
       const credentials: XtreamCredentials = {
         host: serverInput.value.trim(),
@@ -135,7 +148,9 @@ async function connectSource(): Promise<void> {
         };
       });
       activeCredentials = credentials;
+      loadMoviesButton.hidden = false;
     } else {
+      loadMoviesButton.hidden = true;
       const url = playlistUrlInput.value.trim();
       if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
       const response = await fetch(url);
@@ -159,6 +174,55 @@ async function connectSource(): Promise<void> {
     loading = false;
     connectButton.disabled = false;
     connectButton.textContent = "Save and connect";
+  }
+}
+
+async function loadXtreamMovies(): Promise<void> {
+  if (!activeCredentials || loading) return;
+  loading = true;
+  loadMoviesButton.disabled = true;
+  loadMoviesButton.textContent = "Loading movies…";
+  catalogueError.textContent = "";
+  try {
+    const [streamsResponse, categoriesResponse] = await Promise.all([
+      fetch(buildXtreamApiUrl(activeCredentials, "get_vod_streams")),
+      fetch(buildXtreamApiUrl(activeCredentials, "get_vod_categories")),
+    ]);
+    if (!streamsResponse.ok) throw new Error(`Movie catalogue request failed (HTTP ${streamsResponse.status}).`);
+    const rows = await streamsResponse.json() as XtreamVodStream[];
+    const categories = categoriesResponse.ok
+      ? await categoriesResponse.json() as XtreamLiveCategory[]
+      : [];
+    const categoryNames = new Map(
+      categories.map((category) => [String(category.category_id), category.category_name]),
+    );
+    const movies: PlaylistChannel[] = rows.map((row) => {
+      const id = String(row.stream_id);
+      const extension = row.container_extension?.trim() || "mp4";
+      return {
+        id: `xt-movie:${id}`,
+        name: row.name || `Movie ${id}`,
+        logoUrl: row.stream_icon || null,
+        groupTitle: row.category_id == null ? null : categoryNames.get(String(row.category_id)) || null,
+        streamUrl: buildXtreamStreamUrl(activeCredentials!, "movie", `${id}.${extension}`),
+        epgChannelId: null,
+        type: "MOVIE" as const,
+      };
+    });
+    if (movies.length === 0) throw new Error("No movies were returned by this Xtream account.");
+    channels = movies;
+    populateCategories();
+    searchInput.value = "";
+    categoryFilter.value = "";
+    renderCatalogue();
+    cataloguePanel.querySelector("h1")!.textContent = "Movies catalogue";
+    searchInput.placeholder = "Search movies";
+  } catch (error) {
+    catalogueError.textContent = error instanceof Error ? error.message : "Could not load movies.";
+  } finally {
+    loading = false;
+    loadMoviesButton.disabled = false;
+    loadMoviesButton.textContent = "Load movies";
   }
 }
 
@@ -187,7 +251,8 @@ function renderCatalogue(): void {
     (!category || channel.groupTitle === category),
   );
 
-  catalogueCount.textContent = `${filtered.length} of ${channels.length} channels`;
+  const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : "channels";
+  catalogueCount.textContent = `${filtered.length} of ${channels.length} ${itemLabel}`;
   channelGrid.replaceChildren();
 
   if (filtered.length === 0) {
