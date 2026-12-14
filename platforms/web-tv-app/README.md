@@ -10,6 +10,8 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 - Channel search and category filtering.
 - Browser HTML video playback for streams supported by the device media engine.
 - Samsung Tizen AVPlay adapter with native TV media API detection, asynchronous preparation, event/error callbacks, and the platform's fixed 1920×1080 display coordinate handling.
+- Tizen widget manifest and webOS app metadata.
+- Automated staging scripts for Tizen and webOS package folders, validated in CI.
 - Keyboard/remote directional focus movement and Escape/Back handling.
 - Provider credentials stay in memory only and are not written to browser storage.
 
