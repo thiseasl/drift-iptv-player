@@ -109,6 +109,92 @@ struct ContentView: View {
         WatchProgressStore.save(watchProgress, profileID: activeProfileID)
     }
 
+    @MainActor
+    private func selectPlaylist(_ playlist: IOSSavedPlaylist) async {
+        let configuration = IOSPlaylistStore.configuration(for: playlist.id)
+        activePlaylistID = playlist.id
+        IOSPlaylistStore.setActiveID(playlist.id)
+        playlistName = ""
+        sourceType = playlist.sourceType
+        playlistURL = configuration.playlistURL
+        localPlaylistFileName = configuration.localFileName
+        playlistXMLTVURL = configuration.xmltvURL
+        xtreamServer = configuration.xtreamServer
+        xtreamUsername = configuration.xtreamUsername
+        xtreamPassword = configuration.xtreamPassword
+        _ = KeychainStore.save(playlist.sourceType, account: "active-source-type")
+        if !configuration.localFileName.isEmpty {
+            _ = KeychainStore.save(configuration.localFileName, account: "active-playlist-file")
+        }
+        if playlist.sourceType == "Xtream" {
+            await connectXtream()
+        } else {
+            await loadPlaylist()
+        }
+    }
+
+    private func persistCurrentPlaylist() {
+        let requestedName = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
+        let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
+        let existingID = requestedName.isEmpty ? existing?.id : nil
+        let configuration = IOSPlaylistConfiguration(
+            playlistURL: playlistURL,
+            localFileName: sourceType == "M3UFile" ? localPlaylistFileName : "",
+            xmltvURL: playlistXMLTVURL,
+            xtreamServer: xtreamServer,
+            xtreamUsername: xtreamUsername,
+            xtreamPassword: xtreamPassword
+        )
+        do {
+            let saved = try IOSPlaylistStore.save(
+                name: name,
+                existingID: existingID,
+                sourceType: sourceType,
+                configuration: configuration
+            )
+            savedPlaylists = IOSPlaylistStore.load()
+            activePlaylistID = saved.id
+            playlistName = ""
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func renameActivePlaylist() {
+        guard let activePlaylistID else { return }
+        do {
+            savedPlaylists = try IOSPlaylistStore.rename(id: activePlaylistID, name: renamePlaylistName)
+            showRenamePlaylist = false
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteActivePlaylist() {
+        guard let activePlaylistID else { return }
+        let oldConfiguration = IOSPlaylistStore.configuration(for: activePlaylistID)
+        do {
+            let result = try IOSPlaylistStore.delete(id: activePlaylistID)
+            if !oldConfiguration.localFileName.isEmpty,
+               !result.remaining.contains(where: {
+                   IOSPlaylistStore.configuration(for: $0.id).localFileName == oldConfiguration.localFileName
+               }) {
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let fileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    .appendingPathComponent(oldConfiguration.localFileName)
+                try? FileManager.default.removeItem(at: fileURL)
+            }
+            savedPlaylists = result.remaining
+            self.activePlaylistID = IOSPlaylistStore.activeID()
+            if let next = result.remaining.first(where: { $0.id == self.activePlaylistID }) {
+                Task { await selectPlaylist(next) }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
