@@ -17,7 +17,7 @@ system.
 | Target | Current implementation | Work required |
 | --- | --- | --- |
 | Android TV | Native Android TV app exists (`minSdk 29`, `targetSdk 36`) | Finish device QA, release signing, store assets, privacy/policy review, and Play submission. |
-| Android phones/tablets | Not implemented | Add a phone/tablet UI and touch navigation; the current UI uses Compose for TV and a Leanback-only launcher. Review adaptive layouts, permissions, playback, and Play submission. |
+| Android phones/tablets | Initial touch-first variant implemented in `:app` as the `mobile` product flavor, with application ID suffix `.mobile`; M3U/Xtream setup, catalogue refresh/search, and TV/VOD playback are present. | Complete series detail/episode UX, adaptive phone/tablet layouts, mobile player controls, accessibility and lifecycle review, device QA, separate store assets, privacy/policy review, release signing, and Play submission. |
 | Fire TV (Android-based models) | Android app targets API 36; no Fire TV device QA | The current APK may install on Android-based Fire TV models meeting `minSdk 29`, but no Amazon-specific build or device testing has been done. Fire OS 6/7 are below the minimum; check Amazon APIs, remote input, and Appstore requirements. |
 | Fire TV (Vega OS models) | Not implemented | Vega is a separate target and cannot run this Android APK; create a Vega app using its current SDK and publishing flow. |
 | Samsung Smart TV (Tizen) | No Tizen project | Build a TV web app with Tizen APIs, remote input and media playback integration; add Tizen packaging, certificate profile, simulator/device testing, and Seller Office submission. |
