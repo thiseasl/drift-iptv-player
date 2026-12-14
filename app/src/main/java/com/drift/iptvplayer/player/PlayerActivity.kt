@@ -547,15 +547,14 @@ class PlayerActivity : ComponentActivity() {
                     }
                     return
                 }
-                val isTransient = code in
-                    PlaybackException.ERROR_CODE_IO_UNSPECIFIED..
-                    PlaybackException.ERROR_CODE_IO_NO_PERMISSION
-                if (isTransient && autoRetryCount < MAX_AUTO_RETRY) {
+                val isTransient = PlaybackRetryPolicy.shouldRetry(code)
+                if (isTransient && autoRetryCount < PlaybackRetryPolicy.MAX_ATTEMPTS) {
                     autoRetryCount++
-                    Log.i(TAG, "transient IO error (${error.errorCodeName}); auto-retry $autoRetryCount")
+                    val attempt = autoRetryCount
+                    Log.i(TAG, "transient network error (${error.errorCodeName}); auto-retry $attempt")
                     autoRetryJob?.cancel()
                     autoRetryJob = lifecycleScope.launch {
-                        delay(AUTO_RETRY_DELAY_MS)
+                        delay(PlaybackRetryPolicy.delayMs(attempt))
                         // Channel might have changed during the wait (user hit CH+/-): skip
                         // the retry in that case, the new channel's own prepare() is running.
                         if (channels.getOrNull(currentIndex)?.id == channel?.id) retryCurrent()
@@ -1509,9 +1508,6 @@ class PlayerActivity : ComponentActivity() {
         /** Idle time before a partially-typed channel number auto-commits. */
         private const val NUMERIC_COMMIT_MS = 1_500L
         private const val MAX_SUBTITLE_DELAY_MS = 10_000L
-        /** Silent-retry budget for transient IO errors before showing the overlay. */
-        private const val MAX_AUTO_RETRY = 1
-        private const val AUTO_RETRY_DELAY_MS = 1_500L
         /** Remaining-playback threshold that triggers the "Volgende aflevering"-overlay. */
         const val NEXT_EPISODE_WINDOW_MS: Long = 15_000L
         private const val TAG = "PlayerActivity"
