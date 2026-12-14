@@ -3,7 +3,7 @@
 **Status:** Master product and engineering strategy  
 **Repository:** `thiseasl/drift-iptv-player`  
 **Product:** DRIFT — Premium IPTV Player  
-**Commercial model:** 7-day free trial (€0), €9.99/year Premium and €14.99 lifetime Premium  
+**Commercial model:** 7-day free trial (€0), €9.99/year Premium and €24.99 lifetime Premium  
 **Release approach:** Coordinated multi-platform launch
 
 ---
@@ -184,9 +184,9 @@ The currently agreed pricing direction is:
 |---|---:|
 | Free trial | 7 days |
 | Yearly Premium | €9.99 per year |
-| Lifetime Premium | €14.99 once |
+| Lifetime Premium | €24.99 once |
 
-The approved launch pricing is €9.99 per year or €14.99 lifetime, following a 7-day free trial. No separate launch promotion is currently approved.
+The approved launch pricing is €9.99 per year or €24.99 lifetime, following a 7-day free trial. No separate launch promotion is currently approved.
 
 “Lifetime” means a perpetual entitlement to the DRIFT application software under the published terms. It does not include IPTV content, provider subscriptions, channels, or third-party services. Do not promise that third-party platforms or services will be supported forever.
 
