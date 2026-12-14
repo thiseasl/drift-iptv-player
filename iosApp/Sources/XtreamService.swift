@@ -232,22 +232,7 @@ struct XtreamService {
             URLQueryItem(name: "password", value: password)
         ]
         guard let url = components.url else { throw XtreamServiceError.invalidServer }
-
-        // Download to a temporary file and parse incrementally; provider XMLTV feeds
-        // can be tens of megabytes and should not be retained as a Data buffer.
-        let (fileURL, response) = try await session.download(from: url)
-        defer { try? FileManager.default.removeItem(at: fileURL) }
-        guard let http = response as? HTTPURLResponse,
-              (200..<300).contains(http.statusCode) else {
-            throw XtreamServiceError.invalidResponse
-        }
-        let delegate = XMLTVParserDelegate(channelIDs: channelIDs)
-        let parser = XMLParser(contentsOf: fileURL)
-        guard let parser else { throw XtreamServiceError.invalidResponse }
-        parser.delegate = delegate
-        parser.shouldResolveExternalEntities = false
-        guard parser.parse() else { throw XtreamServiceError.invalidResponse }
-        return Dictionary(grouping: delegate.programmes, by: \.channelID)
+        return try await XMLTVFeedService.load(from: url, channelIDs: channelIDs, session: session)
     }
 
     private func seriesStreamURL(fileName: String) -> URL? {

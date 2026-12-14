@@ -13,6 +13,7 @@ private struct PlaylistChannel: Identifiable {
 
 struct ContentView: View {
     @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
+    @State private var playlistXMLTVURL = KeychainStore.load(account: "playlist-xmltv-url") ?? ""
     @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
     @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
@@ -79,6 +80,12 @@ struct ContentView: View {
 
                 VStack(spacing: 10) {
                     TextField("M3U / M3U8 playlist URL", text: $playlistURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .textFieldStyle(.roundedBorder)
+
+                    TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .keyboardType(.URL)
@@ -167,10 +174,11 @@ struct ContentView: View {
                         .tint(.white)
                     }
 
-                    if catalogueMode == "Live" && !xtreamServer.isEmpty {
+                    if (catalogueMode == "Live" && !xtreamServer.isEmpty) ||
+                        (catalogueMode == "Playlist" && !playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) {
                         HStack {
                             Button {
-                                Task { await loadXtreamEPG() }
+                                Task { await refreshTVGuide() }
                             } label: {
                                 HStack(spacing: 8) {
                                     if isLoadingEPG { ProgressView().controlSize(.small) }
@@ -438,6 +446,46 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func refreshTVGuide() async {
+        if catalogueMode == "Playlist" {
+            await loadPlaylistEPG()
+        } else {
+            await loadXtreamEPG()
+        }
+    }
+
+    @MainActor
+    private func loadPlaylistEPG() async {
+        let trimmedURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmedURL),
+              let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              url.host != nil else {
+            epgRefreshError = "Enter a valid HTTP or HTTPS XMLTV guide URL."
+            return
+        }
+        let channelIDs = Set(channels.compactMap { $0.epgChannelId?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })
+        guard !channelIDs.isEmpty else {
+            epgRefreshError = "This playlist has no tvg-id values to match with the guide."
+            return
+        }
+        isLoadingEPG = true
+        epgRefreshError = nil
+        defer { isLoadingEPG = false }
+
+        do {
+            let result = try await XMLTVFeedService.load(from: url, channelIDs: channelIDs)
+            epgByChannelID = result
+            if result.isEmpty {
+                epgRefreshError = "The XMLTV feed contained no programmes matching this playlist's tvg-id values."
+            }
+        } catch {
+            epgRefreshError = error.localizedDescription
+        }
+    }
+
+    @MainActor
     private func loadXtreamEPG() async {
         let channelIDs = Set(channels.compactMap { $0.epgChannelId?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty })
@@ -523,6 +571,14 @@ struct ContentView: View {
             if !KeychainStore.save(trimmed, account: "active-playlist-url") {
                 errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
             }
+            let guideURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if guideURL.isEmpty {
+                _ = KeychainStore.delete(account: "playlist-xmltv-url")
+            } else if !KeychainStore.save(guideURL, account: "playlist-xmltv-url") {
+                errorMessage = "Playlist connected, but DRIFT could not securely save the XMLTV guide URL."
+            }
+            epgByChannelID = [:]
+            epgRefreshError = nil
         } catch {
             errorMessage = error.localizedDescription
         }
