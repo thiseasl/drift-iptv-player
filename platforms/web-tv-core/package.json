@@ -6,7 +6,7 @@
   "description": "Platform-neutral playlist and Xtream domain logic for DRIFT web-runtime TV clients.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "test": "npm run build && node --test dist/test"
+    "test": "npm run build && node --test dist/test/*.test.js"
   },
   "devDependencies": {
     "@types/node": "22.14.0",
