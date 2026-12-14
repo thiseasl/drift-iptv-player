@@ -1061,7 +1061,10 @@ struct ContentView: View {
                 guard FileManager.default.fileExists(atPath: fileURL.path) else {
                     throw PlaylistLoadError.missingLocalFile
                 }
-                data = try Data(contentsOf: fileURL)
+                // Avoid blocking the main actor while reading an imported playlist.
+                data = try await Task.detached(priority: .userInitiated) {
+                    try Data(contentsOf: fileURL)
+                }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
                 let (downloaded, response) = try await URLSession.shared.data(from: url)
@@ -1070,6 +1073,9 @@ struct ContentView: View {
                     throw PlaylistLoadError.invalidResponse
                 }
                 data = downloaded
+            }
+            guard data.count <= 50 * 1024 * 1024 else {
+                throw PlaylistLoadError.fileTooLarge
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
