@@ -31,6 +31,7 @@ struct XtreamEpisode: Identifiable {
 
 enum XtreamServiceError: LocalizedError {
     case invalidServer
+    case invalidCredentials
     case unauthorized
     case invalidResponse
     case emptyCatalogue
@@ -41,6 +42,7 @@ enum XtreamServiceError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidServer: return "Enter a valid Xtream server address using HTTP or HTTPS."
+        case .invalidCredentials: return "Enter your Xtream username and password."
         case .unauthorized: return "The Xtream server rejected these credentials."
         case .invalidResponse: return "The Xtream server returned an unexpected response."
         case .emptyCatalogue: return "The Xtream account connected, but no live channels were returned."
@@ -65,8 +67,12 @@ struct XtreamService {
               url.host != nil else {
             throw XtreamServiceError.invalidServer
         }
+        let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedUsername.isEmpty, !password.isEmpty else {
+            throw XtreamServiceError.invalidCredentials
+        }
         self.server = url
-        self.username = username
+        self.username = trimmedUsername
         self.password = password
         self.session = session
     }
