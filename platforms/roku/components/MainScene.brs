@@ -14,7 +14,7 @@ sub init()
 end sub
 
 sub onConnect()
-    url = Trim(m.urlField.text)
+    url = trimWhitespace(m.urlField.text)
     if not isHttpUrl(url)
         m.status.text = "Enter a valid HTTP or HTTPS playlist URL."
         return
@@ -114,4 +114,24 @@ end function
 function isHttpUrl(value as String) as Boolean
     lowerValue = LCase(value)
     return Left(lowerValue, 7) = "http://" or Left(lowerValue, 8) = "https://"
+end function
+
+function trimWhitespace(value as String) as String
+    startIndex = 1
+    endIndex = Len(value)
+
+    while startIndex <= endIndex
+        character = Mid(value, startIndex, 1)
+        if character <> " " and character <> Chr(9) and character <> Chr(10) and character <> Chr(13) then exit while
+        startIndex = startIndex + 1
+    end while
+
+    while endIndex >= startIndex
+        character = Mid(value, endIndex, 1)
+        if character <> " " and character <> Chr(9) and character <> Chr(10) and character <> Chr(13) then exit while
+        endIndex = endIndex - 1
+    end while
+
+    if endIndex < startIndex then return ""
+    return Mid(value, startIndex, endIndex - startIndex + 1)
 end function
