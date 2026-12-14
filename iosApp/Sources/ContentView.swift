@@ -111,7 +111,7 @@ struct ContentView: View {
                     if !availableGroups.isEmpty {
                         Picker("Category", selection: $selectedGroup) {
                             Text("All categories").tag("All")
-                            ForEach(availableGroups, id: \\.self) { group in
+                            ForEach(availableGroups, id: \.self) { group in
                                 Text(group).tag(group)
                             }
                         }
