@@ -100,12 +100,25 @@ android {
     }
 }
 
-val releaseSigningConfigured = android.signingConfigs.findByName("release") != null
+val releaseStoreFile = localProps.getProperty("RELEASE_STORE_FILE")?.takeIf { it.isNotBlank() }
+val releaseSigningValues = listOf(
+    releaseStoreFile,
+    localProps.getProperty("RELEASE_STORE_PASSWORD")?.takeIf { it.isNotBlank() },
+    localProps.getProperty("RELEASE_KEY_ALIAS")?.takeIf { it.isNotBlank() },
+    localProps.getProperty("RELEASE_KEY_PASSWORD")?.takeIf { it.isNotBlank() },
+)
+val releaseSigningConfigured = releaseSigningValues.all { it != null } &&
+    android.signingConfigs.findByName("release") != null
+
 tasks.matching { it.name == "bundleRelease" || it.name == "assembleRelease" }.configureEach {
     doFirst {
         check(releaseSigningConfigured) {
-            "Release signing is not configured. Add RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, " +
-                "RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD to local.properties before building a release."
+            "Release signing is incomplete. Configure RELEASE_STORE_FILE, RELEASE_STORE_PASSWORD, " +
+                "RELEASE_KEY_ALIAS, and RELEASE_KEY_PASSWORD in local.properties before building a release."
+        }
+        val keystore = rootProject.file(requireNotNull(releaseStoreFile))
+        check(keystore.isFile) {
+            "Release keystore not found at '${keystore.path}'. Check RELEASE_STORE_FILE in local.properties."
         }
     }
 }
