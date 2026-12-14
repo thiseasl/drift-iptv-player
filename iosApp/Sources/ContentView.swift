@@ -56,12 +56,11 @@ struct ContentView: View {
     }
 
     private func isAdultContent(_ channel: PlaylistChannel) -> Bool {
-        let metadata = [channel.groupTitle, channel.name].compactMap { $0 }
-        return metadata.contains { value in
+        [channel.name, channel.groupTitle ?? ""].contains { value in
             let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-            return ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"].contains { keyword in
-                normalized.contains(keyword) || tokens.contains(keyword)
+            return ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"].contains {
+                normalized.contains($0) || tokens.contains($0)
             }
         }
     }
@@ -149,7 +148,7 @@ struct ContentView: View {
                             Label("Add profile", systemImage: "plus")
                         }
                         Button {
-                            IOSProfileStore.setKidsMode(!isKidsProfile, profileID: activeProfileID)
+                            toggleKidsMode()
                         } label: {
                             Label(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode", systemImage: "figure.child")
                         }
@@ -468,6 +467,7 @@ struct ContentView: View {
                 IOSProfileStore.saveActiveProfileID(newProfileID)
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
+                kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
                 selectedGroup = "All"
                 favoritesOnly = false
             }
