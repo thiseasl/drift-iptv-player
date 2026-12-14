@@ -112,6 +112,8 @@ ksp {
 }
 
 dependencies {
+    implementation(project(":shared-core"))
+
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 
