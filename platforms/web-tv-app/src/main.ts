@@ -5,6 +5,7 @@ import {
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
+import { createMediaEngine } from "./media-engine.js";
 import "./styles.css";
 
 interface XtreamLiveStream {
