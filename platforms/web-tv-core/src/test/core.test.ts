@@ -3,6 +3,7 @@ import test from "node:test";
 import { CategoryFilter, prefixCode } from "../category-filter.js";
 import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
+import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -116,4 +117,53 @@ test("Xtream URL builders reject invalid and non-HTTP server URLs", () => {
     () => buildXtreamApiUrl({ host: "ftp://provider.example", username: "u", password: "p" }, "get_live_streams"),
     /HTTP or HTTPS/,
   );
+});
+
+
+test("Xtream series episodes normalise season-keyed provider responses", () => {
+  const episodes = parseXtreamSeriesEpisodes({
+    episodes: {
+      "2": [
+        { id: 22, title: "Second season finale", episode_num: 2, container_extension: "mkv" },
+        { id: 21, title: "Second season opener", episode_num: 1 },
+      ],
+      "1": [
+        { id: 11, title: "Pilot", episode_num: 1, container_extension: "mp4" },
+      ],
+    },
+  });
+
+  assert.deepEqual(episodes.map((episode) => [episode.id, episode.season, episode.episodeNumber]), [
+    ["11", "1", "1"],
+    ["21", "2", "1"],
+    ["22", "2", "2"],
+  ]);
+  assert.equal(episodes[1]?.containerExtension, "mp4");
+  assert.equal(episodes[2]?.containerExtension, "mkv");
+});
+
+test("Xtream series episode normalizer supports flat arrays and ignores malformed rows", () => {
+  const episodes = parseXtreamSeriesEpisodes({
+    episodes: [
+      { episode_id: "7", name: "Flat episode", season: 3, episode_num: 4 },
+      { title: "Missing ID" },
+      null,
+    ],
+  });
+
+  assert.equal(episodes.length, 1);
+  assert.deepEqual(episodes[0], {
+    id: "7",
+    title: "Flat episode",
+    season: "3",
+    episodeNumber: "4",
+    containerExtension: "mp4",
+  });
+});
+
+test("Xtream series episode normalizer safely handles empty and invalid payloads", () => {
+  assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: {} }), []);
+  assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: [] }), []);
+  assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: null }), []);
+  assert.deepEqual(parseXtreamSeriesEpisodes(null), []);
 });
