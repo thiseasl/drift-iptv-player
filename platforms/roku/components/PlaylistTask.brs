@@ -25,8 +25,7 @@ function parseM3u(content as String) as Object
 
     for each rawLine in content.Tokenize(Chr(10))
         line = Trim(rawLine)
-        if line = "" then continue for
-
+        if line <> ""
         if Left(line, 7) = "#EXTINF"
             comma = Instr(1, line, ",")
             if comma > 0
@@ -66,6 +65,7 @@ function parseM3u(content as String) as Object
 
             pending = invalid
             groupFromExtGrp = ""
+        end if
         end if
     end for
 
