@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -349,7 +350,7 @@ private fun MobileHome(
                             val fraction = if (progress.durationMs > 0L) {
                                 (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
                             } else 0f
-                            Card(modifier = Modifier.fillMaxWidth(0.78f)) {
+                            Card(modifier = Modifier.width(280.dp)) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
