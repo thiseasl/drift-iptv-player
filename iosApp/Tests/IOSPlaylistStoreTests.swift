@@ -24,11 +24,6 @@ final class IOSPlaylistStoreTests: XCTestCase {
             } else {
                 defaults.removeObject(forKey: self.activeIDKey)
             }
-            for id in createdIDs {
-                for key in self.credentialKeys {
-                    _ = KeychainStore.delete(account: "saved-playlist.\(id).\(key)")
-                }
-            }
         }
     }
 
@@ -90,7 +85,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
         guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
         }
-        let restore = preserveStoreState {}
+        let restore = makeRestoreAction()
         var createdIDs: [String] = []
         defer {
             restore()
