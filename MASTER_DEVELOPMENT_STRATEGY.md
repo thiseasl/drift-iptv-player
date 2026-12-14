@@ -34,11 +34,11 @@ The product strategy covers all of the following targets:
 
 | Platform | Target form factor |
 |---|---|
-| Android | Phones and tablets |
-| Android TV | Smart TVs and TV devices |
+| Android | Phones and tablets | Initial touch-first app variant merged; source setup, catalogue search, TV/VOD playback, and first series detail/episode flow are implemented in progress. Not release-ready; device QA and parity work remain. |
+| Android TV | Smart TVs and TV devices | Existing native implementation remains the reference Android TV client; regression QA continues. |
 | Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS |
 | Fire TV Vega OS | Fire TV devices running Vega OS |
-| iOS and iPadOS | iPhone and iPad |
+| iOS and iPadOS | iPhone and iPad | Initial native SwiftUI M3U client foundation merged, using the shared Kotlin parser, Keychain and AVPlayer. Xtream, full catalogue parity, EPG, and device QA remain. |
 | Samsung Tizen | Samsung Smart TVs |
 | LG webOS | LG Smart TVs |
 | Windows | Desktop and compatible Windows devices |
@@ -117,6 +117,9 @@ Conduct a documented technical evaluation of Kotlin Multiplatform and credible a
 Do not assume that one framework can deliver every target with equal quality. Choose a pragmatic architecture that maximizes reuse without forcing unsuitable abstractions onto platforms with different runtime, UI, playback, or store constraints.
 
 ### 5.2 Shared domain capabilities
+
+A first Kotlin Multiplatform module is now merged as `:shared-core`. It currently shares the `Channel` / `ContentType` model, M3U/M3U8 parser, and Xtream category-prefix filtering. Android, iOS device, iOS Simulator, and JVM test targets are configured; a static `DriftShared.framework` is exposed for Swift. This is a validated pilot boundary, not a decision to force KMP across every platform.
+
 Where technically appropriate, share:
 - Domain models and common product rules.
 - Playlist parsing and normalization.
@@ -254,6 +257,7 @@ Work should be organized into coordinated workstreams with shared dependencies a
 - Establish stable contracts for platform playback, secure storage, persistence, and networking.
 - Build automated tests and cross-platform conformance fixtures.
 - Preserve existing Android TV behaviour while extracting or refactoring shared capabilities safely.
+- Validate the SwiftUI client against the exported KMP framework in macOS CI.
 
 **Exit criteria:** Shared capabilities pass automated tests and are consumable by the platform applications.
 
@@ -388,20 +392,18 @@ Treat this document as the master product and development strategy. The current 
 19. Do not enable payments or publish commercial claims until the corresponding implementation and policy requirements are verified.
 20. Prefer incremental, testable improvements over a large rewrite without a validated migration plan.
 
-## 14. Immediate next assignment
+## 14. Immediate execution priorities
 
-Before undertaking a major rewrite:
+1. Stabilize the Android TV and Android mobile variants together. Complete mobile series, VOD details, adaptive phone/tablet layouts, touch playback controls, accessibility and lifecycle coverage without regressing TV.
+2. Complete the native iOS client: Xtream setup, Live/VOD/series flows, EPG, profile/watch progress, native playback controls, Keychain recovery, and Swift/Kotlin integration tests.
+3. Validate the full iOS XcodeGen project and shared framework in macOS CI; add simulator UI tests and then physical-device QA.
+4. Extract further shared domain rules only when they are genuinely platform-neutral. Keep platform playback, secure storage, UI, lifecycle and certification native.
+5. Start vendor/partner SDK feasibility and implementation workstreams for Tizen, webOS, Roku, Fire TV Vega, VIDAA, Whale TV, Titan OS and Windows. Do not treat them as one interchangeable runtime.
+6. Define platform-specific playback capability contracts and conformance fixtures before parallel clients diverge.
+7. Finalize account, billing, entitlement, restore, refunds and support rules before enabling payments.
+8. Keep the platform readiness matrix, release gates, security review and CI evidence current.
 
-1. Read this master strategy and the current product roadmap, platform-readiness document, and planning files.
-2. Audit the complete repository and current Android TV application.
-3. Produce an implementation inventory showing what exists, what is partial, and what is missing.
-4. Identify reusable code and platform-specific dependencies.
-5. Evaluate Kotlin Multiplatform and alternative architecture options against all target platforms.
-6. Propose shared modules, native application boundaries, backend responsibilities, account and entitlement flows, and CI/CD.
-7. Identify licensing, vendor SDK, store, hardware, security, and staffing risks.
-8. Deliver a phased architecture and implementation proposal with dependencies, milestones, acceptance criteria, and estimates.
-
-Do not begin by replacing the existing Android application or by preparing an Android-only public launch. First establish a validated architecture and a migration plan that protects existing working functionality.
+Do not replace working clients with an unvalidated rewrite, and do not release one platform publicly as a substitute for the coordinated multi-platform launch objective.
 
 ## 15. Definition of success
 
