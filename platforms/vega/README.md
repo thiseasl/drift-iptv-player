@@ -1,0 +1,42 @@
+# Fire TV Vega OS client foundation
+
+This is a separate native React Native for Vega application for Fire TV devices running Vega OS. It does not reuse the Android APK; Vega OS is a separate runtime.
+
+## Current foundation
+
+- React Native 0.83 with the Vega 2.0 runtime.
+- M3U/M3U8 playlist URL setup and Xtream Codes live-channel retrieval.
+- Reuse of the compiled TypeScript web TV core for M3U parsing and Xtream URL construction.
+- Remote-focus channel list and search.
+- Vega W3C Media Player integration using `VideoPlayer` and `KeplerVideoView`.
+- Direct URL-mode playback for supported progressive/transport-stream formats such as MPEG-TS, MP4 and MKV.
+- Explicit lifecycle deinitialization when the app is backgrounded.
+- Provider credentials are held in memory only; this foundation does not persist them.
+
+## Known playback limitation
+
+HLS (`.m3u8`) and DASH (`.mpd`) adaptive streams require an MSE player integration such as Amazon's Vega-supported Shaka Player. That adapter is not yet included. The initial app surfaces this limitation rather than attempting unsupported playback.
+
+## Build prerequisites
+
+Install the official Vega SDK 2.0 and Vega CLI on a supported development host, then run:
+
+```sh
+vega project install --fix
+npm install
+vega project doctor
+npm run typecheck
+npm run build:app
+```
+
+The build produces architecture-specific `.vpkg` packages under `build/`. A physical Fire TV Vega device or Vega Virtual Device is required for playback and remote-navigation validation.
+
+## Remaining work
+
+- Integrate Shaka/MSE for HLS/DASH and validate MPEG-TS sequence mode.
+- Add movie/series catalogues, EPG, profiles, favourites, watch progress and parental controls.
+- Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.
+- Complete secure source storage, lifecycle/resume tests, accessibility, localization, store assets, Appstore policy review and physical-device QA.
+- Confirm OS 2.0 minimum support against the actual target device matrix.
+
+A TypeScript check does not replace a Vega SDK build, VPKG install, device playback test or Appstore certification.
