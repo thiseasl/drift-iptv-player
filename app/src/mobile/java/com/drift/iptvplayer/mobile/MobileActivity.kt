@@ -112,6 +112,10 @@ private fun MobileHome(
     val app = IptvApp.get()
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
+    val profileId by app.activeProfileId.collectAsState()
+    val favoriteIds by remember(profileId) {
+        app.database.channelDao().observeFavoriteIds(profileId)
+    }.collectAsState(initial = emptyList())
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val scope = rememberCoroutineScope()
@@ -166,6 +170,7 @@ private fun MobileHome(
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var favoritesOnly by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var groupSearch by remember { mutableStateOf("") }
     var search by remember { mutableStateOf("") }
@@ -201,10 +206,12 @@ private fun MobileHome(
         }
     }
 
-    val visibleChannels by remember(channels, selectedType, selectedGroup, search) {
+    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly) {
         derivedStateOf {
+            val favoriteSet = favoriteIds.toSet()
             channels.filter { channel ->
                 channel.type == selectedType &&
+                    (!favoritesOnly || channel.id in favoriteSet) &&
                     (selectedGroup == "All" || channel.groupTitle?.trim() == selectedGroup) &&
                     (search.isBlank() ||
                         channel.name.contains(search, ignoreCase = true) ||
@@ -321,6 +328,11 @@ private fun MobileHome(
                             Text(if (selectedType == type.name) "• ${type.name}" else type.name)
                         }
                     }
+                    FilterChip(
+                        selected = favoritesOnly,
+                        onClick = { favoritesOnly = !favoritesOnly },
+                        label = { Text("Favourites") },
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 if (availableGroups.isNotEmpty()) {
@@ -427,14 +439,27 @@ private fun MobileHome(
                                             )
                                         }
                                     }
-                                    when {
-                                        channel.type == ContentType.SERIES.name -> {
-                                            Button(onClick = { selectedSeries = channel }) { Text("Open") }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Button(onClick = {
+                                            scope.launch {
+                                                if (channel.id in favoriteIds) {
+                                                    app.database.channelDao().removeFavorite(profileId, channel.id)
+                                                } else {
+                                                    app.database.channelDao().addFavorite(profileId, channel.id)
+                                                }
+                                            }
+                                        }) {
+                                            Text(if (channel.id in favoriteIds) "★ Saved" else "☆ Favourite")
                                         }
-                                        channel.streamUrl != null -> {
-                                            Button(onClick = { onPlay(channel) }) { Text("Play") }
+                                        when {
+                                            channel.type == ContentType.SERIES.name -> {
+                                                Button(onClick = { selectedSeries = channel }) { Text("Open") }
+                                            }
+                                            channel.streamUrl != null -> {
+                                                Button(onClick = { onPlay(channel) }) { Text("Play") }
+                                            }
+                                            else -> Text("Unavailable", color = IptvPalette.TextSecondary)
                                         }
-                                        else -> Text("Unavailable", color = IptvPalette.TextSecondary)
                                     }
                                 }
                             }
