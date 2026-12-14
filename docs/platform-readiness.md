@@ -19,8 +19,8 @@ These are development foundations, not store-ready releases. The Android app is 
 | Android phones/tablets | Initial touch-first `mobile` product flavor with separate application ID; M3U/Xtream setup, catalogue refresh/search, TV/VOD playback and initial series/episode detail flow. | Complete remaining series/VOD UX, adaptive phone/tablet layouts, mobile player controls, accessibility/lifecycle review, device QA, store assets, privacy/policy review, release signing and Play submission. |
 | Fire TV (Android-based models) | Android app targets API 36; no Fire TV device QA | The current APK may install on Android-based Fire TV models meeting `minSdk 29`, but no Amazon-specific build or device testing has been done. Fire OS 6/7 are below the minimum; check Amazon APIs, remote input, and Appstore requirements. |
 | Fire TV (Vega OS models) | Not implemented | Vega is a separate target and cannot run this Android APK; create a Vega app using its current SDK and publishing flow. |
-| Samsung Smart TV (Tizen) | No Tizen project | Build a TV web app with Tizen APIs, remote input and media playback integration; add Tizen packaging, certificate profile, simulator/device testing, and Seller Office submission. |
-| LG Smart TV (webOS) | No webOS project | Build and package a webOS TV app, wire webOS media/lifecycle APIs and remote input, test in simulator and on a TV, then submit through LG Seller Lounge. |
+| Samsung Smart TV (Tizen) | Shared TypeScript web core and initial browser-runtime TV client foundation exist. No Tizen `config.xml`, AVPlay adapter, signed `.wgt` package or device QA yet. | Add Tizen AVPlay and remote-input adapters, vendor manifest/privileges, packaging/signing, TV SDK validation, store assets and physical-device tests. |
+| LG Smart TV (webOS) | Shared TypeScript web core and initial browser-runtime TV client foundation exist. No webOS `appinfo.json`, native media adapter, signed `.ipk` package or device QA yet. | Add webOS media/back-key adapters, vendor app metadata, packaging/signing, SDK validation, store assets and physical-device tests. |
 | VIDAA | No VIDAA project | Obtain VIDAA partner/developer access and its supported SDK, implement the client and playback integration, test on VIDAA devices, then complete partner-led app review and publishing. |
 | Roku | No Roku project | Build a separate BrightScript/SceneGraph client and Roku video player integration; test with the Roku developer tools/device and complete Roku certification. |
 | Microsoft Store | No Windows project | Create a Windows client and package it for Store distribution (for example MSIX), test playback and remote/keyboard use, then submit through Partner Center. |
@@ -34,9 +34,11 @@ The playlist formats, Xtream endpoint model, category semantics, playback
 state, and product rules should be specified once and covered by cross-platform
 fixtures. The merged Kotlin shared core currently covers channel models, M3U
 parsing and category-prefix filtering for Android and Apple clients. A separate
-TypeScript package at `platforms/web-tv-core` covers the same initial M3U,
-category-filter and Xtream URL rules for future web-runtime TV clients. Neither
-package constitutes a complete application for its target platforms. Each client still needs platform-specific focus navigation, storage,
+TypeScript package at `platforms/web-tv-core` covers the initial M3U,
+category-filter and Xtream URL rules, and `platforms/web-tv-app` provides a
+browser-runtime client foundation for live catalogue browsing and playback.
+Neither package is a certified or feature-complete application for its target
+platforms. Each client still needs platform-specific focus navigation, storage,
 video playback, lifecycle behavior, and packaging. Tizen, webOS, VIDAA, Whale
 TV, and Titan OS have web-oriented development paths, but that does not make
 their apps interchangeable: APIs, media engines, supported browser features,
