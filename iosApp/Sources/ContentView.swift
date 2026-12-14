@@ -364,6 +364,8 @@ struct ContentView: View {
                 IOSProfileStore.saveActiveProfileID(newProfileID)
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
+                selectedGroup = "All"
+                favoritesOnly = false
             }
             .alert("Create profile", isPresented: $showCreateProfile) {
                 TextField("Profile name", text: $newProfileName)
