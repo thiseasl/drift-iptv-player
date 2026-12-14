@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +29,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -43,6 +46,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -122,6 +126,8 @@ private fun MobileHome(
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val profileId by app.activeProfileId.collectAsState()
+    val profiles by app.database.profileDao().observeProfiles().collectAsState(initial = emptyList())
+    val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
     }.collectAsState(initial = emptyList())
@@ -196,6 +202,7 @@ private fun MobileHome(
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var showProfileMenu by remember { mutableStateOf(false) }
     var favoritesOnly by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var groupSearch by remember { mutableStateOf("") }
@@ -260,17 +267,44 @@ private fun MobileHome(
                 .padding(horizontal = 20.dp, vertical = 24.dp)
                 .imePadding(),
         ) {
-            Text(
-                text = "DRIFT",
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = "Your entertainment, organised.",
-                color = IptvPalette.TextSecondary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column {
+                    Text(
+                        text = "DRIFT",
+                        color = Color.White,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = "Your entertainment, organised.",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Box {
+                    Button(onClick = { showProfileMenu = true }) {
+                        Text(activeProfileName.take(18))
+                    }
+                    DropdownMenu(
+                        expanded = showProfileMenu,
+                        onDismissRequest = { showProfileMenu = false },
+                    ) {
+                        profiles.forEach { profile ->
+                            DropdownMenuItem(
+                                text = { Text(if (profile.id == profileId) "✓ ${profile.name}" else profile.name) },
+                                onClick = {
+                                    showProfileMenu = false
+                                    scope.launch { app.settings.setActiveProfile(profile.id) }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
             Spacer(Modifier.height(24.dp))
 
             if (selectedSeries != null) {
