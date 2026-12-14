@@ -29,7 +29,7 @@ npm run typecheck
 npm run build:app
 ```
 
-The build produces architecture-specific `.vpkg` packages under `build/`. A physical Fire TV Vega device or Vega Virtual Device is required for playback and remote-navigation validation.
+The build produces architecture-specific `.vpkg` packages under `build/`. GitHub Actions also type-checks the React Native client and compiled shared-core integration; this does not replace a Vega SDK package build. A physical Fire TV Vega device or Vega Virtual Device is required for playback and remote-navigation validation.
 
 ## Remaining work
 
