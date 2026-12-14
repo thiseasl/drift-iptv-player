@@ -1251,6 +1251,7 @@ private struct PlayerSheet: View {
     @State private var retryResetTask: Task<Void, Never>?
     @State private var timeObserver: Any?
     @State private var position = 0.0
+    @State private var lastProgressSaveAt = Date.distantPast
     @State private var duration = 0.0
     @State private var isPlaying = false
     @State private var isSeeking = false
@@ -1588,19 +1589,24 @@ private struct PlayerSheet: View {
 
     private func saveCurrentProgress() {
         guard let seconds = player?.currentTime().seconds else { return }
-        saveProgress(position: seconds)
+        saveProgress(position: seconds, force: true)
     }
 
-    private func saveProgress(position: Double) {
+    private func saveProgress(position: Double, force: Bool = false) {
         guard position.isFinite, position >= 0, isSeekable,
               let duration = player?.currentItem?.duration.seconds,
               duration.isFinite, duration > 0 else { return }
+        let now = Date()
+        // The player observer ticks every second. Persist periodically, but always
+        // force a write when pausing or leaving playback to keep resume accurate.
+        guard force || now.timeIntervalSince(lastProgressSaveAt) >= 10 else { return }
+        lastProgressSaveAt = now
         let progress = PlaybackProgress(
             id: id,
             title: title,
             position: position,
             duration: duration,
-            updatedAt: Date()
+            updatedAt: now
         )
         onProgress(progress)
     }
