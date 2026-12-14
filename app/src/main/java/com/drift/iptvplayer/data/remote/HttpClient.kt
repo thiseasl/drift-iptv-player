@@ -68,7 +68,7 @@ object HttpClient {
         .build()
 
     private val credentialQuery = Regex(
-        """((?:username|password|token|access_token|api[_-]?key|apikey|api[_-]?secret|client_secret|authorization|auth|secret|session)=)[^&\s]*""",
+        """((?:username|user|password|pass|token|access_token|api[_-]?key|apikey|api[_-]?secret|client_secret|authorization|auth|secret|session)=)[^&\s]*""",
         RegexOption.IGNORE_CASE,
     )
     private val credentialPath = Regex(
@@ -85,6 +85,17 @@ object HttpClient {
         .replace(credentialUserInfo) { match -> "${match.groupValues[1]}***:***@" }
         .replace(credentialQuery) { match -> "${match.groupValues[1]}***" }
         .replace(credentialPath) { match -> "${match.groupValues[1]}***/***/" }
+
+    /**
+     * Safe, bounded error text for logs and UI. Do not log Throwable objects from provider
+     * requests: their messages or nested causes can contain credential-bearing request URLs.
+     */
+    internal fun safeErrorMessage(error: Throwable): String {
+        val detail = redact(error.message.orEmpty()).trim()
+        return (detail.ifBlank { error.javaClass.simpleName }).take(MAX_ERROR_MESSAGE_LENGTH)
+    }
+
+    private const val MAX_ERROR_MESSAGE_LENGTH = 240
 
     private fun loggingInterceptor(): HttpLoggingInterceptor =
         HttpLoggingInterceptor { message -> Log.i("OkHttp", redact(message)) }.apply {
