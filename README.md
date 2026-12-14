@@ -6,9 +6,7 @@ and Media3/ExoPlayer. DRIFT plays live channels, movies and
 series from **M3U** playlists and **Xtream Codes** providers, with a
 remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
 
-The Android TV client is the established Android implementation. A first
-Android mobile variant now exists with source setup, catalogue search and TV/VOD
-playback; it is a foundation, not yet a release-ready mobile experience. The
+The Android TV client is the established Android implementation. A touch-first Android mobile variant now includes source setup, catalogue search and filtering, favourites, EPG Now/Next, movie and episode Continue Watching, series browsing, and dedicated mobile playback controls. A native iOS/iPadOS client also supports M3U and Xtream live/VOD/series browsing, XMLTV Now/Next, local favourites and resume, and AVPlayer transport, track, speed and display controls. Both remain under active development and are not release-ready. The
 requested portfolio also includes iOS/iPadOS, Fire TV, Samsung Tizen, LG webOS,
 VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
 [platform readiness matrix](docs/platform-readiness.md) for what each one
@@ -126,11 +124,7 @@ navigation. It includes a Samsung Tizen AVPlay adapter, a Tizen widget manifest,
 webOS app metadata and automated Tizen/webOS staging. It is not yet signed or
 certified; physical-device QA, vendor certification and store release remain.
 
-The first iOS client foundation supports M3U URL entry, Keychain storage,
-shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
-supported by AVFoundation. Xtream setup, full VOD/series details, profile and
-EPG parity, richer player controls, and device QA remain outstanding. The
-macOS workflow generates the Xcode project and builds an iOS Simulator app.
+The native iOS client supports M3U and Xtream live/VOD/series catalogues, Keychain storage, XMLTV Now/Next for supported feeds, local favourites and watch progress/resume, and AVPlayer transport controls, audio/subtitle selection, playback speed, aspect/display modes and error recovery. Profiles and cross-device sync, accessibility/localization review, simulator UI tests, physical-device/provider QA, signing and App Store submission remain outstanding. The macOS workflow generates the Xcode project and builds an iOS Simulator app.
 
 The Android manifest is currently TV-specific: it requires the Leanback
 feature, exposes only a Leanback launcher entry, and locks the main activity
@@ -260,10 +254,7 @@ remain in place to verify that the application consumes the extracted module.
 
 ## Known limitations
 
-- **Android mobile is an initial foundation, not feature parity.** The mobile
-  variant supports M3U/Xtream source entry, refresh, search, and TV/VOD playback.
-  Series details/episodes, adaptive tablet layouts, mobile-specific player
-  controls, accessibility review, and physical-device QA remain outstanding.
+- **Android mobile is still under active development and is not release-ready.** The mobile variant includes M3U/Xtream source entry, catalogue search/filtering, favourites, EPG Now/Next, movie and episode Continue Watching, series browsing, adaptive catalogue cards, and touch-first playback controls. Accessibility review, comprehensive device/provider QA, and store preparation remain outstanding.
 - **Text entry on a remote is painful.** Use a USB keyboard or
   `adb shell input text`. A leanback-friendly input dialog is not yet
   implemented.
