@@ -27,6 +27,6 @@ The Xcode pre-build script invokes `:shared-core:embedAndSignAppleFrameworkForXc
 
 ## Current scope
 
-The native client supports M3U/M3U8 URL entry, URLSession download, the shared Kotlin M3U parser, Keychain storage, catalogue search and AVPlayer playback for supported streams. It also supports Xtream Codes server/username/password connection, account authentication, live and VOD category mapping, live and movie stream URL construction, and separate live/movie catalogue loading. Xtream credentials are stored separately in the iOS Keychain.
+The native client supports M3U/M3U8 URL entry, URLSession download, the shared Kotlin M3U parser, Keychain storage, catalogue search and AVPlayer playback for supported streams, including stalled/failed playback feedback and a retry action. It also supports Xtream Codes server/username/password connection, account authentication, live and VOD category mapping, live and movie stream URL construction, and separate live/movie catalogue loading. Xtream credentials are stored separately in the iOS Keychain.
 
 EPG, profiles, watch progress, advanced playback controls, localization, accessibility review, simulator UI tests, physical-device QA, signing and App Store submission remain outstanding. Xtream live, VOD and series catalogues are implemented, including season/episode retrieval and episode playback URL construction; provider-specific response variations and playback compatibility still require broader testing. This is not an App Store-ready release.
