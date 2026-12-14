@@ -688,6 +688,7 @@ struct ContentView: View {
             if !saved {
                 errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -727,6 +728,7 @@ struct ContentView: View {
             if !saved {
                 errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -770,6 +772,7 @@ struct ContentView: View {
             if !saved {
                 errorMessage = "Series loaded, but DRIFT could not securely save all account details."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1038,6 +1041,7 @@ struct ContentView: View {
             }
             epgByChannelID = [:]
             epgRefreshError = nil
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
