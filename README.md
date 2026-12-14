@@ -20,7 +20,7 @@ needs and the current status.
 
 ## Pricing
 
-DRIFT's approved launch pricing is a 7-day free trial (€0), €9.99/year Premium, €24.99 lifetime Premium, and a time-limited €19.99 launch lifetime promotion. See [billing and entitlement rules](docs/billing-and-entitlements.md) for trial, storefront, verification and cross-platform requirements.
+DRIFT's approved launch pricing is a 7-day free trial (€0), €9.99/year Premium, or €14.99 lifetime Premium. See [billing and entitlement rules](docs/billing-and-entitlements.md) for trial, storefront, verification and cross-platform requirements.
 
 This project includes code distributed under the Apache License 2.0. See
 [LICENSE](LICENSE) for the applicable license and retained notices.
@@ -126,11 +126,11 @@ navigation. It includes a Samsung Tizen AVPlay adapter, a Tizen widget manifest,
 webOS app metadata and automated Tizen/webOS staging. It is not yet signed or
 certified; physical-device QA, vendor certification and store release remain.
 
-The first iOS client foundation supports M3U URL entry, Keychain storage,
-shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
-supported by AVFoundation. Xtream setup, full VOD/series details, profile and
-EPG parity, richer player controls, and device QA remain outstanding. The
-macOS workflow generates the Xcode project and builds an iOS Simulator app.
+The native iOS/iPadOS client supports M3U and Xtream catalogues, XMLTV EPG,
+Keychain credential storage, local profiles, favourites, watch progress, and
+AVPlayer transport/track/speed/aspect controls. Local M3U/M3U8 file import and
+M3U content-type filters are being validated in PR #71. The iOS Simulator
+workflow builds the native app; physical-device and provider QA remain.
 
 The Android manifest is currently TV-specific: it requires the Leanback
 feature, exposes only a Leanback launcher entry, and locks the main activity
@@ -199,6 +199,8 @@ Useful tips:
 - **WorkManager** for the scheduled refresh
 - **DataStore (Preferences)** for settings
 - **Coil** for image loading
+
+The Android mobile flavor now supports local M3U/M3U8 imports, up to three saved playlists, and profile-scoped catalogues/favourites/watch progress. Playlist import and playlist management are merged; mobile profile management is in review. See the [platform readiness matrix](docs/platform-readiness.md) for current release gates.
 
 The Android app intentionally avoids dependency-injection frameworks —
 `IptvApp` doubles as a small service locator.

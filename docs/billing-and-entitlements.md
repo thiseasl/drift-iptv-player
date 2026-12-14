@@ -5,16 +5,15 @@
 
 ## 1. Canonical launch pricing
 
-These are the approved DRIFT prices. Older references to a €14.99 lifetime price are obsolete and must not be used in new UI, store metadata, tests, or documentation.
+These are the approved DRIFT prices. The €14.99 lifetime price is the approved standard launch price.
 
 | Offer | Customer price | Billing | Access |
 |---|---:|---|---|
 | Free trial | €0.00 for 7 days | No charge during the eligible trial period | Full Premium access during the trial |
 | Yearly Premium | €9.99 | Recurring annual subscription | Premium while the subscription is active |
-| Lifetime Premium | €24.99 | One-time purchase | Lifetime DRIFT Premium entitlement |
-| Launch lifetime promotion | €19.99 | One-time purchase | Same lifetime entitlement; promotional price |
+| Lifetime Premium | €14.99 | One-time purchase | Lifetime DRIFT Premium entitlement |
 
-The €19.99 launch offer is a temporary promotion, €5.00 (20%) below the €24.99 standard lifetime price. It must have an explicit campaign start/end or eligibility rule. When the campaign ends, new purchases return to €24.99. Existing lifetime purchasers retain their entitlement.
+The standard lifetime price is €14.99. Do not introduce a separate launch promotion unless the product owner explicitly approves a future pricing change.
 
 ## 2. Product boundaries
 
@@ -69,14 +68,13 @@ Use these stable internal offer keys in shared specifications and analytics:
 - `drift_trial_7d`
 - `drift_premium_yearly`
 - `drift_premium_lifetime`
-- `drift_premium_lifetime_launch`
 
 These are internal keys, not promised storefront product IDs. Store-specific SKU/product identifiers must be created and recorded separately after the billing design is selected. Never hard-code a store's localized price string: use the storefront's localized product display price at checkout, while keeping the approved EUR launch prices as the commercial baseline.
 
 ## 7. Acceptance criteria
 
 - No source code, UI, documentation or store listing presents €14.99 as the current lifetime price.
-- Standard lifetime is €24.99; the limited launch offer is €19.99.
+- Standard lifetime is €14.99; no separate launch promotion is currently approved.
 - Annual Premium is €9.99/year.
 - Trial is seven days at €0.00 with full Premium access, subject to storefront offer eligibility.
 - Lifetime and annual entitlements cannot be forged by editing local app data.

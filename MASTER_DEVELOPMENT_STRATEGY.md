@@ -3,7 +3,7 @@
 **Status:** Master product and engineering strategy  
 **Repository:** `thiseasl/drift-iptv-player`  
 **Product:** DRIFT — Premium IPTV Player  
-**Commercial model:** 7-day free trial (€0), €9.99/year Premium, €24.99 lifetime Premium, and a time-limited €19.99 launch lifetime promotion  
+**Commercial model:** 7-day free trial (€0), €9.99/year Premium and €14.99 lifetime Premium  
 **Release approach:** Coordinated multi-platform launch
 
 ---
@@ -34,11 +34,11 @@ The product strategy covers all of the following targets:
 
 | Platform | Target form factor | Current implementation status |
 |---|---|---|
-| Android | Phones and tablets | A separate touch-first `mobile` product flavor exists with M3U/Xtream setup, searchable/filterable Live/Movies/Series catalogues, favourites, EPG Now/Next, Continue Watching for movies/episodes, adaptive cards, and a dedicated mobile player. Android CI has passed on the inspected branch. Not release-ready: playlist-file import, UI/accessibility tests, lifecycle/PiP assessment, physical-device/provider QA, signing, store assets, privacy review, and Play submission remain. |
+| Android | Phones and tablets | Separate touch-first `mobile` flavor with M3U URL/file and Xtream sources, up to three saved playlists with add/switch/rename/delete, searchable Live/Movies/Series catalogues, favourites, EPG Now/Next, Continue Watching, adaptive cards and a dedicated mobile player. Android playlist import and playlist management are merged with CI passing. Profile create/edit/delete is in open PR #74; playlist-name and catalogue-filter test hardening is in open PR #73. Not release-ready: Compose UI/accessibility tests, lifecycle/PiP assessment, physical-device/provider QA, signing, store assets, privacy review and Play submission remain. |
 | Android TV | Smart TVs and TV devices | Existing native implementation remains the reference Android TV client; regression QA continues. |
 | Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS | Android TV compatibility foundation only; device-specific QA and Amazon Appstore release remain. |
 | Fire TV Vega OS | Fire TV devices running Vega OS | Not implemented; separate SDK/client required. |
-| iOS and iPadOS | iPhone and iPad | Native SwiftUI client work is in open PR #61: M3U/Xtream source setup, live/VOD/series catalogue flows, XMLTV Now/Next, Keychain credentials, local profiles/favourites/watch progress, and AVPlayer transport, audio/subtitle, speed, display and recovery controls. Android CI passed for the PR head; iOS Simulator CI was queued at the last inspection, so it is not yet validated/merged. Profile rename/delete, accessibility/localization, UI automation, physical-device/provider QA, signing, privacy declarations and App Store submission remain. |
+| iOS and iPadOS | iPhone and iPad | Native SwiftUI client is merged: M3U/Xtream catalogues, XMLTV Now/Next, Keychain credentials, local profile management/favourites/watch progress, and AVPlayer transport, audio/subtitle, speed, display and recovery controls. Open PR #71 adds local M3U/M3U8 file import, background file validation and Live/Movies/Series M3U filters; Android CI passed and iOS Simulator CI is queued for the latest head. Accessibility/localization, XCTest/UI automation, physical-device/provider QA, signing, privacy declarations and App Store submission remain. |
 | Samsung Tizen | Samsung Smart TVs | Not implemented; vendor SDK and media API validation required. |
 | LG webOS | LG Smart TVs | Not implemented; vendor SDK and media API validation required. |
 | Windows | Desktop and compatible Windows devices | Not implemented; client stack and playback integration to be selected. |
@@ -184,10 +184,9 @@ The currently agreed pricing direction is:
 |---|---:|
 | Free trial | 7 days |
 | Yearly Premium | €9.99 per year |
-| Lifetime Premium | €24.99 once |
-| Limited-time launch lifetime promotion | €19.99 once |
+| Lifetime Premium | €14.99 once |
 
-The €19.99 launch offer is a limited-time promotional price, €5 below the standard €24.99 lifetime price.
+The approved launch pricing is €9.99 per year or €14.99 lifetime, following a 7-day free trial. No separate launch promotion is currently approved.
 
 “Lifetime” means a perpetual entitlement to the DRIFT application software under the published terms. It does not include IPTV content, provider subscriptions, channels, or third-party services. Do not promise that third-party platforms or services will be supported forever.
 
@@ -196,7 +195,6 @@ Before enabling payments, define and implement:
 - Renewal, cancellation, grace periods, and expiration.
 - Refund and chargeback handling.
 - Taxes, currencies, storefront price tiers, and regional availability.
-- Promotional eligibility, duration, and price presentation.
 - Purchase verification and restore flows.
 - Support and dispute-handling processes.
 
