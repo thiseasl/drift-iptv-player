@@ -157,7 +157,7 @@ private fun MobileHome(
         continueWatchingMovies.filterNot { AdultContent.isAdultCategory(it.channel.groupTitle) }
     } else continueWatchingMovies
     val visibleContinueWatchingEpisodes = if (kidsMode) {
-        continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.episode.seriesName) }
+        continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.seriesGroupTitle) }
     } else continueWatchingEpisodes
 
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
