@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
@@ -28,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -196,6 +198,7 @@ private fun MobileHome(
     var favoritesOnly by remember { mutableStateOf(false) }
     var selectedGroup by remember { mutableStateOf("All") }
     var groupSearch by remember { mutableStateOf("") }
+    var showCategoryPicker by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
 
@@ -453,39 +456,57 @@ private fun MobileHome(
                 }
                 Spacer(Modifier.height(12.dp))
                 if (availableGroups.isNotEmpty()) {
-                    if (availableGroups.size > 8) {
-                        OutlinedTextField(
-                            value = groupSearch,
-                            onValueChange = { groupSearch = it },
-                            label = { Text("Find a category") },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Button(
+                        onClick = { groupSearch = ""; showCategoryPicker = true },
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        FilterChip(
-                            selected = selectedGroup == "All",
-                            onClick = { selectedGroup = "All" },
-                            label = { Text("All") },
-                        )
-                        visibleGroups.forEach { group ->
-                            FilterChip(
-                                selected = selectedGroup == group,
-                                onClick = { selectedGroup = if (selectedGroup == group) "All" else group },
-                                label = { Text(group) },
-                            )
-                        }
-                    }
-                    if (groupSearch.isNotBlank() && visibleGroups.isEmpty()) {
-                        Text("No matching categories.", color = IptvPalette.TextSecondary)
+                        Text(if (selectedGroup == "All") "Choose category · ${availableGroups.size}" else selectedGroup)
                     }
                     Spacer(Modifier.height(12.dp))
+                }
+                if (showCategoryPicker) {
+                    ModalBottomSheet(onDismissRequest = { showCategoryPicker = false }) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text("Choose a category", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            OutlinedTextField(
+                                value = groupSearch,
+                                onValueChange = { groupSearch = it },
+                                label = { Text("Search categories") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 480.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                item {
+                                    FilterChip(
+                                        selected = selectedGroup == "All",
+                                        onClick = { selectedGroup = "All"; showCategoryPicker = false },
+                                        label = { Text("All categories") },
+                                    )
+                                }
+                                items(visibleGroups) { group ->
+                                    FilterChip(
+                                        selected = selectedGroup == group,
+                                        onClick = { selectedGroup = group; showCategoryPicker = false },
+                                        label = { Text(group) },
+                                    )
+                                }
+                                if (visibleGroups.isEmpty()) {
+                                    item { Text("No matching categories.", color = IptvPalette.TextSecondary) }
+                                }
+                            }
+                        }
+                    }
                 }
                 OutlinedTextField(
                     value = search,
