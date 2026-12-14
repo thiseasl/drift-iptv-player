@@ -1252,7 +1252,7 @@ private struct PlayerSheet: View {
             queue: .main
         ) { time in
             saveProgress(position: time.seconds)
-            if time.seconds.isFinite, time.seconds >= 0 {
+            if isSeekable, time.seconds.isFinite, time.seconds >= 0 {
                 retryPosition = time.seconds
                 if !isSeeking { position = time.seconds }
             }
@@ -1380,8 +1380,10 @@ private struct PlayerSheet: View {
         retryCount += 1
         let attempt = retryCount
         let currentPosition = player?.currentTime().seconds ?? position
-        if currentPosition.isFinite, currentPosition >= 0 {
+        if isSeekable, currentPosition.isFinite, currentPosition >= 0 {
             retryPosition = currentPosition
+        } else {
+            retryPosition = 0
         }
         playbackError = "Connection interrupted. Retrying automatically (\(attempt)/2)…"
         let currentPlayer = player
@@ -1395,7 +1397,7 @@ private struct PlayerSheet: View {
 
     private func retryPlayback() {
         let currentPosition = player?.currentTime().seconds ?? position
-        if currentPosition.isFinite, currentPosition >= 0 {
+        if isSeekable, currentPosition.isFinite, currentPosition >= 0 {
             retryPosition = currentPosition
         }
         player?.pause()
