@@ -112,7 +112,7 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 20.dp, vertical = 24.dp),
         ) {
             Text(
@@ -227,8 +227,7 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f, fill = false)
-                            .height(560.dp),
+                            .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         items(visibleChannels, key = { it.id }) { channel ->
@@ -290,7 +289,14 @@ private fun SourceSetup(
         if (useXtream) {
             OutlinedTextField(server, onServerChanged, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(username, onUsernameChanged, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedTextField(password, onPasswordChanged, label = { Text("Password") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = password,
+                onValueChange = onPasswordChanged,
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
         } else {
             OutlinedTextField(playlistUrl, onPlaylistUrlChanged, label = { Text("M3U playlist URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
         }
