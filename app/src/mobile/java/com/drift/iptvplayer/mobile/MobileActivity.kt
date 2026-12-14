@@ -70,6 +70,7 @@ import java.io.File
 import java.util.UUID
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
+import com.drift.iptvplayer.data.m3u.M3uParser
 import com.drift.iptvplayer.data.AdultContent
 import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
@@ -265,6 +266,8 @@ private fun MobileHome(
                             } ?: error("Could not open the selected file.")
                             val header = target.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty().trimStart('\uFEFF') }
                             require(header.startsWith("#EXTM3U")) { "The selected file is not a valid M3U playlist." }
+                            val entries = target.bufferedReader(Charsets.UTF_8).useLines { M3uParser.parse(it) }
+                            require(entries.isNotEmpty()) { "The selected playlist contains no valid entries." }
                             safeName to displayName
                         } catch (error: Throwable) {
                             target.delete()
