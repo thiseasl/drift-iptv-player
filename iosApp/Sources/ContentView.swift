@@ -3,6 +3,7 @@ import Foundation
 import DriftShared
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 private struct PlaylistChannel: Identifiable {
     let id: String
@@ -10,10 +11,13 @@ private struct PlaylistChannel: Identifiable {
     let groupTitle: String?
     let epgChannelId: String?
     let streamURL: URL?
+    let contentType: String
 }
 
 struct ContentView: View {
     @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
+    @State private var localPlaylistFileName = KeychainStore.load(account: "active-playlist-file") ?? ""
+    @State private var showPlaylistFileImporter = false
     @State private var playlistXMLTVURL = KeychainStore.load(account: "playlist-xmltv-url") ?? ""
     @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
     @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
@@ -24,6 +28,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
+    @State private var selectedPlaylistType = "All"
     @State private var profiles = IOSProfileStore.loadProfiles()
     @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
     @State private var showCreateProfile = false
@@ -51,17 +56,27 @@ struct ContentView: View {
     }
 
     private var availableGroups: [String] {
-        Array(Set(channels.compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty })).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        Array(Set(channels
+            .filter { catalogueMode != "Playlist" || selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
+            .compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }))
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    private func matchesSearch(_ value: String?, query: String) -> Bool {
+        guard let value else { return false }
+        let options: String.CompareOptions = [.diacriticInsensitive, .caseInsensitive]
+        return value.range(of: query, options: options, locale: .current) != nil
     }
 
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
+            (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
-                channel.name.localizedCaseInsensitiveContains(searchText) ||
-                (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false))
+                matchesSearch(channel.name, query: searchText) ||
+                matchesSearch(channel.groupTitle, query: searchText))
         }
     }
 
@@ -136,18 +151,32 @@ struct ContentView: View {
                 }
 
                 Picker("Source type", selection: $sourceType) {
-                    Text("M3U playlist").tag("M3U")
+                    Text("M3U URL").tag("M3U")
+                    Text("M3U file").tag("M3UFile")
                     Text("Xtream Codes").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
 
-                if sourceType == "M3U" {
+                if sourceType == "M3U" || sourceType == "M3UFile" {
                     VStack(spacing: 10) {
-                        TextField("M3U / M3U8 playlist URL", text: $playlistURL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .keyboardType(.URL)
-                            .textFieldStyle(.roundedBorder)
+                        if sourceType == "M3U" {
+                            TextField("M3U / M3U8 playlist URL", text: $playlistURL)
+                                .textInputAutocapitalization(.never)
+                                .autocorrectionDisabled()
+                                .keyboardType(.URL)
+                                .textFieldStyle(.roundedBorder)
+                        } else {
+                            Button {
+                                showPlaylistFileImporter = true
+                            } label: {
+                                Label(
+                                    localPlaylistFileName.isEmpty ? "Choose M3U / M3U8 file" : "Selected: " + localPlaylistFileName,
+                                    systemImage: "doc.badge.plus"
+                                )
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.bordered)
+                        }
 
                         TextField("XMLTV guide URL (optional)", text: $playlistXMLTVURL)
                             .textInputAutocapitalization(.never)
@@ -165,7 +194,11 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
-                        .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(
+                            isLoading ||
+                                (sourceType == "M3U" && playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
+                                (sourceType == "M3UFile" && localPlaylistFileName.isEmpty)
+                        )
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -216,6 +249,16 @@ struct ContentView: View {
 
                     Toggle("Favourites only", isOn: $favoritesOnly)
                         .tint(.orange)
+
+                    if catalogueMode == "Playlist" {
+                        Picker("Content type", selection: $selectedPlaylistType) {
+                            Text("All").tag("All")
+                            Text("Live TV").tag("TV")
+                            Text("Movies").tag("MOVIE")
+                            Text("Series").tag("SERIES")
+                        }
+                        .pickerStyle(.segmented)
+                    }
 
                     if !availableGroups.isEmpty {
                         Picker("Category", selection: $selectedGroup) {
@@ -360,9 +403,29 @@ struct ContentView: View {
             .background(Color(red: 0.02, green: 0.03, blue: 0.09))
             .navigationTitle("")
             .navigationBarHidden(true)
+            .fileImporter(
+                isPresented: $showPlaylistFileImporter,
+                allowedContentTypes: [
+                    .plainText,
+                    .data,
+                    UTType(filenameExtension: "m3u") ?? .plainText,
+                    UTType(filenameExtension: "m3u8") ?? .plainText
+                ],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let selected = urls.first else { return }
+                    importPlaylistFile(from: selected)
+                case .failure(let error):
+                    errorMessage = error.localizedDescription
+                }
+            }
             .task {
                 guard channels.isEmpty else { return }
-                if sourceType == "M3U", !playlistURL.isEmpty {
+                if sourceType == "M3UFile", !localPlaylistFileName.isEmpty {
+                    await loadPlaylist()
+                } else if sourceType == "M3U", !playlistURL.isEmpty {
                     await loadPlaylist()
                 } else if sourceType == "Xtream",
                           !xtreamServer.isEmpty, !xtreamUsername.isEmpty, !xtreamPassword.isEmpty {
@@ -374,6 +437,9 @@ struct ContentView: View {
                     sourceType = "Xtream"
                     await connectXtream()
                 }
+            }
+            .onChange(of: selectedPlaylistType) { _, _ in
+                selectedGroup = "All"
             }
             .onChange(of: activeProfileID) { _, newProfileID in
                 IOSProfileStore.saveActiveProfileID(newProfileID)
@@ -451,7 +517,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: item.epgChannelId,
-                    streamURL: item.streamURL
+                    streamURL: item.streamURL,
+                    contentType: "TV"
                 )
             }
             searchText = ""
@@ -488,7 +555,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: nil,
-                    streamURL: item.streamURL
+                    streamURL: item.streamURL,
+                    contentType: "MOVIE"
                 )
             }
             catalogueMode = "Movies"
@@ -530,7 +598,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: nil,
-                    streamURL: nil
+                    streamURL: nil,
+                    contentType: "SERIES"
                 )
             }
             catalogueMode = "Series"
@@ -670,14 +739,78 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func importPlaylistFile(from selectedURL: URL) {
+        Task {
+            isLoading = true
+            errorMessage = nil
+            do {
+                // Playlist files can be large. Keep document-provider reads, UTF-8
+                // validation, parsing and the app-private copy off the main thread.
+                let fileName = try await Task.detached(priority: .userInitiated) {
+                    let hasAccess = selectedURL.startAccessingSecurityScopedResource()
+                    defer { if hasAccess { selectedURL.stopAccessingSecurityScopedResource() } }
+
+                    let values = try selectedURL.resourceValues(forKeys: [.fileSizeKey])
+                    guard (values.fileSize ?? 0) <= 50 * 1024 * 1024 else {
+                        throw PlaylistLoadError.fileTooLarge
+                    }
+                    let data = try Data(contentsOf: selectedURL)
+                    guard data.count <= 50 * 1024 * 1024,
+                          let text = String(data: data, encoding: .utf8) else {
+                        throw PlaylistLoadError.invalidFile
+                    }
+                    let normalizedText = text.replacingOccurrences(of: "\u{FEFF}", with: "")
+                    guard normalizedText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#EXTM3U") else {
+                        throw PlaylistLoadError.invalidFile
+                    }
+                    guard !M3uParser.shared.parse(content: normalizedText).isEmpty else {
+                        throw PlaylistLoadError.emptyPlaylist
+                    }
+
+                    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    let directory = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    let fileName = UUID().uuidString.lowercased() + ".m3u8"
+                    let destination = directory.appendingPathComponent(fileName)
+                    try data.write(to: destination, options: .atomic)
+                    return fileName
+                }.value
+
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let importedURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    .appendingPathComponent(fileName)
+                guard KeychainStore.save(fileName, account: "active-playlist-file") else {
+                    try? FileManager.default.removeItem(at: importedURL)
+                    throw PlaylistLoadError.secureSaveFailed
+                }
+                guard KeychainStore.save("M3UFile", account: "active-source-type") else {
+                    KeychainStore.delete(account: "active-playlist-file")
+                    try? FileManager.default.removeItem(at: importedURL)
+                    throw PlaylistLoadError.secureSaveFailed
+                }
+                localPlaylistFileName = fileName
+                sourceType = "M3UFile"
+                isLoading = false
+                await loadPlaylist()
+            } catch {
+                isLoading = false
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    @MainActor
     private func loadPlaylist() async {
+        let isLocalFile = sourceType == "M3UFile"
         let trimmed = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              url.host != nil else {
-            errorMessage = "Enter a valid HTTP or HTTPS playlist URL."
-            return
+        if !isLocalFile {
+            guard let url = URL(string: trimmed),
+                  let scheme = url.scheme?.lowercased(),
+                  ["http", "https"].contains(scheme),
+                  url.host != nil else {
+                errorMessage = "Enter a valid HTTP or HTTPS playlist URL."
+                return
+            }
         }
 
         isLoading = true
@@ -685,10 +818,24 @@ struct ContentView: View {
         defer { isLoading = false }
 
         do {
-            let (data, response) = try await URLSession.shared.data(from: url)
-            guard let http = response as? HTTPURLResponse,
-                  (200..<300).contains(http.statusCode) else {
-                throw PlaylistLoadError.invalidResponse
+            let data: Data
+            if isLocalFile {
+                guard !localPlaylistFileName.isEmpty else { throw PlaylistLoadError.missingLocalFile }
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let fileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    .appendingPathComponent(localPlaylistFileName)
+                guard FileManager.default.fileExists(atPath: fileURL.path) else {
+                    throw PlaylistLoadError.missingLocalFile
+                }
+                data = try Data(contentsOf: fileURL)
+            } else {
+                guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
+                let (downloaded, response) = try await URLSession.shared.data(from: url)
+                guard let http = response as? HTTPURLResponse,
+                      (200..<300).contains(http.statusCode) else {
+                    throw PlaylistLoadError.invalidResponse
+                }
+                data = downloaded
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
@@ -702,7 +849,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: item.epgChannelId,
-                    streamURL: item.streamUrl.flatMap { URL(string: $0) }
+                    streamURL: item.streamUrl.flatMap { URL(string: $0) },
+                    contentType: item.type.name
                 )
             }
 
@@ -712,13 +860,16 @@ struct ContentView: View {
 
             channels = mapped
             catalogueMode = "Playlist"
-            sourceType = "M3U"
-            _ = KeychainStore.save("M3U", account: "active-source-type")
+            selectedPlaylistType = "All"
+            sourceType = isLocalFile ? "M3UFile" : "M3U"
+            _ = KeychainStore.save(sourceType, account: "active-source-type")
             selectedGroup = "All"
             searchText = ""
-            playlistURL = trimmed
-            if !KeychainStore.save(trimmed, account: "active-playlist-url") {
-                errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
+            if !isLocalFile {
+                playlistURL = trimmed
+                if !KeychainStore.save(trimmed, account: "active-playlist-url") {
+                    errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
+                }
             }
             let guideURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
             if guideURL.isEmpty {
@@ -735,14 +886,24 @@ struct ContentView: View {
 }
 
 private enum PlaylistLoadError: LocalizedError {
+    case invalidURL
     case invalidResponse
     case invalidEncoding
+    case invalidFile
+    case fileTooLarge
+    case missingLocalFile
+    case secureSaveFailed
     case emptyPlaylist
 
     var errorDescription: String? {
         switch self {
+        case .invalidURL: return "Enter a valid HTTP or HTTPS playlist URL."
         case .invalidResponse: return "The playlist server returned an unsuccessful response."
         case .invalidEncoding: return "The playlist is not valid UTF-8 text."
+        case .invalidFile: return "The selected file is not a valid UTF-8 M3U playlist."
+        case .fileTooLarge: return "Playlist files must be 50 MB or smaller."
+        case .missingLocalFile: return "The imported playlist file is missing. Please select it again."
+        case .secureSaveFailed: return "DRIFT could not securely save the imported playlist reference."
         case .emptyPlaylist: return "No playable entries were found in this playlist."
         }
     }
