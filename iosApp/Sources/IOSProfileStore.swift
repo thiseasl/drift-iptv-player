@@ -63,4 +63,9 @@ enum IOSProfileStore {
     static func saveFavoriteIDs(_ ids: Set<String>, profileID: String) {
         UserDefaults.standard.set(ids.sorted(), forKey: favoritesKey(profileID: profileID))
     }
+
+    static func deleteProfileData(profileID: String) {
+        guard profileID != defaultProfile.id else { return }
+        UserDefaults.standard.removeObject(forKey: favoritesKey(profileID: profileID))
+    }
 }
