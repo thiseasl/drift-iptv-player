@@ -99,10 +99,16 @@ changing their package names, keeping existing call sites and Room mapping
 code compatible.
 
 The pilot configures Android, JVM, iOS device, and iOS simulator targets.
-The Apple targets expose a static `DriftShared` framework for a future native
-Swift client. The JVM target is used to execute common tests in Linux CI; it is
+The Apple targets expose a static `DriftShared` framework consumed by the
+initial native SwiftUI client under `iosApp/`. The JVM target is used to execute common tests in Linux CI; it is
 not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
+
+The first iOS client foundation supports M3U URL entry, Keychain storage,
+shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
+supported by AVFoundation. Xtream setup, full VOD/series details, profile and
+EPG parity, richer player controls, and device QA remain outstanding. The
+macOS workflow generates the Xcode project and builds an iOS Simulator app.
 
 The Android manifest is currently TV-specific: it requires the Leanback
 feature, exposes only a Leanback launcher entry, and locks the main activity
@@ -178,6 +184,10 @@ The Android app intentionally avoids dependency-injection frameworks —
 ## Project structure
 
 ```
+iosApp/
+  project.yml                   XcodeGen project definition
+  Sources/                      Native SwiftUI app, Keychain and AVPlayer UI
+
 shared-core/
   src/commonMain/
     .../data/Channel.kt          Portable TV / MOVIE / SERIES model
