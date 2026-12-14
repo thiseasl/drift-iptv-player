@@ -77,7 +77,6 @@ import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
 import com.drift.iptvplayer.data.db.toDomain
 import com.drift.iptvplayer.data.settings.SourceConfig
-import com.drift.iptvplayer.data.settings.SavedPlaylist
 import com.drift.iptvplayer.data.settings.MobileSourceValidator
 import com.drift.iptvplayer.player.PlayerActivity
 import com.drift.iptvplayer.ui.seriesdetail.Episode
@@ -494,7 +493,13 @@ private fun MobileHome(
                                 val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
                                 if (active != null && app.settings.deletePlaylist(active.id)) {
                                     (active.config as? SourceConfig.M3uFile)?.let { local ->
-                                        File(context.filesDir, "playlist-imports/${local.fileName}").delete()
+                                        val stillReferenced = savedPlaylists.any { playlist ->
+                                            playlist.id != active.id &&
+                                                (playlist.config as? SourceConfig.M3uFile)?.fileName == local.fileName
+                                        }
+                                        if (!stillReferenced) {
+                                            File(context.filesDir, "playlist-imports/${local.fileName}").delete()
+                                        }
                                     }
                                     val refreshed = app.refreshUseCase(force = true)
                                     refreshed.exceptionOrNull()?.let { formError = it.message ?: "Could not load the remaining playlist." }
