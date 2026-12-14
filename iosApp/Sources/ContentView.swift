@@ -584,8 +584,12 @@ struct ContentView: View {
 
     private func createProfile() {
         let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty,
-              !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+        guard !name.isEmpty else {
+            errorMessage = "Enter a profile name."
+            return
+        }
+        guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            errorMessage = "A profile with that name already exists."
             return
         }
         let profile = IOSProfile(id: UUID().uuidString, name: name)
