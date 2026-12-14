@@ -71,7 +71,7 @@ class XtreamPlaylistRepository(
             Log.i(TAG, "VOD: ${mapped.size} movies kept (of ${streams.size}), ${cats.size} categories")
             onProgress(ImportProgress(ImportProgress.Stage.Movies, mapped.size))
             mapped
-        }.onFailure { Log.e(TAG, "VOD fetch/decode failed", it) }
+        }.onFailure { Log.e(TAG, "VOD fetch/decode failed: ${HttpClient.safeErrorMessage(it)}") }
             .getOrElse { emptyList() }
 
         val series: List<Channel> = runCatchingCancellable {
@@ -82,7 +82,7 @@ class XtreamPlaylistRepository(
             Log.i(TAG, "Series: ${mapped.size} shows kept (of ${list.size}), ${cats.size} categories")
             onProgress(ImportProgress(ImportProgress.Stage.Series, mapped.size))
             mapped
-        }.onFailure { Log.e(TAG, "Series fetch/decode failed", it) }
+        }.onFailure { Log.e(TAG, "Series fetch/decode failed: ${HttpClient.safeErrorMessage(it)}") }
             .getOrElse { emptyList() }
 
         val keptChannels = live + vod + series
@@ -99,7 +99,7 @@ class XtreamPlaylistRepository(
             }
         }
             .onSuccess { Log.i(TAG, "EPG: ${it.size} programmes kept for subscribed channels") }
-            .onFailure { Log.e(TAG, "EPG fetch/parse failed", it) }
+            .onFailure { Log.e(TAG, "EPG fetch/parse failed: ${HttpClient.safeErrorMessage(it)}") }
             .getOrElse { emptyList() }
 
         PlaylistSnapshot(channels = keptChannels, programmes = programmes)
