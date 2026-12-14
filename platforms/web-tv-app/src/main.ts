@@ -1,0 +1,263 @@
+import {
+  buildXtreamApiUrl,
+  buildXtreamStreamUrl,
+  parseM3u,
+  type PlaylistChannel,
+  type XtreamCredentials,
+} from "../../web-tv-core/src/index.js";
+import "./styles.css";
+
+interface XtreamLiveStream {
+  stream_id: number | string;
+  name: string;
+  stream_icon?: string | null;
+  category_name?: string | null;
+  epg_channel_id?: string | null;
+  container_extension?: string | null;
+}
+
+const element = <T extends HTMLElement>(id: string): T => {
+  const found = document.getElementById(id);
+  if (!found) throw new Error(`Missing app element: ${id}`);
+  return found as T;
+};
+
+const sourceForm = element<HTMLFormElement>("source-form");
+const sourceMode = element<HTMLSelectElement>("source-mode");
+const m3uFields = element<HTMLDivElement>("m3u-fields");
+const xtreamFields = element<HTMLDivElement>("xtream-fields");
+const playlistUrlInput = element<HTMLInputElement>("playlist-url");
+const serverInput = element<HTMLInputElement>("server-url");
+const usernameInput = element<HTMLInputElement>("username");
+const passwordInput = element<HTMLInputElement>("password");
+const connectButton = element<HTMLButtonElement>("connect-button");
+const formError = element<HTMLDivElement>("form-error");
+const setupPanel = element<HTMLElement>("setup-panel");
+const cataloguePanel = element<HTMLElement>("catalogue-panel");
+const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
+const searchInput = element<HTMLInputElement>("search");
+const categoryFilter = element<HTMLSelectElement>("category-filter");
+const channelGrid = element<HTMLDivElement>("channel-grid");
+const catalogueError = element<HTMLDivElement>("catalogue-error");
+const changeSourceButton = element<HTMLButtonElement>("change-source");
+const playerModal = element<HTMLDivElement>("player-modal");
+const playerTitle = element<HTMLHeadingElement>("player-title");
+const videoPlayer = element<HTMLVideoElement>("video-player");
+const closePlayerButton = element<HTMLButtonElement>("close-player");
+const playerError = element<HTMLParagraphElement>("player-error");
+
+let channels: PlaylistChannel[] = [];
+let activeCredentials: XtreamCredentials | null = null;
+let loading = false;
+
+sourceMode.addEventListener("change", () => {
+  const isXtream = sourceMode.value === "xtream";
+  m3uFields.hidden = isXtream;
+  xtreamFields.hidden = !isXtream;
+  formError.textContent = "";
+});
+
+sourceForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void connectSource();
+});
+
+searchInput.addEventListener("input", renderCatalogue);
+categoryFilter.addEventListener("change", renderCatalogue);
+changeSourceButton.addEventListener("click", () => {
+  stopPlayback();
+  cataloguePanel.hidden = true;
+  setupPanel.hidden = false;
+});
+closePlayerButton.addEventListener("click", stopPlayback);
+videoPlayer.addEventListener("error", () => {
+  playerError.textContent = "This stream format is not supported by the current browser media engine.";
+});
+
+async function connectSource(): Promise<void> {
+  if (loading) return;
+  loading = true;
+  connectButton.disabled = true;
+  connectButton.textContent = "Connecting…";
+  formError.textContent = "";
+  channels = [];
+  activeCredentials = null;
+
+  try {
+    if (sourceMode.value === "xtream") {
+      const credentials: XtreamCredentials = {
+        host: serverInput.value.trim(),
+        username: usernameInput.value.trim(),
+        password: passwordInput.value,
+      };
+      if (!credentials.host || !credentials.username || !credentials.password) {
+        throw new Error("Enter the server URL, username and password.");
+      }
+
+      const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams"));
+      if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
+      const rows = await response.json() as XtreamLiveStream[];
+      channels = rows.map((row) => {
+        const id = String(row.stream_id);
+        const extension = row.container_extension?.trim() || "ts";
+        return {
+          id: `xt-live:${id}`,
+          name: row.name || `Channel ${id}`,
+          logoUrl: row.stream_icon || null,
+          groupTitle: row.category_name || null,
+          streamUrl: buildXtreamStreamUrl(credentials, "live", `${id}.${extension}`),
+          epgChannelId: row.epg_channel_id || null,
+          type: "TV" as const,
+        };
+      });
+      activeCredentials = credentials;
+    } else {
+      const url = playlistUrlInput.value.trim();
+      if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
+      channels = parseM3u(await response.text());
+    }
+
+    if (channels.length === 0) throw new Error("No channels were found in this source.");
+    populateCategories();
+    setupPanel.hidden = true;
+    cataloguePanel.hidden = false;
+    searchInput.value = "";
+    categoryFilter.value = "";
+    renderCatalogue();
+  } catch (error) {
+    const message = error instanceof TypeError
+      ? "The browser could not access this provider. Cross-origin (CORS) restrictions may block playlist/API requests; this requires a platform networking adapter or an approved proxy."
+      : error instanceof Error ? error.message : "Could not load this source.";
+    formError.textContent = message;
+  } finally {
+    loading = false;
+    connectButton.disabled = false;
+    connectButton.textContent = "Save and connect";
+  }
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") && Boolean(url.hostname);
+  } catch {
+    return false;
+  }
+}
+
+function populateCategories(): void {
+  const categories = [...new Set(channels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
+  categoryFilter.replaceChildren(new Option("All categories", ""));
+  for (const category of categories) categoryFilter.add(new Option(category, category));
+}
+
+function renderCatalogue(): void {
+  const query = searchInput.value.trim().toLocaleLowerCase();
+  const category = categoryFilter.value;
+  const filtered = channels.filter((channel) =>
+    (!query || channel.name.toLocaleLowerCase().includes(query)) &&
+    (!category || channel.groupTitle === category),
+  );
+
+  catalogueCount.textContent = `${filtered.length} of ${channels.length} channels`;
+  channelGrid.replaceChildren();
+
+  if (filtered.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "No channels match your search.";
+    channelGrid.append(empty);
+    return;
+  }
+
+  for (const channel of filtered) {
+    const card = document.createElement("article");
+    card.className = "channel-card";
+
+    const logo = document.createElement("div");
+    logo.className = "channel-logo";
+    if (channel.logoUrl) {
+      const image = document.createElement("img");
+      image.src = channel.logoUrl;
+      image.alt = "";
+      image.loading = "lazy";
+      image.onerror = () => { image.remove(); logo.textContent = channel.name.slice(0, 1).toUpperCase(); };
+      logo.append(image);
+    } else {
+      logo.textContent = channel.name.slice(0, 1).toUpperCase();
+    }
+
+    const details = document.createElement("div");
+    details.className = "channel-details";
+    const name = document.createElement("h3");
+    name.textContent = channel.name;
+    const group = document.createElement("p");
+    group.textContent = channel.groupTitle || "Uncategorised";
+    details.append(name, group);
+
+    const play = document.createElement("button");
+    play.className = "play-button";
+    play.type = "button";
+    play.textContent = "Play";
+    play.addEventListener("click", () => void startPlayback(channel));
+
+    card.append(logo, details, play);
+    channelGrid.append(card);
+  }
+}
+
+async function startPlayback(channel: PlaylistChannel): Promise<void> {
+  playerTitle.textContent = channel.name;
+  playerError.textContent = "";
+  playerModal.hidden = false;
+  videoPlayer.src = channel.streamUrl;
+  try {
+    await videoPlayer.play();
+  } catch {
+    playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
+  }
+}
+
+function stopPlayback(): void {
+  videoPlayer.pause();
+  videoPlayer.removeAttribute("src");
+  videoPlayer.load();
+  playerModal.hidden = true;
+  playerError.textContent = "";
+}
+
+// TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input
+// editing and video controls untouched; move focus among visible controls elsewhere.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" || event.key === "Backspace") {
+    if (!playerModal.hidden) {
+      event.preventDefault();
+      stopPlayback();
+      return;
+    }
+  }
+
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLVideoElement) return;
+  if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(event.key)) return;
+
+  const focusable = [...document.querySelectorAll<HTMLElement>(
+    'button:not([disabled]):not([hidden]), input:not([disabled]):not([hidden]), select:not([disabled]):not([hidden])',
+  )].filter((node) => node.offsetParent !== null);
+  if (focusable.length === 0) return;
+
+  const currentIndex = focusable.indexOf(document.activeElement as HTMLElement);
+  const direction = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : -1;
+  const nextIndex = currentIndex < 0
+    ? 0
+    : Math.max(0, Math.min(focusable.length - 1, currentIndex + direction));
+  event.preventDefault();
+  focusable[nextIndex]?.focus();
+});
+
+window.addEventListener("beforeunload", () => {
+  videoPlayer.pause();
+  activeCredentials = null;
+});
