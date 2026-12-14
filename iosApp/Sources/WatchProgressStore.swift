@@ -33,6 +33,11 @@ enum WatchProgressStore {
         UserDefaults.standard.set(data, forKey: storageKey(profileID: profileID))
     }
 
+    static func delete(profileID: String) {
+        guard profileID != "default" else { return }
+        UserDefaults.standard.removeObject(forKey: storageKey(profileID: profileID))
+    }
+
     private static func storageKey(profileID: String) -> String {
         "drift.ios.watch-progress.v1.\(profileID)"
     }
