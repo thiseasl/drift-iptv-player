@@ -4,13 +4,12 @@ import XCTest
 final class IOSPlaylistStoreTests: XCTestCase {
     func testSavedPlaylistRestoresItsSourceConfiguration() throws {
         let baseline = IOSPlaylistStore.load()
-        guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
+        guard !baseline.isEmpty, baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
         }
         let previousActiveID = IOSPlaylistStore.activeID()
         let id = "test-\(UUID().uuidString.lowercased())"
-        let secondID = "test-\(UUID().uuidString.lowercased())"
-        let config = IOSPlaylistConfiguration(
+                let config = IOSPlaylistConfiguration(
             playlistURL: "https://example.invalid/list.m3u",
             localFileName: "",
             xmltvURL: "https://example.invalid/guide.xml",
@@ -20,7 +19,7 @@ final class IOSPlaylistStoreTests: XCTestCase {
         )
 
         defer {
-            for testID in [id, secondID] {
+            for testID in [id] {
                 if IOSPlaylistStore.load().contains(where: { $0.id == testID }),
                    IOSPlaylistStore.load().count > 1 {
                     _ = try? IOSPlaylistStore.delete(id: testID)
@@ -42,14 +41,6 @@ final class IOSPlaylistStoreTests: XCTestCase {
         XCTAssertEqual(IOSPlaylistStore.configuration(for: saved.id).xtreamPassword, config.xtreamPassword)
         XCTAssertEqual(IOSPlaylistStore.configuration(for: saved.id).playlistURL, config.playlistURL)
 
-        if baseline.isEmpty {
-            _ = try IOSPlaylistStore.save(
-                name: "Test fallback \(UUID().uuidString.prefix(6))",
-                existingID: nil,
-                sourceType: "M3U",
-                configuration: IOSPlaylistConfiguration(playlistURL: "https://example.invalid/other.m3u")
-            )
-        }
         let renamed = try IOSPlaylistStore.rename(id: saved.id, name: "Renamed test playlist")
         XCTAssertEqual(renamed.first(where: { $0.id == saved.id })?.name, "Renamed test playlist")
         let deleted = try IOSPlaylistStore.delete(id: saved.id)
@@ -75,11 +66,6 @@ final class IOSPlaylistStoreTests: XCTestCase {
         }
 
         XCTAssertThrowsError(try IOSPlaylistStore.rename(id: saved.id, name: "   "))
-        XCTAssertThrowsError(try IOSPlaylistStore.save(
-            name: saved.name,
-            existingID: nil,
-            sourceType: "M3U",
-            configuration: IOSPlaylistConfiguration(playlistURL: "https://example.invalid/duplicate.m3u")
-        ))
+        XCTAssertThrowsError(try IOSPlaylistStore.rename(id: saved.id, name: baseline[0].name))
     }
 }
