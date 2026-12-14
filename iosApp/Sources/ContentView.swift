@@ -63,14 +63,20 @@ struct ContentView: View {
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
+    private func matchesSearch(_ value: String?, query: String) -> Bool {
+        guard let value else { return false }
+        let options: String.CompareOptions = [.diacriticInsensitive, .caseInsensitive]
+        return value.range(of: query, options: options, locale: .current) != nil
+    }
+
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
             (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
-                channel.name.localizedCaseInsensitiveContains(searchText) ||
-                (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false))
+                matchesSearch(channel.name, query: searchText) ||
+                matchesSearch(channel.groupTitle, query: searchText))
         }
     }
 
@@ -431,6 +437,9 @@ struct ContentView: View {
                     sourceType = "Xtream"
                     await connectXtream()
                 }
+            }
+            .onChange(of: selectedPlaylistType) { _, _ in
+                selectedGroup = "All"
             }
             .onChange(of: activeProfileID) { _, newProfileID in
                 IOSProfileStore.saveActiveProfileID(newProfileID)
