@@ -41,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -61,7 +60,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import com.drift.iptvplayer.data.ContentType
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import kotlinx.coroutines.delay
 
@@ -93,6 +91,10 @@ fun MobilePlayerScreen(
     onOpenTracks: () -> Unit,
     onCloseTracks: () -> Unit,
     onOpenChannelList: () -> Unit,
+    onCloseChannelList: () -> Unit,
+    onStartOver: () -> Unit,
+    onPreviousChannel: () -> Unit,
+    onNextEpisode: () -> Unit,
     onShowControls: () -> Unit,
     onControlsInteraction: () -> Unit,
     onSelectAspect: (AspectMode) -> Unit,
@@ -264,6 +266,20 @@ fun MobilePlayerScreen(
                         TextButton(onClick = { onOpenChannelList(); onControlsInteraction() }) {
                             Text("Channels")
                         }
+                        if (controls.hasPreviousChannel) {
+                            TextButton(onClick = { onPreviousChannel(); onControlsInteraction() }) {
+                                Text("Last")
+                            }
+                        }
+                        if (controls.canStartOver) {
+                            TextButton(onClick = { onStartOver(); onControlsInteraction() }) {
+                                Text("Start over")
+                            }
+                        }
+                    } else if (controls?.hasNextEpisode == true) {
+                        TextButton(onClick = { onNextEpisode(); onControlsInteraction() }) {
+                            Text("Next episode")
+                        }
                     }
                     Box {
                         TextButton(onClick = { aspectMenuExpanded = true; onControlsInteraction() }) {
@@ -326,7 +342,7 @@ fun MobilePlayerScreen(
             channelList = list,
             onSelectGroup = onSelectChannelGroup,
             onZap = onZapFromList,
-            onDismiss = onCloseTracks,
+            onDismiss = onCloseChannelList,
         )
     }
 
