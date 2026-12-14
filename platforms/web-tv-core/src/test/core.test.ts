@@ -1,0 +1,106 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { CategoryFilter, prefixCode } from "../category-filter.js";
+import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
+import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
+
+test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
+  const channels = parseM3u([
+    "#EXTM3U",
+    '#EXTINF:-1 tvg-id="news.nl" tvg-logo="https://cdn/logo.png" group-title="News, Sports",Channel One',
+    "https://provider/live/user/pass/1.ts",
+    "#EXTINF:-1,Channel Two",
+    "#EXTGRP:Kids",
+    "https://provider/live/user/pass/2.ts",
+  ].join("\n"));
+
+  assert.equal(channels.length, 2);
+  assert.equal(channels[0]?.name, "Channel One");
+  assert.equal(channels[0]?.groupTitle, "News, Sports");
+  assert.equal(channels[0]?.epgChannelId, "news.nl");
+  assert.equal(channels[1]?.groupTitle, "Kids");
+});
+
+test("M3U parser preserves duplicate tvg IDs and content classification", () => {
+  const channels = parseM3u([
+    '#EXTINF:-1 tvg-id="same",Live',
+    "https://provider/live/u/p/1.ts",
+    '#EXTINF:-1 tvg-id="same",Movie',
+    "https://provider/movie/u/p/2.mp4",
+  ].join("\n"));
+
+  assert.deepEqual(channels.map((channel) => channel.id), ["same", "same#2"]);
+  assert.deepEqual(channels.map((channel) => channel.type), ["TV", "MOVIE"]);
+});
+
+test("M3U parser skips orphan rows and creates stable fallback IDs", () => {
+  const playlist = [
+    "https://provider/live/u/p/orphan.ts",
+    "#EXTINF:-1,Fallback",
+    "https://provider/live/u/p/123.ts",
+  ].join("\n");
+  const first = parseM3u(playlist);
+  const second = parseM3u(playlist);
+
+  assert.equal(first.length, 1);
+  assert.equal(first[0]?.id, second[0]?.id);
+  assert.equal(first[0]?.id, `fallback#${stableJavaHashHex("https://provider/live/u/p/123.ts")}`);
+});
+
+test("Java-compatible hash uses unsigned hexadecimal output", () => {
+  assert.equal(stableJavaHashHex("polygenelubricants"), "80000000");
+});
+
+test("category prefix parsing matches supported provider styles", () => {
+  assert.equal(prefixCode("┃NL┃ NEDERLAND HD"), "NL");
+  assert.equal(prefixCode("| UK | SPORTS"), "UK");
+  assert.equal(prefixCode("[EN] Comedy"), "EN");
+  assert.equal(prefixCode("NL: Kids"), "NL");
+  assert.equal(prefixCode("│USA│ Movies"), "USA");
+});
+
+test("category filter is case-insensitive and empty configuration accepts all", () => {
+  const filter = CategoryFilter.parse("nl, uk");
+
+  assert.equal(filter.accepts("┃NL┃ NEDERLAND HD"), true);
+  assert.equal(filter.accepts("|UK| SKY"), true);
+  assert.equal(filter.accepts("┃DE┃ SPORT"), false);
+  assert.equal(filter.accepts(null), false);
+
+  const empty = CategoryFilter.parse("  ");
+  assert.equal(empty.isEnabled, false);
+  assert.equal(empty.accepts(null), true);
+});
+
+test("Xtream API URL encodes credentials and query parameters", () => {
+  const url = buildXtreamApiUrl(
+    { host: "https://provider.example:8443/base", username: "user name", password: "p&ss" },
+    "get_live_streams",
+  );
+
+  assert.equal(url.pathname, "/base/player_api.php");
+  assert.equal(url.searchParams.get("username"), "user name");
+  assert.equal(url.searchParams.get("password"), "p&ss");
+  assert.equal(url.searchParams.get("action"), "get_live_streams");
+});
+
+test("Xtream stream URL encodes each path segment", () => {
+  const url = buildXtreamStreamUrl(
+    { host: "https://provider.example/base/", username: "user/name", password: "p@ss", },
+    "live",
+    "file name.ts",
+  );
+
+  assert.equal(url, "https://provider.example/base/live/user%2Fname/p%40ss/file%20name.ts");
+});
+
+test("Xtream URL builders reject invalid and non-HTTP server URLs", () => {
+  assert.throws(
+    () => buildXtreamStreamUrl({ host: "not a URL", username: "u", password: "p" }, "live", "1.ts"),
+    /Invalid Xtream server URL/,
+  );
+  assert.throws(
+    () => buildXtreamApiUrl({ host: "ftp://provider.example", username: "u", password: "p" }, "get_live_streams"),
+    /HTTP or HTTPS/,
+  );
+});
