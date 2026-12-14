@@ -2,6 +2,7 @@ import AVKit
 import Foundation
 import DriftShared
 import SwiftUI
+import UIKit
 
 private struct PlaylistChannel: Identifiable {
     let id: String
