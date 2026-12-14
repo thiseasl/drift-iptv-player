@@ -24,7 +24,7 @@ struct ContentView: View {
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
     @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
         (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
-    @State private var savedPlaylists = IOSPlaylistStore.load()
+    @State private var savedPlaylists = IOSPlaylistStore.loadMigratingLegacySource()
     @State private var activePlaylistID = IOSPlaylistStore.activeID()
     @State private var playlistName = ""
     @State private var showRenamePlaylist = false
