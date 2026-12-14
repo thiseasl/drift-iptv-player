@@ -308,8 +308,11 @@ struct ContentView: View {
             .navigationTitle("")
             .navigationBarHidden(true)
             .task {
-                if !playlistURL.isEmpty && channels.isEmpty {
+                guard channels.isEmpty else { return }
+                if !playlistURL.isEmpty {
                     await loadPlaylist()
+                } else if !xtreamServer.isEmpty && !xtreamUsername.isEmpty && !xtreamPassword.isEmpty {
+                    await connectXtream()
                 }
             }
             .sheet(item: $selectedChannel) { channel in
