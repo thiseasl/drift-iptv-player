@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "pretypecheck": "npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "typecheck": "tsc --noEmit",
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor"
