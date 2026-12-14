@@ -18,6 +18,7 @@ struct ContentView: View {
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
+    @State private var catalogueMode = "Live"
     @State private var selectedChannel: PlaylistChannel?
     @State private var isLoading = false
     @State private var errorMessage: String?
@@ -95,6 +96,14 @@ struct ContentView: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                    Button {
+                        Task { await loadXtreamMovies() }
+                    } label: {
+                        Text("Load movies")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                 }
 
                 if let errorMessage {
@@ -120,7 +129,7 @@ struct ContentView: View {
                     }
 
                     HStack {
-                        Text("CATALOGUE")
+                        Text(catalogueMode.uppercased() + " CATALOGUE")
                             .font(.caption.weight(.semibold))
                             .tracking(1.2)
                             .foregroundStyle(.secondary)
@@ -189,6 +198,7 @@ struct ContentView: View {
                 password: xtreamPassword
             )
             let result = try await service.loadLiveCatalogue()
+            catalogueMode = "Live"
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -204,6 +214,41 @@ struct ContentView: View {
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
             if !saved {
                 errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadXtreamMovies() async {
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let service = try XtreamService(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let movies = try await service.loadVodCatalogue()
+            channels = movies.map { item in
+                PlaylistChannel(
+                    id: "xt-movie:\(item.id)",
+                    name: item.name,
+                    groupTitle: item.groupTitle,
+                    streamURL: item.streamURL
+                )
+            }
+            catalogueMode = "Movies"
+            searchText = ""
+            selectedGroup = "All"
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
+                errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
             }
         } catch {
             errorMessage = error.localizedDescription
@@ -251,6 +296,7 @@ struct ContentView: View {
             }
 
             channels = mapped
+            catalogueMode = "Playlist"
             selectedGroup = "All"
             searchText = ""
             playlistURL = trimmed
