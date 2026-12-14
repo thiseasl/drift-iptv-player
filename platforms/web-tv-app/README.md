@@ -8,17 +8,18 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 - Xtream Codes live-channel retrieval.
 - M3U parsing, Xtream URL construction and category/domain logic imported from `../web-tv-core`.
 - Channel search and category filtering.
-- Basic HTML video playback for streams supported by the device browser/media engine.
+- Browser HTML video playback for streams supported by the device media engine.
+- Samsung Tizen AVPlay adapter with native TV media API detection, asynchronous preparation, event/error callbacks, and the platform's fixed 1920×1080 display coordinate handling.
 - Keyboard/remote directional focus movement and Escape/Back handling.
 - Provider credentials stay in memory only and are not written to browser storage.
 
 ## Important platform limitations
 
-This is not yet a certified Tizen or webOS app. It has no vendor manifests, signing profiles, packaging, store assets, device test suite, or platform-native media adapters.
+The Samsung Tizen widget manifest and AVPlay adapter are now present, but this is not yet a certified Tizen app. It still needs SDK packaging, certificate profiles, remote-key registration, device test coverage and store assets. The webOS app remains a browser-runtime foundation without its own manifest, media/lifecycle adapter or package.
 
 Browser networking is subject to provider CORS policy. Many IPTV providers do not permit cross-origin playlist/API requests. Do not solve this by silently sending credentials through an unapproved third-party proxy. A platform-specific networking adapter or a separately designed, disclosed backend may be required.
 
-The HTML video element does not support every IPTV format or codec. Tizen AVPlay and webOS media APIs need dedicated adapters and device validation before those platforms can be called supported.
+The HTML video element does not support every IPTV format or codec. The Tizen adapter is not yet validated on physical Samsung hardware. webOS media APIs still need a dedicated adapter and device validation before either platform can be called supported.
 
 Xtream currently loads live channels only. Movie/series catalogues, EPG, profiles, favourites, watch progress, parental controls, advanced playback controls and secure persistent credential storage are not implemented in this web client yet.
 
