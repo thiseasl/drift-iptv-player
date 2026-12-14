@@ -1,0 +1,12 @@
+{
+  "rootDir": ".",
+  "files": [
+    "source/**/*",
+    "components/**/*"
+  ],
+  "stagingFolderPath": "out",
+  "retainStagingFolder": true,
+  "createPackage": true,
+  "autoImportComponentScript": true,
+  "diagnosticFilters": []
+}
