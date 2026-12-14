@@ -175,54 +175,7 @@ private fun MobileHome(
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val refreshProgress by app.refreshUseCase.progress.collectAsState()
     val scope = rememberCoroutineScope()
-    var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
-    var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
-    val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
-        if (uri != null) {
-            scope.launch {
-                formError = null
-                try {
-                    val imported = withContext(Dispatchers.IO) {
-                        val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
-                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
-                            ?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "playlist.m3u8"
-                        val safeName = UUID.randomUUID().toString() + ".m3u8"
-                        val directory = File(context.filesDir, "playlist-imports").apply { mkdirs() }
-                        val target = File(directory, safeName)
-                        try {
-                            context.contentResolver.openInputStream(uri)?.use { input ->
-                                target.outputStream().buffered().use { output ->
-                                    val buffer = ByteArray(16 * 1024)
-                                    var total = 0L
-                                    while (true) {
-                                        val read = input.read(buffer)
-                                        if (read < 0) break
-                                        total += read
-                                        require(total <= 50L * 1024L * 1024L) { "Playlist files must be 50 MB or smaller." }
-                                        output.write(buffer, 0, read)
-                                    }
-                                }
-                            } ?: error("Could not open the selected file.")
-                            val header = target.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty().trimStart('\uFEFF') }
-                            require(header.startsWith("#EXTM3U")) { "The selected file is not a valid M3U playlist." }
-                            safeName to displayName
-                        } catch (error: Throwable) {
-                            target.delete()
-                            throw error
-                        }
-                    }
-                    importedFileName = imported.first
-                    importedFileLabel = imported.second
-                    useXtream = false
-                    useFile = true
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (error: Throwable) {
-                    formError = error.message?.take(240) ?: "Could not import this playlist file."
-                }
-            }
-        }
-    }
+
     val seriesViewModel: SeriesDetailViewModel = viewModel()
     val seriesState by seriesViewModel.state.collectAsState()
     var selectedSeries by remember { mutableStateOf<ChannelEntity?>(null) }
@@ -282,6 +235,54 @@ private fun MobileHome(
     var showCategoryPicker by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
+    var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
+    val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) {
+            scope.launch {
+                formError = null
+                try {
+                    val imported = withContext(Dispatchers.IO) {
+                        val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+                            ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                            ?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "playlist.m3u8"
+                        val safeName = UUID.randomUUID().toString() + ".m3u8"
+                        val directory = File(context.filesDir, "playlist-imports").apply { mkdirs() }
+                        val target = File(directory, safeName)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                target.outputStream().buffered().use { output ->
+                                    val buffer = ByteArray(16 * 1024)
+                                    var total = 0L
+                                    while (true) {
+                                        val read = input.read(buffer)
+                                        if (read < 0) break
+                                        total += read
+                                        require(total <= 50L * 1024L * 1024L) { "Playlist files must be 50 MB or smaller." }
+                                        output.write(buffer, 0, read)
+                                    }
+                                }
+                            } ?: error("Could not open the selected file.")
+                            val header = target.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty().trimStart('\uFEFF') }
+                            require(header.startsWith("#EXTM3U")) { "The selected file is not a valid M3U playlist." }
+                            safeName to displayName
+                        } catch (error: Throwable) {
+                            target.delete()
+                            throw error
+                        }
+                    }
+                    importedFileName = imported.first
+                    importedFileLabel = imported.second
+                    useXtream = false
+                    useFile = true
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    formError = error.message?.take(240) ?: "Could not import this playlist file."
+                }
+            }
+        }
+    }
 
     // Keep Android system Back inside the mobile navigation hierarchy instead of
     // unexpectedly closing the app from source settings or a series detail page.
