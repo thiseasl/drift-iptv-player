@@ -700,7 +700,7 @@ private struct PlayerSheet: View {
     let id: String
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
-    @Environment(\\.dismiss) private var dismiss
+    @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackError: String?
     @State private var timeObserver: Any?
@@ -792,7 +792,7 @@ private struct PlayerSheet: View {
                 ToolbarItemGroup(placement: .topBarLeading) {
                     if !audioOptions.isEmpty {
                         Menu {
-                            ForEach(Array(audioOptions.enumerated()), id: \\.offset) { index, option in
+                            ForEach(Array(audioOptions.enumerated()), id: \.offset) { index, option in
                                 Button {
                                     selectAudio(index)
                                 } label: {
@@ -819,7 +819,7 @@ private struct PlayerSheet: View {
                                     Text("Off")
                                 }
                             }
-                            ForEach(Array(subtitleOptions.enumerated()), id: \\.offset) { index, option in
+                            ForEach(Array(subtitleOptions.enumerated()), id: \.offset) { index, option in
                                 Button {
                                     selectSubtitle(index)
                                 } label: {
@@ -847,7 +847,7 @@ private struct PlayerSheet: View {
                     .accessibilityLabel("Aspect ratio")
                     if isSeekable {
                         Menu {
-                            ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \\.self) { rate in
+                            ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
                                 Button(rateLabel(rate)) { setPlaybackRate(rate) }
                             }
                         } label: {
