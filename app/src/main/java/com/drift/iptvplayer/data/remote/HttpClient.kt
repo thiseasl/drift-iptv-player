@@ -55,16 +55,19 @@ object HttpClient {
         RegexOption.IGNORE_CASE,
     )
     private val credentialPath = Regex(
-        """/(live|movie|series|timeshift)/[^/?#\s]+/[^/?#\s]+/""",
+        """(/(?:live|movie|series|timeshift)/)[^/?#\s]+/[^/?#\s]+/""",
         RegexOption.IGNORE_CASE,
     )
-    private val credentialUserInfo = Regex("""(https?://)[^/@\s]+:[^/@\s]+@""", RegexOption.IGNORE_CASE)
+    private val credentialUserInfo = Regex(
+        """(https?://)[^/@\s:]+:[^/@\s]+@""",
+        RegexOption.IGNORE_CASE,
+    )
 
     /** Scrubs credentials from query strings, URL user-info and Xtream stream paths. */
     internal fun redact(line: String): String = line
-        .replace(credentialUserInfo, "$1***:***@")
-        .replace(credentialQuery, "$1***")
-        .replace(credentialPath, "/$1/***/***/")
+        .replace(credentialUserInfo) { match -> "${match.groupValues[1]}***:***@" }
+        .replace(credentialQuery) { match -> "${match.groupValues[1]}***" }
+        .replace(credentialPath) { match -> "${match.groupValues[1]}***/***/" }
 
     private fun loggingInterceptor(): HttpLoggingInterceptor =
         HttpLoggingInterceptor { message -> Log.i("OkHttp", redact(message)) }.apply {
