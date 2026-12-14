@@ -96,6 +96,20 @@ class M3uParserCommonTest {
     }
 
     @Test
+    fun classifiesXtreamSeriesUrlsSeparatelyFromLiveAndMovies() {
+        val channels = M3uParser.parse(
+            "#EXTINF:-1,Film\nhttps://provider.test/movie/user/pass/1.mp4?token=abc\n" +
+                "#EXTINF:-1,Episode\nhttps://provider.test/series/user/pass/2.mkv\n" +
+                "#EXTINF:-1,Live\nhttps://provider.test/live/user/pass/3.ts",
+        )
+
+        assertEquals(
+            listOf(ContentType.MOVIE, ContentType.SERIES, ContentType.TV),
+            channels.map { it.type },
+        )
+    }
+
+    @Test
     fun emptyAndOrphanEntriesAreIgnored() {
         assertEquals(0, M3uParser.parse("").size)
         assertEquals(0, M3uParser.parse("#EXTM3U\n").size)
