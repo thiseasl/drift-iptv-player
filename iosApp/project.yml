@@ -31,3 +31,16 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared-core:embedAndSignAppleFrameworkForXcode
+
+  DRIFTTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: DRIFT
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
