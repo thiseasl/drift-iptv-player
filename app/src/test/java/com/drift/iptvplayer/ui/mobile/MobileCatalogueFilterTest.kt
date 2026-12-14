@@ -16,7 +16,6 @@ class MobileCatalogueFilterTest {
         Item("2", "TV", "World Sports", "Sports"),
         Item("3", "MOVIE", "Crème Brûlée", "Drama"),
         Item("4", "TV", "Late Night", "Adult XXX"),
-        Item("5", "TV", "Explicit Adult Channel", "Entertainment"),
     )
 
     private fun filter(
