@@ -24,6 +24,23 @@ class PlaybackRetryPolicyTest {
     }
 
     @Test
+    fun retriesOnlyTransientHttpResponses() {
+        listOf(408, 425, 429, 500, 502, 503, 504).forEach { status ->
+            assertTrue(PlaybackRetryPolicy.shouldRetry(
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+                status,
+            ))
+        }
+        listOf(400, 401, 403, 404, 410).forEach { status ->
+            assertFalse(PlaybackRetryPolicy.shouldRetry(
+                PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+                status,
+            ))
+        }
+        assertFalse(PlaybackRetryPolicy.shouldRetry(PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS))
+    }
+
+    @Test
     fun retryDelayIncreasesAndIsBounded() {
         assertEquals(1_500L, PlaybackRetryPolicy.delayMs(1))
         assertEquals(3_000L, PlaybackRetryPolicy.delayMs(2))
