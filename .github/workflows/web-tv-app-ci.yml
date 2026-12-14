@@ -1,0 +1,41 @@
+name: Web TV App CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "platforms/web-tv-app/**"
+      - "platforms/web-tv-core/**"
+      - ".github/workflows/web-tv-app-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "platforms/web-tv-app/**"
+      - "platforms/web-tv-core/**"
+      - ".github/workflows/web-tv-app-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web-tv-app:
+    name: Type-check and build web TV client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: platforms/web-tv-app
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Build static web client
+        run: npm run build
