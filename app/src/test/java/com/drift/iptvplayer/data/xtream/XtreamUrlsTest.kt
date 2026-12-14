@@ -32,6 +32,36 @@ class XtreamUrlsTest {
     }
 
     @Test
+    fun `encodes path separators as data inside each credential segment`() {
+        assertEquals(
+            "https://provider.test/base/live/user%2Fname/pass%3Fword/part%2Fone.ts",
+            XtreamUrls.stream(
+                "https://provider.test/base/",
+                "live",
+                "user/name",
+                "pass?word",
+                "part/one.ts",
+            ),
+        )
+    }
+
+    @Test
+    fun `formats catch-up time in the provider timezone`() {
+        assertEquals(
+            "http://host.tv/timeshift/user/pass/60/2026-01-02:03-04/42.m3u8",
+            XtreamUrls.timeshift(
+                "http://host.tv",
+                "user",
+                "pass",
+                "42",
+                java.time.Instant.parse("2026-01-02T01:04:00Z").toEpochMilli(),
+                60,
+                java.time.ZoneId.of("Europe/Athens"),
+            ),
+        )
+    }
+
+    @Test
     fun `encodes credentials with reserved characters`() {
         assertEquals(
             "http://host.tv/movie/us%20er/p%23ss%2Fw/9.mkv",
