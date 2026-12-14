@@ -1,7 +1,7 @@
 package com.drift.iptvplayer.data
 
 /**
- * Platform-neutral catalogue item shared by the Android client and the KMP pilot.
+ * Platform-neutral catalogue item shared by the Android client and native Apple clients.
  *
  * Keep persistence annotations and playback-engine types out of this model.
  */
