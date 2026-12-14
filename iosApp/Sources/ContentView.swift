@@ -195,6 +195,26 @@ struct ContentView: View {
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
+                                    if let epgID = channel.epgChannelId, let schedule = epgByChannelID[epgID] {
+                                        TimelineView(.periodic(from: .now, by: 60)) { timeline in
+                                            let now = timeline.date
+                                            let current = schedule.first { $0.start <= now && $0.stop > now }
+                                            let next = schedule.filter { $0.start > now }.min { $0.start < $1.start }
+                                            VStack(alignment: .leading, spacing: 3) {
+                                                if let current {
+                                                    Text("NOW · \\(current.title)")
+                                                        .foregroundStyle(.orange)
+                                                        .lineLimit(1)
+                                                }
+                                                if let next {
+                                                    Text("NEXT · \\(next.title)")
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(1)
+                                                }
+                                            }
+                                            .font(.caption)
+                                        }
+                                    }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.vertical, 4)
