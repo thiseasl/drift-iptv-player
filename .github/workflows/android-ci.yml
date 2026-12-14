@@ -53,7 +53,10 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          target: google_apis
+          target: aosp_atd
           arch: x86_64
           profile: pixel_2
+          emulator-boot-timeout: 900
+          env:
+            ANDROID_I_WANT_MY_TCG: "yes"
           script: ./gradlew connectedMobileDebugAndroidTest
