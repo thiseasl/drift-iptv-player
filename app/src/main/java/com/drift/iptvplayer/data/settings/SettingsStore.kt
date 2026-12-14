@@ -346,7 +346,6 @@ class SettingsStore(private val context: Context) {
                 prefs[TYPE] = TYPE_M3U
                 prefs[M3U_URL_ENCRYPTED] = secretStorage.encrypt(source.url)
                 prefs.remove(M3U_URL)
-                prefs.remove(M3U_URL_ENCRYPTED)
                 prefs.remove(XT_HOST); prefs.remove(XT_USER); prefs.remove(XT_PASS)
                 prefs.remove(XT_HOST_ENCRYPTED); prefs.remove(XT_USER_ENCRYPTED); prefs.remove(XT_PASS_ENCRYPTED)
             }
@@ -359,6 +358,7 @@ class SettingsStore(private val context: Context) {
                 prefs[XT_PASS_ENCRYPTED] = secretStorage.encrypt(source.password)
                 prefs.remove(XT_PASS)
                 prefs.remove(M3U_URL)
+                prefs.remove(M3U_URL_ENCRYPTED)
             }
         }
         if (playlist.expiresAtMs != null) prefs[PLAYLIST_EXPIRES_AT] = playlist.expiresAtMs
