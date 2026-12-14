@@ -29,4 +29,5 @@ npm install
 npm run build
 ```
 
-The static output is written to `dist/`. Packaging into Tizen `.wgt` or webOS `.ipk` files is a separate platform task requiring the corresponding vendor tooling, certificates and developer access.
+The static output is written to `dist/`. The GitHub Actions workflow type-checks
+the TypeScript sources and builds this bundle on every relevant pull request. Packaging into Tizen `.wgt` or webOS `.ipk` files is a separate platform task requiring the corresponding vendor tooling, certificates and developer access.
