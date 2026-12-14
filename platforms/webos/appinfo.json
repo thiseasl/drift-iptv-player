@@ -1,0 +1,9 @@
+{
+  "id": "com.drift.iptvplayer.webos",
+  "version": "0.1.0",
+  "vendor": "DRIFT",
+  "type": "web",
+  "main": "index.html",
+  "title": "DRIFT IPTV Player",
+  "resolution": "1920x1080"
+}
