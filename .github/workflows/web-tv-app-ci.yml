@@ -41,3 +41,6 @@ jobs:
 
       - name: Build static web client
         run: npm run build
+
+      - name: Stage Tizen and webOS application folders
+        run: node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos
