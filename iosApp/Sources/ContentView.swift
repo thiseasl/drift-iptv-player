@@ -707,43 +707,54 @@ struct ContentView: View {
 
     @MainActor
     private func importPlaylistFile(from selectedURL: URL) {
-        let hasAccess = selectedURL.startAccessingSecurityScopedResource()
-        defer { if hasAccess { selectedURL.stopAccessingSecurityScopedResource() } }
+        Task {
+            isLoading = true
+            errorMessage = nil
+            do {
+                // Playlist files can be large. Keep document-provider reads, UTF-8
+                // validation, parsing and the app-private copy off the main thread.
+                let fileName = try await Task.detached(priority: .userInitiated) {
+                    let hasAccess = selectedURL.startAccessingSecurityScopedResource()
+                    defer { if hasAccess { selectedURL.stopAccessingSecurityScopedResource() } }
 
-        do {
-            let values = try selectedURL.resourceValues(forKeys: [.fileSizeKey])
-            guard (values.fileSize ?? 0) <= 50 * 1024 * 1024 else {
-                throw PlaylistLoadError.fileTooLarge
-            }
-            let data = try Data(contentsOf: selectedURL)
-            guard data.count <= 50 * 1024 * 1024,
-                  let text = String(data: data, encoding: .utf8) else {
-                throw PlaylistLoadError.invalidFile
-            }
-            let normalizedText = text.replacingOccurrences(of: "\u{FEFF}", with: "")
-            guard normalizedText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#EXTM3U") else {
-                throw PlaylistLoadError.invalidFile
-            }
-            guard !M3uParser.shared.parse(content: normalizedText).isEmpty else {
-                throw PlaylistLoadError.emptyPlaylist
-            }
+                    let values = try selectedURL.resourceValues(forKeys: [.fileSizeKey])
+                    guard (values.fileSize ?? 0) <= 50 * 1024 * 1024 else {
+                        throw PlaylistLoadError.fileTooLarge
+                    }
+                    let data = try Data(contentsOf: selectedURL)
+                    guard data.count <= 50 * 1024 * 1024,
+                          let text = String(data: data, encoding: .utf8) else {
+                        throw PlaylistLoadError.invalidFile
+                    }
+                    let normalizedText = text.replacingOccurrences(of: "\u{FEFF}", with: "")
+                    guard normalizedText.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#EXTM3U") else {
+                        throw PlaylistLoadError.invalidFile
+                    }
+                    guard !M3uParser.shared.parse(content: normalizedText).isEmpty else {
+                        throw PlaylistLoadError.emptyPlaylist
+                    }
 
-            let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-            let directory = documents.appendingPathComponent("playlist-imports", isDirectory: true)
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            let fileName = UUID().uuidString.lowercased() + ".m3u8"
-            let destination = directory.appendingPathComponent(fileName)
-            try data.write(to: destination, options: .atomic)
-            if !KeychainStore.save(fileName, account: "active-playlist-file") {
-                try? FileManager.default.removeItem(at: destination)
-                throw PlaylistLoadError.secureSaveFailed
+                    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    let directory = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                    let fileName = UUID().uuidString.lowercased() + ".m3u8"
+                    let destination = directory.appendingPathComponent(fileName)
+                    try data.write(to: destination, options: .atomic)
+                    return fileName
+                }.value
+
+                guard KeychainStore.save(fileName, account: "active-playlist-file"),
+                      KeychainStore.save("M3UFile", account: "active-source-type") else {
+                    throw PlaylistLoadError.secureSaveFailed
+                }
+                localPlaylistFileName = fileName
+                sourceType = "M3UFile"
+                isLoading = false
+                await loadPlaylist()
+            } catch {
+                isLoading = false
+                errorMessage = error.localizedDescription
             }
-            localPlaylistFileName = fileName
-            sourceType = "M3UFile"
-            _ = KeychainStore.save("M3UFile", account: "active-source-type")
-            Task { await loadPlaylist() }
-        } catch {
-            errorMessage = error.localizedDescription
         }
     }
 
