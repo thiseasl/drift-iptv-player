@@ -128,7 +128,8 @@ private fun MobileHome(
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val profileId by app.activeProfileId.collectAsState()
-    val profiles by app.database.profileDao().observeProfiles().collectAsState(initial = emptyList())
+    val profiles by remember { app.database.profileDao().observeProfiles() }
+        .collectAsState(initial = emptyList())
     val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
