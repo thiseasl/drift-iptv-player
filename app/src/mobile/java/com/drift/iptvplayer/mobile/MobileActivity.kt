@@ -121,7 +121,7 @@ private fun MobileHome(
     val continueWatchingMovies by remember(profileId) {
         app.database.channelDao().observeContinueWatching(
             profileId = profileId,
-            type = ContentType.VOD.name,
+            type = ContentType.MOVIE.name,
             finishThresholdMs = 60_000L,
             limit = 10,
         )
@@ -332,7 +332,7 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
-                if (selectedType == ContentType.VOD.name && continueWatchingMovies.isNotEmpty()) {
+                if (selectedType == ContentType.MOVIE.name && continueWatchingMovies.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
                         color = IptvPalette.TextSecondary,
