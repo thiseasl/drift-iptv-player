@@ -12,8 +12,12 @@ import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
@@ -21,6 +25,9 @@ private val Context.dataStore by preferencesDataStore(name = "settings")
 class SettingsStore(private val context: Context) {
 
     private val playlistJson = Json { ignoreUnknownKeys = true }
+    private val secretStorage = SecretStorage()
+
+    init { CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { migratePlaintextSecrets() } }
 
     val savedPlaylists: Flow<List<SavedPlaylist>> = context.dataStore.data.map(::readPlaylists)
     val activePlaylistId: Flow<String?> = context.dataStore.data.map { it[ACTIVE_PLAYLIST_ID] }
@@ -156,10 +163,13 @@ class SettingsStore(private val context: Context) {
     }
 
     /** Four-digit parental PIN; empty when none is set. */
-    val parentalPin: Flow<String> = context.dataStore.data.map { it[PARENTAL_PIN].orEmpty() }
+    val parentalPin: Flow<String> = context.dataStore.data.map { prefs -> prefs[PARENTAL_PIN_ENCRYPTED]?.let(secretStorage::decrypt) ?: prefs[PARENTAL_PIN].orEmpty() }
 
     suspend fun setParentalPin(pin: String) {
-        context.dataStore.edit { prefs -> if (pin.isBlank()) prefs.remove(PARENTAL_PIN) else prefs[PARENTAL_PIN] = pin }
+        context.dataStore.edit { prefs ->
+            if (pin.isBlank()) prefs.remove(PARENTAL_PIN_ENCRYPTED) else prefs[PARENTAL_PIN_ENCRYPTED] = secretStorage.encrypt(pin)
+            prefs.remove(PARENTAL_PIN)
+        }
     }
 
     /** Tunneled playback: the video hardware keeps audio and video in sync. */
@@ -304,9 +314,8 @@ class SettingsStore(private val context: Context) {
     }
 
     private fun readPlaylists(prefs: Preferences): List<SavedPlaylist> {
-        val stored = prefs[PLAYLISTS_JSON]?.let { raw ->
-            runCatching { playlistJson.decodeFromString<List<SavedPlaylist>>(raw) }.getOrNull()
-        }.orEmpty().filter { it.id.isNotBlank() && it.name.isNotBlank() }
+        val raw = prefs[PLAYLISTS_JSON_ENCRYPTED]?.let(secretStorage::decrypt) ?: prefs[PLAYLISTS_JSON]
+        val stored = raw?.let { value -> runCatching { playlistJson.decodeFromString<List<SavedPlaylist>>(value) }.getOrNull() }.orEmpty().filter { it.id.isNotBlank() && it.name.isNotBlank() }
         if (stored.isNotEmpty()) return stored.take(MAX_PLAYLISTS)
         val legacy = legacySource(prefs) ?: return emptyList()
         return listOf(SavedPlaylist("legacy", "My Playlist", legacy, prefs[PLAYLIST_EXPIRES_AT]))
@@ -319,28 +328,34 @@ class SettingsStore(private val context: Context) {
     }
 
     private fun legacySource(prefs: Preferences): SourceConfig? = when (prefs[TYPE]) {
-        TYPE_M3U -> prefs[M3U_URL]?.takeIf { it.isNotBlank() }?.let(SourceConfig::M3u)
+        TYPE_M3U -> readSecret(prefs, M3U_URL_ENCRYPTED, M3U_URL)?.takeIf { it.isNotBlank() }?.let(SourceConfig::M3u)
         TYPE_XTREAM -> {
-            val host = prefs[XT_HOST]?.trim().orEmpty()
-            val user = prefs[XT_USER].orEmpty()
-            val pass = prefs[XT_PASS].orEmpty()
+            val host = readSecret(prefs, XT_HOST_ENCRYPTED, XT_HOST)?.trim().orEmpty()
+            val user = readSecret(prefs, XT_USER_ENCRYPTED, XT_USER).orEmpty()
+            val pass = readSecret(prefs, XT_PASS_ENCRYPTED, XT_PASS).orEmpty()
             if (host.isNotBlank() && user.isNotBlank()) SourceConfig.Xtream(host, user, pass) else null
         }
         else -> null
     }
 
+    private fun readSecret(prefs: Preferences, encrypted: Preferences.Key<String>, legacy: Preferences.Key<String>): String? = prefs[encrypted]?.let(secretStorage::decrypt) ?: prefs[legacy]
+
     private fun applySource(prefs: MutablePreferences, playlist: SavedPlaylist) {
         when (val source = playlist.config) {
             is SourceConfig.M3u -> {
                 prefs[TYPE] = TYPE_M3U
-                prefs[M3U_URL] = source.url
+                prefs[M3U_URL_ENCRYPTED] = secretStorage.encrypt(source.url)
+                prefs.remove(M3U_URL)
                 prefs.remove(XT_HOST); prefs.remove(XT_USER); prefs.remove(XT_PASS)
             }
             is SourceConfig.Xtream -> {
                 prefs[TYPE] = TYPE_XTREAM
-                prefs[XT_HOST] = source.host
-                prefs[XT_USER] = source.username
-                prefs[XT_PASS] = source.password
+                prefs[XT_HOST_ENCRYPTED] = secretStorage.encrypt(source.host)
+                prefs.remove(XT_HOST)
+                prefs[XT_USER_ENCRYPTED] = secretStorage.encrypt(source.username)
+                prefs.remove(XT_USER)
+                prefs[XT_PASS_ENCRYPTED] = secretStorage.encrypt(source.password)
+                prefs.remove(XT_PASS)
                 prefs.remove(M3U_URL)
             }
         }
@@ -349,7 +364,21 @@ class SettingsStore(private val context: Context) {
     }
 
     private fun writePlaylists(prefs: MutablePreferences, playlists: List<SavedPlaylist>) {
-        prefs[PLAYLISTS_JSON] = playlistJson.encodeToString(playlists)
+        prefs[PLAYLISTS_JSON_ENCRYPTED] = secretStorage.encrypt(playlistJson.encodeToString(playlists))
+        prefs.remove(PLAYLISTS_JSON)
+    }
+
+    private suspend fun migratePlaintextSecrets() {
+        context.dataStore.edit { prefs ->
+            fun migrate(old: Preferences.Key<String>, encrypted: Preferences.Key<String>) {
+                val value = prefs[old] ?: return
+                if (prefs[encrypted] == null) prefs[encrypted] = secretStorage.encrypt(value)
+                prefs.remove(old)
+            }
+            migrate(M3U_URL, M3U_URL_ENCRYPTED); migrate(XT_HOST, XT_HOST_ENCRYPTED)
+            migrate(XT_USER, XT_USER_ENCRYPTED); migrate(XT_PASS, XT_PASS_ENCRYPTED)
+            migrate(PARENTAL_PIN, PARENTAL_PIN_ENCRYPTED); migrate(PLAYLISTS_JSON, PLAYLISTS_JSON_ENCRYPTED)
+        }
     }
 
     private fun clearPlaylistValidators(prefs: MutablePreferences) {
@@ -368,13 +397,18 @@ class SettingsStore(private val context: Context) {
     private companion object {
         val TYPE = stringPreferencesKey("source_type")
         val M3U_URL = stringPreferencesKey("m3u_url")
+        val M3U_URL_ENCRYPTED = stringPreferencesKey("m3u_url_encrypted_v1")
         val XT_HOST = stringPreferencesKey("xt_host")
+        val XT_HOST_ENCRYPTED = stringPreferencesKey("xt_host_encrypted_v1")
         val XT_USER = stringPreferencesKey("xt_user")
+        val XT_USER_ENCRYPTED = stringPreferencesKey("xt_user_encrypted_v1")
         val XT_PASS = stringPreferencesKey("xt_pass")
+        val XT_PASS_ENCRYPTED = stringPreferencesKey("xt_pass_encrypted_v1")
         val PLAYLIST_ETAG = stringPreferencesKey("playlist_etag")
         val PLAYLIST_LAST_MODIFIED = stringPreferencesKey("playlist_last_modified")
         val PLAYLIST_EXPIRES_AT = longPreferencesKey("playlist_expires_at")
         val PLAYLISTS_JSON = stringPreferencesKey("saved_playlists_v1")
+        val PLAYLISTS_JSON_ENCRYPTED = stringPreferencesKey("saved_playlists_encrypted_v1")
         val ACTIVE_PLAYLIST_ID = stringPreferencesKey("active_playlist_id_v1")
         val LAST_REFRESH_AT = longPreferencesKey("last_refresh_at")
         val LAST_EPG_REFRESH_AT = longPreferencesKey("last_epg_refresh_at")
@@ -385,6 +419,7 @@ class SettingsStore(private val context: Context) {
         val TRAILERS_AUTOPLAY = booleanPreferencesKey("trailers_autoplay")
         val HARDWARE_AV_SYNC = booleanPreferencesKey("hardware_av_sync")
         val PARENTAL_PIN = stringPreferencesKey("parental_pin")
+        val PARENTAL_PIN_ENCRYPTED = stringPreferencesKey("parental_pin_encrypted_v1")
         val FRAME_RATE_MATCHING = booleanPreferencesKey("frame_rate_matching")
         val PLAYER_ASPECT = stringPreferencesKey("player_aspect")
         val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
