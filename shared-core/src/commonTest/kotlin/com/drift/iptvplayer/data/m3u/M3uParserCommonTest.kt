@@ -123,9 +123,9 @@ class M3uParserCommonTest {
     @Test
     fun explicitIdsCannotCollideWithDuplicateIdSuffixes() {
         val channels = M3uParser.parse(
-            "#EXTINF:-1 tvg-id=\"news\",News HD\\nhttps://x/hd\\n" +
-                "#EXTINF:-1 tvg-id=\"news\",News SD\\nhttps://x/sd\\n" +
-                "#EXTINF:-1 tvg-id=\"news#2\",News Extra\\nhttps://x/extra",
+            "#EXTINF:-1 tvg-id=\"news\",News HD\nhttps://x/hd\n" +
+                "#EXTINF:-1 tvg-id=\"news\",News SD\nhttps://x/sd\n" +
+                "#EXTINF:-1 tvg-id=\"news#2\",News Extra\nhttps://x/extra",
         )
 
         assertEquals(listOf("news", "news#2", "news#2#2"), channels.map { it.id })
@@ -134,8 +134,8 @@ class M3uParserCommonTest {
     @Test
     fun explicitIdsCannotCollideWithGeneratedFallbackIds() {
         val channels = M3uParser.parse(
-            "#EXTINF:-1 tvg-id=\"foo#ea68ad40\",Explicit\\nhttps://x/explicit\\n" +
-                "#EXTINF:-1,Foo\\nhttps://x/foo",
+            "#EXTINF:-1 tvg-id=\"foo#ea68ad40\",Explicit\nhttps://x/explicit\n" +
+                "#EXTINF:-1,Foo\nhttps://x/foo",
         )
 
         assertEquals(listOf("foo#ea68ad40", "foo#ea68ad40#2"), channels.map { it.id })
