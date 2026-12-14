@@ -9,18 +9,31 @@ struct PlaybackProgress: Codable, Identifiable {
 }
 
 enum WatchProgressStore {
-    private static let key = "drift.ios.watch-progress.v1"
+    private static let legacyKey = "drift.ios.watch-progress.v1"
 
-    static func load() -> [String: PlaybackProgress] {
-        guard let data = UserDefaults.standard.data(forKey: key),
-              let progress = try? JSONDecoder().decode([String: PlaybackProgress].self, from: data) else {
-            return [:]
+    static func load(profileID: String) -> [String: PlaybackProgress] {
+        let key = storageKey(profileID: profileID)
+        if let data = UserDefaults.standard.data(forKey: key),
+           let progress = try? JSONDecoder().decode([String: PlaybackProgress].self, from: data) {
+            return progress
         }
-        return progress
+
+        // Migrate existing progress to the default profile without losing playback history.
+        if profileID == "default",
+           let data = UserDefaults.standard.data(forKey: legacyKey),
+           let progress = try? JSONDecoder().decode([String: PlaybackProgress].self, from: data) {
+            UserDefaults.standard.set(data, forKey: key)
+            return progress
+        }
+        return [:]
     }
 
-    static func save(_ progress: [String: PlaybackProgress]) {
+    static func save(_ progress: [String: PlaybackProgress], profileID: String) {
         guard let data = try? JSONEncoder().encode(progress) else { return }
-        UserDefaults.standard.set(data, forKey: key)
+        UserDefaults.standard.set(data, forKey: storageKey(profileID: profileID))
+    }
+
+    private static func storageKey(profileID: String) -> String {
+        "drift.ios.watch-progress.v1.\(profileID)"
     }
 }
