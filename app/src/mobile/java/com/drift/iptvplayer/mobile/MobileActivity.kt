@@ -464,8 +464,11 @@ private fun MobileHome(
                         Button(onClick = {
                             scope.launch {
                                 val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
+                                if (active == null) {
+                                    formError = "No active playlist is selected."
+                                    return@launch
+                                }
                                 runCatching {
-                                    require(active != null) { "No active playlist is selected." }
                                     app.settings.renamePlaylist(active.id, renamePlaylistName)
                                 }.onSuccess {
                                     showRenamePlaylistDialog = false
