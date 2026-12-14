@@ -69,7 +69,7 @@ struct ContentView: View {
     private func isAdultCategory(_ group: String?) -> Bool {
         guard let group else { return false }
         let normalized = group.lowercased()
-        return ["adult", "xxx", "18+", "porn", "erotic", "red light"].contains {
+        return ["adult", "xxx", "18+", "porn"].contains {
             normalized.contains($0)
         }
     }
