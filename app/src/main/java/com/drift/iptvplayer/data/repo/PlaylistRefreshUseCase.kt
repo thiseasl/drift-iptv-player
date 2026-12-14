@@ -69,8 +69,10 @@ class PlaylistRefreshUseCase(
                 }
             }
             result.exceptionOrNull()?.let { err ->
-                Log.w(TAG, "Refresh failed", err)
-                _lastError.value = err.message?.takeIf { it.isNotBlank() } ?: err.javaClass.simpleName
+                val safeMessage = HttpClient.safeErrorMessage(err)
+                Log.w(TAG, "Refresh failed: $safeMessage")
+                _lastError.value = safeMessage
+                return Result.failure(IllegalStateException(safeMessage))
             }
             return result
         } finally {
@@ -88,10 +90,16 @@ class PlaylistRefreshUseCase(
         if (mutex.isLocked || !epgMutex.tryLock()) return Result.success(Unit)
         return try {
             withContext(Dispatchers.IO) {
-                runCatchingCancellable {
+                val result = runCatchingCancellable {
                     val repo = repository() ?: return@runCatchingCancellable
                     writeEpg(repo)
-                }.onFailure { Log.w(TAG, "EPG refresh failed", it) }
+                }
+                result.exceptionOrNull()?.let { error ->
+                    val safeMessage = HttpClient.safeErrorMessage(error)
+                    Log.w(TAG, "EPG refresh failed: $safeMessage")
+                    return@withContext Result.failure(IllegalStateException(safeMessage))
+                }
+                result
             }
         } finally {
             epgMutex.unlock()
@@ -131,7 +139,9 @@ class PlaylistRefreshUseCase(
             onCatalogueReady()
             epgMutex.withLock {
                 runCatchingCancellable { writeEpg(repo) }
-                    .onFailure { Log.w(TAG, "EPG refresh failed", it) }
+                    .onFailure {
+                        Log.w(TAG, "EPG refresh failed: ${HttpClient.safeErrorMessage(it)}")
+                    }
             }
             return
         }
