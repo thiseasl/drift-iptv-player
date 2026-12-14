@@ -1506,9 +1506,13 @@ private struct PlayerSheet: View {
                 // a flaky stream can report "playing" just before stalling again.
                 if retryCount > 0, retryResetTask == nil {
                     retryResetTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 10_000_000_000)
-                        guard !Task.isCancelled,
-                              player === instance,
+                        do {
+                            try await Task.sleep(nanoseconds: 10_000_000_000)
+                        } catch {
+                            // A new stall, pause or player replacement cancelled this timer.
+                            return
+                        }
+                        guard player === instance,
                               instance.timeControlStatus == .playing else {
                             retryResetTask = nil
                             return
