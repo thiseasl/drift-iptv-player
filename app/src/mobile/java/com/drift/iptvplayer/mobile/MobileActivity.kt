@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,11 +71,12 @@ class MobileActivity : ComponentActivity() {
         setContent {
             IptvTheme {
                 MobileHome(
-                    onPlay = { channel ->
+                    onPlay = { channel, resumeMs ->
                         startActivity(
                             Intent(this, PlayerActivity::class.java).apply {
                                 putExtra(PlayerActivity.EXTRA_CHANNEL_ID, channel.id)
                                 putExtra(PlayerActivity.EXTRA_SCOPE_TYPE, channel.type)
+                                putExtra(PlayerActivity.EXTRA_RESUME_POSITION_MS, resumeMs)
                             },
                         )
                     },
@@ -106,7 +108,7 @@ class MobileActivity : ComponentActivity() {
 
 @Composable
 private fun MobileHome(
-    onPlay: (ChannelEntity) -> Unit,
+    onPlay: (ChannelEntity, Long) -> Unit,
     onPlayEpisode: (Episode, SeriesSeason, SeriesRef, Long) -> Unit,
 ) {
     val app = IptvApp.get()
@@ -115,6 +117,14 @@ private fun MobileHome(
     val profileId by app.activeProfileId.collectAsState()
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
+    }.collectAsState(initial = emptyList())
+    val continueWatchingMovies by remember(profileId) {
+        app.database.channelDao().observeContinueWatching(
+            profileId = profileId,
+            type = ContentType.MOVIE.name,
+            finishThresholdMs = 60_000L,
+            limit = 10,
+        )
     }.collectAsState(initial = emptyList())
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
@@ -322,6 +332,46 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
+                if (selectedType == ContentType.MOVIE.name && continueWatchingMovies.isNotEmpty()) {
+                    Text(
+                        "CONTINUE WATCHING",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        continueWatchingMovies.forEach { progress ->
+                            val fraction = if (progress.durationMs > 0L) {
+                                (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
+                            } else 0f
+                            Card(modifier = Modifier.width(280.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(progress.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        "${(fraction * 100).toInt()}% watched",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Button(onClick = {
+                                        onPlay(progress.channel, progress.positionMs)
+                                    }) {
+                                        Text("Continue")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContentType.entries.forEach { type ->
                         Button(onClick = { selectedType = type.name; selectedGroup = "All" }) {
@@ -456,7 +506,7 @@ private fun MobileHome(
                                                 Button(onClick = { selectedSeries = channel }) { Text("Open") }
                                             }
                                             channel.streamUrl != null -> {
-                                                Button(onClick = { onPlay(channel) }) { Text("Play") }
+                                                Button(onClick = { onPlay(channel, 0L) }) { Text("Play") }
                                             }
                                             else -> Text("Unavailable", color = IptvPalette.TextSecondary)
                                         }
