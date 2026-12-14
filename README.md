@@ -110,6 +110,11 @@ initial native SwiftUI client under `iosApp/`. The JVM target is used to execute
 not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
+A native Roku SceneGraph/BrightScript M3U player foundation is also present,
+with a remote-driven channel list, background playlist download and Video node
+playback for HLS/MP4/DASH. Its BrightScript compiler CI passes; device QA and
+Roku certification remain.
+
 The TypeScript web TV core is a tested domain package for M3U parsing,
 category filtering and Xtream URL construction. An initial browser-runtime TV client now supports M3U/Xtream live catalogue
 loading, search, categories, browser playback and keyboard/remote focus
