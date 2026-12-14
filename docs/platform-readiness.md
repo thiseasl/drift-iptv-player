@@ -32,7 +32,10 @@ These are development foundations, not store-ready releases. The Android app is 
 The playlist formats, Xtream endpoint model, category semantics, playback
 state, and product rules should be specified once and covered by cross-platform
 fixtures. The merged Kotlin shared core currently covers channel models, M3U
-parsing and category-prefix filtering for Android and Apple clients. Each client still needs platform-specific focus navigation, storage,
+parsing and category-prefix filtering for Android and Apple clients. A separate
+TypeScript package at `platforms/web-tv-core` covers the same initial M3U,
+category-filter and Xtream URL rules for future web-runtime TV clients. Neither
+package constitutes a complete application for its target platforms. Each client still needs platform-specific focus navigation, storage,
 video playback, lifecycle behavior, and packaging. Tizen, webOS, VIDAA, Whale
 TV, and Titan OS have web-oriented development paths, but that does not make
 their apps interchangeable: APIs, media engines, supported browser features,
