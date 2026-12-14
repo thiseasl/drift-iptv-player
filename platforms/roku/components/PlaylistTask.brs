@@ -24,13 +24,13 @@ function parseM3u(content as String) as Object
     groupFromExtGrp = ""
 
     for each rawLine in content.Tokenize(Chr(10))
-        line = Trim(rawLine)
+        line = trimWhitespace(rawLine)
         if line <> ""
         if Left(line, 7) = "#EXTINF"
             comma = Instr(1, line, ",")
             if comma > 0
                 header = Left(line, comma - 1)
-                name = Trim(Mid(line, comma + 1))
+                name = trimWhitespace(Mid(line, comma + 1))
             else
                 header = line
                 name = ""
@@ -44,7 +44,7 @@ function parseM3u(content as String) as Object
             }
             groupFromExtGrp = ""
         else if Left(line, 8) = "#EXTGRP:"
-            groupFromExtGrp = Trim(Mid(line, 9))
+            groupFromExtGrp = trimWhitespace(Mid(line, 9))
         else if Left(line, 1) <> "#" and pending <> invalid
             groupTitle = pending.groupTitle
             if groupTitle = "" then groupTitle = groupFromExtGrp
@@ -87,4 +87,24 @@ function extractAttribute(line as String, key as String) as String
     if quoteEnd = 0 then return ""
 
     return Mid(line, valueStart, quoteEnd - valueStart)
+end function
+
+function trimWhitespace(value as String) as String
+    startIndex = 1
+    endIndex = Len(value)
+
+    while startIndex <= endIndex
+        character = Mid(value, startIndex, 1)
+        if character <> " " and character <> Chr(9) and character <> Chr(10) and character <> Chr(13) then exit while
+        startIndex = startIndex + 1
+    end while
+
+    while endIndex >= startIndex
+        character = Mid(value, endIndex, 1)
+        if character <> " " and character <> Chr(9) and character <> Chr(10) and character <> Chr(13) then exit while
+        endIndex = endIndex - 1
+    end while
+
+    if endIndex < startIndex then return ""
+    return Mid(value, startIndex, endIndex - startIndex + 1)
 end function
