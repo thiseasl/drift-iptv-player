@@ -3,6 +3,7 @@ package com.drift.iptvplayer.mobile
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -37,12 +39,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
 import com.drift.iptvplayer.data.db.ChannelEntity
+import com.drift.iptvplayer.data.db.toDomain
 import com.drift.iptvplayer.data.settings.SourceConfig
 import com.drift.iptvplayer.player.PlayerActivity
+import com.drift.iptvplayer.ui.seriesdetail.Episode
+import com.drift.iptvplayer.ui.seriesdetail.SeriesDetailState
+import com.drift.iptvplayer.ui.seriesdetail.SeriesDetailViewModel
+import com.drift.iptvplayer.ui.seriesdetail.SeriesRef
+import com.drift.iptvplayer.ui.seriesdetail.SeriesSeason
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.IptvTheme
 
@@ -61,6 +70,26 @@ class MobileActivity : ComponentActivity() {
                             },
                         )
                     },
+                    onPlayEpisode = { episode, season, series, resumeMs ->
+                        val episodes = season.episodes
+                        startActivity(
+                            Intent(this, PlayerActivity::class.java).apply {
+                                putExtra(PlayerActivity.EXTRA_CHANNEL_ID, episode.id)
+                                putExtra(PlayerActivity.EXTRA_RESUME_POSITION_MS, resumeMs)
+                                putExtra(PlayerActivity.EXTRA_ADHOC_IDS, episodes.map { it.id }.toTypedArray())
+                                putExtra(PlayerActivity.EXTRA_ADHOC_URLS, episodes.map { it.streamUrl }.toTypedArray())
+                                putExtra(PlayerActivity.EXTRA_ADHOC_NAMES, episodes.map { it.title }.toTypedArray())
+                                putExtra(PlayerActivity.EXTRA_ADHOC_TYPE, ContentType.SERIES.name)
+                                putExtra(PlayerActivity.EXTRA_SERIES_CHANNEL_ID, series.channelId)
+                                putExtra(PlayerActivity.EXTRA_SERIES_NAME, series.name)
+                                putExtra(PlayerActivity.EXTRA_SERIES_COVER, series.cover)
+                                putExtra(PlayerActivity.EXTRA_SERIES_SEASON, season.number)
+                                putExtra(PlayerActivity.EXTRA_SERIES_EPISODE_NUMBERS, episodes.map { it.episodeNumber }.toIntArray())
+                                putExtra(PlayerActivity.EXTRA_SERIES_EPISODE_COVERS, episodes.map { it.coverUrl.orEmpty() }.toTypedArray())
+                                putExtra(PlayerActivity.EXTRA_SERIES_EPISODE_DURATIONS, episodes.map { it.durationSecs }.toLongArray())
+                            },
+                        )
+                    },
                 )
             }
         }
@@ -68,13 +97,28 @@ class MobileActivity : ComponentActivity() {
 }
 
 @Composable
-private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
+private fun MobileHome(
+    onPlay: (ChannelEntity) -> Unit,
+    onPlayEpisode: (Episode, SeriesSeason, SeriesRef, Long) -> Unit,
+) {
     val app = IptvApp.get()
     val source by app.settings.sourceConfig.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val scope = rememberCoroutineScope()
+    val seriesViewModel: SeriesDetailViewModel = viewModel()
+    val seriesState by seriesViewModel.state.collectAsState()
+    var selectedSeries by remember { mutableStateOf<ChannelEntity?>(null) }
+
+    LaunchedEffect(selectedSeries?.id) {
+        selectedSeries?.let { series ->
+            seriesViewModel.load(
+                seriesId = series.id.removePrefix("xt-series:"),
+                preview = series.toDomain(),
+            )
+        }
+    }
 
     var editing by remember(source) { mutableStateOf(source == null) }
     var useXtream by remember(source) { mutableStateOf(source is SourceConfig.Xtream) }
@@ -128,7 +172,21 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
             )
             Spacer(Modifier.height(24.dp))
 
-            if (editing) {
+            if (selectedSeries != null) {
+                SeriesDetailMobile(
+                    modifier = Modifier.weight(1f),
+                    state = seriesState,
+                    onBack = { selectedSeries = null },
+                    onSelectSeason = seriesViewModel::selectSeason,
+                    onToggleFavorite = seriesViewModel::toggleFavorite,
+                    onPlayEpisode = { episode, season, resumeMs ->
+                        val series = seriesState.seriesChannelId?.let { id ->
+                            SeriesRef(id, seriesState.title, seriesState.cover)
+                        } ?: return@SeriesDetailMobile
+                        onPlayEpisode(episode, season, series, resumeMs)
+                    },
+                )
+            } else if (editing) {
                 SourceSetup(
                     useXtream = useXtream,
                     onTypeChanged = { useXtream = it; formError = null },
@@ -244,10 +302,14 @@ private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
                                             Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
-                                    if (channel.streamUrl != null) {
-                                        Button(onClick = { onPlay(channel) }) { Text("Play") }
-                                    } else {
-                                        Text("Details", color = IptvPalette.TextSecondary)
+                                    when {
+                                        channel.type == ContentType.SERIES.name -> {
+                                            Button(onClick = { selectedSeries = channel }) { Text("Open") }
+                                        }
+                                        channel.streamUrl != null -> {
+                                            Button(onClick = { onPlay(channel) }) { Text("Play") }
+                                        }
+                                        else -> Text("Unavailable", color = IptvPalette.TextSecondary)
                                     }
                                 }
                             }
@@ -311,6 +373,113 @@ private fun SourceSetup(
                 Text(if (saving) "Connecting…" else "Save and connect")
             }
             onCancel?.let { Button(onClick = it) { Text("Cancel") } }
+        }
+    }
+}
+
+@Composable
+private fun SeriesDetailMobile(
+    modifier: Modifier = Modifier,
+    state: SeriesDetailState,
+    onBack: () -> Unit,
+    onSelectSeason: (Int) -> Unit,
+    onToggleFavorite: () -> Unit,
+    onPlayEpisode: (Episode, SeriesSeason, Long) -> Unit,
+) {
+    val season = state.selectedSeason
+    BackHandler(onBack = onBack)
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Button(onClick = onBack) { Text("Back") }
+                Button(onClick = onToggleFavorite) {
+                    Text(if (state.isFavorite) "Remove from My List" else "Add to My List")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(state.title, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            val metadata = listOfNotNull(state.releaseYear, state.genre, state.rating?.let { "★ $it" })
+                .joinToString(" · ")
+            if (metadata.isNotBlank()) {
+                Text(metadata, color = IptvPalette.TextSecondary)
+            }
+            state.plot?.takeIf { it.isNotBlank() }?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = IptvPalette.TextSecondary)
+            }
+            if (state.loading) {
+                Spacer(Modifier.height(16.dp))
+                Text("Loading episodes…", color = IptvPalette.TextSecondary)
+            }
+            state.error?.let {
+                Spacer(Modifier.height(8.dp))
+                Text(it, color = MaterialTheme.colorScheme.error)
+            }
+            state.nextUp?.let { next ->
+                Spacer(Modifier.height(12.dp))
+                Button(onClick = { onPlayEpisode(next.episode, next.season, next.resumeMs) }) {
+                    Text(if (next.isResume) "Continue watching" else "Play next episode")
+                }
+            }
+        }
+        if (state.seasons.isNotEmpty()) {
+            item {
+                Text("SEASONS", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    state.seasons.forEach { item ->
+                        Button(onClick = { onSelectSeason(item.number) }) {
+                            Text(if (item.number == state.selectedSeasonNumber) "• ${item.label}" else item.label)
+                        }
+                    }
+                }
+            }
+        }
+        season?.let { selected ->
+            item {
+                Text(
+                    "${selected.episodes.size} episodes · ${state.watchedCountBySeason[selected.number] ?: 0} watched",
+                    color = IptvPalette.TextSecondary,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            items(selected.episodes, key = { it.id }) { episode ->
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "E${episode.episodeNumber} · ${episode.title}",
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            episode.airDate?.let {
+                                Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                            }
+                            episode.plot?.takeIf { it.isNotBlank() }?.let {
+                                Text(
+                                    it,
+                                    color = IptvPalette.TextSecondary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                )
+                            }
+                        }
+                        Button(onClick = {
+                            val resume = state.nextUp?.takeIf { it.episode.id == episode.id }?.resumeMs ?: 0L
+                            onPlayEpisode(episode, selected, resume)
+                        }) {
+                            Text("Play")
+                        }
+                    }
+                }
+            }
         }
     }
 }
