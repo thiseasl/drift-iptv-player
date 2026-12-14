@@ -1,14 +1,16 @@
 # DRIFT IPTV PLAYER
 
-A branded IPTV player for Android TV 10+, built natively in Kotlin with
-Compose for TV and Media3/ExoPlayer. DRIFT plays live channels, movies and
+A branded IPTV player with a native Android TV client and an initial
+touch-first Android phone/tablet variant, built in Kotlin with Jetpack Compose
+and Media3/ExoPlayer. DRIFT plays live channels, movies and
 series from **M3U** playlists and **Xtream Codes** providers, with a
 remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
 
-The current application is the Android TV edition. The requested release
-targets also include Android mobile, Fire TV, Samsung Tizen, LG webOS, VIDAA,
-Roku, Windows (Microsoft Store), Apple App Store, Whale TV, and Titan OS. Those
-platforms are **not implemented in this Android project**. See the
+The Android TV client is the established Android implementation. A first
+Android mobile variant now exists with source setup, catalogue search and TV/VOD
+playback; it is a foundation, not yet a release-ready mobile experience. The
+requested portfolio also includes iOS/iPadOS, Fire TV, Samsung Tizen, LG webOS,
+VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
 [platform readiness matrix](docs/platform-readiness.md) for what each one
 needs and the current status.
 
@@ -67,7 +69,7 @@ This project includes code distributed under the Apache License 2.0. See
 
 | | |
 |---|---|
-| Device | Android TV 10+ (API 29), D-pad remote |
+| Device | Android TV 10+ (API 29) or Android phone/tablet (API 29+) |
 | JDK to build | 17 or 21 |
 | An IPTV source | An M3U URL **or** Xtream Codes credentials |
 | TMDB token | Optional — only for posters & metadata |
@@ -79,8 +81,12 @@ your Android SDK (the file is git-ignored and is not committed). Then:
 
 ```sh
 export JAVA_HOME=$(/usr/libexec/java_home -v 21)
+./gradlew assembleTvDebug
+./gradlew assembleMobileDebug
+# Or build both Android variants:
 ./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+# TV APK: app/build/outputs/apk/tv/debug/app-tv-debug.apk
+# Mobile APK: app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
 ```
 
 Run the unit tests:
@@ -200,7 +206,9 @@ shared-core/
 app/src/main/java/com/drift/iptvplayer/
   IptvApp.kt                    Application class: service locator, Coil
                                 config, refresh scheduler wiring
-  MainActivity.kt               Compose root + route host
+  MainActivity.kt               Android TV Compose root + route host
+  mobile/
+    MobileActivity.kt            Touch-first phone/tablet source + catalogue UI
   player/
     PlayerActivity.kt           ExoPlayer + PlayerView, D-pad key handling,
                                 resume persistence
@@ -232,6 +240,10 @@ remain in place to verify that the application consumes the extracted module.
 
 ## Known limitations
 
+- **Android mobile is an initial foundation, not feature parity.** The mobile
+  variant supports M3U/Xtream source entry, refresh, search, and TV/VOD playback.
+  Series details/episodes, adaptive tablet layouts, mobile-specific player
+  controls, accessibility review, and physical-device QA remain outstanding.
 - **Text entry on a remote is painful.** Use a USB keyboard or
   `adb shell input text`. A leanback-friendly input dialog is not yet
   implemented.
