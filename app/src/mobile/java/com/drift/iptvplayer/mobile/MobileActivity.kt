@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
@@ -139,6 +140,8 @@ private fun MobileHome(
     val app = IptvApp.get()
     val context = LocalContext.current
     val source by app.settings.sourceConfig.collectAsState(initial = null)
+    val savedPlaylists by app.settings.savedPlaylists.collectAsState(initial = emptyList())
+    val activePlaylistId by app.settings.activePlaylistId.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
     val profileId by app.activeProfileId.collectAsState()
     val profiles by remember { app.database.profileDao().observeProfiles() }
@@ -236,6 +239,11 @@ private fun MobileHome(
     var showCategoryPicker by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
+    var playlistName by remember { mutableStateOf("") }
+    var showPlaylistMenu by remember { mutableStateOf(false) }
+    var showDeletePlaylistConfirmation by remember { mutableStateOf(false) }
+    var showRenamePlaylistDialog by remember { mutableStateOf(false) }
+    var renamePlaylistName by remember { mutableStateOf("") }
     var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
     var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
     val m3uFilePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
@@ -364,7 +372,62 @@ private fun MobileHome(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
-                Box {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box {
+                        Button(onClick = { showPlaylistMenu = true }) {
+                            Text(savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name?.take(14) ?: "Playlists")
+                        }
+                        DropdownMenu(
+                            expanded = showPlaylistMenu,
+                            onDismissRequest = { showPlaylistMenu = false },
+                        ) {
+                            savedPlaylists.forEach { playlist ->
+                                DropdownMenuItem(
+                                    text = { Text(if (playlist.id == activePlaylistId) "✓ " + playlist.name else playlist.name) },
+                                    onClick = {
+                                        showPlaylistMenu = false
+                                        scope.launch {
+                                            if (app.settings.selectPlaylist(playlist.id)) {
+                                                editing = false
+                                                formError = null
+                                                val refreshed = app.refreshUseCase(force = true)
+                                                refreshed.exceptionOrNull()?.let { formError = it.message ?: "Could not load playlist." }
+                                            }
+                                        }
+                                    },
+                                )
+                            }
+                            if (savedPlaylists.isNotEmpty()) {
+                                DropdownMenuItem(
+                                    text = { Text("Rename active playlist") },
+                                    onClick = {
+                                        showPlaylistMenu = false
+                                        renamePlaylistName = savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name.orEmpty()
+                                        showRenamePlaylistDialog = true
+                                    },
+                                )
+                            }
+                            if (savedPlaylists.size > 1) {
+                                DropdownMenuItem(
+                                    text = { Text("Delete active playlist", color = MaterialTheme.colorScheme.error) },
+                                    onClick = {
+                                        showPlaylistMenu = false
+                                        showDeletePlaylistConfirmation = true
+                                    },
+                                )
+                            }
+                            DropdownMenuItem(
+                                text = { Text("Add playlist") },
+                                enabled = savedPlaylists.size < 3,
+                                onClick = {
+                                    showPlaylistMenu = false
+                                    playlistName = ""
+                                    editing = true
+                                },
+                            )
+                        }
+                    }
+                    Box {
                     Button(onClick = { showProfileMenu = true }) {
                         Text(activeProfileName.take(18))
                     }
@@ -382,7 +445,75 @@ private fun MobileHome(
                             )
                         }
                     }
+                    }
                 }
+            }
+            if (showRenamePlaylistDialog) {
+                AlertDialog(
+                    onDismissRequest = { showRenamePlaylistDialog = false },
+                    title = { Text("Rename playlist") },
+                    text = {
+                        OutlinedTextField(
+                            value = renamePlaylistName,
+                            onValueChange = { renamePlaylistName = it.take(80) },
+                            label = { Text("Playlist name") },
+                            singleLine = true,
+                        )
+                    },
+                    confirmButton = {
+                        Button(onClick = {
+                            scope.launch {
+                                val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
+                                if (active == null) {
+                                    formError = "No active playlist is selected."
+                                    return@launch
+                                }
+                                runCatching {
+                                    app.settings.renamePlaylist(active.id, renamePlaylistName)
+                                }.onSuccess {
+                                    showRenamePlaylistDialog = false
+                                    formError = null
+                                }.onFailure { error ->
+                                    formError = error.message ?: "Could not rename playlist."
+                                }
+                            }
+                        }, enabled = renamePlaylistName.isNotBlank()) { Text("Save") }
+                    },
+                    dismissButton = {
+                        Button(onClick = { showRenamePlaylistDialog = false }) { Text("Cancel") }
+                    },
+                )
+            }
+            if (showDeletePlaylistConfirmation) {
+                AlertDialog(
+                    onDismissRequest = { showDeletePlaylistConfirmation = false },
+                    title = { Text("Delete playlist?") },
+                    text = { Text("The active playlist will be removed. Another saved playlist will become active.") },
+                    confirmButton = {
+                        Button(onClick = {
+                            showDeletePlaylistConfirmation = false
+                            scope.launch {
+                                val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
+                                if (active != null && app.settings.deletePlaylist(active.id)) {
+                                    (active.config as? SourceConfig.M3uFile)?.let { local ->
+                                        val stillReferenced = savedPlaylists.any { playlist ->
+                                            playlist.id != active.id &&
+                                                (playlist.config as? SourceConfig.M3uFile)?.fileName == local.fileName
+                                        }
+                                        if (!stillReferenced) {
+                                            File(context.filesDir, "playlist-imports/${local.fileName}").delete()
+                                        }
+                                    }
+                                    val refreshed = app.refreshUseCase(force = true)
+                                    refreshed.exceptionOrNull()?.let { formError = it.message ?: "Could not load the remaining playlist." }
+                                }
+                            }
+                        }) { Text("Delete") }
+                    },
+                    dismissButton = {
+                        Button(onClick = { showDeletePlaylistConfirmation = false }) { Text("Cancel") }
+                    },
+                )
             }
             Spacer(Modifier.height(24.dp))
 
@@ -407,6 +538,9 @@ private fun MobileHome(
                     onTypeChanged = { useXtream = it; useFile = false; formError = null },
                     onFileTypeChanged = { useFile = it; useXtream = false; formError = null },
                     selectedFileLabel = importedFileLabel,
+                    playlistName = playlistName,
+                    onPlaylistNameChanged = { playlistName = it },
+                    savedPlaylistCount = savedPlaylists.size,
                     onPickFile = { m3uFilePicker.launch(arrayOf("application/x-mpegURL", "audio/x-mpegurl", "application/vnd.apple.mpegurl", "text/plain", "application/octet-stream", "*/*")) },
                     playlistUrl = playlistUrl,
                     onPlaylistUrlChanged = { playlistUrl = it },
@@ -422,19 +556,30 @@ private fun MobileHome(
                         formError = null
                         scope.launch {
                             try {
-                                if (useFile) {
+                                val newSource: SourceConfig = if (useFile) {
                                     val fileName = importedFileName ?: throw IllegalArgumentException("Choose an M3U playlist file first.")
-                                    app.settings.saveM3uFile(fileName, importedFileLabel ?: "Imported playlist")
+                                    SourceConfig.M3uFile(fileName, importedFileLabel ?: "Imported playlist")
                                 } else if (useXtream) {
                                     MobileSourceValidator.validateXtream(server, username, password)?.let {
                                         throw IllegalArgumentException(it)
                                     }
-                                    app.settings.saveXtream(server.trim().trimEnd('/'), username.trim(), password)
+                                    SourceConfig.Xtream(server.trim().trimEnd('/'), username.trim(), password)
                                 } else {
                                     MobileSourceValidator.validateM3uUrl(playlistUrl)?.let {
                                         throw IllegalArgumentException(it)
                                     }
-                                    app.settings.saveM3u(playlistUrl.trim())
+                                    SourceConfig.M3u(playlistUrl.trim())
+                                }
+                                if (playlistName.isNotBlank()) {
+                                    require(savedPlaylists.size < 3) { "DRIFT supports up to three saved playlists." }
+                                    app.settings.addPlaylist(playlistName.trim(), newSource)
+                                    playlistName = ""
+                                } else {
+                                    when (newSource) {
+                                        is SourceConfig.M3u -> app.settings.saveM3u(newSource.url)
+                                        is SourceConfig.M3uFile -> app.settings.saveM3uFile(newSource.fileName, newSource.displayName)
+                                        is SourceConfig.Xtream -> app.settings.saveXtream(newSource.host, newSource.username, newSource.password)
+                                    }
                                 }
                                 val result = app.refreshUseCase(force = true)
                                 result.exceptionOrNull()?.let { throw it }
@@ -762,6 +907,9 @@ private fun SourceSetup(
     onTypeChanged: (Boolean) -> Unit,
     onFileTypeChanged: (Boolean) -> Unit,
     selectedFileLabel: String?,
+    playlistName: String,
+    onPlaylistNameChanged: (String) -> Unit,
+    savedPlaylistCount: Int,
     onPickFile: () -> Unit,
     playlistUrl: String,
     onPlaylistUrlChanged: (String) -> Unit,
@@ -821,8 +969,18 @@ private fun SourceSetup(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        OutlinedTextField(
+            value = playlistName,
+            onValueChange = onPlaylistNameChanged,
+            label = { Text("Save as a new playlist (optional)") },
+            placeholder = { Text("Leave blank to update the active playlist") },
+            singleLine = true,
+            enabled = savedPlaylistCount < 3 || playlistName.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        )
         Text(
-            "Source credentials are encrypted on this device.",
+            if (savedPlaylistCount >= 3) "You have reached the three-playlist limit. Update or delete a playlist to add another."
+            else "Source credentials are encrypted on this device. Save a name above to add another playlist.",
             color = IptvPalette.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )

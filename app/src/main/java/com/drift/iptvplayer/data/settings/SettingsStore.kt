@@ -279,6 +279,24 @@ class SettingsStore(private val context: Context) {
         return selected
     }
 
+    suspend fun renamePlaylist(id: String, name: String): Boolean {
+        val normalizedName = name.trim()
+        require(normalizedName.isNotEmpty()) { "Playlist name is required" }
+        var renamed = false
+        context.dataStore.edit { prefs ->
+            val playlists = readPlaylists(prefs)
+            if (playlists.any { it.id != id && it.name.equals(normalizedName, ignoreCase = true) }) {
+                throw IllegalArgumentException("A playlist with this name already exists.")
+            }
+            if (playlists.none { it.id == id }) return@edit
+            writePlaylists(prefs, playlists.map { playlist ->
+                if (playlist.id == id) playlist.copy(name = normalizedName.take(80)) else playlist
+            })
+            renamed = true
+        }
+        return renamed
+    }
+
     /** Refuses to remove the last saved playlist. */
     suspend fun deletePlaylist(id: String): Boolean {
         var removed = false
