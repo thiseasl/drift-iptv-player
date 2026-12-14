@@ -126,6 +126,15 @@ private fun MobileHome(
             limit = 10,
         )
     }.collectAsState(initial = emptyList())
+
+    // Series episodes live outside the channels table, so use their dedicated progress projection.
+    val continueWatchingEpisodes by remember(profileId) {
+        app.database.channelDao().observeContinueWatchingEpisodes(
+            profileId = profileId,
+            finishThresholdMs = 60_000L,
+            limit = 10,
+        )
+    }.collectAsState(initial = emptyList())
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
     val scope = rememberCoroutineScope()
@@ -372,6 +381,57 @@ private fun MobileHome(
                     }
                     Spacer(Modifier.height(16.dp))
                 }
+                if (selectedType == ContentType.SERIES.name && continueWatchingEpisodes.isNotEmpty()) {
+                    Text(
+                        "CONTINUE WATCHING",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        continueWatchingEpisodes.forEach { progress ->
+                            val fraction = if (progress.durationMs > 0L) {
+                                (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
+                            } else 0f
+                            Card(modifier = Modifier.width(280.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(progress.episode.seriesName, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        "S" + progress.episode.seasonNumber + " · E" + progress.episode.episodeNumber + " — " + progress.episode.episodeTitle,
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                    )
+                                    Text(
+                                        (fraction * 100).toInt().toString() + "% watched",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Button(onClick = {
+                                        scope.launch {
+                                            app.database.channelDao()
+                                                .getChannelById(progress.episode.seriesChannelId)
+                                                ?.let { selectedSeries = it }
+                                        }
+                                    }) {
+                                        Text("Continue series")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ContentType.entries.forEach { type ->
                         Button(onClick = { selectedType = type.name; selectedGroup = "All" }) {
