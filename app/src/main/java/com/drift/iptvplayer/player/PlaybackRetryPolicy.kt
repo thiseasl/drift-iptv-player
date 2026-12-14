@@ -17,10 +17,10 @@ internal object PlaybackRetryPolicy {
             errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED ||
                 errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
                 errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
-        val transientHttpFailure = errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
-            httpResponseCode in setOf(408, 425, 429) ||
+        val transientHttpFailure =
             errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS &&
-            httpResponseCode in 500..599
+                httpResponseCode != null &&
+                (httpResponseCode in setOf(408, 425, 429) || httpResponseCode in 500..599)
         return transientNetworkFailure || transientHttpFailure
     }
 
