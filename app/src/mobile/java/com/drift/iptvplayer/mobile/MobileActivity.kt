@@ -1,0 +1,316 @@
+package com.drift.iptvplayer.mobile
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import com.drift.iptvplayer.IptvApp
+import com.drift.iptvplayer.data.ContentType
+import com.drift.iptvplayer.data.db.ChannelEntity
+import com.drift.iptvplayer.data.settings.SourceConfig
+import com.drift.iptvplayer.player.PlayerActivity
+import com.drift.iptvplayer.ui.theme.IptvPalette
+import com.drift.iptvplayer.ui.theme.IptvTheme
+
+class MobileActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            IptvTheme {
+                MobileHome(
+                    onPlay = { channel ->
+                        startActivity(
+                            Intent(this, PlayerActivity::class.java).apply {
+                                putExtra(PlayerActivity.EXTRA_CHANNEL_ID, channel.id)
+                                putExtra(PlayerActivity.EXTRA_SCOPE_TYPE, channel.type)
+                            },
+                        )
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MobileHome(onPlay: (ChannelEntity) -> Unit) {
+    val app = IptvApp.get()
+    val source by app.settings.sourceConfig.collectAsState(initial = null)
+    val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
+    val refreshing by app.refreshUseCase.refreshing.collectAsState()
+    val refreshError by app.refreshUseCase.lastError.collectAsState()
+    val scope = rememberCoroutineScope()
+
+    var editing by remember(source) { mutableStateOf(source == null) }
+    var useXtream by remember(source) { mutableStateOf(source is SourceConfig.Xtream) }
+    var playlistUrl by remember(source) {
+        mutableStateOf((source as? SourceConfig.M3u)?.url.orEmpty())
+    }
+    var server by remember(source) {
+        mutableStateOf((source as? SourceConfig.Xtream)?.host.orEmpty())
+    }
+    var username by remember(source) {
+        mutableStateOf((source as? SourceConfig.Xtream)?.username.orEmpty())
+    }
+    var password by remember(source) {
+        mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
+    }
+    var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var search by remember { mutableStateOf("") }
+    var formError by remember { mutableStateOf<String?>(null) }
+
+    val visibleChannels by remember(channels, selectedType, search) {
+        derivedStateOf {
+            channels.filter { channel ->
+                channel.type == selectedType &&
+                    (search.isBlank() || channel.name.contains(search, ignoreCase = true))
+            }
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(IptvPalette.BackgroundDeep),
+        color = IptvPalette.BackgroundDeep,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .padding(horizontal = 20.dp, vertical = 24.dp),
+        ) {
+            Text(
+                text = "DRIFT",
+                color = Color.White,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = "Your entertainment, organised.",
+                color = IptvPalette.TextSecondary,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Spacer(Modifier.height(24.dp))
+
+            if (editing) {
+                SourceSetup(
+                    useXtream = useXtream,
+                    onTypeChanged = { useXtream = it; formError = null },
+                    playlistUrl = playlistUrl,
+                    onPlaylistUrlChanged = { playlistUrl = it },
+                    server = server,
+                    onServerChanged = { server = it },
+                    username = username,
+                    onUsernameChanged = { username = it },
+                    password = password,
+                    onPasswordChanged = { password = it },
+                    error = formError,
+                    saving = refreshing,
+                    onSave = {
+                        formError = null
+                        scope.launch {
+                            runCatching {
+                                if (useXtream) {
+                                    require(server.isNotBlank()) { "Enter your Xtream server URL." }
+                                    require(username.isNotBlank()) { "Enter your Xtream username." }
+                                    app.settings.saveXtream(server, username, password)
+                                } else {
+                                    require(playlistUrl.startsWith("http://", true) ||
+                                        playlistUrl.startsWith("https://", true)) {
+                                        "Enter a valid HTTP or HTTPS playlist URL."
+                                    }
+                                    app.settings.saveM3u(playlistUrl)
+                                }
+                                val result = app.refreshUseCase(force = true)
+                                result.exceptionOrNull()?.let { throw it }
+                            }.onFailure {
+                                formError = it.message ?: "Could not load this source."
+                            }
+                        }
+                    },
+                    onCancel = if (source != null) ({ editing = false }) else null,
+                )
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Button(
+                        onClick = {
+                            scope.launch { app.refreshUseCase(force = true) }
+                        },
+                        enabled = !refreshing,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(if (refreshing) "Refreshing…" else "Refresh catalogue")
+                    }
+                    Button(onClick = { editing = true }) {
+                        Text("Source settings")
+                    }
+                }
+
+                refreshError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+                }
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ContentType.entries.forEach { type ->
+                        Button(onClick = { selectedType = type.name }) {
+                            Text(if (selectedType == type.name) "• ${type.name}" else type.name)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Search catalogue") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    text = "${visibleChannels.size} items",
+                    color = IptvPalette.TextSecondary,
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                Spacer(Modifier.height(8.dp))
+                if (visibleChannels.isEmpty()) {
+                    Text(
+                        text = if (channels.isEmpty()) {
+                            "Your catalogue is empty. Refresh your source to get started."
+                        } else {
+                            "No matching items."
+                        },
+                        color = IptvPalette.TextSecondary,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    )
+                } else {
+                    // A vertically scrolling TV-style rail is not reused here: this list is
+                    // deliberately touch-first and fills the available phone/tablet width.
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        items(visibleChannels, key = { it.id }) { channel ->
+                            Card(modifier = Modifier.fillMaxWidth()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(channel.name, fontWeight = FontWeight.SemiBold)
+                                        channel.groupTitle?.let {
+                                            Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                    if (channel.streamUrl != null) {
+                                        Button(onClick = { onPlay(channel) }) { Text("Play") }
+                                    } else {
+                                        Text("Details", color = IptvPalette.TextSecondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceSetup(
+    useXtream: Boolean,
+    onTypeChanged: (Boolean) -> Unit,
+    playlistUrl: String,
+    onPlaylistUrlChanged: (String) -> Unit,
+    server: String,
+    onServerChanged: (String) -> Unit,
+    username: String,
+    onUsernameChanged: (String) -> Unit,
+    password: String,
+    onPasswordChanged: (String) -> Unit,
+    error: String?,
+    saving: Boolean,
+    onSave: () -> Unit,
+    onCancel: (() -> Unit)?,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Connect your IPTV source", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            "DRIFT is a player only. Add a playlist or provider account that you are authorised to use.",
+            color = IptvPalette.TextSecondary,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = { onTypeChanged(false) }) { Text("M3U") }
+            Button(onClick = { onTypeChanged(true) }) { Text("Xtream") }
+        }
+        if (useXtream) {
+            OutlinedTextField(server, onServerChanged, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(username, onUsernameChanged, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(
+                value = password,
+                onValueChange = onPasswordChanged,
+                label = { Text("Password") },
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        } else {
+            OutlinedTextField(playlistUrl, onPlaylistUrlChanged, label = { Text("M3U playlist URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        }
+        Text(
+            "Source credentials are encrypted on this device.",
+            color = IptvPalette.TextSecondary,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onSave, enabled = !saving, modifier = Modifier.weight(1f)) {
+                Text(if (saving) "Connecting…" else "Save and connect")
+            }
+            onCancel?.let { Button(onClick = it) { Text("Cancel") } }
+        }
+    }
+}
