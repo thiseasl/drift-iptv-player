@@ -17,15 +17,22 @@ struct ContentView: View {
     @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
+    @State private var selectedGroup = "All"
     @State private var selectedChannel: PlaylistChannel?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
+    private var availableGroups: [String] {
+        Array(Set(channels.compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty })).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
     private var filteredChannels: [PlaylistChannel] {
-        guard !searchText.isEmpty else { return channels }
-        return channels.filter { channel in
-            channel.name.localizedCaseInsensitiveContains(searchText) ||
-            (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false)
+        channels.filter { channel in
+            (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
+            (searchText.isEmpty ||
+                channel.name.localizedCaseInsensitiveContains(searchText) ||
+                (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false))
         }
     }
 
@@ -100,6 +107,17 @@ struct ContentView: View {
                 if !channels.isEmpty {
                     TextField("Search channels", text: $searchText)
                         .textFieldStyle(.roundedBorder)
+
+                    if !availableGroups.isEmpty {
+                        Picker("Category", selection: $selectedGroup) {
+                            Text("All categories").tag("All")
+                            ForEach(availableGroups, id: \\.self) { group in
+                                Text(group).tag(group)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .tint(.white)
+                    }
 
                     HStack {
                         Text("CATALOGUE")
@@ -180,6 +198,7 @@ struct ContentView: View {
                 )
             }
             searchText = ""
+            selectedGroup = "All"
             let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
                 KeychainStore.save(xtreamUsername, account: "xtream-username") &&
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
@@ -232,6 +251,8 @@ struct ContentView: View {
             }
 
             channels = mapped
+            selectedGroup = "All"
+            searchText = ""
             playlistURL = trimmed
             if !KeychainStore.save(trimmed, account: "active-playlist-url") {
                 errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
