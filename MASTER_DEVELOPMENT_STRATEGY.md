@@ -32,20 +32,20 @@ The product must remain useful without any optional metadata provider. Third-par
 
 The product strategy covers all of the following targets:
 
-| Platform | Target form factor |
-|---|---|
-| Android | Phones and tablets | Initial touch-first app variant merged; source setup, catalogue search, TV/VOD playback, and first series detail/episode flow are implemented in progress. Not release-ready; device QA and parity work remain. |
+| Platform | Target form factor | Current implementation status |
+|---|---|---|
+| Android | Phones and tablets | Initial touch-first variant merged; source setup, catalogue search, TV/VOD playback, and first series detail/episode flow are implemented in progress. Not release-ready; device QA and parity work remain. |
 | Android TV | Smart TVs and TV devices | Existing native implementation remains the reference Android TV client; regression QA continues. |
-| Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS |
-| Fire TV Vega OS | Fire TV devices running Vega OS |
+| Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS | Android TV compatibility foundation only; device-specific QA and Amazon Appstore release remain. |
+| Fire TV Vega OS | Fire TV devices running Vega OS | Not implemented; separate SDK/client required. |
 | iOS and iPadOS | iPhone and iPad | Initial native SwiftUI M3U client foundation merged, using the shared Kotlin parser, Keychain and AVPlayer. Xtream, full catalogue parity, EPG, and device QA remain. |
-| Samsung Tizen | Samsung Smart TVs |
-| LG webOS | LG Smart TVs |
-| Windows | Desktop and compatible Windows devices |
-| Roku | Roku streaming devices and TVs |
-| VIDAA | Compatible VIDAA televisions |
-| Whale TV | Compatible Whale TV devices |
-| Titan OS | Compatible Titan OS televisions |
+| Samsung Tizen | Samsung Smart TVs | Not implemented; vendor SDK and media API validation required. |
+| LG webOS | LG Smart TVs | Not implemented; vendor SDK and media API validation required. |
+| Windows | Desktop and compatible Windows devices | Not implemented; client stack and playback integration to be selected. |
+| Roku | Roku streaming devices and TVs | Not implemented; BrightScript/SceneGraph client required. |
+| VIDAA | Compatible VIDAA televisions | Not implemented; vendor SDK and partner access to be validated. |
+| Whale TV | Compatible Whale TV devices | Not implemented; vendor SDK and partner access to be validated. |
+| Titan OS | Compatible Titan OS televisions | Not implemented; vendor SDK and partner access to be validated. |
 
 A platform being listed as a target does not mean it is already implemented, technically validated, certified, or available in a store. Maintain an evidence-based platform-readiness document and update it as work is completed.
 
