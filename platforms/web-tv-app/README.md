@@ -14,6 +14,8 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 - Automated staging scripts for Tizen and webOS package folders, validated in CI.
 - Keyboard/remote directional focus movement and Escape/Back handling.
 - Provider credentials stay in memory only and are not written to browser storage.
+- Optional PWA manifest and app-shell service worker for compatible desktop browsers.
+- The service worker caches only same-origin static shell assets; it never caches provider URLs, playlist/API responses or media streams.
 
 ## Important platform limitations
 
@@ -32,5 +34,5 @@ npm install
 npm run build
 ```
 
-The static output is written to `dist/`. The GitHub Actions workflow type-checks
+The static output is written to `dist/`. The PWA shell is a foundation for a Windows WebView2/PWABuilder package, not a signed Microsoft Store application. Store-ready raster icons, Windows packaging, playback/device QA and Store certification remain. The GitHub Actions workflow type-checks
 the TypeScript sources and builds this bundle on every relevant pull request. Packaging into Tizen `.wgt` or webOS `.ipk` files is a separate platform task requiring the corresponding vendor tooling, certificates and developer access.
