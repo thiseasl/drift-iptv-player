@@ -8,6 +8,14 @@ import {
 import { createMediaEngine } from "./media-engine.js";
 import "./styles.css";
 
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    void navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(() => {
+      // Service workers are optional on TV runtimes and do not affect playback.
+    });
+  });
+}
+
 interface XtreamLiveStream {
   stream_id: number | string;
   name: string;
