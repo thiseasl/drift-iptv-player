@@ -31,7 +31,7 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
             currentChannelID = channelID.flatMap { channelIDs.contains($0) ? $0 : nil }
             guard currentChannelID != nil else { return }
             currentStart = Self.parseTimestamp(attributeDict["start"])
-            currentStop = Self.parseTimestamp(attributeDict["stop"])
+            currentStop = Self.parseTimestamp(attributeDict["stop"]) ?? currentStart?.addingTimeInterval(30 * 60)
             currentTitle = ""
             currentDescription = ""
         } else if currentChannelID != nil, elementName == "title" || elementName == "desc" {
@@ -75,7 +75,7 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
 
     private static func parseTimestamp(_ raw: String?) -> Date? {
         guard let raw = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
-        let formats = ["yyyyMMddHHmmss Z", "yyyyMMddHHmm Z", "yyyyMMddHHmmss", "yyyyMMddHHmm"]
+        let formats = ["yyyyMMddHHmmss Z", "yyyyMMddHHmm Z", "yyyyMMddHHmmssZ", "yyyyMMddHHmmZ", "yyyyMMddHHmmss", "yyyyMMddHHmm"]
         for format in formats {
             let formatter = DateFormatter()
             formatter.locale = Locale(identifier: "en_US_POSIX")
