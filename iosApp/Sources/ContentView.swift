@@ -681,6 +681,10 @@ private struct PlayerSheet: View {
     @State private var player: AVPlayer?
     @State private var playbackError: String?
     @State private var timeObserver: Any?
+    @State private var position = 0.0
+    @State private var duration = 0.0
+    @State private var isPlaying = false
+    @State private var isSeeking = false
 
     var body: some View {
         NavigationStack {
@@ -689,17 +693,65 @@ private struct PlayerSheet: View {
                     VideoPlayer(player: player)
                         .background(.black)
                         .overlay(alignment: .bottom) {
-                            if let playbackError {
-                                VStack(spacing: 10) {
-                                    Text(playbackError)
-                                        .font(.footnote)
-                                        .multilineTextAlignment(.center)
-                                    Button("Retry playback", action: retryPlayback)
-                                        .buttonStyle(.borderedProminent)
+                            VStack(spacing: 12) {
+                                if let playbackError {
+                                    VStack(spacing: 10) {
+                                        Text(playbackError)
+                                            .font(.footnote)
+                                            .multilineTextAlignment(.center)
+                                        Button("Retry playback", action: retryPlayback)
+                                            .buttonStyle(.borderedProminent)
+                                    }
+                                    .padding()
+                                    .frame(maxWidth: .infinity)
+                                    .background(.ultraThinMaterial)
                                 }
-                                .padding()
-                                .frame(maxWidth: .infinity)
-                                .background(.ultraThinMaterial)
+
+                                VStack(spacing: 8) {
+                                    Slider(
+                                        value: $position,
+                                        in: 0...max(duration, 1),
+                                        onEditingChanged: { editing in
+                                            isSeeking = editing
+                                            if !editing {
+                                                player.seek(to: CMTime(seconds: position, preferredTimescale: 600))
+                                            }
+                                        }
+                                    )
+                                    HStack {
+                                        Text(clock(position))
+                                        Spacer()
+                                        Text("-" + clock(max(duration - position, 0)))
+                                    }
+                                    .font(.caption.monospacedDigit())
+                                    HStack(spacing: 34) {
+                                        Button { seek(by: -10) } label: {
+                                            Image(systemName: "gobackward.10").font(.title2)
+                                        }
+                                        Button {
+                                            if player.timeControlStatus == .playing { player.pause() } else { player.play() }
+                                            isPlaying = player.timeControlStatus == .playing
+                                        } label: {
+                                            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                                .font(.system(size: 30, weight: .semibold))
+                                        }
+                                        Button { seek(by: 30) } label: {
+                                            Image(systemName: "goforward.30").font(.title2)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .foregroundStyle(.white)
+                                }
+                                .padding(.horizontal, 18)
+                                .padding(.top, 14)
+                                .padding(.bottom, 24)
+                                .background(
+                                    LinearGradient(
+                                        colors: [.clear, .black.opacity(0.82)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
                             }
                         }
                 } else {
@@ -744,17 +796,24 @@ private struct PlayerSheet: View {
         let instance = AVPlayer(url: url)
         player = instance
         timeObserver = instance.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 15, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 1, preferredTimescale: 600),
             queue: .main
         ) { time in
             saveProgress(position: time.seconds)
+            if !isSeeking, time.seconds.isFinite { position = max(time.seconds, 0) }
+            let itemDuration = instance.currentItem?.duration.seconds ?? 0
+            if itemDuration.isFinite, itemDuration > 0 { duration = itemDuration }
+            isPlaying = instance.timeControlStatus == .playing
         }
+        position = max(resumePosition, 0)
         if resumePosition > 0 {
             instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
                 instance.play()
+                isPlaying = true
             }
         } else {
             instance.play()
+            isPlaying = true
         }
     }
 
@@ -782,6 +841,21 @@ private struct PlayerSheet: View {
             player.removeTimeObserver(timeObserver)
         }
         timeObserver = nil
+    }
+
+    private func seek(by seconds: Double) {
+        guard let player else { return }
+        let target = min(max(position + seconds, 0), duration > 0 ? duration : .greatestFiniteMagnitude)
+        position = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600))
+    }
+
+    private func clock(_ seconds: Double) -> String {
+        guard seconds.isFinite, seconds >= 0 else { return "0:00" }
+        let total = Int(seconds)
+        return total >= 3600
+            ? String(format: "%d:%02d:%02d", total / 3600, (total % 3600) / 60, total % 60)
+            : String(format: "%d:%02d", total / 60, total % 60)
     }
 
     private func retryPlayback() {
