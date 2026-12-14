@@ -921,21 +921,7 @@ private struct PlayerSheet: View {
         subtitleOptions = []
         selectedAudioIndex = 0
         selectedSubtitleIndex = nil
-        if let item = instance.currentItem {
-            if let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .audible) {
-                audioOptions = group.options
-                if let selected = item.currentMediaSelection.selectedMediaOption(in: group),
-                   let index = group.options.firstIndex(of: selected) {
-                    selectedAudioIndex = index
-                }
-            }
-            if let group = item.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) {
-                subtitleOptions = group.options
-                if let selected = item.currentMediaSelection.selectedMediaOption(in: group) {
-                    selectedSubtitleIndex = group.options.firstIndex(of: selected)
-                }
-            }
-        }
+        Task { await loadMediaOptions(for: instance.currentItem) }
         timeObserver = instance.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 1, preferredTimescale: 600),
             queue: .main
@@ -955,6 +941,31 @@ private struct PlayerSheet: View {
         } else {
             instance.playImmediately(atRate: Float(playbackRate))
             isPlaying = true
+        }
+    }
+
+    @MainActor
+    private func loadMediaOptions(for item: AVPlayerItem?) async {
+        guard let item else { return }
+        do {
+            let audibleGroup = try await item.asset.loadMediaSelectionGroup(for: .audible)
+            let legibleGroup = try await item.asset.loadMediaSelectionGroup(for: .legible)
+            guard player?.currentItem === item else { return }
+            if let group = audibleGroup {
+                audioOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group),
+                   let index = group.options.firstIndex(of: selected) {
+                    selectedAudioIndex = index
+                }
+            }
+            if let group = legibleGroup {
+                subtitleOptions = group.options
+                if let selected = item.currentMediaSelection.selectedMediaOption(in: group) {
+                    selectedSubtitleIndex = group.options.firstIndex(of: selected)
+                }
+            }
+        } catch {
+            // Some live providers do not expose loadable media-selection metadata.
         }
     }
 
