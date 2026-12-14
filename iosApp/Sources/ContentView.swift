@@ -587,6 +587,19 @@ struct ContentView: View {
             }
             .task {
                 guard channels.isEmpty else { return }
+                if !savedPlaylists.isEmpty {
+                    let active = savedPlaylists.first(where: { $0.id == activePlaylistID }) ?? savedPlaylists[0]
+                    activePlaylistID = active.id
+                    IOSPlaylistStore.setActiveID(active.id)
+                    let configuration = IOSPlaylistStore.configuration(for: active.id)
+                    sourceType = active.sourceType
+                    playlistURL = configuration.playlistURL
+                    localPlaylistFileName = configuration.localFileName
+                    playlistXMLTVURL = configuration.xmltvURL
+                    xtreamServer = configuration.xtreamServer
+                    xtreamUsername = configuration.xtreamUsername
+                    xtreamPassword = configuration.xtreamPassword
+                }
                 if sourceType == "M3UFile", !localPlaylistFileName.isEmpty {
                     await loadPlaylist()
                 } else if sourceType == "M3U", !playlistURL.isEmpty {
