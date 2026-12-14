@@ -26,11 +26,6 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "24"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -41,8 +36,8 @@ jobs:
           yes | "$SDKMANAGER" --licenses >/dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Run shared Kotlin Multiplatform tests (JavaScript target)
-        run: ./gradlew :shared-core:jsNodeTest
+      - name: Run shared Kotlin Multiplatform tests (JVM target)
+        run: ./gradlew :shared-core:jvmTest
 
       - name: Run Android unit tests
         run: ./gradlew test
