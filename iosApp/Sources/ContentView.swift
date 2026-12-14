@@ -438,6 +438,7 @@ private struct PlayerSheet: View {
     let title: String
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
+    @State private var playbackError: String?
 
     var body: some View {
         NavigationStack {
@@ -445,6 +446,20 @@ private struct PlayerSheet: View {
                 if let player {
                     VideoPlayer(player: player)
                         .background(.black)
+                        .overlay(alignment: .bottom) {
+                            if let playbackError {
+                                VStack(spacing: 10) {
+                                    Text(playbackError)
+                                        .font(.footnote)
+                                        .multilineTextAlignment(.center)
+                                    Button("Retry playback", action: retryPlayback)
+                                        .buttonStyle(.borderedProminent)
+                                }
+                                .padding()
+                                .frame(maxWidth: .infinity)
+                                .background(.ultraThinMaterial)
+                            }
+                        }
                 } else {
                     ProgressView()
                 }
@@ -460,14 +475,34 @@ private struct PlayerSheet: View {
                 }
             }
         }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
+            guard let item = notification.object as? AVPlayerItem,
+                  item === player?.currentItem else { return }
+            playbackError = item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
+            guard let item = notification.object as? AVPlayerItem,
+                  item === player?.currentItem else { return }
+            playbackError = "The stream stalled. Check your connection or retry playback."
+        }
         .onAppear {
-            let instance = AVPlayer(url: url)
-            player = instance
-            instance.play()
+            startPlayback()
         }
         .onDisappear {
             player?.pause()
             player = nil
         }
+    }
+
+    private func startPlayback() {
+        playbackError = nil
+        let instance = AVPlayer(url: url)
+        player = instance
+        instance.play()
+    }
+
+    private func retryPlayback() {
+        player?.pause()
+        startPlayback()
     }
 }
