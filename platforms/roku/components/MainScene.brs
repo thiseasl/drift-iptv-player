@@ -1,11 +1,16 @@
 sub init()
     m.urlField = m.top.findNode("playlistUrl")
     m.connectButton = m.top.findNode("connectButton")
+    m.xtreamServer = m.top.findNode("xtreamServer")
+    m.xtreamUsername = m.top.findNode("xtreamUsername")
+    m.xtreamPassword = m.top.findNode("xtreamPassword")
+    m.connectXtreamButton = m.top.findNode("connectXtreamButton")
     m.status = m.top.findNode("status")
     m.channelList = m.top.findNode("channelList")
     m.video = m.top.findNode("video")
 
     m.connectButton.observeField("buttonSelected", "onConnect")
+    m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
     m.channelList.observeField("itemSelected", "onChannelSelected")
     m.video.observeField("state", "onVideoStateChanged")
 
@@ -20,7 +25,7 @@ sub onConnect()
         return
     end if
 
-    m.status.text = "Loading playlist…"
+    m.status.text = "Loading M3U playlist…"
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
@@ -30,10 +35,43 @@ sub onConnect()
     m.playlistTask.control = "RUN"
 end sub
 
+sub onXtreamConnect()
+    server = trimWhitespace(m.xtreamServer.text)
+    username = trimWhitespace(m.xtreamUsername.text)
+    password = m.xtreamPassword.text
+
+    if not isHttpUrl(server)
+        m.status.text = "Enter a valid HTTP or HTTPS Xtream server URL."
+        return
+    end if
+    if username = "" or password = ""
+        m.status.text = "Enter both your Xtream username and password."
+        return
+    end if
+
+    m.status.text = "Connecting to Xtream and loading live channels…"
+    m.channelList.content = CreateObject("roSGNode", "ContentNode")
+
+    m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
+    m.xtreamTask.server = server
+    m.xtreamTask.username = username
+    m.xtreamTask.password = password
+    m.xtreamTask.observeField("channels", "onXtreamLoaded")
+    m.xtreamTask.observeField("error", "onXtreamError")
+    m.xtreamTask.control = "RUN"
+end sub
+
 sub onPlaylistLoaded()
-    channels = m.playlistTask.channels
+    showChannels(m.playlistTask.channels, "M3U playlist")
+end sub
+
+sub onXtreamLoaded()
+    showChannels(m.xtreamTask.channels, "Xtream live TV")
+end sub
+
+sub showChannels(channels as Dynamic, sourceName as String)
     if channels = invalid or channels.Count() = 0
-        m.status.text = "No playlist entries were found."
+        m.status.text = "No playable entries were found."
         return
     end if
 
@@ -48,13 +86,21 @@ sub onPlaylistLoaded()
 
     m.channelList.content = content
     m.channelList.SetFocus(true)
-    m.status.text = StrI(channels.Count()) + " playlist entries loaded. Select a playable channel."
+    m.status.text = StrI(channels.Count()) + " " + sourceName + " entries loaded. Select a playable channel."
 end sub
 
 sub onPlaylistError()
     message = m.playlistTask.error
     if message = invalid or message = ""
         message = "Could not load this playlist."
+    end if
+    m.status.text = message
+end sub
+
+sub onXtreamError()
+    message = m.xtreamTask.error
+    if message = invalid or message = ""
+        message = "Could not connect to this Xtream provider."
     end if
     m.status.text = message
 end sub
@@ -67,17 +113,21 @@ sub onChannelSelected()
     if item = invalid or item.url = invalid then return
 
     streamUrl = item.url
-    lowerUrl = LCase(streamUrl)
-    streamFormat = ""
+    path = LCase(streamUrl)
+    queryIndex = Instr(1, path, "?")
+    if queryIndex > 0 then path = Left(path, queryIndex - 1)
+    fragmentIndex = Instr(1, path, "#")
+    if fragmentIndex > 0 then path = Left(path, fragmentIndex - 1)
 
-    if Instr(1, lowerUrl, ".m3u8") > 0
+    streamFormat = ""
+    if Right(path, 5) = ".m3u8"
         streamFormat = "hls"
-    else if Instr(1, lowerUrl, ".mp4") > 0
+    else if Right(path, 4) = ".mp4"
         streamFormat = "mp4"
-    else if Instr(1, lowerUrl, ".mpd") > 0
+    else if Right(path, 4) = ".mpd"
         streamFormat = "dash"
     else
-        m.status.text = "This initial Roku player supports HLS, MP4 and DASH URLs. This stream needs a platform-specific format adapter."
+        m.status.text = "This Roku player supports HLS, MP4 and DASH URLs. This stream needs a platform-specific format adapter."
         return
     end if
 

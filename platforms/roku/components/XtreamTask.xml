@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="XtreamTask" extends="Task">
+    <interface>
+        <field id="server" type="string" />
+        <field id="username" type="string" />
+        <field id="password" type="string" />
+        <field id="channels" type="array" />
+        <field id="error" type="string" />
+    </interface>
+</component>
