@@ -1,5 +1,6 @@
 # Copy this file to `local.properties` and fill in your own values.
-# `local.properties` is git-ignored so your secrets stay local.
+# `local.properties` is git-ignored and is not committed to source control.
+# Values copied into BuildConfig (including TMDB_BEARER_TOKEN) are still extractable from an APK.
 
 # Path to your Android SDK. Gradle needs this.
 sdk.dir=/path/to/your/Android/sdk
