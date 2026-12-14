@@ -24,8 +24,16 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
-    @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "drift.ios.favorite-channel-ids") ?? [])
-    @State private var watchProgress = WatchProgressStore.load()
+    @State private var profiles = IOSProfileStore.loadProfiles()
+    @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
+    @State private var showCreateProfile = false
+    @State private var newProfileName = ""
+    @State private var favoriteIDs = IOSProfileStore.loadFavoriteIDs(
+        profileID: IOSProfileStore.loadActiveProfileID()
+    )
+    @State private var watchProgress = WatchProgressStore.load(
+        profileID: IOSProfileStore.loadActiveProfileID()
+    )
     @State private var favoritesOnly = false
     @State private var epgByChannelID: [String: [EPGProgramme]] = [:]
     @State private var isLoadingEPG = false
@@ -34,6 +42,10 @@ struct ContentView: View {
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var isLoading = false
     @State private var errorMessage: String?
+
+    private var activeProfileName: String {
+        profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
+    }
 
     private var availableGroups: [String] {
         Array(Set(channels.compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -66,20 +78,47 @@ struct ContentView: View {
 
     private func recordProgress(_ progress: PlaybackProgress) {
         watchProgress[progress.id] = progress
-        WatchProgressStore.save(watchProgress)
+        WatchProgressStore.save(watchProgress, profileID: activeProfileID)
     }
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 16) {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("DRIFT")
-                        .font(.system(size: 34, weight: .bold, design: .rounded))
-                        .tracking(2)
-                    Text("Your entertainment, organised.")
-                        .foregroundStyle(.secondary)
+                HStack(alignment: .center) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("DRIFT")
+                            .font(.system(size: 34, weight: .bold, design: .rounded))
+                            .tracking(2)
+                        Text("Your entertainment, organised.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Menu {
+                        ForEach(profiles) { profile in
+                            Button {
+                                activeProfileID = profile.id
+                            } label: {
+                                if profile.id == activeProfileID {
+                                    Label(profile.name, systemImage: "checkmark")
+                                } else {
+                                    Text(profile.name)
+                                }
+                            }
+                        }
+                        Divider()
+                        Button {
+                            newProfileName = ""
+                            showCreateProfile = true
+                        } label: {
+                            Label("Add profile", systemImage: "plus")
+                        }
+                    } label: {
+                        Label(activeProfileName, systemImage: "person.crop.circle")
+                            .lineLimit(1)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityLabel("Active profile: \(activeProfileName)")
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
 
                 Picker("Source type", selection: $sourceType) {
                     Text("M3U playlist").tag("M3U")
@@ -321,6 +360,18 @@ struct ContentView: View {
                     await connectXtream()
                 }
             }
+            .onChange(of: activeProfileID) { _, newProfileID in
+                IOSProfileStore.saveActiveProfileID(newProfileID)
+                favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
+                watchProgress = WatchProgressStore.load(profileID: newProfileID)
+            }
+            .alert("Create profile", isPresented: $showCreateProfile) {
+                TextField("Profile name", text: $newProfileName)
+                Button("Cancel", role: .cancel) { }
+                Button("Create") { createProfile() }
+            } message: {
+                Text("Favourites and watch progress are stored separately on this device for each profile.")
+            }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
                     PlayerSheet(
@@ -529,13 +580,26 @@ struct ContentView: View {
         }
     }
 
+    private func createProfile() {
+        let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty,
+              !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            return
+        }
+        let profile = IOSProfile(id: UUID().uuidString, name: name)
+        profiles.append(profile)
+        IOSProfileStore.saveProfiles(profiles)
+        activeProfileID = profile.id
+        newProfileName = ""
+    }
+
     private func toggleFavorite(_ id: String) {
         if favoriteIDs.contains(id) {
             favoriteIDs.remove(id)
         } else {
             favoriteIDs.insert(id)
         }
-        UserDefaults.standard.set(favoriteIDs.sorted(), forKey: "drift.ios.favorite-channel-ids")
+        IOSProfileStore.saveFavoriteIDs(favoriteIDs, profileID: activeProfileID)
     }
 
     @MainActor
