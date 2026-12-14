@@ -195,88 +195,148 @@ class PlayerActivity : ComponentActivity() {
         setContent {
             IptvTheme {
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
-                    PlayerScreen(
-                        playerProvider = { player },
-                        aspectMode = aspectMode,
-                        banner = bannerChannel?.let {
-                            BannerInfo(
-                                channel = it,
-                                nowPlaying = bannerNowPlaying,
-                                next = bannerNext,
-                                channelNumber = bannerChannelNumber,
-                            )
-                        },
-                        numericInput = numericInput,
-                        errorState = errorOverlay,
-                        tracksOverlayVisible = tracksOverlayVisible,
-                        tracksSnapshot = tracksSnapshot,
-                        controllerVisible = controlsVisible,
-                        controls = controlsUi(),
-                        onPlayPause = ::togglePlayPause,
-                        onSeekBy = ::seekBy,
-                        onOpenTracks = {
-                            hideControls()
-                            tracksOverlayVisible = true
-                        },
-                        onFromStart = {
-                            player?.seekTo(0L)
-                            bumpControlsTimer()
-                        },
-                        onNextEpisode = {
-                            hideControls()
-                            channelStep(+1)
-                        },
-                        onPreviousChannel = {
-                            hideControls()
-                            flipLastChannel()
-                        },
-                        onStartOver = {
-                            hideControls()
-                            startOver()
-                        },
-                        onControlsInteraction = ::bumpControlsTimer,
-                        subtitleDelayMs = subtitleDelayMs,
-                        displayedCues = displayedCues,
-                        statsOverlayVisible = statsOverlayVisible,
-                        statsSnapshot = statsSnapshot,
-                        nextEpisode = nextEpisodeInfo,
-                        isSeriesEpisode = currentChannelType == ContentType.SERIES,
-                        currentItemId = currentItemId,
-                        channelList = if (channelListVisible && channelGroups.isNotEmpty()) {
-                            ChannelListUi(
-                                groups = channelGroups,
-                                groupIndex = channelGroupIndex.coerceIn(0, channelGroups.lastIndex),
-                                currentChannelId = currentItemId,
-                                nowByChannelId = channelListNow,
-                                channelNumberOf = { numberById[it] },
-                            )
-                        } else null,
-                        onSelectChannelGroup = ::selectChannelGroup,
-                        onZapFromList = ::zapFromList,
-                        onPlayerViewReady = { view -> playerViewRef = view },
-                        onSelectAspect = { aspectMode = it },
-                        onSelectAudio = ::applyAudioSelection,
-                        onSelectSubtitle = ::applySubtitleSelection,
-                        onChangeSubtitleDelay = ::setSubtitleDelay,
-                        onRetryStream = ::retryCurrent,
-                        onSkipError = {
-                            errorOverlay = null
-                            channelStep(+1)
-                        },
-                        onExitOnError = {
-                            errorOverlay = null
-                            finish()
-                        },
-                        onPlayNextEpisodeNow = {
-                            nextEpisodeInfo = null
-                            nextEpisodeCancelled = false
-                            channelStep(+1)
-                        },
-                        onCancelNextEpisode = {
-                            nextEpisodeInfo = null
-                            nextEpisodeCancelled = true
-                        },
-                    )
+                    if (intent.getBooleanExtra(EXTRA_MOBILE_MODE, false)) {
+                        MobilePlayerScreen(
+                            playerProvider = { player },
+                            aspectMode = aspectMode,
+                            banner = bannerChannel?.let {
+                                BannerInfo(it, bannerNowPlaying, bannerNext, bannerChannelNumber)
+                            },
+                            errorState = errorOverlay,
+                            tracksOverlayVisible = tracksOverlayVisible,
+                            tracksSnapshot = tracksSnapshot,
+                            controllerVisible = controlsVisible,
+                            subtitleDelayMs = subtitleDelayMs,
+                            displayedCues = displayedCues,
+                            statsOverlayVisible = statsOverlayVisible,
+                            statsSnapshot = statsSnapshot,
+                            nextEpisode = nextEpisodeInfo,
+                            controls = controlsUi(),
+                            channelList = if (channelListVisible && channelGroups.isNotEmpty()) {
+                                ChannelListUi(
+                                    groups = channelGroups,
+                                    groupIndex = channelGroupIndex.coerceIn(0, channelGroups.lastIndex),
+                                    currentChannelId = currentItemId,
+                                    nowByChannelId = channelListNow,
+                                    channelNumberOf = { numberById[it] },
+                                )
+                            } else null,
+                            onPlayPause = ::togglePlayPause,
+                            onSeekBy = ::seekBy,
+                            onSeekTo = { player?.seekTo(it) },
+                            onOpenTracks = { hideControls(); tracksOverlayVisible = true },
+                            onCloseTracks = { tracksOverlayVisible = false },
+                            onOpenChannelList = ::openChannelList,
+                            onCloseChannelList = { channelListVisible = false },
+                            onStartOver = { hideControls(); startOver() },
+                            onPreviousChannel = { hideControls(); flipLastChannel() },
+                            onNextEpisode = { hideControls(); channelStep(+1) },
+                            onShowControls = ::showControls,
+                            onControlsInteraction = ::bumpControlsTimer,
+                            onSelectAspect = { aspectMode = it },
+                            onSelectAudio = ::applyAudioSelection,
+                            onSelectSubtitle = ::applySubtitleSelection,
+                            onChangeSubtitleDelay = ::setSubtitleDelay,
+                            onRetryStream = ::retryCurrent,
+                            onSkipError = { errorOverlay = null; channelStep(+1) },
+                            onExitOnError = { errorOverlay = null; finish() },
+                            onPlayNextEpisodeNow = {
+                                nextEpisodeInfo = null
+                                nextEpisodeCancelled = false
+                                channelStep(+1)
+                            },
+                            onCancelNextEpisode = {
+                                nextEpisodeInfo = null
+                                nextEpisodeCancelled = true
+                            },
+                            onSelectChannelGroup = ::selectChannelGroup,
+                            onZapFromList = ::zapFromList,
+                            onPlayerViewReady = { view -> playerViewRef = view },
+                        )
+                    } else {
+                        PlayerScreen(
+                            playerProvider = { player },
+                            aspectMode = aspectMode,
+                            banner = bannerChannel?.let {
+                                BannerInfo(
+                                    channel = it,
+                                    nowPlaying = bannerNowPlaying,
+                                    next = bannerNext,
+                                    channelNumber = bannerChannelNumber,
+                                )
+                            },
+                            numericInput = numericInput,
+                            errorState = errorOverlay,
+                            tracksOverlayVisible = tracksOverlayVisible,
+                            tracksSnapshot = tracksSnapshot,
+                            controllerVisible = controlsVisible,
+                            controls = controlsUi(),
+                            onPlayPause = ::togglePlayPause,
+                            onSeekBy = ::seekBy,
+                            onOpenTracks = {
+                                hideControls()
+                                tracksOverlayVisible = true
+                            },
+                            onFromStart = {
+                                player?.seekTo(0L)
+                                bumpControlsTimer()
+                            },
+                            onNextEpisode = {
+                                hideControls()
+                                channelStep(+1)
+                            },
+                            onPreviousChannel = {
+                                hideControls()
+                                flipLastChannel()
+                            },
+                            onStartOver = {
+                                hideControls()
+                                startOver()
+                            },
+                            onControlsInteraction = ::bumpControlsTimer,
+                            subtitleDelayMs = subtitleDelayMs,
+                            displayedCues = displayedCues,
+                            statsOverlayVisible = statsOverlayVisible,
+                            statsSnapshot = statsSnapshot,
+                            nextEpisode = nextEpisodeInfo,
+                            isSeriesEpisode = currentChannelType == ContentType.SERIES,
+                            currentItemId = currentItemId,
+                            channelList = if (channelListVisible && channelGroups.isNotEmpty()) {
+                                ChannelListUi(
+                                    groups = channelGroups,
+                                    groupIndex = channelGroupIndex.coerceIn(0, channelGroups.lastIndex),
+                                    currentChannelId = currentItemId,
+                                    nowByChannelId = channelListNow,
+                                    channelNumberOf = { numberById[it] },
+                                )
+                            } else null,
+                            onSelectChannelGroup = ::selectChannelGroup,
+                            onZapFromList = ::zapFromList,
+                            onPlayerViewReady = { view -> playerViewRef = view },
+                            onSelectAspect = { aspectMode = it },
+                            onSelectAudio = ::applyAudioSelection,
+                            onSelectSubtitle = ::applySubtitleSelection,
+                            onChangeSubtitleDelay = ::setSubtitleDelay,
+                            onRetryStream = ::retryCurrent,
+                            onSkipError = {
+                                errorOverlay = null
+                                channelStep(+1)
+                            },
+                            onExitOnError = {
+                                errorOverlay = null
+                                finish()
+                            },
+                            onPlayNextEpisodeNow = {
+                                nextEpisodeInfo = null
+                                nextEpisodeCancelled = false
+                                channelStep(+1)
+                            },
+                            onCancelNextEpisode = {
+                                nextEpisodeInfo = null
+                                nextEpisodeCancelled = true
+                            },
+                        )
+                    }
                     com.drift.iptvplayer.ui.reminders.ReminderHost(onWatch = ::zapToChannelId)
                 }
             }
@@ -377,6 +437,7 @@ class PlayerActivity : ComponentActivity() {
         pendingResumeMs = 0L
         initPlayer(resume)
         channels.getOrNull(currentIndex)?.let(::showBanner)
+        if (intent.getBooleanExtra(EXTRA_MOBILE_MODE, false)) showControls()
     }
 
     private fun initPlayer(initialResumeMs: Long) {
@@ -1425,6 +1486,7 @@ class PlayerActivity : ComponentActivity() {
 
         /** Content type whose full playable list is the zap list; used instead of huge id arrays. */
         const val EXTRA_SCOPE_TYPE = "scope_type"
+        const val EXTRA_MOBILE_MODE = "mobile_mode"
 
         const val EXTRA_SERIES_CHANNEL_ID = "series_channel_id"
         const val EXTRA_SERIES_NAME = "series_name"

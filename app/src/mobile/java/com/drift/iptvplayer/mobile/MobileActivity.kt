@@ -76,6 +76,7 @@ class MobileActivity : ComponentActivity() {
                             Intent(this, PlayerActivity::class.java).apply {
                                 putExtra(PlayerActivity.EXTRA_CHANNEL_ID, channel.id)
                                 putExtra(PlayerActivity.EXTRA_SCOPE_TYPE, channel.type)
+                                putExtra(PlayerActivity.EXTRA_MOBILE_MODE, true)
                                 putExtra(PlayerActivity.EXTRA_RESUME_POSITION_MS, resumeMs)
                             },
                         )
@@ -85,6 +86,7 @@ class MobileActivity : ComponentActivity() {
                         startActivity(
                             Intent(this, PlayerActivity::class.java).apply {
                                 putExtra(PlayerActivity.EXTRA_CHANNEL_ID, episode.id)
+                                putExtra(PlayerActivity.EXTRA_MOBILE_MODE, true)
                                 putExtra(PlayerActivity.EXTRA_RESUME_POSITION_MS, resumeMs)
                                 putExtra(PlayerActivity.EXTRA_ADHOC_IDS, episodes.map { it.id }.toTypedArray())
                                 putExtra(PlayerActivity.EXTRA_ADHOC_URLS, episodes.map { it.streamUrl }.toTypedArray())

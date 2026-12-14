@@ -233,10 +233,8 @@ interface ChannelDao {
     @Query("DELETE FROM watch_progress WHERE profileId = :profileId AND channelId = :id")
     suspend fun clearProgress(profileId: String, id: String)
 
-    // "Continue watching" — channels the user started but hasn't (nearly) finished, most
-    // recently updated first. Series episodes have their progress stored under
-    // `xt-episode:…` IDs, which aren't in the channels table, so this query naturally only
-    // returns movies. Episode-level continue-watching needs a separate cache — future step.
+    // "Continue watching" for catalogue channels (currently movies). Series episodes
+    // live outside the channels table and are surfaced by observeContinueWatchingEpisodes().
     @Query(
         "SELECT c.*, w.updatedAt AS progressUpdatedAt, " +
             "w.positionMs AS positionMs, w.durationMs AS durationMs " +
