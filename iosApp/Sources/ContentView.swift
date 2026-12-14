@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SharedCore
 import SwiftUI
 
@@ -154,7 +155,7 @@ struct ContentView: View {
                     id: item.id,
                     name: item.name,
                     groupTitle: item.groupTitle,
-                    streamURL: item.streamUrl.flatMap(URL.init(string:))
+                    streamURL: item.streamUrl.flatMap { URL(string: $0) }
                 )
             }
 
