@@ -17,6 +17,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -355,27 +358,27 @@ private fun MobileHome(
                         modifier = Modifier.padding(vertical = 24.dp),
                     )
                 } else {
-                    // A vertically scrolling TV-style rail is not reused here: this list is
-                    // deliberately touch-first and fills the available phone/tablet width.
-                    LazyColumn(
+                    // Adaptive cards use one column on narrow phones and multiple columns
+                    // when the available width supports them (large phones/tablets).
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(minSize = 300.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(visibleChannels, key = { it.id }) { channel ->
                             Card(modifier = Modifier.fillMaxWidth()) {
-                                Row(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(14.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(channel.name, fontWeight = FontWeight.SemiBold)
-                                        channel.groupTitle?.let {
-                                            Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                        }
+                                    Text(channel.name, fontWeight = FontWeight.SemiBold)
+                                    channel.groupTitle?.let {
+                                        Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                     }
                                     when {
                                         channel.type == ContentType.SERIES.name -> {
