@@ -515,7 +515,7 @@ class PlayerActivity : ComponentActivity() {
                         measureFrameRate()
                         // Stream is actually playing — any past transient errors are
                         // water under the bridge, reset so the next real error gets the
-                        // full single-retry budget.
+                        // full bounded retry budget.
                         autoRetryCount = 0
                     }
                     Player.STATE_ENDED -> {
