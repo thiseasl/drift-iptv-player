@@ -165,7 +165,9 @@ struct ContentView: View {
 
             channels = mapped
             playlistURL = trimmed
-            KeychainStore.save(trimmed, account: "active-playlist-url")
+            if !KeychainStore.save(trimmed, account: "active-playlist-url") {
+                errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
+            }
         } catch {
             errorMessage = error.localizedDescription
         }
