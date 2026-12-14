@@ -18,7 +18,7 @@ import com.drift.iptvplayer.data.ContentType
  *  - otherwise name#<hex hash of the stream URL>.
  *
  * This implementation intentionally uses Kotlin common APIs only so the same parser
- * can be compiled for Android, iOS, and JavaScript targets.
+ * can be compiled for the configured Android and Apple targets.
  */
 object M3uParser {
 
