@@ -113,7 +113,8 @@ struct ContentView: View {
 
     private var continueWatchingChannels: [PlaylistChannel] {
         channels.compactMap { channel in
-            guard let progress = watchProgress[channel.id],
+            guard !isKidsProfile || !isAdultCategory(channel.groupTitle),
+                  let progress = watchProgress[channel.id],
                   progress.position > 0,
                   progress.duration > 0,
                   progress.position < progress.duration - 60,
