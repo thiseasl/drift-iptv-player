@@ -1,0 +1,19 @@
+{
+  "name": "DRIFT IPTV Player",
+  "short_name": "DRIFT",
+  "description": "A player for playlists you are authorised to use.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#080b18",
+  "theme_color": "#080b18",
+  "icons": [
+    {
+      "src": "./icons/drift.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
