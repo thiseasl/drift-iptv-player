@@ -59,6 +59,7 @@ import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
 import com.drift.iptvplayer.data.db.toDomain
 import com.drift.iptvplayer.data.settings.SourceConfig
+import com.drift.iptvplayer.data.settings.MobileSourceValidator
 import com.drift.iptvplayer.player.PlayerActivity
 import com.drift.iptvplayer.ui.seriesdetail.Episode
 import com.drift.iptvplayer.ui.seriesdetail.SeriesDetailState
