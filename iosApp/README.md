@@ -23,8 +23,6 @@ xcodebuild \
 
 The project targets the Apple Silicon iOS Simulator architecture (`arm64`), matching the configured Kotlin `iosSimulatorArm64` target. Intel simulator builds are not configured.
 
-The project targets the Apple Silicon iOS Simulator architecture (`arm64`), matching the configured Kotlin `iosSimulatorArm64` target. Intel simulator builds are not configured.
-
 The Xcode pre-build script invokes `:shared-core:embedAndSignAppleFrameworkForXcode` and links `DriftShared.framework`.
 
 ## Current scope
