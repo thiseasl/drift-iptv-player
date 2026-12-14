@@ -383,7 +383,12 @@ struct ContentView: View {
             .navigationBarHidden(true)
             .fileImporter(
                 isPresented: $showPlaylistFileImporter,
-                allowedContentTypes: [.plainText, .data],
+                allowedContentTypes: [
+                    .plainText,
+                    .data,
+                    UTType(filenameExtension: "m3u") ?? .plainText,
+                    UTType(filenameExtension: "m3u8") ?? .plainText
+                ],
                 allowsMultipleSelection: false
             ) { result in
                 switch result {
@@ -743,8 +748,16 @@ struct ContentView: View {
                     return fileName
                 }.value
 
-                guard KeychainStore.save(fileName, account: "active-playlist-file"),
-                      KeychainStore.save("M3UFile", account: "active-source-type") else {
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let importedURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    .appendingPathComponent(fileName)
+                guard KeychainStore.save(fileName, account: "active-playlist-file") else {
+                    try? FileManager.default.removeItem(at: importedURL)
+                    throw PlaylistLoadError.secureSaveFailed
+                }
+                guard KeychainStore.save("M3UFile", account: "active-source-type") else {
+                    KeychainStore.delete(account: "active-playlist-file")
+                    try? FileManager.default.removeItem(at: importedURL)
                     throw PlaylistLoadError.secureSaveFailed
                 }
                 localPlaylistFileName = fileName
