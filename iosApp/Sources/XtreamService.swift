@@ -47,8 +47,7 @@ struct XtreamService {
         let accountData = try await request(path: "player_api.php")
         guard let account = try JSONSerialization.jsonObject(with: accountData) as? [String: Any],
               let userInfo = account["user_info"] as? [String: Any],
-              let auth = userInfo["auth"] as? Int,
-              auth == 1 else {
+              Self.string(userInfo["auth"]) == "1" else {
             throw XtreamServiceError.unauthorized
         }
 
