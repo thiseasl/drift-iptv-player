@@ -73,7 +73,7 @@ These are internal keys, not promised storefront product IDs. Store-specific SKU
 
 ## 7. Acceptance criteria
 
-- No source code, UI, documentation or store listing presents €14.99 as the current lifetime price.
+- Source code, UI, documentation and store listings consistently present €14.99 as the standard lifetime price.
 - Standard lifetime is €14.99; no separate launch promotion is currently approved.
 - Annual Premium is €9.99/year.
 - Trial is seven days at €0.00 with full Premium access, subject to storefront offer eligibility.
