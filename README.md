@@ -87,7 +87,7 @@ Run the unit tests:
 
 ```sh
 ./gradlew test
-./gradlew :shared-core:jsNodeTest
+./gradlew :shared-core:jvmTest
 ```
 
 ### Kotlin Multiplatform core pilot
@@ -98,11 +98,10 @@ parser. The Android app consumes these classes from the shared module without
 changing their package names, keeping existing call sites and Room mapping
 code compatible.
 
-The pilot configures Android, iOS device, iOS simulator, and JavaScript/Node
-targets. It does **not** mean that Roku, Tizen, webOS, VIDAA, Whale TV, Titan
-OS, or Fire TV Vega can consume the same module directly. The JS target is a
-portability check and a possible building block for selected web-based clients,
-not proof of vendor-TV compatibility.
+The pilot configures Android, JVM, iOS device, and iOS simulator targets. The
+JVM target is used to execute common tests in Linux CI; it is not a commitment
+to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
+Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
 This is deliberately a small proof of concept. Xtream networking, Android
 Room entities, XMLTV streaming, Android Keystore, Media3 playback, Compose UI,
