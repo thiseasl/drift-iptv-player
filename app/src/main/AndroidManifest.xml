@@ -35,6 +35,7 @@
 
         <activity
             android:name=".player.PlayerActivity"
+            android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|keyboardHidden"
             android:exported="false"
             android:launchMode="singleTask"
