@@ -32,7 +32,7 @@ responsible for having the rights to access that content.
 | Whale TV | Whale TV app ecosystem | Platform-specific client; partner access and certification required |
 | Titan OS | Titan OS app ecosystem | Platform-specific client; partner access and certification required |
 
-The repository now contains development foundations for Android TV and mobile, iOS/iPadOS, Android-based Fire TV, Fire TV Vega OS, and browser-runtime TV clients staged for Samsung Tizen and LG webOS. These foundations are not equivalent to store-ready support. Windows distribution and Roku/VIDAA/Whale TV/Titan OS still require further platform-specific implementation. The platform readiness document tracks the actual implementation and certification work for each target.
+The repository now contains development foundations for Android TV and mobile, iOS/iPadOS, Android-based Fire TV, Fire TV Vega OS, Roku, and browser-runtime TV clients staged for Samsung Tizen and LG webOS. These foundations are not equivalent to store-ready support. Windows distribution and Roku/VIDAA/Whale TV/Titan OS still require further platform-specific implementation. The platform readiness document tracks the actual implementation and certification work for each target.
 
 ## Player features
 
@@ -56,8 +56,7 @@ The agreed launch pricing strategy is:
 |---|---:|---|
 | Free trial | **€0 for 7 days** | Full-feature trial, subject to each store's trial and billing rules |
 | Yearly Premium | **€9.99/year** | Recurring annual subscription |
-| Lifetime Premium | **€24.99 once** | One-time purchase for lifetime access to the DRIFT app |
-| Launch lifetime promotion | **€19.99 once** | Promotional price, €5 / 20% below the standard lifetime price; available for a defined launch period |
+| Lifetime Premium | **€14.99 once** | One-time purchase for lifetime access to the DRIFT app |
 
 Commercial rules and implementation notes:
 
@@ -78,8 +77,8 @@ Commercial rules and implementation notes:
   Do not enable purchases until billing, server-side verification, restore
   purchases, account/device rules, customer support and legal disclosures have
   been implemented and tested.
-- The €19.99 launch promotion must have a defined start/end condition and must
-  not silently replace the €24.99 standard lifetime price.
+- The approved launch price is €14.99 lifetime; do not introduce a separate
+  launch promotion without explicit approval.
 
 ## Release strategy
 
@@ -132,8 +131,8 @@ rather than claiming it is available.
   cross-platform purchase/unlock rules before implementing licensing.
 - [ ] Define trial eligibility, cancellation, renewal and refund behavior for
   every storefront.
-- [ ] Configure the €24.99 standard lifetime price and the time-limited
-  €19.99 launch promotion in each applicable storefront.
+- [ ] Configure the €14.99 lifetime price and €9.99 yearly subscription in
+  each applicable storefront, with the 7-day trial where supported.
 - [ ] Finalize terms, privacy policy, EULA, content responsibility notice and
   store-specific disclosures before enabling purchases.
 - [ ] Track developer/partner account access, signing credentials, device
