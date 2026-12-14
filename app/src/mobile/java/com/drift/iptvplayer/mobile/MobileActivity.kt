@@ -299,15 +299,15 @@ private fun MobileHome(
                         scope.launch {
                             try {
                                 if (useXtream) {
-                                    require(server.isNotBlank()) { "Enter your Xtream server URL." }
-                                    require(username.isNotBlank()) { "Enter your Xtream username." }
-                                    app.settings.saveXtream(server, username, password)
-                                } else {
-                                    require(playlistUrl.startsWith("http://", true) ||
-                                        playlistUrl.startsWith("https://", true)) {
-                                        "Enter a valid HTTP or HTTPS playlist URL."
+                                    MobileSourceValidator.validateXtream(server, username, password)?.let {
+                                        throw IllegalArgumentException(it)
                                     }
-                                    app.settings.saveM3u(playlistUrl)
+                                    app.settings.saveXtream(server.trim().trimEnd('/'), username.trim(), password)
+                                } else {
+                                    MobileSourceValidator.validateM3uUrl(playlistUrl)?.let {
+                                        throw IllegalArgumentException(it)
+                                    }
+                                    app.settings.saveM3u(playlistUrl.trim())
                                 }
                                 val result = app.refreshUseCase(force = true)
                                 result.exceptionOrNull()?.let { throw it }
@@ -607,8 +607,8 @@ private fun SourceSetup(
             color = IptvPalette.TextSecondary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onTypeChanged(false) }) { Text("M3U") }
-            Button(onClick = { onTypeChanged(true) }) { Text("Xtream") }
+            FilterChip(selected = !useXtream, onClick = { onTypeChanged(false) }, label = { Text("M3U playlist") })
+            FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text("Xtream Codes") })
         }
         if (useXtream) {
             OutlinedTextField(server, onServerChanged, label = { Text("Server URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
