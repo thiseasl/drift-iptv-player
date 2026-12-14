@@ -9,7 +9,7 @@ The current application is the Android TV edition. The requested release
 targets also include Android mobile, Fire TV, Samsung Tizen, LG webOS, VIDAA,
 Roku, Windows (Microsoft Store), Apple App Store, Whale TV, and Titan OS. Those
 platforms are **not implemented in this Android project**. See the
-[`platform readiness matrix`](docs/platform-readiness.md) for what each one
+[platform readiness matrix](docs/platform-readiness.md) for what each one
 needs and the current status.
 
 > **Disclaimers.** DRIFT is an independent media player. It ships
@@ -17,7 +17,7 @@ needs and the current status.
 > legality of the sources you connect to it. Piracy is not supported.
 
 This project includes code distributed under the Apache License 2.0. See
-[`LICENSE`](LICENSE) for the applicable license and retained notices.
+[LICENSE](LICENSE) for the applicable license and retained notices.
 
 ## Features
 
@@ -87,7 +87,41 @@ Run the unit tests:
 
 ```sh
 ./gradlew test
+./gradlew :shared-core:jvmTest
 ```
+
+### Kotlin Multiplatform core pilot
+
+The `:shared-core` module is an incremental architecture pilot. It currently
+contains the platform-neutral `Channel` / `ContentType` model, M3U/M3U8
+parser, and Xtream category-prefix filtering logic. The Android app consumes these classes from the shared module without
+changing their package names, keeping existing call sites and Room mapping
+code compatible.
+
+The pilot configures Android, JVM, iOS device, and iOS simulator targets.
+The Apple targets expose a static `DriftShared` framework consumed by the
+initial native SwiftUI client under `iosApp/`. The JVM target is used to execute common tests in Linux CI; it is
+not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
+Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
+
+The first iOS client foundation supports M3U URL entry, Keychain storage,
+shared Kotlin M3U parsing, catalogue search, and AVPlayer playback for streams
+supported by AVFoundation. Xtream setup, full VOD/series details, profile and
+EPG parity, richer player controls, and device QA remain outstanding. The
+macOS workflow generates the Xcode project and builds an iOS Simulator app.
+
+The Android manifest is currently TV-specific: it requires the Leanback
+feature, exposes only a Leanback launcher entry, and locks the main activity
+to landscape. Android phones and tablets therefore need a deliberate mobile
+application/manifest and touch-first UI work; the current Android TV APK is
+not considered the mobile release. See
+[Android mobile readiness](docs/android-mobile-readiness.md).
+
+This is deliberately a small proof of concept. Xtream networking, Android
+Room entities, XMLTV streaming, Android Keystore, Media3 playback, Compose UI,
+and WorkManager remain in the Android application until their own boundaries
+and platform equivalents are designed and tested. Do not expand the shared
+module by moving Android-dependent code into `commonMain`.
 
 ### TMDB token (optional)
 
@@ -133,6 +167,7 @@ Useful tips:
 ## Tech stack
 
 - **Kotlin** + **Coroutines** / **Flow**
+- **Kotlin Multiplatform pilot** for portable domain models and M3U parsing
 - **Jetpack Compose** + **Compose for TV** (`androidx.tv.foundation`,
   `androidx.tv.material`)
 - **Media3 / ExoPlayer** (HLS, DASH, TS)
@@ -143,31 +178,40 @@ Useful tips:
 - **DataStore (Preferences)** for settings
 - **Coil** for image loading
 
-The app intentionally avoids dependency-injection frameworks — `IptvApp`
-doubles as a small service locator.
+The Android app intentionally avoids dependency-injection frameworks —
+`IptvApp` doubles as a small service locator.
 
 ## Project structure
 
 ```
+iosApp/
+  project.yml                   XcodeGen project definition
+  Sources/                      Native SwiftUI app, Keychain and AVPlayer UI
+
+shared-core/
+  src/commonMain/
+    .../data/Channel.kt          Portable TV / MOVIE / SERIES model
+    .../data/m3u/M3uParser.kt    Platform-neutral M3U / M3U8 parser
+    .../data/xtream/CategoryFilter.kt  Shared Xtream category-prefix rules
+  src/commonTest/
+    .../data/m3u/                Shared parser conformance tests
+    .../data/xtream/             Shared category-filter tests
+
 app/src/main/java/com/drift/iptvplayer/
   IptvApp.kt                    Application class: service locator, Coil
                                 config, refresh scheduler wiring
-  MainActivity.kt               Compose root + route host (Splash / Welcome /
-                                Channels / Settings / Profiles /
-                                MovieDetail / SeriesDetail)
+  MainActivity.kt               Compose root + route host
   player/
     PlayerActivity.kt           ExoPlayer + PlayerView, D-pad key handling,
                                 resume persistence
     PlayerScreen.kt             Compose layer around PlayerView
   data/
-    Channel.kt                  Unified domain model (TV / MOVIE / SERIES)
-    m3u/M3uParser.kt            Extended M3U / M3U8 parser (unit-tested)
     xtream/                     Retrofit API + DTOs (live, VOD, series)
-    epg/XmltvParser.kt          XMLTV parser for now/next
+    epg/XmltvParser.kt          Android XMLTV parser for now/next
     tmdb/                       TMDB API client, matchers, popular repo
-    remote/HttpClient.kt        Shared OkHttp + Retrofit setup
+    remote/HttpClient.kt        Android OkHttp + Retrofit setup
     db/                         Room entities, DAOs, mappers
-    settings/                   DataStore-backed settings + SourceConfig
+    settings/                   Android DataStore + Keystore storage
     repo/                       PlaylistRepository abstraction,
                                 refresh use case, scheduler and WorkManager
                                 worker
@@ -178,12 +222,13 @@ app/src/main/java/com/drift/iptvplayer/
     settings/                   Settings screen + VM
     profiles/                   Profiles screen + VM
     channels/                   Home screen: rails, search, favourites
-    detail/                     Movie detail screen + VM
+    detail/                      Movie detail screen + VM
     seriesdetail/               Series detail screen + VM
 ```
 
-Unit tests live under `app/src/test/`. The M3U parser has the most coverage;
-the rest of the codebase leans on manual exploratory testing on the device.
+Android unit tests live under `app/src/test/`; shared parser tests live under
+`shared-core/src/commonTest/`. The existing Android parser regression tests
+remain in place to verify that the application consumes the extracted module.
 
 ## Known limitations
 
@@ -193,13 +238,13 @@ the rest of the codebase leans on manual exploratory testing on the device.
 - **Cleartext HTTP is enabled app-wide** because some IPTV providers still
   serve plain HTTP. This means credentials and streams sent to an HTTP provider
   can be observed or modified by someone on the network. Prefer HTTPS providers.
-  See [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml).
+  See [network_security_config.xml](app/src/main/res/xml/network_security_config.xml).
 - **Local source credentials and the parental PIN are encrypted at rest** using
   an AES-GCM key held in Android Keystore. This protects local DataStore contents,
   but cannot protect credentials while they are sent to an HTTP provider.
 - **Compose for TV is on `1.0.0-alpha10`.** A known focus-search crash inside
-  the episode list is swallowed in `MainActivity.dispatchKeyEvent`; it goes
-  away when the Compose BOM can be bumped.
+  the episode list is swallowed in `MainActivity.dispatchKeyEvent`; it
+  goes away when the Compose BOM can be bumped.
 - **TMDB matching is best-effort** based on title and year; uncommon
   releases may stay without artwork.
 - **No DRM, no catch-up, no PVR, no Chromecast.** These are deliberately out
@@ -216,8 +261,8 @@ project:
 - Changes that touch the player or the catalogue refresh logic should be
   tested on real hardware; the emulator does not faithfully reproduce
   Android TV's D-pad focus or HDMI audio behaviour.
-- New parser logic should ship with unit tests; see
-  `app/src/test/.../M3uParserTest.kt` for the style.
+- New shared parser logic should ship with common tests; see
+  `shared-core/src/commonTest/...` for the shared test style.
 
 ## Acknowledgements
 

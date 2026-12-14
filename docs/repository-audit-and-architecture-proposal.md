@@ -384,3 +384,96 @@ This direction best balances code reuse, platform compatibility, playback reliab
 This review used the repository's strategy, roadmap, platform-readiness, project, requirements, state, README, Gradle configuration, CI workflow, and selected core source/test files available through GitHub. It was not a complete line-by-line review of every source file, dependency, Android manifest/resource, database migration, or runtime path. The next engineering audit should inspect those areas before implementation begins.
 
 All implementation status should be re-verified against the live `main` branch before work is assigned.
+
+
+---
+
+## 13. Kotlin Multiplatform proof-of-concept implementation
+
+A small implementation pilot has now been created on branch `architecture/kmp-core-poc`.
+
+### Scope moved into the shared module
+
+- `Channel` and `ContentType` now live in `shared-core/src/commonMain`.
+- `M3uParser` now lives in `shared-core/src/commonMain`.
+- `CategoryFilter` now lives in `shared-core/src/commonMain`, preserving its original package and call sites.
+- Their original package names are preserved, so existing Android call sites and Room mapping code continue to reference the same fully qualified types.
+- The Android app now depends on `:shared-core`; the previous Android-only copies of these two source files were removed.
+- The original Android parser tests remain as app-level regression tests.
+- New common tests cover parsing, optional attributes, duplicate IDs, EXTGRP, quoted commas, content classification, legacy ID stability, and Xtream category-prefix matching.
+
+### Portability changes
+
+The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`. The shared implementation replaces these with Kotlin common APIs. Its string-hash helper explicitly reproduces Java's 32-bit `String.hashCode()` and unsigned hexadecimal representation so existing persisted channel IDs remain stable across the extraction.
+
+### Initial native iOS client foundation
+
+The repository now includes an XcodeGen-defined SwiftUI application under `iosApp/`. Its first supported journey is intentionally narrow:
+- Enter an M3U/M3U8 URL and fetch the playlist with URLSession.
+- Parse it through the shared Kotlin `M3uParser`.
+- Persist the playlist URL in iOS Keychain.
+- Search the parsed catalogue and launch supported stream URLs with AVPlayer.
+
+This is an initial client foundation, not feature parity. Xtream account setup, VOD/series details, profiles, EPG, advanced playback controls, localization, accessibility review, and physical-device QA remain outstanding.
+
+### Configured KMP targets
+
+- Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
+- iOS device target (`iosArm64`).
+- iOS Apple Silicon simulator target (`iosSimulatorArm64`).
+- Static `DriftShared` framework binaries configured for both Apple targets, ready for Xcode integration; not yet validated by a macOS/Xcode build.
+- JVM target for common-code test execution on Linux CI.
+
+This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JVM target is a host-side test target, not a commitment to a JVM-based client on any additional platform.
+
+### CI changes
+
+The Android CI workflow now runs:
+1. `./gradlew :shared-core:jvmTest`
+2. `./gradlew test`
+3. `./gradlew assembleDebug`
+
+The KMP Android target is also compiled as part of the Android app dependency graph. iOS targets are configured but are not yet compiled by the Linux CI runner; iOS validation requires a macOS runner with Xcode.
+
+### Not moved yet
+
+The following remain Android-specific by design:
+- XMLTV parser, because it currently depends on Android XML Pull Parser and returns a Room entity.
+- Xtream Retrofit API and repositories, because they are coupled to OkHttp/Retrofit, Android logging, streaming response bodies, and Android coroutine dispatchers.
+- Room entities, DAOs, migrations, and persistence.
+- Android Keystore credential encryption and Preferences DataStore.
+- Media3 playback, Compose for TV UI, Android lifecycle, and WorkManager.
+
+These are future extraction candidates only after their domain contracts and platform adapters are specified. Do not move them wholesale into `commonMain`.
+
+### Validation status
+
+GitHub Actions passed for commit `60ba36828c12c720721a0bf40813e07d6ce165a9` (run `49262969543`):
+
+- `:shared-core:jvmTest` — passed.
+- `./gradlew test` — passed.
+- `./gradlew assembleDebug` — passed.
+- The Android KMP target was compiled and packaged as part of the Android app dependency graph.
+
+This validates the initial Android integration and common-code tests on the JVM. It does **not** validate physical Android TV playback or any non-Android TV platform.
+
+A macOS GitHub Actions run for commit `8209e1d20e6c24693dc8f60a03206eef570e9e8a` (run `49269044006`) also succeeded:
+- Xcode version verification — passed.
+- `:shared-core:linkDebugFrameworkIosSimulatorArm64` — passed.
+- The static `DriftShared.framework` was built for the iOS Simulator target.
+
+This is the first verified Apple-toolchain build of the shared module. It validates framework compilation only; it does **not** validate a SwiftUI app, Swift interoperability in a real app target, simulator launch, physical-device playback, signing, or App Store readiness.
+
+A subsequent CI run for the updated PR head `e0c3a1d2634387e9171ac2ac286b5716638963c7` also passed (run `49265255986`):
+- Shared KMP JVM tests — passed, including Java-compatible hash edge cases.
+- Android unit tests — passed.
+- Android debug APK assembly — passed.
+
+The same run validates the added common tests and README/mobile-readiness documentation changes. It still does not validate iOS binaries or physical-device behavior.
+
+### Technical references
+
+- [Kotlin Multiplatform supported platforms](https://kotlinlang.org/docs/mpp-supported-platforms.html)
+- [Kotlin/Native target support and host requirements](https://kotlinlang.org/docs/native-target-support.html)
+- [Google's Android Gradle library plugin for KMP](https://developer.android.com/kotlin/multiplatform/plugin)
+- [Kotlin Multiplatform compatibility guide](https://kotlinlang.org/docs/multiplatform/multiplatform-compatibility-guide.html)

@@ -4,7 +4,7 @@ import com.drift.iptvplayer.data.Channel
 import com.drift.iptvplayer.data.ContentType
 
 /**
- * Minimal M3U/M3U8 extended-playlist parser.
+ * Platform-neutral M3U/M3U8 extended-playlist parser.
  *
  * Supports the common shape:
  *   #EXTINF:-1 tvg-id="..." tvg-logo="..." group-title="...",Channel Name
@@ -14,9 +14,11 @@ import com.drift.iptvplayer.data.ContentType
  *
  * IDs are derived from content, not position, so inserting a channel upstream doesn't
  * shift every other channel's ID (which would orphan favourites and watch progress):
- *  - `tvg-id` when present; a repeated tvg-id (HD/SD variants) gets a `#2`, `#3` suffix
- *    so both rows survive the primary-key constraint.
- *  - otherwise `name#<hash of the stream URL>`.
+ *  - `tvg-id` when present; repeated IDs receive #2, #3 suffixes.
+ *  - otherwise name#<hex hash of the stream URL>.
+ *
+ * This implementation intentionally uses Kotlin common APIs only so the same parser
+ * can be compiled for the configured Android and Apple targets.
  */
 object M3uParser {
 
@@ -68,7 +70,7 @@ object M3uParser {
         )
     }
 
-    /** First comma outside a quoted attribute value — `group-title="News, Sports"` is legal. */
+    /** First comma outside a quoted attribute value — group-title="News, Sports" is legal. */
     private fun indexOfNameSeparator(line: String): Int {
         var inQuotes = false
         line.forEachIndexed { i, c ->
@@ -90,8 +92,9 @@ object M3uParser {
         val group: String?,
     ) {
         fun toChannel(url: String, usedIds: HashMap<String, Int>): Channel {
-            val base = tvgId ?: "${name.lowercase()}#${Integer.toHexString(url.hashCode())}"
-            val seen = usedIds.merge(base, 1, Int::plus) ?: 1
+            val base = tvgId ?: "${name.lowercase()}#${url.stableJavaHashHex()}"
+            val seen = (usedIds[base] ?: 0) + 1
+            usedIds[base] = seen
             val id = if (seen == 1) base else "$base#$seen"
             return Channel(
                 id = id,
@@ -104,4 +107,16 @@ object M3uParser {
             )
         }
     }
+}
+
+/**
+ * Reproduces java.lang.String.hashCode + Integer.toHexString exactly using common Kotlin
+ * operations, preserving IDs already stored by the Android application across migration.
+ */
+private fun String.stableJavaHashHex(): String {
+    var hash = 0
+    for (character in this) {
+        hash = 31 * hash + character.code
+    }
+    return hash.toUInt().toString(16)
 }

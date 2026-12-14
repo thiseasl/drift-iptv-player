@@ -1,14 +1,14 @@
 package com.drift.iptvplayer.data.xtream
 
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-class CategoryFilterTest {
+class CategoryFilterCommonTest {
 
     @Test
-    fun `matches the common prefix styles`() {
+    fun matchesCommonPrefixStyles() {
         assertEquals("NL", CategoryFilter.prefixCode("┃NL┃ NEDERLAND HD"))
         assertEquals("UK", CategoryFilter.prefixCode("| UK | SPORTS"))
         assertEquals("EN", CategoryFilter.prefixCode("[EN] Comedy"))
@@ -17,7 +17,7 @@ class CategoryFilterTest {
     }
 
     @Test
-    fun `filters on configured codes case-insensitively`() {
+    fun filtersConfiguredCodesCaseInsensitively() {
         val filter = CategoryFilter.parse("nl, uk")
 
         assertTrue(filter.accepts("┃NL┃ NEDERLAND HD"))
@@ -28,7 +28,7 @@ class CategoryFilterTest {
     }
 
     @Test
-    fun `empty filter accepts everything`() {
+    fun emptyFilterAcceptsEverything() {
         val filter = CategoryFilter.parse("  ")
 
         assertFalse(filter.isEnabled)
