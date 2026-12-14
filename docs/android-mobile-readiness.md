@@ -34,7 +34,7 @@ A Gradle product-flavor approach may be viable if the UI and manifest difference
 - Separate `mobile` product flavor and `com.drift.iptvplayer.mobile` application ID.
 - Standard launcher entry; Leanback is optional for the mobile variant and the TV launcher category is removed.
 - Touch-first M3U and Xtream source setup using the existing encrypted SettingsStore.
-- Catalogue refresh, content-type filtering, category chips, large-catalogue category search, channel search, adaptive one-/multi-column catalogue cards and playback launch for playable TV/VOD entries through the existing Media3 player.
+- Catalogue refresh, content-type filtering, category chips, large-catalogue category search, channel search, adaptive one-/multi-column catalogue cards, locally cached EPG now/next programme labels for mapped live channels, and playback launch for playable TV/VOD entries through the existing Media3 player.
 - The existing `tv` flavor keeps the original application ID and TV launcher configuration.
 
 The mobile variant compiles in Android CI. This is build validation only, not a physical phone/tablet test.
@@ -45,7 +45,7 @@ The mobile variant compiles in Android CI. This is build validation only, not a 
 - Improve onboarding and source validation/error recovery.
 - Validate adaptive catalogue and detail layouts on compact phones, foldables and expanded tablets; refine breakpoints and density after device testing.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.
-- Review player controls, orientation changes, picture-in-picture feasibility and background playback behavior.
+- Review mobile-specific player controls, orientation changes, picture-in-picture feasibility and background playback behavior.
 - Review permissions, exported components, deep links, notification behavior and Android backup policy.
 - Confirm application IDs, signing, versioning, store listing and upgrade/migration behavior.
 - Add mobile UI tests and emulator/device coverage; keep TV-specific regression tests.
