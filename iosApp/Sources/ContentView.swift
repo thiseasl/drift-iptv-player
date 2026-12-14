@@ -11,6 +11,7 @@ private struct PlaylistChannel: Identifiable {
     let groupTitle: String?
     let epgChannelId: String?
     let streamURL: URL?
+    let contentType: String
 }
 
 struct ContentView: View {
@@ -27,6 +28,7 @@ struct ContentView: View {
     @State private var searchText = ""
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
+    @State private var selectedPlaylistType = "All"
     @State private var profiles = IOSProfileStore.loadProfiles()
     @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
     @State private var showCreateProfile = false
@@ -54,12 +56,16 @@ struct ContentView: View {
     }
 
     private var availableGroups: [String] {
-        Array(Set(channels.compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty })).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        Array(Set(channels
+            .filter { catalogueMode != "Playlist" || selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
+            .compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }))
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     }
 
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
+            (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
@@ -237,6 +243,16 @@ struct ContentView: View {
 
                     Toggle("Favourites only", isOn: $favoritesOnly)
                         .tint(.orange)
+
+                    if catalogueMode == "Playlist" {
+                        Picker("Content type", selection: $selectedPlaylistType) {
+                            Text("All").tag("All")
+                            Text("Live TV").tag("TV")
+                            Text("Movies").tag("MOVIE")
+                            Text("Series").tag("SERIES")
+                        }
+                        .pickerStyle(.segmented)
+                    }
 
                     if !availableGroups.isEmpty {
                         Picker("Category", selection: $selectedGroup) {
@@ -492,7 +508,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: item.epgChannelId,
-                    streamURL: item.streamURL
+                    streamURL: item.streamURL,
+                    contentType: "TV"
                 )
             }
             searchText = ""
@@ -529,7 +546,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: nil,
-                    streamURL: item.streamURL
+                    streamURL: item.streamURL,
+                    contentType: "MOVIE"
                 )
             }
             catalogueMode = "Movies"
@@ -571,7 +589,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: nil,
-                    streamURL: nil
+                    streamURL: nil,
+                    contentType: "SERIES"
                 )
             }
             catalogueMode = "Series"
@@ -821,7 +840,8 @@ struct ContentView: View {
                     name: item.name,
                     groupTitle: item.groupTitle,
                     epgChannelId: item.epgChannelId,
-                    streamURL: item.streamUrl.flatMap { URL(string: $0) }
+                    streamURL: item.streamUrl.flatMap { URL(string: $0) },
+                    contentType: item.type.name
                 )
             }
 
@@ -831,6 +851,7 @@ struct ContentView: View {
 
             channels = mapped
             catalogueMode = "Playlist"
+            selectedPlaylistType = "All"
             sourceType = isLocalFile ? "M3UFile" : "M3U"
             _ = KeychainStore.save(sourceType, account: "active-source-type")
             selectedGroup = "All"
