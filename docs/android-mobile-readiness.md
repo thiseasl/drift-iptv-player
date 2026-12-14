@@ -1,6 +1,6 @@
 # DRIFT Android mobile readiness
 
-**Status:** Not implemented  
+**Status:** Initial implementation merged; not release-ready  
 **Reviewed against:** `app/src/main/AndroidManifest.xml` and the current Android TV application structure  
 **Purpose:** Define the safe path from the existing TV-only Android app to a coordinated Android phone/tablet client.
 
@@ -14,24 +14,34 @@ The existing application is configured for television distribution and interacti
 - The main activity hosts the existing Compose for TV navigation and screens.
 - Touchscreen hardware is optional, which is appropriate for TV compatibility but does not make the UI mobile-ready.
 
-As configured, this is an Android TV application. A successful build does not mean that it is discoverable or usable as a normal phone/tablet app.
+As originally configured, the TV variant is an Android TV application. The repository now adds a separate `mobile` product flavor with application ID `com.drift.iptvplayer.mobile` and a standard phone/tablet launcher. A successful build does not by itself mean that the mobile experience is release-ready.
 
 ## Recommended implementation approach
 
 Do not simply remove the Leanback requirement or add a phone launcher category to the current manifest. That would make the package appear eligible for phones without providing a suitable mobile experience, and could regress the TV listing or launch behavior.
 
-Use a separate mobile application target while preserving the working TV client. Before creating that target, extract reusable Android code into Android library modules with clear boundaries:
+The first mobile application target is now implemented as a product flavor while preserving the working TV client. Continue to extract reusable Android code into Android library modules with clear boundaries:
 
 1. **Shared domain:** retain platform-neutral models, parsing and business rules in `:shared-core` where KMP support is verified.
 2. **Android data/integration:** progressively extract provider networking, Android persistence, settings and repository implementations into Android library modules. Keep Room, DataStore, Keystore, WorkManager and Android networking adapters Android-specific.
 3. **TV application:** preserve the existing Leanback launcher, landscape behavior, D-pad navigation, Compose for TV screens and Media3 integration.
-4. **Mobile application:** create a separate app target with a standard `MAIN` + `LAUNCHER` entry, adaptive portrait/landscape layouts, touch navigation, phone/tablet window-size handling and mobile-specific playback controls.
+4. **Mobile application:** the `mobile` flavor now has a standard `MAIN` + `LAUNCHER` entry and touch-first source/catalogue screens. Continue with adaptive portrait/landscape layouts, phone/tablet window-size handling and mobile-specific playback controls.
 
 A Gradle product-flavor approach may be viable if the UI and manifest differences remain manageable. Prefer separate application modules if TV and mobile navigation, lifecycle, dependencies or release configuration diverge substantially. Make that decision after mapping the existing activity and UI dependencies.
 
-## Required mobile work
+## Implemented mobile foundation
 
-- Design mobile-first onboarding and M3U/Xtream source entry.
+- Separate `mobile` product flavor and `com.drift.iptvplayer.mobile` application ID.
+- Standard launcher entry; Leanback is optional for the mobile variant and the TV launcher category is removed.
+- Touch-first M3U and Xtream source setup using the existing encrypted SettingsStore.
+- Catalogue refresh, content-type filtering, search and playback launch for playable TV/VOD entries through the existing Media3 player.
+- The existing `tv` flavor keeps the original application ID and TV launcher configuration.
+
+The mobile variant compiles in Android CI. This is build validation only, not a physical phone/tablet test.
+
+## Remaining mobile work
+
+- Improve onboarding and source validation/error recovery.
 - Add adaptive layouts for compact phones and expanded tablets.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.
 - Review player controls, orientation changes, picture-in-picture feasibility and background playback behavior.
