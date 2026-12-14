@@ -88,6 +88,7 @@ import com.drift.iptvplayer.ui.seriesdetail.SeriesSeason
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.IptvTheme
 import com.drift.iptvplayer.ui.profiles.ProfilesViewModel
+import com.drift.iptvplayer.ui.mobile.MobileCatalogueFilter
 
 class MobileActivity : ComponentActivity() {
 
@@ -334,16 +335,19 @@ private fun MobileHome(
 
     val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
         derivedStateOf {
-            val favoriteSet = favoriteIds.toSet()
-            channels.filter { channel ->
-                channel.type == selectedType &&
-                    (!kidsMode || !AdultContent.isAdultCategory(channel.groupTitle)) &&
-                    (!favoritesOnly || channel.id in favoriteSet) &&
-                    (selectedGroup == "All" || channel.groupTitle?.trim() == selectedGroup) &&
-                    (search.isBlank() ||
-                        channel.name.contains(search, ignoreCase = true) ||
-                        (channel.groupTitle?.contains(search, ignoreCase = true) == true))
-            }
+            MobileCatalogueFilter.filter(
+                items = channels,
+                selectedType = selectedType,
+                selectedGroup = selectedGroup,
+                search = search,
+                favoriteIds = favoriteIds.toSet(),
+                favoritesOnly = favoritesOnly,
+                kidsMode = kidsMode,
+                id = ChannelEntity::id,
+                type = ChannelEntity::type,
+                name = ChannelEntity::name,
+                group = ChannelEntity::groupTitle,
+            )
         }
     }
 
