@@ -194,6 +194,7 @@ private enum PlaylistLoadError: LocalizedError {
 private struct PlayerSheet: View {
     let url: URL
     let title: String
+    @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
 
     var body: some View {
@@ -210,7 +211,10 @@ private struct PlayerSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { player?.pause() }
+                    Button("Done") {
+                        player?.pause()
+                        dismiss()
+                    }
                 }
             }
         }
