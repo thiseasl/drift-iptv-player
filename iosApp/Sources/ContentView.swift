@@ -1,6 +1,6 @@
 import AVKit
 import Foundation
-import SharedCore
+import DriftShared
 import SwiftUI
 
 private struct PlaylistChannel: Identifiable {
