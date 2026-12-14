@@ -158,7 +158,7 @@ struct ContentView: View {
                         HStack(spacing: 12) {
                             Button {
                                 if catalogueMode == "Series" {
-                                    selectedSeries = XtreamSeriesItem(id: channel.id, name: channel.name, cover: nil)
+                                    selectedSeries = XtreamSeriesItem(id: channel.id, name: channel.name, groupTitle: channel.groupTitle)
                                 } else if channel.streamURL != nil {
                                     selectedChannel = channel
                                 }
