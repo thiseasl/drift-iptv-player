@@ -21,6 +21,7 @@ struct ContentView: View {
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
     @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "drift.ios.favorite-channel-ids") ?? [])
+    @State private var watchProgress = WatchProgressStore.load()
     @State private var favoritesOnly = false
     @State private var epgByChannelID: [String: [EPGProgramme]] = [:]
     @State private var isLoadingEPG = false
@@ -43,6 +44,25 @@ struct ContentView: View {
                 channel.name.localizedCaseInsensitiveContains(searchText) ||
                 (channel.groupTitle?.localizedCaseInsensitiveContains(searchText) ?? false))
         }
+    }
+
+    private var continueWatchingChannels: [PlaylistChannel] {
+        channels.compactMap { channel in
+            guard let progress = watchProgress[channel.id],
+                  progress.position > 0,
+                  progress.duration > 0,
+                  progress.position < progress.duration - 60,
+                  channel.streamURL != nil else { return nil }
+            return channel
+        }.sorted {
+            (watchProgress[$0.id]?.updatedAt ?? .distantPast) >
+                (watchProgress[$1.id]?.updatedAt ?? .distantPast)
+        }
+    }
+
+    private func recordProgress(_ progress: PlaybackProgress) {
+        watchProgress[progress.id] = progress
+        WatchProgressStore.save(watchProgress)
     }
 
     var body: some View {
@@ -178,6 +198,38 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
 
+                    if !continueWatchingChannels.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("CONTINUE WATCHING")
+                                .font(.caption.weight(.semibold))
+                                .tracking(1.2)
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(continueWatchingChannels) { channel in
+                                        let progress = watchProgress[channel.id]
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(channel.name)
+                                                .font(.headline)
+                                                .lineLimit(2)
+                                            if let progress, progress.duration > 0 {
+                                                ProgressView(value: min(progress.position / progress.duration, 1))
+                                                Text("\(Int((progress.position / progress.duration * 100).rounded()))% watched")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Button("Continue") { selectedChannel = channel }
+                                                .buttonStyle(.borderedProminent)
+                                        }
+                                        .padding(12)
+                                        .frame(width: 210, alignment: .leading)
+                                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     List(filteredChannels) { channel in
                         HStack(spacing: 12) {
                             Button {
@@ -253,11 +305,22 @@ struct ContentView: View {
             }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
-                    PlayerSheet(url: url, title: channel.name)
+                    PlayerSheet(
+                        url: url,
+                        title: channel.name,
+                        id: channel.id,
+                        resumePosition: watchProgress[channel.id]?.position ?? 0,
+                        onProgress: recordProgress
+                    )
                 }
             }
             .sheet(item: $selectedSeries) { series in
-                SeriesEpisodesSheet(series: series, service: makeXtreamService())
+                SeriesEpisodesSheet(
+                    series: series,
+                    service: makeXtreamService(),
+                    watchProgress: watchProgress,
+                    onProgress: recordProgress
+                )
             }
         }
     }
@@ -483,6 +546,8 @@ private enum PlaylistLoadError: LocalizedError {
 private struct SeriesEpisodesSheet: View {
     let series: XtreamSeriesItem
     let service: XtreamService?
+    let watchProgress: [String: PlaybackProgress]
+    let onProgress: (PlaybackProgress) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [XtreamEpisode] = []
     @State private var selectedEpisode: XtreamEpisode?
@@ -493,7 +558,13 @@ private struct SeriesEpisodesSheet: View {
         NavigationStack {
             Group {
                 if let selectedEpisode {
-                    PlayerSheet(url: selectedEpisode.streamURL, title: selectedEpisode.name)
+                    PlayerSheet(
+                        url: selectedEpisode.streamURL,
+                        title: selectedEpisode.name,
+                        id: selectedEpisode.id,
+                        resumePosition: watchProgress[selectedEpisode.id]?.position ?? 0,
+                        onProgress: onProgress
+                    )
                 } else if isLoading {
                     ProgressView("Loading episodes…")
                 } else if let errorMessage {
@@ -508,6 +579,11 @@ private struct SeriesEpisodesSheet: View {
                                 Text("Season \(episode.season) · Episode \(episode.episodeNumber)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                                if let progress = watchProgress[episode.id], progress.duration > 0 {
+                                    Text("Continue · \(Int((progress.position / progress.duration * 100).rounded()))% watched")
+                                        .font(.caption2)
+                                        .foregroundStyle(.orange)
+                                }
                             }
                         }
                     }
@@ -542,9 +618,13 @@ private struct SeriesEpisodesSheet: View {
 private struct PlayerSheet: View {
     let url: URL
     let title: String
+    let id: String
+    let resumePosition: Double
+    let onProgress: (PlaybackProgress) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackError: String?
+    @State private var timeObserver: Any?
 
     var body: some View {
         NavigationStack {
@@ -575,6 +655,7 @@ private struct PlayerSheet: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") {
+                        saveCurrentProgress()
                         player?.pause()
                         dismiss()
                     }
@@ -591,20 +672,60 @@ private struct PlayerSheet: View {
                   item === player?.currentItem else { return }
             playbackError = "The stream stalled. Check your connection or retry playback."
         }
-        .onAppear {
-            startPlayback()
-        }
+        .onAppear { startPlayback() }
         .onDisappear {
+            saveCurrentProgress()
             player?.pause()
+            removeTimeObserver()
             player = nil
         }
     }
 
     private func startPlayback() {
         playbackError = nil
+        removeTimeObserver()
+        player?.pause()
         let instance = AVPlayer(url: url)
         player = instance
-        instance.play()
+        timeObserver = instance.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 15, preferredTimescale: 600),
+            queue: .main
+        ) { time in
+            saveProgress(position: time.seconds)
+        }
+        if resumePosition > 0 {
+            instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
+                instance.play()
+            }
+        } else {
+            instance.play()
+        }
+    }
+
+    private func saveCurrentProgress() {
+        guard let seconds = player?.currentTime().seconds else { return }
+        saveProgress(position: seconds)
+    }
+
+    private func saveProgress(position: Double) {
+        guard position.isFinite, position >= 0,
+              let duration = player?.currentItem?.duration.seconds,
+              duration.isFinite, duration > 0 else { return }
+        let progress = PlaybackProgress(
+            id: id,
+            title: title,
+            position: position,
+            duration: duration,
+            updatedAt: Date()
+        )
+        onProgress(progress)
+    }
+
+    private func removeTimeObserver() {
+        if let timeObserver, let player {
+            player.removeTimeObserver(timeObserver)
+        }
+        timeObserver = nil
     }
 
     private func retryPlayback() {
