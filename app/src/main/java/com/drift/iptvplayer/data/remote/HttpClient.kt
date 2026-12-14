@@ -37,11 +37,20 @@ object HttpClient {
         _okHttp = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(120, TimeUnit.SECONDS)
-            // 20 MB disk-cache for API responses (get_series_info, get_vod_info). Saves a
-            // full round-trip every time the user re-opens a detail they've seen recently.
+            // Keep the disk cache for non-provider requests only. IPTV provider requests
+            // carry credentials in query parameters or URL paths and use [iptvProvider] below.
             .cache(Cache(cacheDir, 20L * 1024 * 1024))
             .addInterceptor(loggingInterceptor())
             .build()
+    }
+
+    /**
+     * IPTV provider requests often include usernames, passwords or signed playlist URLs in
+     * the request URL. Do not persist provider request metadata or responses in the shared
+     * disk cache; the provider client still shares the connection pool and redacting logger.
+     */
+    val iptvProvider: OkHttpClient by lazy {
+        okHttp.newBuilder().cache(null).build()
     }
 
     private fun buildUncached(): OkHttpClient = OkHttpClient.Builder()
@@ -86,11 +95,11 @@ object HttpClient {
             .build()
     }
 
-    fun retrofitFor(baseUrl: String): Retrofit {
+    fun retrofitFor(baseUrl: String, client: OkHttpClient = okHttp): Retrofit {
         val normalised = if (baseUrl.endsWith("/")) baseUrl else "$baseUrl/"
         return Retrofit.Builder()
             .baseUrl(normalised)
-            .client(okHttp)
+            .client(client)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
     }
