@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#080b18" />
+    <meta name="description" content="DRIFT IPTV Player" />
+    <title>DRIFT IPTV Player</title>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <div class="brand">DRIFT</div>
+          <div class="tagline">Your entertainment, organised.</div>
+        </div>
+        <div class="product-label">IPTV PLAYER</div>
+      </header>
+      <main>
+        <section id="setup-panel" class="panel setup-panel">
+          <div class="section-kicker">GET STARTED</div>
+          <h1>Connect your source</h1>
+          <p class="muted">DRIFT is a player only. Add a playlist or provider account you are authorised to use.</p>
+          <form id="source-form">
+            <label for="source-mode">Source type</label>
+            <select id="source-mode">
+              <option value="m3u">M3U / M3U8 playlist</option>
+              <option value="xtream">Xtream Codes</option>
+            </select>
+            <div id="m3u-fields">
+              <label for="playlist-url">Playlist URL</label>
+              <input id="playlist-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example/playlist.m3u" />
+            </div>
+            <div id="xtream-fields" hidden>
+              <label for="server-url">Server URL</label>
+              <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example:8080" />
+              <label for="username">Username</label>
+              <input id="username" type="text" autocomplete="off" spellcheck="false" />
+              <label for="password">Password</label>
+              <input id="password" type="password" autocomplete="new-password" />
+            </div>
+            <button id="connect-button" class="primary-button" type="submit">Save and connect</button>
+            <div id="form-error" class="error-message" role="alert" aria-live="polite"></div>
+          </form>
+          <p class="privacy-note">Credentials stay in memory for this app session and are not written to browser storage. Browser-based provider access may be restricted by CORS.</p>
+        </section>
+
+        <section id="catalogue-panel" class="catalogue-panel" hidden>
+          <div class="catalogue-heading">
+            <div>
+              <div class="section-kicker">YOUR LIBRARY</div>
+              <h1>Live catalogue</h1>
+              <p id="catalogue-count" class="muted"></p>
+            </div>
+            <button id="change-source" class="secondary-button" type="button">Change source</button>
+          </div>
+          <div class="toolbar">
+            <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" />
+            <select id="category-filter" aria-label="Filter by category">
+              <option value="">All categories</option>
+            </select>
+          </div>
+          <div id="catalogue-error" class="error-message" role="alert"></div>
+          <div id="channel-grid" class="channel-grid"></div>
+        </section>
+      </main>
+
+      <div id="player-modal" class="player-modal" hidden>
+        <div class="player-header">
+          <div>
+            <div class="section-kicker">NOW PLAYING</div>
+            <h2 id="player-title">Channel</h2>
+          </div>
+          <button id="close-player" class="secondary-button" type="button">Close</button>
+        </div>
+        <video id="video-player" controls playsinline></video>
+        <p id="player-error" class="error-message" role="alert"></p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
