@@ -138,7 +138,7 @@ export default function App() {
         if (!credentials.host || !credentials.username || !credentials.password) {
           throw new Error("Enter the server URL, username and password.");
         }
-        const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams"));
+        const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
         if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
         const rows = await response.json() as XtreamLiveStream[];
         const parsed = rows.map((row) => {
