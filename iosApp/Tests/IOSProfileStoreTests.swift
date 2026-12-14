@@ -5,9 +5,15 @@ final class IOSProfileStoreTests: XCTestCase {
     func testKidsModeIsScopedToEachProfile() {
         let firstProfile = "test-kids-\(UUID().uuidString)"
         let secondProfile = "test-adult-\(UUID().uuidString)"
+        let profilesBefore = IOSProfileStore.loadProfiles()
+        IOSProfileStore.saveProfiles(profilesBefore + [
+            IOSProfile(id: firstProfile, name: "Temporary kids profile"),
+            IOSProfile(id: secondProfile, name: "Temporary adult profile"),
+        ])
         defer {
             IOSProfileStore.setKidsMode(false, profileID: firstProfile)
             IOSProfileStore.setKidsMode(false, profileID: secondProfile)
+            IOSProfileStore.saveProfiles(profilesBefore)
         }
 
         IOSProfileStore.setKidsMode(true, profileID: firstProfile)
@@ -19,9 +25,15 @@ final class IOSProfileStoreTests: XCTestCase {
     func testDisablingKidsModeOnlyAffectsSelectedProfile() {
         let firstProfile = "test-kids-off-\(UUID().uuidString)"
         let secondProfile = "test-kids-on-\(UUID().uuidString)"
+        let profilesBefore = IOSProfileStore.loadProfiles()
+        IOSProfileStore.saveProfiles(profilesBefore + [
+            IOSProfile(id: firstProfile, name: "Temporary kids profile"),
+            IOSProfile(id: secondProfile, name: "Temporary adult profile"),
+        ])
         defer {
             IOSProfileStore.setKidsMode(false, profileID: firstProfile)
             IOSProfileStore.setKidsMode(false, profileID: secondProfile)
+            IOSProfileStore.saveProfiles(profilesBefore)
         }
 
         IOSProfileStore.setKidsMode(true, profileID: firstProfile)
