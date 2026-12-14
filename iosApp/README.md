@@ -12,7 +12,7 @@ The iOS application is a native SwiftUI client that links the Kotlin `DriftShare
 
 ```sh
 brew install xcodegen
-xcodegen generate --spec iosApp/project.yml --project iosApp/DRIFT.xcodeproj
+xcodegen generate --spec iosApp/project.yml --project iosApp
 xcodebuild \
   -project iosApp/DRIFT.xcodeproj \
   -scheme DRIFT \
