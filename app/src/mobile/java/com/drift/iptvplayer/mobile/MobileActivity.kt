@@ -336,6 +336,14 @@ private fun MobileHome(
         }
     }
 
+    // If Kids Mode or a content-type change hides the selected category,
+    // fall back to All rather than leaving the catalogue on an empty filter.
+    LaunchedEffect(availableGroups, selectedGroup) {
+        if (selectedGroup != "All" && selectedGroup !in availableGroups) {
+            selectedGroup = "All"
+        }
+    }
+
     val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
         derivedStateOf {
             MobileCatalogueFilter.filter(
