@@ -1,0 +1,221 @@
+import AVKit
+import SharedCore
+import SwiftUI
+
+private struct PlaylistChannel: Identifiable {
+    let id: String
+    let name: String
+    let groupTitle: String?
+    let streamURL: URL?
+}
+
+struct ContentView: View {
+    @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
+    @State private var channels: [PlaylistChannel] = []
+    @State private var searchText = ""
+    @State private var selectedChannel: PlaylistChannel?
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+
+    private var filteredChannels: [PlaylistChannel] {
+        guard !searchText.isEmpty else { return channels }
+        return channels.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("DRIFT")
+                        .font(.system(size: 34, weight: .bold, design: .rounded))
+                        .tracking(2)
+                    Text("Your entertainment, organised.")
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(spacing: 10) {
+                    TextField("M3U / M3U8 playlist URL", text: $playlistURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .keyboardType(.URL)
+                        .textFieldStyle(.roundedBorder)
+
+                    Button {
+                        Task { await loadPlaylist() }
+                    } label: {
+                        HStack {
+                            if isLoading { ProgressView().tint(.white) }
+                            Text(isLoading ? "Connecting…" : "Save and connect")
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                if !channels.isEmpty {
+                    TextField("Search channels", text: $searchText)
+                        .textFieldStyle(.roundedBorder)
+
+                    HStack {
+                        Text("CATALOGUE")
+                            .font(.caption.weight(.semibold))
+                            .tracking(1.2)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text("\(filteredChannels.count) items")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+
+                    List(filteredChannels) { channel in
+                        Button {
+                            guard channel.streamURL != nil else { return }
+                            selectedChannel = channel
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(channel.name)
+                                    .foregroundStyle(.primary)
+                                if let group = channel.groupTitle, !group.isEmpty {
+                                    Text(group)
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .padding(.vertical, 4)
+                        }
+                        .disabled(channel.streamURL == nil)
+                        .listRowBackground(Color.white.opacity(0.04))
+                    }
+                    .listStyle(.plain)
+                } else {
+                    ContentUnavailableView(
+                        "Connect your playlist",
+                        systemImage: "play.rectangle.on.rectangle",
+                        description: Text("DRIFT is a player only. Add an M3U playlist you are authorised to use.")
+                    )
+                    .frame(maxHeight: .infinity)
+                }
+            }
+            .padding()
+            .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+            .navigationTitle("")
+            .navigationBarHidden(true)
+            .task {
+                if !playlistURL.isEmpty && channels.isEmpty {
+                    await loadPlaylist()
+                }
+            }
+            .sheet(item: $selectedChannel) { channel in
+                if let url = channel.streamURL {
+                    PlayerSheet(url: url, title: channel.name)
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func loadPlaylist() async {
+        let trimmed = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              url.host != nil else {
+            errorMessage = "Enter a valid HTTP or HTTPS playlist URL."
+            return
+        }
+
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+
+        do {
+            let (data, response) = try await URLSession.shared.data(from: url)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw PlaylistLoadError.invalidResponse
+            }
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw PlaylistLoadError.invalidEncoding
+            }
+
+            // The same Kotlin parser is used by Android and this native Swift client.
+            let parsed = M3uParser.shared.parse(content: text)
+            let mapped = parsed.map { item in
+                PlaylistChannel(
+                    id: item.id,
+                    name: item.name,
+                    groupTitle: item.groupTitle,
+                    streamURL: item.streamUrl.flatMap(URL.init(string:))
+                )
+            }
+
+            guard !mapped.isEmpty else {
+                throw PlaylistLoadError.emptyPlaylist
+            }
+
+            channels = mapped
+            playlistURL = trimmed
+            KeychainStore.save(trimmed, account: "active-playlist-url")
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+}
+
+private enum PlaylistLoadError: LocalizedError {
+    case invalidResponse
+    case invalidEncoding
+    case emptyPlaylist
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "The playlist server returned an unsuccessful response."
+        case .invalidEncoding: return "The playlist is not valid UTF-8 text."
+        case .emptyPlaylist: return "No playable entries were found in this playlist."
+        }
+    }
+}
+
+private struct PlayerSheet: View {
+    let url: URL
+    let title: String
+    @State private var player: AVPlayer?
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let player {
+                    VideoPlayer(player: player)
+                        .background(.black)
+                } else {
+                    ProgressView()
+                }
+            }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { player?.pause() }
+                }
+            }
+        }
+        .onAppear {
+            let instance = AVPlayer(url: url)
+            player = instance
+            instance.play()
+        }
+        .onDisappear {
+            player?.pause()
+            player = nil
+        }
+    }
+}
