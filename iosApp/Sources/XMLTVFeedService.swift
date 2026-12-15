@@ -13,7 +13,7 @@ enum XMLTVFeedService {
             case .parseFailed:
                 return "The XMLTV feed could not be parsed. Check that the URL points to an XML feed."
             case .fileTooLarge:
-                return "The XMLTV feed exceeds the 50 MB download limit."
+                return "The XMLTV feed exceeds the 100 MB download limit."
             }
         }
     }
@@ -34,7 +34,7 @@ enum XMLTVFeedService {
             // Reuse the same streaming byte ceiling as remote playlist imports.
             (fileURL, response) = try await BoundedPlaylistDownloader.download(
                 from: url,
-                maximumBytes: PlaylistLoadLimits.maximumFileSizeBytes,
+                maximumBytes: 100 * 1024 * 1024,
                 session: session
             )
         } catch is PlaylistSizeError {
