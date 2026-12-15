@@ -10,7 +10,7 @@
 - M3U/M3U8 URL and local-file imports, Xtream authentication, saved sources, profile-scoped favourites and Kids Mode, Live/Movies/Series catalogues, search/category filtering, XMLTV Now/Next, Continue Watching, and dedicated mobile playback controls.
 - Recent merged work includes bounded playlist/XMLTV downloads, bounded playback retry policies, profile switching/creation fixes, series episode progress and Continue Watching, Kids Mode enforcement for already-open content, and profile-scoped recent searches on Android.
 - Android CI exercises shared Kotlin tests, Android unit tests, debug APK assembly and emulator UI smoke tests. Physical phone, tablet and TV validation is still required.
-- **Open work:** PR #124 carries the Tizen AVPlay adapter, browser fallback, remote/media-key lifecycle and expanded TV-core regressions forward from current main. Web TV app/core and Vega typecheck have passed; Android unit/build/UI checks are running.
+- **Merged:** PR #124 integrates the Samsung Tizen AVPlay adapter, browser fallback, remote/media-key lifecycle, AVPlay error cleanup and shared TV-core regressions. Web TV app/core and Vega typecheck plus Android CI passed before merge. Physical Tizen device validation and signed WGT packaging remain release gates.
 
 ### iOS and iPadOS
 - Native SwiftUI client with M3U/M3U8 and Xtream sources, Keychain-backed credentials, Live/Movies/Series catalogues, XMLTV Now/Next, profiles, favourites, Kids Mode, watch progress, Continue Watching, and AVPlayer controls.
@@ -20,11 +20,11 @@
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
 - Live M3U/Xtream catalogue and native Vega media playback foundation are present.
-- **Open work:** PR #125 carries Xtream Movies and Series browsing, categories, series episodes and native playback URL handling forward from current main. Vega TypeScript and shared Kotlin checks have passed; Android unit/build/UI checks are running. Vega SDK packaging and physical-device playback remain outstanding.
+- **Open work:** PR #134 carries Xtream Movies and Series browsing, categories, series episodes and native playback URL handling on the latest mainline. Vega TypeScript CI has passed; Android CI is running. Vega SDK packaging and physical-device playback remain outstanding.
 
 ### Browser-based TV, Samsung Tizen and LG webOS
 - Shared TypeScript TV core and browser-runtime TV app provide M3U/Xtream live catalogue foundations, filtering and browser playback.
-- **Open work:** PR #124 wires Samsung Tizen AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. Web TV app/core CI and Vega typecheck have passed; Android CI is still running.
+- **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. Web TV app/core CI, Vega typecheck and Android CI passed before merge.
 - LG webOS currently uses the browser HTML-video path and Back-key handling. Device lifecycle, codec and remote-control behavior require webOS SDK/emulator and physical-TV validation.
 - Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
@@ -53,4 +53,4 @@ Before any platform is described as production-ready, complete:
 4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
 5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Current merge gates:** PR #124 and PR #125 remain open. Do not mark their work complete until all required CI checks pass and the remaining platform-specific device validation is recorded.
+**Current merge gates:** PR #134 (Fire TV Vega), #135 (Android mobile Xtream UI coverage), #136 (cross-platform Xtream URL validation), #137 (Phase 3 TV scope) and #138 (Android emulator CI hardening) are open. Do not mark a platform complete until all required CI checks pass and platform-specific device validation is recorded.
