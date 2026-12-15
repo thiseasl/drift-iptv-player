@@ -34,7 +34,8 @@ enum XMLTVFeedService {
             // Reuse the same streaming byte ceiling as remote playlist imports.
             (fileURL, response) = try await BoundedPlaylistDownloader.download(
                 from: url,
-                maximumBytes: PlaylistLoadLimits.maximumFileSizeBytes
+                maximumBytes: PlaylistLoadLimits.maximumFileSizeBytes,
+                session: session
             )
         } catch is PlaylistSizeError {
             throw FeedError.fileTooLarge
