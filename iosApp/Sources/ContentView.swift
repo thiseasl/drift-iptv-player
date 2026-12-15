@@ -31,6 +31,7 @@ struct ContentView: View {
     @State private var showDeletePlaylistConfirmation = false
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
+    @State private var recentSearches = IOSRecentSearchStore.load(profileID: IOSProfileStore.loadActiveProfileID())
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
     @State private var selectedPlaylistType = "All"
@@ -76,6 +77,7 @@ struct ContentView: View {
         IOSProfileStore.saveActiveProfileID(profileID)
         favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: profileID)
         watchProgress = WatchProgressStore.load(profileID: profileID)
+        recentSearches = IOSRecentSearchStore.load(profileID: profileID)
         favoritesOnly = false
         selectedGroup = "All"
         resumeEpisodeID = nil
@@ -497,6 +499,27 @@ struct ContentView: View {
                 if !channels.isEmpty {
                     TextField("Search channels", text: $searchText)
                         .textFieldStyle(.roundedBorder)
+                    if searchText.isEmpty && !recentSearches.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("Recent searches").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Spacer()
+                                Button("Clear") {
+                                    IOSRecentSearchStore.clear(profileID: activeProfileID)
+                                    recentSearches = []
+                                }
+                                .font(.caption)
+                            }
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(recentSearches, id: \.self) { query in
+                                        Button(query) { searchText = query }
+                                            .buttonStyle(.bordered)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     Toggle("Favourites only", isOn: $favoritesOnly)
                         .tint(.orange)
@@ -750,6 +773,13 @@ struct ContentView: View {
                     await connectXtream()
                 }
             }
+            .task(id: searchText) {
+                let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard query.count >= 2 else { return }
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                guard !Task.isCancelled else { return }
+                recentSearches = IOSRecentSearchStore.push(query, profileID: activeProfileID)
+            }
             .onChange(of: selectedPlaylistType) { _, _ in
                 selectedGroup = "All"
             }
@@ -757,6 +787,7 @@ struct ContentView: View {
                 IOSProfileStore.saveActiveProfileID(newProfileID)
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
+                recentSearches = IOSRecentSearchStore.load(profileID: newProfileID)
                 selectedGroup = "All"
                 favoritesOnly = false
             }
