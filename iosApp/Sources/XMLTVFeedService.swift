@@ -20,7 +20,7 @@ enum XMLTVFeedService {
     static func load(
         from url: URL,
         channelIDs: Set<String>,
-        session: URLSession = .shared
+        session: URLSession = ProviderURLSession.shared
     ) async throws -> [String: [EPGProgramme]] {
         guard !channelIDs.isEmpty else { return [:] }
 
