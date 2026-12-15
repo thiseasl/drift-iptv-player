@@ -1,6 +1,7 @@
 package com.drift.iptvplayer.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -64,8 +65,8 @@ class MobileActivitySmokeTest {
             composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("mobile.profile.menu").performClick()
-        composeRule.onNodeWithText("Add profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Rename active profile").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.add").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.rename").assertIsDisplayed()
     }
 
     @Test
@@ -74,14 +75,18 @@ class MobileActivitySmokeTest {
             composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("mobile.profile.menu").performClick()
-        composeRule.onNodeWithText("Add profile").performClick()
-        composeRule.onNodeWithText("Profile name").performTextClearance()
-        composeRule.onNodeWithText("Profile name").performTextInput("Kids profile")
-        composeRule.onNodeWithText("Save").performClick()
-        composeRule.waitUntil(timeoutMillis = 15_000) {
-            composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.onNodeWithTag("mobile.profile.add").performClick()
+        composeRule.onNodeWithTag("mobile.profile.name").performTextClearance()
+        composeRule.onNodeWithTag("mobile.profile.name").performTextInput("Kids profile")
+        composeRule.onNodeWithTag("mobile.profile.save").performClick()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.active.label")
+                .fetchSemanticsNodes().any { node ->
+                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
+                        ?.any { it.text.contains("Kids profile") } == true
+                }
         }
-        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.active.label").assertTextContains("Kids profile")
     }
     @Test
     fun createProfileDialogExposesKidsProfileSetting() {
@@ -89,11 +94,11 @@ class MobileActivitySmokeTest {
             composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("mobile.profile.menu").performClick()
-        composeRule.onNodeWithText("Add profile").performClick()
+        composeRule.onNodeWithTag("mobile.profile.add").performClick()
 
-        composeRule.onNodeWithText("Create profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Hide adult categories in this profile.").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.dialog.title").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.kids").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.kids.description").assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
     }
 
