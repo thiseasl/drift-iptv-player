@@ -226,19 +226,19 @@ private fun MobileHome(
         }
     }
 
-    var editing by remember(source) { mutableStateOf(source == null) }
-    var useXtream by remember(source) { mutableStateOf(source is SourceConfig.Xtream) }
-    var useFile by remember(source) { mutableStateOf(source is SourceConfig.M3uFile) }
-    var playlistUrl by remember(source) {
+    var editing by rememberSaveable(source) { mutableStateOf(source == null) }
+    var useXtream by rememberSaveable(source) { mutableStateOf(source is SourceConfig.Xtream) }
+    var useFile by rememberSaveable(source) { mutableStateOf(source is SourceConfig.M3uFile) }
+    var playlistUrl by rememberSaveable(source) {
         mutableStateOf((source as? SourceConfig.M3u)?.url.orEmpty())
     }
-    var server by remember(source) {
+    var server by rememberSaveable(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.host.orEmpty())
     }
-    var username by remember(source) {
+    var username by rememberSaveable(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.username.orEmpty())
     }
-    var password by remember(source) {
+    var password by rememberSaveable(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by rememberSaveable { mutableStateOf(ContentType.TV.name) }
@@ -1076,7 +1076,7 @@ private fun SourceSetup(
                 label = { Text("M3U playlist URL") },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().testTag("mobile.source.m3u.url"),
             )
         }
         OutlinedTextField(
