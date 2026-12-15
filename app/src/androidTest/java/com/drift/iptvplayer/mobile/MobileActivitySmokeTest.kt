@@ -82,7 +82,7 @@ class MobileActivitySmokeTest {
         composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("mobile.profile.active.label").assertTextContains("Kids profile")
+        composeRule.onNodeWithTag("mobile.profile.menu").assertTextContains("Kids profile")
     }
     @Test
     fun createProfileDialogExposesKidsProfileSetting() {
