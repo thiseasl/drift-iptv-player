@@ -68,4 +68,20 @@ class XtreamUrlsTest {
             XtreamUrls.stream("http://host.tv", "movie", "us er", "p#ss/w", "9.mkv"),
         )
     }
+    @Test
+    fun `rejects credentials query and fragment embedded in Xtream base URL`() {
+        listOf(
+            "https://user:pass@provider.example",
+            "https://provider.example?token=secret",
+            "https://provider.example#fragment",
+        ).forEach { host ->
+            try {
+                XtreamUrls.stream(host, "live", "user", "pass", "1.ts")
+                throw AssertionError("Expected invalid Xtream server URL to be rejected: $host")
+            } catch (error: IllegalArgumentException) {
+                assertEquals("Invalid Xtream server URL", error.message)
+            }
+        }
+    }
+
 }

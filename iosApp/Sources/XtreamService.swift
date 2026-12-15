@@ -75,9 +75,14 @@ struct XtreamService {
     init(serverAddress: String, username: String, password: String, session: URLSession = ProviderURLSession.shared) throws {
         let trimmed = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed),
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let scheme = url.scheme?.lowercased(),
               ["http", "https"].contains(scheme),
-              url.host != nil else {
+              url.host != nil,
+              components.user == nil,
+              components.password == nil,
+              components.percentEncodedQuery == nil,
+              components.percentEncodedFragment == nil else {
             throw XtreamServiceError.invalidServer
         }
         let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
