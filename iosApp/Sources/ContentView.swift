@@ -572,7 +572,7 @@ struct ContentView: View {
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(2)
                                             if let season = progress.season, let episode = progress.episodeNumber {
-                                                Text("Season \\(season) · Episode \\(episode)")
+                                                Text("Season \(season) · Episode \(episode)")
                                                     .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                             }
