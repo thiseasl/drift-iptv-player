@@ -69,6 +69,8 @@ class TizenAvPlayEngine implements MediaEngine {
         try { this.api.close(); } catch { /* AVPlay may not be open yet. */ }
 
         this.surface.style.display = "block";
+        this.surface.style.position = "absolute";
+        this.surface.style.zIndex = "1";
         this.surface.style.left = "0";
         this.surface.style.top = "100px";
         this.surface.style.width = "100%";
