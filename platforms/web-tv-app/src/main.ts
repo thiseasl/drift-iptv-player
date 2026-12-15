@@ -95,12 +95,20 @@ const videoPlayer = element<HTMLVideoElement>("video-player");
 const closePlayerButton = element<HTMLButtonElement>("close-player");
 const togglePlaybackButton = element<HTMLButtonElement>("toggle-playback");
 const playerError = element<HTMLParagraphElement>("player-error");
+const playerStatus = element<HTMLParagraphElement>("player-status");
 const avPlaySurface = element<HTMLElement>("av-player");
 const audioTrackSelect = element<HTMLSelectElement>("audio-track");
 const subtitleTrackSelect = element<HTMLSelectElement>("subtitle-track");
 const aspectRatioSelect = element<HTMLSelectElement>("aspect-ratio");
 const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
   playerError.textContent = message;
+  playerStatus.textContent = "";
+}, (status) => {
+  playerStatus.textContent = status === "buffering"
+    ? "Buffering…"
+    : status === "completed"
+      ? "Playback completed."
+      : "";
 });
 
 let channels: PlaylistChannel[] = [];
@@ -484,6 +492,8 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerTitle.textContent = channel.name;
+  playerStatus.textContent = "";
+  playerError.textContent = "";
   resetTrackControls();
   playerError.textContent = "";
   playerModal.hidden = false;
@@ -520,6 +530,7 @@ function stopPlayback(): void {
   togglePlaybackButton.textContent = "Pause";
   playerModal.hidden = true;
   playerError.textContent = "";
+  playerStatus.textContent = "";
 }
 
 // TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input

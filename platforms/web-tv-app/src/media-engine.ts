@@ -8,6 +8,8 @@ export interface MediaTrack {
 
 export type AspectRatioMode = "fit" | "fill" | "auto";
 
+export type MediaPlaybackStatus = "buffering" | "ready" | "completed";
+
 export interface MediaEngine {
   play(url: string): Promise<void>;
   pause(): void;
@@ -49,7 +51,14 @@ declare global {
 }
 
 class BrowserMediaEngine implements MediaEngine {
-  constructor(private readonly video: HTMLVideoElement) {}
+  constructor(
+    private readonly video: HTMLVideoElement,
+    private readonly onStatus: (status: MediaPlaybackStatus) => void,
+  ) {
+    this.video.addEventListener("waiting", () => this.onStatus("buffering"));
+    this.video.addEventListener("playing", () => this.onStatus("ready"));
+    this.video.addEventListener("ended", () => this.onStatus("completed"));
+  }
 
   async play(url: string): Promise<void> {
     this.video.hidden = false;
@@ -89,6 +98,7 @@ class TizenAvPlayEngine implements MediaEngine {
     private readonly api: TizenAvPlayApi,
     private readonly surface: HTMLElement,
     private readonly onError: (message: string) => void,
+    private readonly onStatus: (status: MediaPlaybackStatus) => void,
   ) {}
 
   private sessionGeneration = 0;
@@ -126,6 +136,9 @@ class TizenAvPlayEngine implements MediaEngine {
         this.api.open(url);
         this.api.setDisplayRect(0, top, 1920, height);
         this.api.setListener({
+          onbufferingstart: () => this.onStatus("buffering"),
+          onbufferingcomplete: () => this.onStatus("ready"),
+          onstreamcompleted: () => this.onStatus("completed"),
           onerror: (eventType) => {
             const message = `Tizen AVPlay error: ${String(eventType)}`;
             this.onError(message);
@@ -219,12 +232,13 @@ export function createMediaEngine(
   video: HTMLVideoElement,
   avPlaySurface: HTMLElement,
   onError: (message: string) => void,
+  onStatus: (status: MediaPlaybackStatus) => void = () => undefined,
 ): MediaEngine {
   const avplay = window.webapis?.avplay;
   if (avplay) {
     video.hidden = true;
-    return new TizenAvPlayEngine(avplay, avPlaySurface, onError);
+    return new TizenAvPlayEngine(avplay, avPlaySurface, onError, onStatus);
   }
   avPlaySurface.style.display = "none";
-  return new BrowserMediaEngine(video);
+  return new BrowserMediaEngine(video, onStatus);
 }
