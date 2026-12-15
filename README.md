@@ -13,6 +13,8 @@ VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
 needs and the current status.
 The parallel TV delivery sequence and platform-specific completion gates are in the
 [TV platform workstream](docs/tv-platform-parallel-workstream.md).
+The approved eight-platform TV scope and acceptance criteria are in the
+[Phase 3 TV platform scope](docs/phase-3-tv-platform-scope.md).
 
 > **Disclaimers.** DRIFT is an independent media player. It ships
 > no channels, no streams and no credentials. You are responsible for the
