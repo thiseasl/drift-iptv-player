@@ -1,6 +1,6 @@
 # DRIFT TV platform parallel workstream
 
-This workstream can progress while Core Player Functionality and the iOS/Android mobile applications remain the active delivery priorities. TV work must not block or destabilize those tracks.
+This workstream can progress while Core Player Functionality and the iOS/Android mobile applications remain the active delivery priorities. TV work must not block or destabilize those tracks. Implement independent platform adapters, catalogue features and CI coverage concurrently; defer only work that requires unresolved core contracts or would destabilize mobile playback.
 
 ## Platform strategy
 
@@ -37,7 +37,7 @@ The Kotlin shared-core and TypeScript web-TV core are separate implementations t
 4. Add platform adapter contract tests with mocked AVPlay/browser media APIs.
 5. Keep build/staging scripts deterministic and avoid requiring proprietary SDK credentials for ordinary CI.
 
-### TV implementation after the two current priorities
+### TV implementation in parallel with core and mobile
 1. Complete Android TV / Android Fire TV playback, remote navigation, lifecycle, EPG and device coverage.
 2. Complete Vega HLS/DASH playback using the supported Shaka/MSE path, then VOD/Series/EPG, secure persistence and device QA.
 3. Complete Tizen AVPlay track controls, remote-key handling, buffering/recovery and signed package validation.
