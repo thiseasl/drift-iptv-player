@@ -4,6 +4,8 @@
         <field id="server" type="string" />
         <field id="username" type="string" />
         <field id="password" type="string" />
+        <field id="mode" type="string" />
+        <field id="seriesId" type="string" />
         <field id="channels" type="array" />
         <field id="error" type="string" />
     </interface>
