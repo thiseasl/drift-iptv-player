@@ -19,6 +19,7 @@ import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
   parseM3u,
+  parseXtreamSeriesEpisodes,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "@drift/web-tv-core";
@@ -32,7 +33,11 @@ interface XtreamLiveStream {
   container_extension?: string | null;
 }
 
+interface XtreamVodStream { stream_id: number | string; name: string; stream_icon?: string | null; category_id?: number | string | null; container_extension?: string | null; }
+interface XtreamSeriesRow { series_id: number | string; name: string; cover?: string | null; category_id?: number | string | null; }
+interface XtreamCategory { category_id: number | string; category_name: string; }
 type SourceMode = "m3u" | "xtream";
+type CatalogueMode = "TV" | "MOVIE" | "SERIES";
 
 export default function App() {
   const [mode, setMode] = useState<SourceMode>("m3u");
@@ -41,6 +46,10 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [channels, setChannels] = useState<PlaylistChannel[]>([]);
+  const [credentials, setCredentials] = useState<XtreamCredentials | null>(null);
+  const [catalogueMode, setCatalogueMode] = useState<CatalogueMode>("TV");
+  const [selectedSeries, setSelectedSeries] = useState<PlaylistChannel | null>(null);
+  const [seriesEpisodes, setSeriesEpisodes] = useState<PlaylistChannel[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -98,10 +107,15 @@ export default function App() {
         stopPlayback();
         return true;
       }
+      if (selectedSeries) {
+        setSelectedSeries(null);
+        setSeriesEpisodes([]);
+        return true;
+      }
       return false;
     });
     return () => subscription.remove();
-  }, [selectedChannel]);
+  }, [selectedChannel, selectedSeries]);
 
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
@@ -138,6 +152,8 @@ export default function App() {
         if (!credentials.host || !credentials.username || !credentials.password) {
           throw new Error("Enter the server URL, username and password.");
         }
+        setCredentials(credentials);
+        setCatalogueMode("TV");
         const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
         if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
         const rows = await response.json() as XtreamLiveStream[];
@@ -159,7 +175,11 @@ export default function App() {
         });
         if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
         setChannels(parsed);
+        setCredentials(null);
+        setCatalogueMode("TV");
       }
+      setSelectedSeries(null);
+      setSeriesEpisodes([]);
       setQuery("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load this source.");
