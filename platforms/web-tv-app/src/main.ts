@@ -452,7 +452,8 @@ function stopPlayback(): void {
 // TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input
 // editing and video controls untouched; move focus among visible controls elsewhere.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" || event.key === "Backspace") {
+  // LG webOS Back is keyCode 461; Samsung Tizen Back is keyCode 10009.
+  if (event.key === "Escape" || event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009) {
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
@@ -481,6 +482,11 @@ document.addEventListener("keydown", (event) => {
     : Math.max(0, Math.min(focusable.length - 1, currentIndex + direction));
   event.preventDefault();
   focusable[nextIndex]?.focus();
+});
+
+document.addEventListener("visibilitychange", () => {
+  // TV platforms may suspend an app without unloading its document.
+  if (document.hidden && !playerModal.hidden) stopPlayback();
 });
 
 window.addEventListener("beforeunload", () => {
