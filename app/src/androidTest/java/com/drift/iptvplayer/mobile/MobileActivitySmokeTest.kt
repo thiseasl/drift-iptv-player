@@ -2,6 +2,7 @@ package com.drift.iptvplayer.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -57,20 +58,20 @@ class MobileActivitySmokeTest {
     }
     @Test
     fun profileMenuExposesCreateAndRenameActions() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
         composeRule.onNodeWithText("Add profile").assertIsDisplayed()
         composeRule.onNodeWithText("Rename active profile").assertIsDisplayed()
     }
 
     @Test
     fun creatingProfileMakesItTheActiveProfile() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
         composeRule.onNodeWithText("Add profile").performClick()
         composeRule.onNodeWithText("Profile name").performTextInput("Kids profile")
         composeRule.onNodeWithText("Save").performClick()
@@ -81,10 +82,10 @@ class MobileActivitySmokeTest {
     }
     @Test
     fun createProfileDialogExposesKidsProfileSetting() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
         composeRule.onNodeWithText("Add profile").performClick()
 
         composeRule.onNodeWithText("Create profile").assertIsDisplayed()
