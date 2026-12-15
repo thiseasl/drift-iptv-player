@@ -53,4 +53,4 @@ Before any platform is described as production-ready, complete:
 4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
 5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Current merge gates:** PR #134 (Fire TV Vega), #135 (Android mobile Xtream UI coverage), #136 (cross-platform Xtream URL validation), #137 (Phase 3 TV scope) and #138 (Android emulator CI hardening) are open. Do not mark a platform complete until all required CI checks pass and platform-specific device validation is recorded.
+**Current merge gates:** PR #134 (Fire TV Vega), #135 (Android mobile Xtream UI coverage), #136 (cross-platform Xtream URL validation), #137 (Phase 3 TV scope), #138 (Android emulator CI hardening) and #139 (Roku VOD/Series) are open. Do not mark a platform complete until all required CI checks pass and platform-specific device validation is recorded.
