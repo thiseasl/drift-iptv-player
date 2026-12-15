@@ -557,6 +557,13 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden && !playerModal.hidden) stopPlayback();
 });
 
+window.addEventListener("pagehide", () => {
+  // pagehide also fires when a TV runtime suspends or navigates away without
+  // dispatching beforeunload; release native AVPlay resources in either path.
+  mediaEngine.stop();
+  activeCredentials = null;
+});
+
 window.addEventListener("beforeunload", () => {
   mediaEngine.stop();
   activeCredentials = null;
