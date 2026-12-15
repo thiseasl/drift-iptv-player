@@ -40,9 +40,9 @@ The Kotlin shared-core and TypeScript web-TV core are separate implementations t
 ### TV implementation in parallel with core and mobile
 1. Complete Android TV / Android Fire TV playback, remote navigation, lifecycle, EPG and device coverage.
 2. Complete Vega HLS/DASH playback using the supported Shaka/MSE path, then VOD/Series/EPG, secure persistence and device QA.
-3. Complete Tizen AVPlay track controls, remote-key handling, buffering/recovery and signed package validation.
+3. Complete Tizen AVPlay track controls, remote-key handling, buffering/recovery validation and signed package validation.
 4. Complete webOS media/lifecycle adapter, track controls, remote navigation and signed package validation.
-5. Complete Roku VOD/Series/EPG, saved sources, secure credentials and playback recovery.
+5. Complete Roku saved sources, secure credential storage, watch progress and further playback recovery validation (VOD/Series, XMLTV Now/Next, search and category filtering are implemented).
 6. Assess VIDAA, Whale TV, Titan OS and tvOS only against actual SDK access, media capabilities and store requirements.
 
 ## Definition of done per TV platform
