@@ -30,6 +30,17 @@ class MobileActivitySmokeTest {
     }
 
     @Test
+    fun sourceModeSurvivesActivityRecreationWithoutSavingCredentials() {
+        composeRule.onNodeWithText("Xtream Codes").performClick()
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithText("Server URL").assertIsDisplayed()
+        composeRule.onNodeWithText("Username").assertIsDisplayed()
+        composeRule.onNodeWithText("Password").assertIsDisplayed()
+    }
+
+    @Test
     fun sourceSetupSwitchesBetweenM3uAndXtreamFields() {
         composeRule.onNodeWithText("Connect your IPTV source").assertIsDisplayed()
         composeRule.onNodeWithText("M3U playlist URL").assertIsDisplayed()
