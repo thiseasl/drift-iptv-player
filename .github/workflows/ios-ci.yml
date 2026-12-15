@@ -1,4 +1,5 @@
 name: iOS Shared Core CI
+# Keep shared-core and iOS validation independently runnable for URL-validation changes.
 
 on:
   pull_request:
