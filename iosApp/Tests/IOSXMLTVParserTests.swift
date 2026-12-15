@@ -41,8 +41,8 @@ final class IOSXMLTVParserTests: XCTestCase {
         parser.delegate = delegate
         XCTAssertTrue(parser.parse(), parser.parserError?.localizedDescription ?? "XML parsing failed")
 
-        let programme = try? XCTUnwrap(delegate.programmes.first)
-        XCTAssertNotNil(programme)
-        XCTAssertEqual(programme??.stop.timeIntervalSince(programme??.start), 30 * 60, accuracy: 1)
+        XCTAssertEqual(delegate.programmes.count, 1)
+        let programme = delegate.programmes[0]
+        XCTAssertEqual(programme.stop.timeIntervalSince(programme.start), 30 * 60, accuracy: 1)
     }
 }
