@@ -1072,7 +1072,7 @@ struct ContentView: View {
                 }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
-                let (downloaded, response) = try await URLSession.shared.data(from: url)
+                let (downloaded, response) = try await ProviderURLSession.shared.data(from: url)
                 guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode) else {
                     throw PlaylistLoadError.invalidResponse
