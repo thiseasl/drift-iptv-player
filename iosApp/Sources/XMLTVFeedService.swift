@@ -4,6 +4,7 @@ enum XMLTVFeedService {
     enum FeedError: LocalizedError {
         case invalidResponse
         case parseFailed
+        case fileTooLarge
 
         var errorDescription: String? {
             switch self {
@@ -11,6 +12,8 @@ enum XMLTVFeedService {
                 return "The XMLTV server returned an unsuccessful response."
             case .parseFailed:
                 return "The XMLTV feed could not be parsed. Check that the URL points to an XML feed."
+            case .fileTooLarge:
+                return "The XMLTV feed exceeds the 50 MB download limit."
             }
         }
     }
@@ -24,7 +27,21 @@ enum XMLTVFeedService {
     ) async throws -> [String: [EPGProgramme]] {
         guard !channelIDs.isEmpty else { return [:] }
 
-        let (fileURL, response) = try await session.download(from: url)
+        let fileURL: URL
+        let response: URLResponse
+        do {
+            // XMLTV feeds can be large, but must not be allowed to fill temporary storage.
+            // Reuse the same streaming byte ceiling as remote playlist imports.
+            (fileURL, response) = try await BoundedPlaylistDownloader.download(
+                from: url,
+                maximumBytes: PlaylistLoadLimits.maximumFileSizeBytes,
+                session: session
+            )
+        } catch is PlaylistSizeError {
+            throw FeedError.fileTooLarge
+        } catch let error as URLError where error.code == .badServerResponse {
+            throw FeedError.invalidResponse
+        }
         defer { try? FileManager.default.removeItem(at: fileURL) }
 
         guard let http = response as? HTTPURLResponse,
