@@ -15,6 +15,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 - Provider category names are mapped into the native list metadata for each catalogue; empty provider category responses fall back to uncategorised entries.
 - Xtream server URL validation rejects embedded user-info, query strings and fragments.
 - Touch-free channel list navigation using the Roku remote.
+- On-device catalogue search across item names and category names, plus a category substring filter for Live, Movies and Series.
 - Native SceneGraph Video node playback for HLS, MP4 and DASH URLs.
 - Back key returns from playback to the channel list and cancels any pending retry.
 - Playback errors receive at most two automatic retries with increasing delays; retries stop when the viewer exits playback.

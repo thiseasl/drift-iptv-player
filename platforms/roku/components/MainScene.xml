@@ -84,11 +84,25 @@
         <Button id="moviesCatalogueButton" translation="[300,505]" text="Movies" visible="false" />
         <Button id="seriesCatalogueButton" translation="[520,505]" text="Series" visible="false" />
 
+        <TextEditBox
+            id="catalogueSearch"
+            translation="[80,590]"
+            width="800"
+            height="58"
+            hintText="Search channels, movies or series" />
+
+        <TextEditBox
+            id="categoryFilter"
+            translation="[920,590]"
+            width="800"
+            height="58"
+            hintText="Filter by category" />
+
         <LabelList
             id="channelList"
-            translation="[80,590]"
+            translation="[80,670]"
             itemSize="[1680,72]"
-            numRows="7"
+            numRows="5"
             visible="true" />
 
         <Label
