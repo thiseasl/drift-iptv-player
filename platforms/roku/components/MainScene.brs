@@ -65,6 +65,10 @@ sub onConnect()
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
     m.favoriteParentChannels = invalid
+    m.favoriteParentSourceName = ""
+    m.selectedChannelId = ""
+    m.toggleFavoriteButton.visible = false
+    m.favoritesButton.visible = false
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
@@ -91,6 +95,12 @@ sub onXtreamConnect()
     m.status.text = "Connecting to Xtream and loading live channels…"
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
+    m.showingFavorites = false
+    m.favoriteParentChannels = invalid
+    m.favoriteParentSourceName = ""
+    m.selectedChannelId = ""
+    m.toggleFavoriteButton.visible = false
+    m.favoritesButton.visible = false
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
@@ -146,6 +156,11 @@ sub onSeriesCatalogue()
 end sub
 
 sub loadXtreamMode(mode as String, seriesId as String)
+    if mode <> "episodes"
+        m.showingFavorites = false
+        m.favoriteParentChannels = invalid
+        m.favoriteParentSourceName = ""
+    end if
     m.status.text = "Loading Xtream " + mode + " catalogue…"
     m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
     m.xtreamTask.server = trimWhitespace(m.xtreamServer.text)
@@ -227,9 +242,7 @@ sub renderCatalogue()
             channelId = ""
             if channel.DoesExist("id") and channel.id <> invalid then channelId = channel.id
             item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId, channelId: channelId })
-            isFavorite = channelId <> "" and m.favorites.DoesExist(channelId)
-            matchesFavorite = not m.showingFavorites or isFavorite
-            if matchesFavorite then filteredCount = filteredCount + 1
+            filteredCount = filteredCount + 1
         end if
     end for
 
