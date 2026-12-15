@@ -13,6 +13,8 @@ requested portfolio also includes iOS/iPadOS, Fire TV, Samsung Tizen, LG webOS,
 VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
 [platform readiness matrix](docs/platform-readiness.md) for what each one
 needs and the current status.
+The parallel TV delivery sequence and platform-specific completion gates are in the
+[TV platform workstream](docs/tv-platform-parallel-workstream.md).
 
 > **Disclaimers.** DRIFT is an independent media player. It ships
 > no channels, no streams and no credentials. You are responsible for the
