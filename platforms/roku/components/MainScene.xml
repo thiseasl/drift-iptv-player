@@ -93,7 +93,7 @@
 
         <Label
             id="epgNow"
-            translation="[80,1090]"
+            translation="[800,505]"
             width="1740"
             height="45"
             text=""
@@ -102,7 +102,7 @@
 
         <Label
             id="epgNext"
-            translation="[80,1135]"
+            translation="[800,550]"
             width="1740"
             height="45"
             text=""
