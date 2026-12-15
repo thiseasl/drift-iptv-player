@@ -12,7 +12,7 @@ enum IOSRecentSearchStore {
         let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !normalized.isEmpty else { return load(profileID: profileID) }
         let updated = ([normalized] + load(profileID: profileID).filter {
-            !$0.localizedCaseInsensitiveCompare(normalized).isOrderedSame
+            !$0.localizedCaseInsensitiveCompare(normalized).== .orderedSame
         }).prefix(maximumSearches)
         let result = Array(updated)
         UserDefaults.standard.set(result, forKey: storageKey(profileID: profileID))
@@ -24,6 +24,6 @@ enum IOSRecentSearchStore {
     }
 
     private static func storageKey(profileID: String) -> String {
-        "drift.ios.recent-searches.v1.\\(profileID)"
+        "drift.ios.recent-searches.v1.\(profileID)"
     }
 }
