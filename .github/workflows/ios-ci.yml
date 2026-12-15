@@ -54,6 +54,8 @@ jobs:
       - name: Prepare CoreSimulator and install iOS runtime
         run: |
           sudo xcodebuild -runFirstLaunch || true
+          # Wake CoreSimulator before downloading; fresh hosted runners can otherwise
+          # intermittently fail with "Unable to connect to simulator" (exit code 70).
           xcrun simctl list > /dev/null
           for attempt in 1 2 3 4 5; do
             if xcodebuild -downloadPlatform iOS; then
