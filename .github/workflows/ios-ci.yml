@@ -68,8 +68,19 @@ jobs:
           echo "Unable to install the iOS Simulator runtime after five attempts."
           exit 1
 
-      - name: Verify available iOS Simulator devices
-        run: xcrun simctl list devices available
+      - name: Create and boot an iOS Simulator device
+        run: |
+          RUNTIME_ID="$(xcrun simctl list runtimes | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^com\.apple\.CoreSimulator\.SimRuntime\.iOS-/) { print $i; exit } }')"
+          if [ -z "$RUNTIME_ID" ]; then
+            echo "No installed iOS Simulator runtime was found."
+            xcrun simctl list runtimes
+            exit 1
+          fi
+          DEVICE_ID="$(xcrun simctl create "DRIFT CI iPhone 16" com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$RUNTIME_ID")"
+          echo "DRIFT_SIMULATOR_ID=$DEVICE_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl list devices available
 
       - name: Generate iOS Xcode project
         run: xcodegen generate --spec iosApp/project.yml --project iosApp
@@ -79,6 +90,6 @@ jobs:
           xcodebuild
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
-          -destination 'platform=iOS Simulator,name=iPhone 16'
+          -destination 'id=${{ env.DRIFT_SIMULATOR_ID }}'
           CODE_SIGNING_ALLOWED=NO
           test
