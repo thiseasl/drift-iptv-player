@@ -108,12 +108,22 @@ sub loadXtreamCatalogue()
                     streamUrl = server + "/live/" + encodedUser + "/" + encodedPassword + "/" + itemId + "." + extension
                 end if
 
+                epgChannelId = ""
+                if mode = "live"
+                    if row.DoesExist("epg_channel_id") and row.epg_channel_id <> invalid
+                        epgChannelId = valueToString(row.epg_channel_id)
+                    else if row.DoesExist("tvg_id") and row.tvg_id <> invalid
+                        epgChannelId = valueToString(row.tvg_id)
+                    end if
+                end if
+
                 result.Push({
                     id: "xtream-" + mode + "-" + itemId
                     name: itemName
                     url: streamUrl
                     logoUrl: logoUrl
                     groupTitle: groupTitle
+                    epgChannelId: epgChannelId
                     contentType: contentType
                     seriesId: itemId
                 })

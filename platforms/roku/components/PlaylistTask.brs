@@ -85,6 +85,7 @@ function parseM3u(content as String) as Object
                 url: line
                 logoUrl: pending.logoUrl
                 groupTitle: groupTitle
+                tvgId: pending.tvgId
             })
 
             pending = invalid

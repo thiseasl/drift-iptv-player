@@ -64,25 +64,50 @@
             translation="[1610,280]"
             text="Connect Xtream" />
 
+        <TextEditBox
+            id="xmltvUrl"
+            translation="[80,365]"
+            width="1320"
+            height="58"
+            hintText="XMLTV EPG URL (optional)" />
+
         <Label
             id="status"
-            translation="[80,370]"
+            translation="[80,435]"
             width="1740"
             height="55"
             text="DRIFT is a player only. Add an M3U playlist or Xtream account you are authorised to use."
             color="0xB9C4DEFF"
             font="font:MediumSystemFont" />
 
-        <Button id="liveCatalogueButton" translation="[80,425]" text="Live TV" visible="false" />
-        <Button id="moviesCatalogueButton" translation="[300,425]" text="Movies" visible="false" />
-        <Button id="seriesCatalogueButton" translation="[520,425]" text="Series" visible="false" />
+        <Button id="liveCatalogueButton" translation="[80,505]" text="Live TV" visible="false" />
+        <Button id="moviesCatalogueButton" translation="[300,505]" text="Movies" visible="false" />
+        <Button id="seriesCatalogueButton" translation="[520,505]" text="Series" visible="false" />
 
         <LabelList
             id="channelList"
-            translation="[80,510]"
+            translation="[80,590]"
             itemSize="[1680,72]"
             numRows="7"
             visible="true" />
+
+        <Label
+            id="epgNow"
+            translation="[800,505]"
+            width="1040"
+            height="45"
+            text=""
+            color="0xFFFFFFFF"
+            font="font:MediumSystemFont" />
+
+        <Label
+            id="epgNext"
+            translation="[800,550]"
+            width="1040"
+            height="45"
+            text=""
+            color="0x9DA8C6FF"
+            font="font:MediumSystemFont" />
 
         <Video
             id="video"
