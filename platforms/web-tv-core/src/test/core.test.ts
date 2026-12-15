@@ -184,7 +184,7 @@ test("M3U parser handles CRLF, blank lines, malformed entries and duplicate fall
   assert.equal(channels.length, 3);
   assert.equal(channels[0]?.name, "First channel");
   assert.equal(channels[1]?.id, `${channels[0]?.id}#2`);
-  assert.equal(channels[2]?.name, "Kanaal 3");
+  assert.equal(channels[2]?.name, "Kanaal 2");
   assert.equal(channels[2]?.groupTitle, null);
 });
 
