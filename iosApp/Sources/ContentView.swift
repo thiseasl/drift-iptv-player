@@ -1066,7 +1066,6 @@ struct ContentView: View {
                 guard FileManager.default.fileExists(atPath: fileURL.path) else {
                     throw PlaylistLoadError.missingLocalFile
                 }
-                // Avoid blocking the main actor while reading an imported playlist.
                 let fileSize = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber
                 guard let fileSize, fileSize.intValue <= 50 * 1024 * 1024 else {
                     throw PlaylistLoadError.fileTooLarge
