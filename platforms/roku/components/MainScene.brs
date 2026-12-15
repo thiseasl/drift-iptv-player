@@ -6,6 +6,9 @@ sub init()
     m.xtreamPassword = m.top.findNode("xtreamPassword")
     m.connectXtreamButton = m.top.findNode("connectXtreamButton")
     m.status = m.top.findNode("status")
+    m.xmltvUrl = m.top.findNode("xmltvUrl")
+    m.epgNow = m.top.findNode("epgNow")
+    m.epgNext = m.top.findNode("epgNext")
     m.channelList = m.top.findNode("channelList")
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
@@ -157,7 +160,13 @@ sub showChannels(channels as Dynamic, sourceName as String)
         if channel.DoesExist("seriesId") and channel.seriesId <> invalid
             seriesId = channel.seriesId
         end if
-        item.AddFields({ contentType: contentType, seriesId: seriesId })
+        epgChannelId = ""
+        if channel.DoesExist("epgChannelId") and channel.epgChannelId <> invalid
+            epgChannelId = channel.epgChannelId
+        else if channel.DoesExist("tvgId") and channel.tvgId <> invalid
+            epgChannelId = channel.tvgId
+        end if
+        item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId })
     end for
 
     m.channelList.content = content
@@ -193,6 +202,8 @@ sub onChannelSelected()
         contentType = item.contentType
     end if
     if contentType = "SERIES"
+        m.epgNow.text = ""
+        m.epgNext.text = ""
         m.seriesParentContent = m.channelList.content
         m.seriesTitle = item.title
         m.showingEpisodes = true
@@ -202,6 +213,7 @@ sub onChannelSelected()
         return
     end if
 
+    if contentType = "TV" then loadEpgForItem(item)
     streamUrl = item.url
     path = LCase(streamUrl)
     queryIndex = Instr(1, path, "?")
@@ -230,6 +242,48 @@ sub onChannelSelected()
     m.video.visible = true
     m.video.control = "play"
     m.video.SetFocus(true)
+end sub
+
+sub loadEpgForItem(item as Object)
+    m.epgNow.text = ""
+    m.epgNext.text = ""
+    feedUrl = trimWhitespace(m.xmltvUrl.text)
+    channelId = ""
+    if item.DoesExist("epgChannelId") and item.epgChannelId <> invalid
+        channelId = trimWhitespace(item.epgChannelId)
+    end if
+    if feedUrl = "" or channelId = "" then return
+
+    m.epgTask = CreateObject("roSGNode", "EpgTask")
+    m.epgTask.url = feedUrl
+    m.epgTask.channelId = channelId
+    m.epgTask.observeField("currentTitle", "onEpgLoaded")
+    m.epgTask.observeField("nextTitle", "onEpgLoaded")
+    m.epgTask.observeField("error", "onEpgError")
+    m.epgTask.control = "RUN"
+end sub
+
+sub onEpgLoaded()
+    currentTitle = m.epgTask.currentTitle
+    nextTitle = m.epgTask.nextTitle
+    if currentTitle = invalid or currentTitle = ""
+        m.epgNow.text = "Now: No current programme found."
+    else
+        m.epgNow.text = "Now: " + currentTitle
+    end if
+    if nextTitle = invalid or nextTitle = ""
+        m.epgNext.text = "Next: No upcoming programme found."
+    else
+        m.epgNext.text = "Next: " + nextTitle
+    end if
+end sub
+
+sub onEpgError()
+    message = m.epgTask.error
+    if message <> invalid and message <> ""
+        m.epgNow.text = "TV guide unavailable: " + message
+        m.epgNext.text = ""
+    end if
 end sub
 
 sub onVideoStateChanged()
