@@ -78,6 +78,7 @@ struct ContentView: View {
         watchProgress = WatchProgressStore.load(profileID: profileID)
         favoritesOnly = false
         selectedGroup = "All"
+        resumeEpisodeID = nil
     }
 
     private func toggleKidsMode() {
@@ -158,6 +159,9 @@ struct ContentView: View {
                     let seriesChannel = channels.first { $0.id == seriesID }
                     if IOSAdultContentPolicy.isAdultContent(
                         title: progress.seriesTitle ?? progress.title,
+                        category: seriesChannel?.groupTitle
+                    ) || IOSAdultContentPolicy.isAdultContent(
+                        title: progress.title,
                         category: seriesChannel?.groupTitle
                     ) { return false }
                 }
@@ -567,6 +571,11 @@ struct ContentView: View {
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(2)
+                                            if let season = progress.season, let episode = progress.episodeNumber {
+                                                Text("Season \(season) · Episode \(episode)")
+                                                    .font(.caption2)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                             if progress.duration > 0 {
                                                 ProgressView(value: min(progress.position / progress.duration, 1))
                                                 Text("\(Int((progress.position / progress.duration * 100).rounded()))% watched")
