@@ -33,8 +33,9 @@ interface TizenAvPlayApi {
   prepareAsync(success: () => void, failure: (error: unknown) => void): void;
   setDisplayRect(x: number, y: number, width: number, height: number): void;
   setListener(listener: AvPlayListener): void;
-  getTotalTrackInfo(): Array<{ type?: string; index?: number; extra_info?: string }>;
+  getTotalTrackInfo(): Array<{ type?: string; index?: number; extra_info?: string | Record<string, unknown> }>;
   setSelectTrack(type: string, index: number): void;
+  setSilentSubtitle(enabled: boolean): void;
   setDisplayMethod(mode: string): void;
   play(): void;
   pause(): void;
@@ -169,9 +170,15 @@ class TizenAvPlayEngine implements MediaEngine {
         .filter((track) => (track.type === "AUDIO" || track.type === "TEXT") && Number.isInteger(track.index))
         .map((track) => {
           let details: Record<string, unknown> = {};
-          try { details = track.extra_info ? JSON.parse(track.extra_info) as Record<string, unknown> : {}; } catch { /* Optional metadata. */ }
-          const language = typeof details.language === "string" ? details.language : "";
-          const codec = typeof details.codec === "string" ? details.codec : "";
+          if (typeof track.extra_info === "string") {
+            try { details = JSON.parse(track.extra_info) as Record<string, unknown>; } catch { /* Optional metadata. */ }
+          } else if (track.extra_info) {
+            details = track.extra_info;
+          }
+          const languageValue = details.track_lang ?? details.language;
+          const codecValue = details.codec ?? details.fourCC;
+          const language = typeof languageValue === "string" ? languageValue : "";
+          const codec = typeof codecValue === "string" ? codecValue : "";
           const kind = track.type as MediaTrackKind;
           const label = [kind === "AUDIO" ? "Audio" : "Subtitles", language, codec].filter(Boolean).join(" · ");
           return { kind, index: track.index as number, label: label || `${kind} track ${track.index}` };
@@ -182,6 +189,11 @@ class TizenAvPlayEngine implements MediaEngine {
   }
 
   selectTrack(kind: MediaTrackKind, index: number): void {
+    if (kind === "TEXT" && index < 0) {
+      this.api.setSilentSubtitle(true);
+      return;
+    }
+    if (kind === "TEXT") this.api.setSilentSubtitle(false);
     this.api.setSelectTrack(kind, index);
   }
 
