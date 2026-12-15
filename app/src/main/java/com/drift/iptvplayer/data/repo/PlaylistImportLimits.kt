@@ -45,4 +45,25 @@ internal class SizeLimitedInputStream(
         if (count > 0) bytesRead += count
         return count
     }
+
+    override fun skip(count: Long): Long {
+        if (count <= 0) return 0
+        if (bytesRead >= maximumBytes) {
+            val next = super.read()
+            if (next == -1) return 0
+            throw PlaylistTooLargeException()
+        }
+        val remaining = maximumBytes - bytesRead
+        val skipped = super.skip(minOf(count, remaining))
+        bytesRead += skipped
+        return skipped
+    }
+
+    override fun markSupported(): Boolean = false
+
+    override fun mark(readLimit: Int) = Unit
+
+    override fun reset() {
+        throw IOException("Mark/reset is not supported by a size-limited playlist stream.")
+    }
 }
