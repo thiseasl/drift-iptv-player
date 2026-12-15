@@ -2,6 +2,8 @@ package com.drift.iptvplayer.data.repo
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.InputStreamReader
+import java.nio.charset.StandardCharsets
 import com.drift.iptvplayer.data.m3u.M3uParser
 import com.drift.iptvplayer.data.ContentType
 import okhttp3.OkHttpClient
@@ -35,7 +37,12 @@ class M3uPlaylistRepository(
                     error("Playlist HTTP ${response.code}")
                 }
                 val body = response.body ?: error("Lege playlist")
-                val channels = body.charStream().buffered().useLines { M3uParser.parse(it) }
+                if (body.contentLength() > MAX_PLAYLIST_BYTES) throw PlaylistTooLargeException()
+                val channels = body.byteStream().use { input ->
+                    SizeLimitedInputStream(input).use { bounded ->
+                        InputStreamReader(bounded, StandardCharsets.UTF_8).buffered().useLines { M3uParser.parse(it) }
+                    }
+                }
                 // M3U files contain all content types in one document. Report the resulting
                 // counts by catalogue section so the mobile UI can show the same import stages
                 // as the Xtream flow rather than presenting every item as a live channel.
@@ -62,7 +69,12 @@ class M3uFilePlaylistRepository(
     ): PlaylistSnapshot = withContext(Dispatchers.IO) {
         onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0))
         require(file.isFile && file.canRead()) { "Imported playlist file is missing. Please import it again." }
-        val channels = file.bufferedReader(Charsets.UTF_8).useLines { M3uParser.parse(it) }
+        if (file.length() > MAX_PLAYLIST_BYTES) throw PlaylistTooLargeException()
+        val channels = file.inputStream().use { input ->
+            SizeLimitedInputStream(input).use { bounded ->
+                InputStreamReader(bounded, Charsets.UTF_8).buffered().useLines { M3uParser.parse(it) }
+            }
+        }
         require(channels.isNotEmpty()) { "The selected file contains no valid M3U entries." }
         onProgress(ImportProgress(ImportProgress.Stage.Live, channels.count { it.type == ContentType.TV }))
         onProgress(ImportProgress(ImportProgress.Stage.Movies, channels.count { it.type == ContentType.MOVIE }))
