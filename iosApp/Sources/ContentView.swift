@@ -1067,9 +1067,8 @@ struct ContentView: View {
                     throw PlaylistLoadError.missingLocalFile
                 }
                 let fileSize = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber
-                guard let fileSize, fileSize.intValue <= 50 * 1024 * 1024 else {
-                    throw PlaylistLoadError.fileTooLarge
-                }
+                guard let fileSize else { throw PlaylistLoadError.fileTooLarge }
+                try PlaylistLoadLimits.validateSize(fileSize.intValue)
                 // Avoid blocking the main actor while reading an imported playlist.
                 data = try await Task.detached(priority: .userInitiated) {
                     try Data(contentsOf: fileURL, options: .mappedIfSafe)
@@ -1085,9 +1084,8 @@ struct ContentView: View {
                     throw PlaylistLoadError.invalidResponse
                 }
                 let fileSize = try FileManager.default.attributesOfItem(atPath: temporaryFile.path)[.size] as? NSNumber
-                guard let fileSize, fileSize.intValue <= 50 * 1024 * 1024 else {
-                    throw PlaylistLoadError.fileTooLarge
-                }
+                guard let fileSize else { throw PlaylistLoadError.fileTooLarge }
+                try PlaylistLoadLimits.validateSize(fileSize.intValue)
                 data = try Data(contentsOf: temporaryFile, options: .mappedIfSafe)
             }
             guard let text = String(data: data, encoding: .utf8) else {
