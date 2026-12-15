@@ -50,7 +50,8 @@ class PlaybackRetryPolicyTest {
     }
 
     @Test
-    fun retryBudgetIsThreeAttempts() {
+    fun retryBudgetIsThreeAttemptsAndRequiresStablePlaybackBeforeReset() {
         assertEquals(3, PlaybackRetryPolicy.MAX_ATTEMPTS)
+        assertEquals(10_000L, PlaybackRetryPolicy.STABLE_PLAYBACK_RESET_MS)
     }
 }
