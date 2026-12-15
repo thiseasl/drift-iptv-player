@@ -1,0 +1,34 @@
+package com.drift.iptvplayer.data.epg
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import java.io.ByteArrayInputStream
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class XmltvParserInstrumentedTest {
+    @Test
+    fun malformedProgrammeSubtreeIsSkippedBeforeNextValidEntry() {
+        val xml = """
+            <tv>
+              <programme channel="broken">
+                <wrapper>
+                  <programme channel="nested" start="20260420183000" stop="20260420190000">
+                    <title>Must not be treated as a top-level programme</title>
+                  </programme>
+                </wrapper>
+              </programme>
+              <programme channel="valid" start="20260420193000" stop="20260420200000">
+                <title>Valid programme</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val parsed = XmltvParser.parse(ByteArrayInputStream(xml.toByteArray()))
+
+        assertEquals(1, parsed.size)
+        assertEquals("valid", parsed.single().channelKey)
+        assertEquals("Valid programme", parsed.single().title)
+    }
+}
