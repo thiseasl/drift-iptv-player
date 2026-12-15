@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Rule
 import org.junit.Test
 
@@ -82,8 +83,8 @@ class MobileActivitySmokeTest {
         composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule.onAllNodesWithTag("mobile.profile.active.label")
                 .fetchSemanticsNodes().any { node ->
-                    node.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)
-                        ?.any { it.text.contains("Kids profile") } == true
+                    node.config.getOrNull(SemanticsProperties.Text)
+                        ?.any { text -> text.text.contains("Kids profile") } == true
                 }
         }
         composeRule.onNodeWithTag("mobile.profile.active.label").assertTextContains("Kids profile")
