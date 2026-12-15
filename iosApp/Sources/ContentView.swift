@@ -69,6 +69,16 @@ struct ContentView: View {
         IOSAdultContentPolicy.isAdultContent(title: channel.name, category: channel.groupTitle)
     }
 
+    private func activateProfile(_ profileID: String) {
+        guard profiles.contains(where: { $0.id == profileID }) else { return }
+        activeProfileID = profileID
+        IOSProfileStore.saveActiveProfileID(profileID)
+        favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: profileID)
+        watchProgress = WatchProgressStore.load(profileID: profileID)
+        favoritesOnly = false
+        selectedGroup = "All"
+    }
+
     private func toggleKidsMode() {
         let enabled = !isKidsProfile
         IOSProfileStore.setKidsMode(enabled, profileID: activeProfileID)
@@ -294,7 +304,7 @@ struct ContentView: View {
                     Menu {
                         ForEach(profiles) { profile in
                             Button {
-                                activeProfileID = profile.id
+                                activateProfile(profile.id)
                             } label: {
                                 if profile.id == activeProfileID {
                                     Label(profile.name, systemImage: "checkmark")
@@ -935,7 +945,7 @@ struct ContentView: View {
         let profile = IOSProfile(id: UUID().uuidString, name: name)
         profiles.append(profile)
         IOSProfileStore.saveProfiles(profiles)
-        activeProfileID = profile.id
+        activateProfile(profile.id)
         newProfileName = ""
     }
 
@@ -965,7 +975,7 @@ struct ContentView: View {
         IOSProfileStore.deleteProfileData(profileID: deletedID)
         WatchProgressStore.delete(profileID: deletedID)
         kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
-        activeProfileID = IOSProfileStore.defaultProfile.id
+        activateProfile(IOSProfileStore.defaultProfile.id)
     }
 
     private func toggleFavorite(_ id: String) {

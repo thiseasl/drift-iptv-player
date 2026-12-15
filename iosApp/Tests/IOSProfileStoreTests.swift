@@ -2,6 +2,22 @@ import XCTest
 @testable import DRIFT
 
 final class IOSProfileStoreTests: XCTestCase {
+    func testActiveProfileSelectionPersistsOnlyKnownProfiles() {
+        let profileID = "test-active-\(UUID().uuidString)"
+        let profilesBefore = IOSProfileStore.loadProfiles()
+        IOSProfileStore.saveProfiles(profilesBefore + [IOSProfile(id: profileID, name: "Temporary active profile")])
+        defer {
+            IOSProfileStore.saveActiveProfileID(IOSProfileStore.defaultProfile.id)
+            IOSProfileStore.saveProfiles(profilesBefore)
+        }
+
+        IOSProfileStore.saveActiveProfileID(profileID)
+
+        XCTAssertEqual(IOSProfileStore.loadActiveProfileID(), profileID)
+        IOSProfileStore.saveActiveProfileID("unknown-profile")
+        XCTAssertEqual(IOSProfileStore.loadActiveProfileID(), profileID)
+    }
+
     func testKidsModeIsScopedToEachProfile() {
         let firstProfile = "test-kids-\(UUID().uuidString)"
         let secondProfile = "test-adult-\(UUID().uuidString)"
