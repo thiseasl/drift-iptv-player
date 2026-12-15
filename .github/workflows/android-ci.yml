@@ -3,6 +3,15 @@ name: Android CI # deterministic emulator validation
 on:
   push:
     branches: [main, "security/**"]
+    paths:
+      - "app/**"
+      - "shared-core/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew*"
+      - ".github/workflows/android-ci.yml"
   pull_request:
     branches: [main]
     paths:
