@@ -1075,9 +1075,8 @@ struct ContentView: View {
                 }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
-                // Download to disk first: URLSession.data(from:) buffers the whole response
-                // in memory before the size check and can exhaust memory on large playlists.
-                let (temporaryFile, response) = try await ProviderURLSession.shared.download(for: URLRequest(url: url))
+                // Stream to a temporary file with a hard transfer-time byte ceiling.
+                let (temporaryFile, response) = try await BoundedPlaylistDownloader.download(from: url)
                 defer { try? FileManager.default.removeItem(at: temporaryFile) }
                 guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode) else {
