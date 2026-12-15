@@ -20,18 +20,33 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
     private var currentTitle = ""
     private var currentDescription = ""
     private var activeTextElement: String?
+    private var ignoredProgrammeDepth = 0
 
     init(channelIDs: Set<String>) {
         self.channelIDs = channelIDs
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
+        // Once a programme is rejected, ignore its complete subtree. Otherwise a
+        // nested <programme> inside malformed provider markup could be emitted as
+        // though it were a top-level schedule entry.
+        if ignoredProgrammeDepth > 0 {
+            ignoredProgrammeDepth += 1
+            return
+        }
+
         if elementName == "programme" {
-            let channelID = attributeDict["channel"]
-            currentChannelID = channelID.flatMap { channelIDs.contains($0) ? $0 : nil }
-            guard currentChannelID != nil else { return }
-            currentStart = Self.parseTimestamp(attributeDict["start"])
-            currentStop = Self.parseTimestamp(attributeDict["stop"]) ?? currentStart?.addingTimeInterval(30 * 60)
+            guard let channelID = attributeDict["channel"],
+                  channelIDs.contains(channelID),
+                  let start = Self.parseTimestamp(attributeDict["start"]) else {
+                ignoredProgrammeDepth = 1
+                return
+            }
+            currentChannelID = channelID
+            currentStart = start
+            let parsedStop = Self.parseTimestamp(attributeDict["stop"])
+            currentStop = parsedStop.flatMap { $0 > start ? $0 : nil }
+                ?? start.addingTimeInterval(30 * 60)
             currentTitle = ""
             currentDescription = ""
         } else if currentChannelID != nil, elementName == "title" || elementName == "desc" {
@@ -48,6 +63,11 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
     }
 
     func parser(_ parser: XMLParser, didEndElement elementName: String, namespaceURI: String?, qualifiedName qName: String?) {
+        if ignoredProgrammeDepth > 0 {
+            ignoredProgrammeDepth -= 1
+            return
+        }
+
         if elementName == "title" || elementName == "desc" {
             activeTextElement = nil
         } else if elementName == "programme" {
