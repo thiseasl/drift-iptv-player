@@ -90,6 +90,18 @@
           <button id="toggle-playback" class="secondary-button" type="button">Pause</button>
           <button id="close-player" class="secondary-button" type="button">Close</button>
         </div>
+        <div class="player-options" aria-label="Playback options">
+          <label for="audio-track">Audio track</label>
+          <select id="audio-track" disabled><option value="">Default</option></select>
+          <label for="subtitle-track">Subtitles</label>
+          <select id="subtitle-track" disabled><option value="">Off</option></select>
+          <label for="aspect-ratio">Aspect ratio</label>
+          <select id="aspect-ratio">
+            <option value="fit">Fit</option>
+            <option value="fill">Fill</option>
+            <option value="auto">Auto</option>
+          </select>
+        </div>
         <object id="av-player" type="application/avplayer" aria-label="Tizen AVPlay surface"></object>
     <video id="video-player" controls playsinline></video>
         <p id="player-error" class="error-message" role="alert"></p>

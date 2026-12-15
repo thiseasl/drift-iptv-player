@@ -1,8 +1,21 @@
+export type MediaTrackKind = "AUDIO" | "TEXT";
+
+export interface MediaTrack {
+  kind: MediaTrackKind;
+  index: number;
+  label: string;
+}
+
+export type AspectRatioMode = "fit" | "fill" | "auto";
+
 export interface MediaEngine {
   play(url: string): Promise<void>;
   pause(): void;
   resume(): Promise<void>;
   stop(): void;
+  getTracks(): MediaTrack[];
+  selectTrack(kind: MediaTrackKind, index: number): void;
+  setAspectRatio(mode: AspectRatioMode): void;
 }
 
 interface AvPlayListener {
@@ -20,6 +33,9 @@ interface TizenAvPlayApi {
   prepareAsync(success: () => void, failure: (error: unknown) => void): void;
   setDisplayRect(x: number, y: number, width: number, height: number): void;
   setListener(listener: AvPlayListener): void;
+  getTotalTrackInfo(): Array<{ type?: string; index?: number; extra_info?: string }>;
+  setSelectTrack(type: string, index: number): void;
+  setDisplayMethod(mode: string): void;
   play(): void;
   pause(): void;
   stop(): void;
@@ -52,6 +68,18 @@ class BrowserMediaEngine implements MediaEngine {
     this.video.pause();
     this.video.removeAttribute("src");
     this.video.load();
+  }
+
+  getTracks(): MediaTrack[] {
+    return [];
+  }
+
+  selectTrack(_kind: MediaTrackKind, _index: number): void {
+    // Browser track selection is not consistently exposed by TV runtimes.
+  }
+
+  setAspectRatio(mode: AspectRatioMode): void {
+    this.video.style.objectFit = mode === "fill" ? "fill" : mode === "auto" ? "contain" : "contain";
   }
 }
 
@@ -133,6 +161,37 @@ class TizenAvPlayEngine implements MediaEngine {
 
   async resume(): Promise<void> {
     this.api.play();
+  }
+
+  getTracks(): MediaTrack[] {
+    try {
+      return this.api.getTotalTrackInfo()
+        .filter((track) => (track.type === "AUDIO" || track.type === "TEXT") && Number.isInteger(track.index))
+        .map((track) => {
+          let details: Record<string, unknown> = {};
+          try { details = track.extra_info ? JSON.parse(track.extra_info) as Record<string, unknown> : {}; } catch { /* Optional metadata. */ }
+          const language = typeof details.language === "string" ? details.language : "";
+          const codec = typeof details.codec === "string" ? details.codec : "";
+          const kind = track.type as MediaTrackKind;
+          const label = [kind === "AUDIO" ? "Audio" : "Subtitles", language, codec].filter(Boolean).join(" · ");
+          return { kind, index: track.index as number, label: label || `${kind} track ${track.index}` };
+        });
+    } catch {
+      return [];
+    }
+  }
+
+  selectTrack(kind: MediaTrackKind, index: number): void {
+    this.api.setSelectTrack(kind, index);
+  }
+
+  setAspectRatio(mode: AspectRatioMode): void {
+    const displayMode = mode === "fill"
+      ? "PLAYER_DISPLAY_MODE_FULL_SCREEN"
+      : mode === "auto"
+        ? "PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO"
+        : "PLAYER_DISPLAY_MODE_LETTER_BOX";
+    this.api.setDisplayMethod(displayMode);
   }
 
   stop(): void {

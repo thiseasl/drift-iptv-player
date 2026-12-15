@@ -96,6 +96,9 @@ const closePlayerButton = element<HTMLButtonElement>("close-player");
 const togglePlaybackButton = element<HTMLButtonElement>("toggle-playback");
 const playerError = element<HTMLParagraphElement>("player-error");
 const avPlaySurface = element<HTMLElement>("av-player");
+const audioTrackSelect = element<HTMLSelectElement>("audio-track");
+const subtitleTrackSelect = element<HTMLSelectElement>("subtitle-track");
+const aspectRatioSelect = element<HTMLSelectElement>("aspect-ratio");
 const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
   playerError.textContent = message;
 });
@@ -128,6 +131,9 @@ changeSourceButton.addEventListener("click", () => {
 });
 closePlayerButton.addEventListener("click", stopPlayback);
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
+audioTrackSelect.addEventListener("change", () => selectTrack("AUDIO", audioTrackSelect.value));
+subtitleTrackSelect.addEventListener("change", () => selectTrack("TEXT", subtitleTrackSelect.value));
+aspectRatioSelect.addEventListener("change", () => mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto"));
 videoPlayer.addEventListener("error", () => {
   playerError.textContent = "This stream format is not supported by the current browser media engine.";
 });
@@ -445,13 +451,47 @@ function renderCatalogue(): void {
   }
 }
 
+function resetTrackControls(): void {
+  audioTrackSelect.replaceChildren(new Option("Default", ""));
+  subtitleTrackSelect.replaceChildren(new Option("Off", "-1"));
+  audioTrackSelect.disabled = true;
+  subtitleTrackSelect.disabled = true;
+}
+
+function populateTrackControls(): void {
+  const tracks = mediaEngine.getTracks();
+  const audio = tracks.filter((track) => track.kind === "AUDIO");
+  const subtitles = tracks.filter((track) => track.kind === "TEXT");
+  audioTrackSelect.replaceChildren(new Option(audio.length ? "Select audio" : "Default", ""));
+  subtitleTrackSelect.replaceChildren(new Option("Off", "-1"));
+  for (const track of audio) audioTrackSelect.add(new Option(track.label, String(track.index)));
+  for (const track of subtitles) subtitleTrackSelect.add(new Option(track.label, String(track.index)));
+  audioTrackSelect.disabled = audio.length === 0;
+  subtitleTrackSelect.disabled = subtitles.length === 0;
+}
+
+function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
+  if (!value && kind === "AUDIO") return;
+  const index = value === "-1" ? -1 : Number(value);
+  if (!Number.isInteger(index)) return;
+  try {
+    mediaEngine.selectTrack(kind, index);
+    playerError.textContent = "";
+  } catch {
+    playerError.textContent = `The TV media engine could not change the ${kind === "AUDIO" ? "audio" : "subtitle"} track.`;
+  }
+}
+
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerTitle.textContent = channel.name;
+  resetTrackControls();
   playerError.textContent = "";
   playerModal.hidden = false;
   togglePlaybackButton.textContent = "Pause";
   try {
     await mediaEngine.play(channel.streamUrl);
+    populateTrackControls();
+    mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto");
   } catch {
     togglePlaybackButton.textContent = "Play";
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
@@ -476,6 +516,7 @@ async function togglePlayback(): Promise<void> {
 
 function stopPlayback(): void {
   mediaEngine.stop();
+  resetTrackControls();
   togglePlaybackButton.textContent = "Pause";
   playerModal.hidden = true;
   playerError.textContent = "";
