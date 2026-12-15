@@ -51,6 +51,7 @@ export default function App() {
   const [selectedSeries, setSelectedSeries] = useState<PlaylistChannel | null>(null);
   const [seriesEpisodes, setSeriesEpisodes] = useState<PlaylistChannel[]>([]);
   const [query, setQuery] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
@@ -119,14 +120,21 @@ export default function App() {
     return () => subscription.remove();
   }, [selectedChannel, selectedSeries]);
 
+  const categories = useMemo(
+    () => ["All", ...Array.from(new Set(channels.map((channel) => channel.groupTitle?.trim()).filter((value): value is string => Boolean(value))))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b)),
+    [channels],
+  );
+
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    if (!normalized) return channels;
-    return channels.filter((channel) =>
-      channel.name.toLocaleLowerCase().includes(normalized) ||
-      (channel.groupTitle ?? "").toLocaleLowerCase().includes(normalized),
-    );
-  }, [channels, query]);
+    return channels.filter((channel) => {
+      const category = channel.groupTitle?.trim() || "";
+      return (selectedCategory === "All" || category === selectedCategory) &&
+        (!normalized ||
+          channel.name.toLocaleLowerCase().includes(normalized) ||
+          category.toLocaleLowerCase().includes(normalized));
+    });
+  }, [channels, query, selectedCategory]);
 
   async function connectSource() {
     if (loading) return;
@@ -183,6 +191,7 @@ export default function App() {
       setSelectedSeries(null);
       setSeriesEpisodes([]);
       setQuery("");
+      setSelectedCategory("All");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load this source.");
     } finally {
@@ -225,6 +234,7 @@ export default function App() {
       setChannels(mapped);
       setCatalogueMode(mode);
       setQuery("");
+      setSelectedCategory("All");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load this catalogue.");
     } finally {
@@ -250,6 +260,7 @@ export default function App() {
       setSelectedSeries(null);
       setSeriesEpisodes([]);
       setQuery("");
+      setSelectedCategory("All");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load live channels.");
     } finally {
@@ -419,6 +430,22 @@ export default function App() {
               </Pressable>
             </View>
           )}
+          <FlatList
+            horizontal
+            data={categories}
+            keyExtractor={(item) => item}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.categoryRow}
+            renderItem={({ item }) => (
+              <Pressable
+                focusable
+                onPress={() => setSelectedCategory(item)}
+                style={[styles.categoryButton, selectedCategory === item && styles.categoryActive]}
+              >
+                <Text style={styles.buttonText}>{item}</Text>
+              </Pressable>
+            )}
+          />
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -462,6 +489,9 @@ const styles = StyleSheet.create({
   title: { color: "#f5f7ff", fontSize: 30, fontWeight: "800", marginTop: 8, marginBottom: 10 },
   muted: { color: "#9da8c6", fontSize: 15, marginTop: 4 },
   modeRow: { flexDirection: "row", gap: 12, marginTop: 22, marginBottom: 10 },
+  categoryRow: { gap: 10, paddingVertical: 10 },
+  categoryButton: { paddingVertical: 9, paddingHorizontal: 15, borderRadius: 18, backgroundColor: "#202b49" },
+  categoryActive: { backgroundColor: "#236e88", borderWidth: 2, borderColor: "#59d5e6" },
   modeButton: { paddingVertical: 12, paddingHorizontal: 18, borderRadius: 10, backgroundColor: "#202b49" },
   modeActive: { backgroundColor: "#236e88", borderWidth: 2, borderColor: "#59d5e6" },
   input: { minHeight: 54, borderRadius: 10, borderWidth: 1, borderColor: "#384666", backgroundColor: "#0c1226", color: "#ffffff", paddingHorizontal: 16, marginTop: 12, fontSize: 16 },
