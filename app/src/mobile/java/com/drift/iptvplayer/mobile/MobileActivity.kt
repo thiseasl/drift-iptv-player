@@ -54,7 +54,9 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -239,15 +241,15 @@ private fun MobileHome(
     var password by remember(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
-    var selectedType by remember { mutableStateOf(ContentType.TV.name) }
+    var selectedType by rememberSaveable { mutableStateOf(ContentType.TV.name) }
     var showProfileMenu by remember { mutableStateOf(false) }
     var showProfileEditor by remember { mutableStateOf(false) }
     var showDeleteProfileConfirmation by remember { mutableStateOf(false) }
-    var favoritesOnly by remember { mutableStateOf(false) }
-    var selectedGroup by remember { mutableStateOf("All") }
-    var groupSearch by remember { mutableStateOf("") }
+    var favoritesOnly by rememberSaveable { mutableStateOf(false) }
+    var selectedGroup by rememberSaveable { mutableStateOf("All") }
+    var groupSearch by rememberSaveable { mutableStateOf("") }
     var showCategoryPicker by remember { mutableStateOf(false) }
-    var search by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
     var formError by remember { mutableStateOf<String?>(null) }
     var playlistName by remember { mutableStateOf("") }
     var showPlaylistMenu by remember { mutableStateOf(false) }
@@ -912,7 +914,7 @@ private fun MobileHome(
                     onValueChange = { search = it },
                     label = { Text("Search catalogue") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().testTag("mobile.search"),
                 )
                 Spacer(Modifier.height(12.dp))
                 Text(
