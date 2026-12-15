@@ -84,6 +84,7 @@ enum IOSProfileStore {
         guard profileID != defaultProfile.id else { return }
         let defaults = UserDefaults.standard
         defaults.removeObject(forKey: favoritesKey(profileID: profileID))
+        IOSRecentSearchStore.clear(profileID: profileID)
         // The profile row has already been removed by the caller, so setKidsMode's
         // existence guard would reject cleanup here. Remove the stale ID directly.
         var kidsIDs = loadKidsProfileIDs()
