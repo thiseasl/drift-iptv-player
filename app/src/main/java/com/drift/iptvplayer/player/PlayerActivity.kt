@@ -140,6 +140,7 @@ class PlayerActivity : ComponentActivity() {
      * hit rather than silently looping.
      */
     private var autoRetryCount = 0
+    private var autoRetryResetJob: Job? = null
 
     private var channelsLoaded = false
     private var pendingResumeMs = 0L
@@ -569,15 +570,23 @@ class PlayerActivity : ComponentActivity() {
             }
 
             override fun onIsPlayingChanged(isPlaying: Boolean) {
+                autoRetryResetJob?.cancel()
+                autoRetryResetJob = null
                 if (isPlaying) {
-                    // Reset only after frames are actually playing, not merely when the
-                    // player reports READY. A stream that repeatedly stalls before its
-                    // first frame must consume the bounded retry budget.
-                    autoRetryCount = 0
+                    // A brief PLAYING transition is not proof of a healthy stream. Keep
+                    // the retry budget until playback has remained stable for 10 seconds,
+                    // otherwise a flapping provider can reset the counter indefinitely.
+                    autoRetryResetJob = lifecycleScope.launch {
+                        delay(PlaybackRetryPolicy.STABLE_PLAYBACK_RESET_MS)
+                        if (player === p && p.isPlaying) autoRetryCount = 0
+                        autoRetryResetJob = null
+                    }
                 }
             }
 
             override fun onPlayerError(error: PlaybackException) {
+                autoRetryResetJob?.cancel()
+                autoRetryResetJob = null
                 val channel = channels.getOrNull(currentIndex)
                 val code = error.errorCode
                 if (code == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
@@ -601,7 +610,7 @@ class PlayerActivity : ComponentActivity() {
                         delay(PlaybackRetryPolicy.delayMs(attempt))
                         // Channel might have changed during the wait (user hit CH+/-): skip
                         // the retry in that case, the new channel's own prepare() is running.
-                        if (channels.getOrNull(currentIndex)?.id == channel?.id) retryCurrent()
+                        if (channels.getOrNull(currentIndex)?.id == channel?.id) retryCurrent(resetRetryBudget = false)
                     }
                     return
                 }
@@ -751,6 +760,8 @@ class PlayerActivity : ComponentActivity() {
         // channel must not consume the budget for this new stream.
         autoRetryCount = 0
         autoRetryJob?.cancel()
+        autoRetryResetJob?.cancel()
+        autoRetryResetJob = null
         // Reset the next-episode overlay state so a fresh episode starts the countdown
         // from scratch — without this, a user who dismissed the overlay on episode 3
         // would never see it on episode 4 (same activity instance, cancelled flag sticks).
@@ -829,6 +840,15 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun retryCurrent() {
+        retryCurrent(resetRetryBudget = true)
+    }
+
+    private fun retryCurrent(resetRetryBudget: Boolean) {
+        if (resetRetryBudget) {
+            autoRetryCount = 0
+            autoRetryResetJob?.cancel()
+            autoRetryResetJob = null
+        }
         errorOverlay = null
         val p = player ?: return
         val item = p.currentMediaItem ?: return
@@ -1517,6 +1537,8 @@ class PlayerActivity : ComponentActivity() {
         numericJob = null
         autoRetryJob?.cancel()
         autoRetryJob = null
+        autoRetryResetJob?.cancel()
+        autoRetryResetJob = null
         nextEpisodeJob?.cancel()
         nextEpisodeJob = null
         nextEpisodeInfo = null

@@ -10,6 +10,7 @@ import androidx.media3.common.PlaybackException
  */
 internal object PlaybackRetryPolicy {
     const val MAX_ATTEMPTS = 3
+    const val STABLE_PLAYBACK_RESET_MS = 10_000L
     private const val BASE_DELAY_MS = 1_500L
 
     fun shouldRetry(errorCode: Int, httpResponseCode: Int? = null): Boolean {
