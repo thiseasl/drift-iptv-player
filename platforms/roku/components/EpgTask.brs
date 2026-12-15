@@ -4,9 +4,8 @@ end function
 
 sub loadEpg()
     feedUrl = trimWhitespace(m.top.url)
-    channelId = trimWhitespace(m.top.channelId)
-    if not isHttpUrl(feedUrl) or channelId = ""
-        m.top.error = "Enter an XMLTV URL and select a channel with a TV guide ID."
+    if not isHttpUrl(feedUrl)
+        m.top.error = "Enter a valid XMLTV URL."
         return
     end if
 
@@ -28,48 +27,58 @@ sub loadEpg()
     end if
 
     now = CreateObject("roDateTime").AsSeconds()
-    currentStart = -1
-    nextStart = 2147483647
-    currentTitle = ""
-    currentDescription = ""
-    nextTitle = ""
-    nextDescription = ""
-
+    guide = {}
     for each programme in xml.GetChildElements()
         if LCase(programme.GetName()) = "programme"
             attributes = programme.GetAttributes()
-            programmeChannel = ""
+            channelId = ""
             startValue = ""
             stopValue = ""
             if attributes <> invalid
-                if attributes.DoesExist("channel") then programmeChannel = attributes.channel
+                if attributes.DoesExist("channel") then channelId = attributes.channel
                 if attributes.DoesExist("start") then startValue = attributes.start
                 if attributes.DoesExist("stop") then stopValue = attributes.stop
             end if
-            if programmeChannel = channelId
+            if channelId <> ""
                 startSeconds = xmltvDateToSeconds(startValue)
                 stopSeconds = xmltvDateToSeconds(stopValue)
-                title = getProgrammeChildText(programme, "title")
-                description = getProgrammeChildText(programme, "desc")
-                if startSeconds <> invalid and stopSeconds <> invalid
-                    if startSeconds <= now and stopSeconds > now and startSeconds >= currentStart
-                        currentStart = startSeconds
-                        currentTitle = title
-                        currentDescription = description
-                    else if startSeconds > now and startSeconds < nextStart
-                        nextStart = startSeconds
-                        nextTitle = title
-                        nextDescription = description
+                if startSeconds <> invalid and stopSeconds <> invalid and stopSeconds > startSeconds
+                    entry = invalid
+                    if guide.DoesExist(channelId)
+                        entry = guide[channelId]
+                    else
+                        entry = {
+                            currentStart: -1
+                            nextStart: 2147483647
+                            currentTitle: ""
+                            currentDescription: ""
+                            nextTitle: ""
+                            nextDescription: ""
+                        }
                     end if
+
+                    title = getProgrammeChildText(programme, "title")
+                    description = getProgrammeChildText(programme, "desc")
+                    if startSeconds <= now and stopSeconds > now and startSeconds >= entry.currentStart
+                        entry.currentStart = startSeconds
+                        entry.currentTitle = title
+                        entry.currentDescription = description
+                    else if startSeconds > now and startSeconds < entry.nextStart
+                        entry.nextStart = startSeconds
+                        entry.nextTitle = title
+                        entry.nextDescription = description
+                    end if
+                    guide[channelId] = entry
                 end if
             end if
         end if
     end for
 
-    m.top.currentTitle = currentTitle
-    m.top.currentDescription = currentDescription
-    m.top.nextTitle = nextTitle
-    m.top.nextDescription = nextDescription
+    if guide.Count() = 0
+        m.top.error = "The XMLTV feed contained no usable programme entries."
+        return
+    end if
+    m.top.guide = guide
     m.top.error = ""
 end sub
 
