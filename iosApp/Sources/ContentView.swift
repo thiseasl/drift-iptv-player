@@ -83,6 +83,17 @@ struct ContentView: View {
         let enabled = !isKidsProfile
         IOSProfileStore.setKidsMode(enabled, profileID: activeProfileID)
         kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
+        // Enabling Kids Mode must also close any adult item already opened from
+        // the catalogue; filtering the list alone would leave its player accessible.
+        if enabled {
+            if let selectedChannel, isAdultContent(selectedChannel) {
+                self.selectedChannel = nil
+            }
+            if let selectedSeries,
+               IOSAdultContentPolicy.isAdultContent(title: selectedSeries.name, category: selectedSeries.groupTitle) {
+                self.selectedSeries = nil
+            }
+        }
         // A selected adult-only category may disappear when Kids Mode is enabled.
         selectedGroup = "All"
     }
