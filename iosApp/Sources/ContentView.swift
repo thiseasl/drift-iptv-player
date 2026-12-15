@@ -249,6 +249,7 @@ struct ContentView: View {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("DRIFT")
+                            .accessibilityIdentifier("home.brand")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .tracking(2)
                         Text("Your entertainment, organised.")
@@ -344,6 +345,7 @@ struct ContentView: View {
                     Text("Xtream Codes").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
+                .accessibilityIdentifier("source.type.picker")
 
                 if sourceType == "M3U" || sourceType == "M3UFile" {
                     VStack(spacing: 10) {
@@ -391,15 +393,18 @@ struct ContentView: View {
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
                         TextField("Server URL (https://example.com:8080)", text: $xtreamServer)
+                            .accessibilityIdentifier("source.xtream.server")
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .keyboardType(.URL)
                             .textFieldStyle(.roundedBorder)
                         TextField("Username", text: $xtreamUsername)
+                            .accessibilityIdentifier("source.xtream.username")
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                             .textFieldStyle(.roundedBorder)
                         SecureField("Password", text: $xtreamPassword)
+                            .accessibilityIdentifier("source.xtream.password")
                             .textFieldStyle(.roundedBorder)
                         Button {
                             Task { await connectXtream() }
