@@ -99,6 +99,7 @@ class BrowserMediaEngine implements MediaEngine {
     if (audioTracks) {
       for (let index = 0; index < audioTracks.length; index += 1) {
         const track = audioTracks[index];
+        if (!track) continue;
         const label = track.label?.trim() || track.language?.trim() || `Audio track ${index + 1}`;
         tracks.push({ kind: "AUDIO", index, label });
       }
@@ -106,7 +107,7 @@ class BrowserMediaEngine implements MediaEngine {
 
     for (let index = 0; index < this.video.textTracks.length; index += 1) {
       const track = this.video.textTracks[index];
-      if (track.kind !== "subtitles" && track.kind !== "captions") continue;
+      if (!track || (track.kind !== "subtitles" && track.kind !== "captions")) continue;
       const label = track.label?.trim() || track.language?.trim() || `Subtitle track ${index + 1}`;
       tracks.push({ kind: "TEXT", index, label });
     }
@@ -119,7 +120,8 @@ class BrowserMediaEngine implements MediaEngine {
       if (!audioTracks) throw new Error("This browser runtime does not expose audio track selection.");
       if (index >= audioTracks.length) throw new Error("The selected audio track is no longer available.");
       for (let trackIndex = 0; trackIndex < audioTracks.length; trackIndex += 1) {
-        audioTracks[trackIndex].enabled = index >= 0 && trackIndex === index;
+        const track = audioTracks[trackIndex];
+        if (track) track.enabled = index >= 0 && trackIndex === index;
       }
       return;
     }
@@ -127,6 +129,7 @@ class BrowserMediaEngine implements MediaEngine {
     if (index >= this.video.textTracks.length) throw new Error("The selected subtitle track is no longer available.");
     for (let trackIndex = 0; trackIndex < this.video.textTracks.length; trackIndex += 1) {
       const track = this.video.textTracks[trackIndex];
+      if (!track) continue;
       const isSubtitle = track.kind === "subtitles" || track.kind === "captions";
       track.mode = isSubtitle && index >= 0 && trackIndex === index ? "showing" : "disabled";
     }
