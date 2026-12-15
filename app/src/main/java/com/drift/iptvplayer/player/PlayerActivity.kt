@@ -578,7 +578,9 @@ class PlayerActivity : ComponentActivity() {
                     // otherwise a flapping provider can reset the counter indefinitely.
                     autoRetryResetJob = lifecycleScope.launch {
                         delay(PlaybackRetryPolicy.STABLE_PLAYBACK_RESET_MS)
-                        if (player === p && p.isPlaying) autoRetryCount = 0
+                        if (player === p && p.isPlaying && PlaybackRetryPolicy.shouldResetRetryBudget(
+                            PlaybackRetryPolicy.STABLE_PLAYBACK_RESET_MS,
+                        )) autoRetryCount = 0
                         autoRetryResetJob = null
                     }
                 }
