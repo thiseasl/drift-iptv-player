@@ -1,10 +1,19 @@
-name: Android CI
+name: Android CI # deterministic emulator validation
 
 on:
   push:
     branches: [main, "security/**"]
   pull_request:
     branches: [main]
+    paths:
+      - "app/**"
+      - "shared-core/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew*"
+      - ".github/workflows/android-ci.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -59,9 +68,25 @@ jobs:
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            adb shell settings put global package_verifier_enable 0
-            adb shell settings put global verifier_verify_adb_installs 0
-            adb shell settings put global package_verifier_user_consent -1
+            set -eu
+            adb wait-for-device
+            booted=0
+            for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+              booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+              if [ "$booted" = "1" ]; then break; fi
+              sleep 5
+            done
+            if [ "$booted" != "1" ]; then echo "Android emulator did not finish booting."; exit 1; fi
+            for setting in package_verifier_enable verifier_verify_adb_installs package_verifier_user_consent; do
+              value=0
+              if [ "$setting" = "package_verifier_user_consent" ]; then value=-1; fi
+              configured=false
+              for attempt in 1 2 3 4 5 6 7 8; do
+                if adb shell settings put global "$setting" "$value"; then configured=true; break; fi
+                sleep 3
+              done
+              if [ "$configured" != "true" ]; then echo "Could not configure Android setting: $setting"; exit 1; fi
+            done
             ./gradlew connectedMobileDebugAndroidTest
