@@ -74,7 +74,7 @@
         <Label
             id="status"
             translation="[80,435]"
-            width="1740"
+            width="680"
             height="55"
             text="DRIFT is a player only. Add an M3U playlist or Xtream account you are authorised to use."
             color="0xB9C4DEFF"
@@ -109,7 +109,7 @@
 
         <Label
             id="epgNow"
-            translation="[800,505]"
+            translation="[800,435]"
             width="1040"
             height="45"
             text=""
@@ -118,7 +118,7 @@
 
         <Label
             id="epgNext"
-            translation="[800,550]"
+            translation="[800,470]"
             width="1040"
             height="45"
             text=""
