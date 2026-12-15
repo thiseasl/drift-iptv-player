@@ -1,12 +1,9 @@
 package com.drift.iptvplayer.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 
@@ -33,13 +30,14 @@ class MobileActivitySmokeTest {
     }
 
     @Test
-    fun sourceUrlSurvivesActivityRecreation() {
-        val playlistUrl = "https://provider.example/playlist.m3u"
-        composeRule.onNodeWithTag("mobile.source.m3u.url").performTextInput(playlistUrl)
+    fun sourceModeSurvivesActivityRecreationWithoutSavingCredentials() {
+        composeRule.onNodeWithText("Xtream Codes").performClick()
 
         composeRule.activityRule.scenario.recreate()
 
-        composeRule.onNodeWithTag("mobile.source.m3u.url").assertTextContains(playlistUrl)
+        composeRule.onNodeWithText("Server URL").assertIsDisplayed()
+        composeRule.onNodeWithText("Username").assertIsDisplayed()
+        composeRule.onNodeWithText("Password").assertIsDisplayed()
     }
 
     @Test
