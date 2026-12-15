@@ -6,10 +6,11 @@ import Foundation
 enum BoundedPlaylistDownloader {
     static func download(
         from url: URL,
-        maximumBytes: Int = PlaylistLoadLimits.maximumFileSizeBytes
+        maximumBytes: Int = PlaylistLoadLimits.maximumFileSizeBytes,
+        session: URLSession = ProviderURLSession.shared
     ) async throws -> (fileURL: URL, response: URLResponse) {
         let request = URLRequest(url: url)
-        let (bytes, response) = try await ProviderURLSession.shared.bytes(for: request)
+        let (bytes, response) = try await session.bytes(for: request)
 
         guard let http = response as? HTTPURLResponse,
               (200..<300).contains(http.statusCode) else {
