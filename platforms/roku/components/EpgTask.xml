@@ -2,11 +2,7 @@
 <component name="EpgTask" extends="Task">
     <interface>
         <field id="url" type="string" />
-        <field id="channelId" type="string" />
-        <field id="currentTitle" type="string" />
-        <field id="currentDescription" type="string" />
-        <field id="nextTitle" type="string" />
-        <field id="nextDescription" type="string" />
+        <field id="guide" type="assocarray" />
         <field id="error" type="string" />
     </interface>
 </component>
