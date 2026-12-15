@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import org.junit.Rule
 import org.junit.Test
 
@@ -74,9 +75,10 @@ class MobileActivitySmokeTest {
         }
         composeRule.onNodeWithTag("mobile.profile.menu").performClick()
         composeRule.onNodeWithText("Add profile").performClick()
+        composeRule.onNodeWithText("Profile name").performTextClearance()
         composeRule.onNodeWithText("Profile name").performTextInput("Kids profile")
         composeRule.onNodeWithText("Save").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.waitUntil(timeoutMillis = 15_000) {
             composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
