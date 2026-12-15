@@ -150,10 +150,17 @@ struct ContentView: View {
     private var continueWatchingEpisodes: [PlaybackProgress] {
         watchProgress.values
             .filter { progress in
-                guard progress.seriesID != nil,
+                guard let seriesID = progress.seriesID,
                       progress.position > 0,
                       progress.duration > 0,
                       progress.position < progress.duration - 60 else { return false }
+                if isKidsProfile {
+                    let seriesChannel = channels.first { $0.id == seriesID }
+                    if IOSAdultContentPolicy.isAdultContent(
+                        title: progress.seriesTitle ?? progress.title,
+                        category: seriesChannel?.groupTitle
+                    ) { return false }
+                }
                 return true
             }
             .sorted { $0.updatedAt > $1.updatedAt }
@@ -798,7 +805,7 @@ struct ContentView: View {
                     )
                 }
             }
-            .sheet(item: $selectedSeries) { series in
+            .sheet(item: $selectedSeries, onDismiss: { resumeEpisodeID = nil }) { series in
                 SeriesEpisodesSheet(
                     series: series,
                     service: makeXtreamService(),
