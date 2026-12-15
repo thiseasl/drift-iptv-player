@@ -30,7 +30,7 @@
 
 ### Roku
 - BrightScript/SceneGraph client foundation supports M3U and Xtream live TV setup, category mapping, stream URL construction and playlist validation.
-- **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. Roku SceneGraph compiler CI passed. XMLTV Now/Next is implemented in PR #146 and awaiting Roku compiler validation. Saved sources, secure credential storage, playback recovery, physical-device playback and certification remain outstanding.
+- **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. Roku SceneGraph compiler CI passed. XMLTV Now/Next is merged in PR #146; Roku SceneGraph compiler CI passed. Physical feed-size, timezone and device behavior still require Roku device testing. Saved sources, secure credential storage, playback recovery, physical-device playback and certification remain outstanding.
 
 ### Other targets
 - VIDAA, Whale TV, Titan OS, Windows and Apple tvOS do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
