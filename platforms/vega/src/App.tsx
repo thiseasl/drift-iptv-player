@@ -92,6 +92,8 @@ export default function App() {
         void initializePlayer();
       } else {
         setSelectedChannel(null);
+        setSelectedSeries(null);
+        setSeriesEpisodes([]);
         void deinitializePlayer();
       }
     });
@@ -397,8 +399,8 @@ export default function App() {
           <View style={styles.catalogueHeader}>
             <View>
               <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
-              <Text style={styles.title}>Live channels</Text>
-              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} channels</Text>
+              <Text style={styles.title}>{catalogueMode === "TV" ? "Live channels" : catalogueMode === "MOVIE" ? "Movies" : "Series"}</Text>
+              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} {catalogueMode === "TV" ? "channels" : catalogueMode === "MOVIE" ? "movies" : "series"}</Text>
             </View>
             <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); setSelectedSeries(null); setSeriesEpisodes([]); setCredentials(null); }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
@@ -420,7 +422,7 @@ export default function App() {
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search channels or categories"
+            placeholder={catalogueMode === "TV" ? "Search channels or categories" : catalogueMode === "MOVIE" ? "Search movies" : "Search series"}
             placeholderTextColor="#8793ad"
             style={styles.input}
           />
