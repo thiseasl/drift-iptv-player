@@ -453,6 +453,7 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   try {
     await mediaEngine.play(channel.streamUrl);
   } catch {
+    togglePlaybackButton.textContent = "Play";
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
   }
 }
@@ -495,6 +496,7 @@ document.addEventListener("keydown", (event) => {
     return;
   }
   if (event.key === "MediaPlay") {
+    if (playerModal.hidden) return;
     event.preventDefault();
     void mediaEngine.resume().then(() => { togglePlaybackButton.textContent = "Pause"; });
     return;
