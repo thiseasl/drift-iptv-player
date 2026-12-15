@@ -7,6 +7,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 - M3U/M3U8 URL entry using Roku's TextEditBox.
 - Xtream Codes server, username and password entry, with credentials held in memory only.
 - M3U playlist download in a SceneGraph Task using `roUrlTransfer`, HTTP response validation, UTF-8 BOM handling and EXT-M3U header validation.
+- Optional XMLTV URL with Now/Next programme lookup, including timezone-offset parsing and a compact in-memory guide cache keyed by channel ID.
 - Basic EXTINF, tvg-id, tvg-logo, group-title and EXTGRP parsing, including unique IDs for duplicate provider IDs.
 - Xtream Live TV, Movies and Series catalogue retrieval, category mapping, and stream URL construction.
 - Series detail navigation with season/episode listing through `get_series_info` and native Video playback for supported episode URLs.
