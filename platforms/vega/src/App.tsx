@@ -143,6 +143,8 @@ export default function App() {
         const parsed = parseM3u(await response.text());
         if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
         setChannels(parsed);
+        setCredentials(null);
+        setCatalogueMode("TV");
       } else {
         const credentials: XtreamCredentials = {
           host: server.trim(),
@@ -175,8 +177,6 @@ export default function App() {
         });
         if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
         setChannels(parsed);
-        setCredentials(null);
-        setCatalogueMode("TV");
       }
       setSelectedSeries(null);
       setSeriesEpisodes([]);
@@ -230,6 +230,30 @@ export default function App() {
     }
   }
 
+  async function loadXtreamLive() {
+    if (!credentials || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
+      if (!response.ok) throw new Error("Provider request failed (HTTP " + response.status + ").");
+      const rows = await response.json() as XtreamLiveStream[];
+      const live = rows.map((row) => {
+        const id = String(row.stream_id);
+        return { id: "xt-live:" + id, name: row.name || "Channel " + id, logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
+      });
+      if (live.length === 0) throw new Error("No live channels were returned by this provider.");
+      setChannels(live);
+      setCatalogueMode("TV");
+      setSelectedSeries(null);
+      setSeriesEpisodes([]);
+      setQuery("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load live channels.");
+    } finally {
+      setLoading(false);
+    }
+  }
   async function openSeries(series: PlaylistChannel) {
     if (!credentials) return;
     setError("");
@@ -291,7 +315,33 @@ export default function App() {
         <Text style={styles.subtitle}>IPTV PLAYER</Text>
       </View>
 
-      {selectedChannel && playerReady ? (
+      {selectedSeries ? (
+        <View style={styles.catalogue}>
+          <View style={styles.catalogueHeader}>
+            <View>
+              <Text style={styles.eyebrow}>SERIES EPISODES</Text>
+              <Text style={styles.title}>{selectedSeries.name}</Text>
+            </View>
+            <Pressable focusable onPress={() => { setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Back to series</Text>
+            </Pressable>
+          </View>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <FlatList
+            data={seriesEpisodes}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <Pressable focusable onPress={() => { setSelectedSeries(null); void playChannel(item); }} style={styles.channel}>
+                <View style={styles.channelInfo}>
+                  <Text style={styles.channelName}>{item.name}</Text>
+                  <Text style={styles.muted}>{item.groupTitle}</Text>
+                </View>
+                <Text style={styles.playLabel}>{item.type === "SERIES" ? "EPISODES" : "PLAY"}</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      ) : selectedChannel && playerReady ? (
         <View style={styles.playerScreen}>
           <View style={styles.playerHeader}>
             <View>
@@ -350,10 +400,23 @@ export default function App() {
               <Text style={styles.title}>Live channels</Text>
               <Text style={styles.muted}>{visibleChannels.length} of {channels.length} channels</Text>
             </View>
-            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); }} style={styles.secondaryButton}>
+            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); setSelectedSeries(null); setSeriesEpisodes([]); setCredentials(null); }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
             </Pressable>
           </View>
+          {credentials && (
+            <View style={styles.modeRow}>
+              <Pressable focusable onPress={() => void loadXtreamLive()} style={[styles.modeButton, catalogueMode === "TV" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Live TV</Text>
+              </Pressable>
+              <Pressable focusable onPress={() => void loadXtreamCatalogue("MOVIE")} style={[styles.modeButton, catalogueMode === "MOVIE" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Movies</Text>
+              </Pressable>
+              <Pressable focusable onPress={() => void loadXtreamCatalogue("SERIES")} style={[styles.modeButton, catalogueMode === "SERIES" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Series</Text>
+              </Pressable>
+            </View>
+          )}
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -370,7 +433,7 @@ export default function App() {
                 focusable
                 onFocus={() => setFocusedChannelId(item.id)}
                 onBlur={() => setFocusedChannelId(null)}
-                onPress={() => void playChannel(item)}
+                onPress={() => item.type === "SERIES" ? void openSeries(item) : void playChannel(item)}
                 style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}
               >
                 <View style={styles.channelInfo}>
