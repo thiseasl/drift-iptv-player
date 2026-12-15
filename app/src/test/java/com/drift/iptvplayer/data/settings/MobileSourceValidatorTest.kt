@@ -25,5 +25,17 @@ class MobileSourceValidatorTest {
         assertEquals("Enter your Xtream username.", MobileSourceValidator.validateXtream("https://provider.example", " ", "pass"))
         assertEquals("Enter your Xtream password.", MobileSourceValidator.validateXtream("https://provider.example", "user", " "))
         assertEquals("Enter a valid HTTP or HTTPS Xtream server URL.", MobileSourceValidator.validateXtream("provider.example", "user", "pass"))
+        assertEquals(
+            "Enter the Xtream server address without embedded credentials, query parameters or fragments.",
+            MobileSourceValidator.validateXtream("https://user:pass@provider.example", "user", "pass"),
+        )
+        assertEquals(
+            "Enter the Xtream server address without embedded credentials, query parameters or fragments.",
+            MobileSourceValidator.validateXtream("https://provider.example?token=secret", "user", "pass"),
+        )
+        assertEquals(
+            "Enter the Xtream server address without embedded credentials, query parameters or fragments.",
+            MobileSourceValidator.validateXtream("https://provider.example#fragment", "user", "pass"),
+        )
     }
 }
