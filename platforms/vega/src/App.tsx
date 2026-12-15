@@ -188,6 +188,72 @@ export default function App() {
     }
   }
 
+  async function loadXtreamCatalogue(mode: "MOVIE" | "SERIES") {
+    if (!credentials || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const action = mode === "MOVIE" ? "get_vod_streams" : "get_series";
+      const categoryAction = mode === "MOVIE" ? "get_vod_categories" : "get_series_categories";
+      const responses = await Promise.all([
+        fetch(buildXtreamApiUrl(credentials, action).toString()),
+        fetch(buildXtreamApiUrl(credentials, categoryAction).toString()),
+      ]);
+      if (!responses[0].ok) throw new Error("Provider request failed (HTTP " + responses[0].status + ").");
+      const rows = await responses[0].json() as Array<XtreamVodStream | XtreamSeriesRow>;
+      const categories = responses[1].ok ? await responses[1].json() as XtreamCategory[] : [];
+      const names = new Map(categories.map((item) => [String(item.category_id), item.category_name]));
+      const mapped: PlaylistChannel[] = rows.map((row) => {
+        const vod = row as XtreamVodStream;
+        const series = row as XtreamSeriesRow;
+        const id = String(mode === "MOVIE" ? vod.stream_id : series.series_id);
+        const categoryId = row.category_id == null ? null : String(row.category_id);
+        const extension = vod.container_extension?.trim() || "mp4";
+        return {
+          id: (mode === "MOVIE" ? "xt-movie:" : "xt-series:") + id,
+          name: row.name || (mode === "MOVIE" ? "Movie " : "Series ") + id,
+          logoUrl: mode === "MOVIE" ? vod.stream_icon || null : series.cover || null,
+          groupTitle: categoryId ? names.get(categoryId) || null : null,
+          streamUrl: mode === "MOVIE" ? buildXtreamStreamUrl(credentials, "movie", id + "." + extension) : "",
+          epgChannelId: null,
+          type: mode,
+        };
+      });
+      if (mapped.length === 0) throw new Error("No " + (mode === "MOVIE" ? "movies" : "series") + " were returned by this provider.");
+      setChannels(mapped);
+      setCatalogueMode(mode);
+      setQuery("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load this catalogue.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function openSeries(series: PlaylistChannel) {
+    if (!credentials) return;
+    setError("");
+    setSelectedSeries(series);
+    setSeriesEpisodes([]);
+    try {
+      const id = series.id.replace("xt-series:", "");
+      const response = await fetch(buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString());
+      if (!response.ok) throw new Error("Episode request failed (HTTP " + response.status + ").");
+      const episodes = parseXtreamSeriesEpisodes(await response.json());
+      if (episodes.length === 0) throw new Error("No playable episodes were returned for this series.");
+      setSeriesEpisodes(episodes.map((episode) => ({
+        id: "xt-episode:" + episode.id,
+        name: episode.title,
+        logoUrl: null,
+        groupTitle: "Season " + episode.season + " · Episode " + (episode.episodeNumber || "—"),
+        streamUrl: buildXtreamStreamUrl(credentials, "series", episode.id + "." + episode.containerExtension),
+        epgChannelId: null,
+        type: "MOVIE" as const,
+      })));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load series episodes.");
+    }
+  }
   async function playChannel(channel: PlaylistChannel) {
     if (!playerRef.current || !playerReady) {
       setError("The media player is still initializing. Try again in a moment.");
