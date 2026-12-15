@@ -10,6 +10,12 @@ sub init()
     m.epgNow = m.top.findNode("epgNow")
     m.epgNext = m.top.findNode("epgNext")
     m.channelList = m.top.findNode("channelList")
+    m.searchField = m.top.findNode("catalogueSearch")
+    m.categoryFilter = m.top.findNode("categoryFilter")
+    m.allChannels = []
+    m.catalogueSourceName = ""
+    m.seriesParentChannels = invalid
+    m.seriesParentSourceName = ""
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
@@ -26,6 +32,8 @@ sub init()
     m.connectButton.observeField("buttonSelected", "onConnect")
     m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
     m.channelList.observeField("itemSelected", "onChannelSelected")
+    m.searchField.observeField("text", "onCatalogueFilterChanged")
+    m.categoryFilter.observeField("text", "onCatalogueFilterChanged")
     m.liveCatalogueButton.observeField("buttonSelected", "onLiveCatalogue")
     m.moviesCatalogueButton.observeField("buttonSelected", "onMoviesCatalogue")
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
@@ -156,34 +164,62 @@ sub showChannels(channels as Dynamic, sourceName as String)
         m.status.text = "No playable entries were found."
         return
     end if
+    m.allChannels = channels
+    m.catalogueSourceName = sourceName
+    renderCatalogue()
+    m.channelList.SetFocus(true)
+end sub
 
+sub onCatalogueFilterChanged()
+    if not m.showingEpisodes then renderCatalogue()
+end sub
+
+sub renderCatalogue()
     content = CreateObject("roSGNode", "ContentNode")
-    for each channel in channels
-        item = content.CreateChild("ContentNode")
-        item.title = channel.name
-        item.description = channel.groupTitle
-        item.url = channel.url
-        item.hdPosterUrl = channel.logoUrl
-        contentType = "TV"
-        if channel.DoesExist("contentType") and channel.contentType <> invalid
-            contentType = channel.contentType
+    searchTerm = LCase(trimWhitespace(m.searchField.text))
+    categoryTerm = LCase(trimWhitespace(m.categoryFilter.text))
+    filteredCount = 0
+
+    for each channel in m.allChannels
+        channelName = ""
+        if channel.DoesExist("name") and channel.name <> invalid then channelName = channel.name
+        groupTitle = ""
+        if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
+        searchableText = LCase(channelName + " " + groupTitle)
+        matchesSearch = searchTerm = "" or Instr(1, searchableText, searchTerm) > 0
+        matchesCategory = categoryTerm = "" or Instr(1, LCase(groupTitle), categoryTerm) > 0
+
+        if matchesSearch and matchesCategory
+            item = content.CreateChild("ContentNode")
+            item.title = channelName
+            item.description = groupTitle
+            item.url = channel.url
+            item.hdPosterUrl = channel.logoUrl
+            contentType = "TV"
+            if channel.DoesExist("contentType") and channel.contentType <> invalid
+                contentType = channel.contentType
+            end if
+            seriesId = ""
+            if channel.DoesExist("seriesId") and channel.seriesId <> invalid
+                seriesId = channel.seriesId
+            end if
+            epgChannelId = ""
+            if channel.DoesExist("epgChannelId") and channel.epgChannelId <> invalid
+                epgChannelId = channel.epgChannelId
+            else if channel.DoesExist("tvgId") and channel.tvgId <> invalid
+                epgChannelId = channel.tvgId
+            end if
+            item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId })
+            filteredCount = filteredCount + 1
         end if
-        seriesId = ""
-        if channel.DoesExist("seriesId") and channel.seriesId <> invalid
-            seriesId = channel.seriesId
-        end if
-        epgChannelId = ""
-        if channel.DoesExist("epgChannelId") and channel.epgChannelId <> invalid
-            epgChannelId = channel.epgChannelId
-        else if channel.DoesExist("tvgId") and channel.tvgId <> invalid
-            epgChannelId = channel.tvgId
-        end if
-        item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId })
     end for
 
     m.channelList.content = content
-    m.channelList.SetFocus(true)
-    m.status.text = StrI(channels.Count()) + " " + sourceName + " entries loaded. Select a playable channel."
+    if filteredCount = 0
+        m.status.text = "No " + m.catalogueSourceName + " entries match these filters."
+    else
+        m.status.text = StrI(filteredCount) + " of " + StrI(m.allChannels.Count()) + " " + m.catalogueSourceName + " entries. Select a playable item."
+    end if
 end sub
 
 sub onPlaylistError()
@@ -217,6 +253,8 @@ sub onChannelSelected()
         m.epgNow.text = ""
         m.epgNext.text = ""
         m.seriesParentContent = m.channelList.content
+        m.seriesParentChannels = m.allChannels
+        m.seriesParentSourceName = m.catalogueSourceName
         m.seriesTitle = item.title
         m.showingEpisodes = true
         seriesId = ""
@@ -357,8 +395,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     end if
     if press and key = "back" and m.showingEpisodes
         if m.seriesParentContent <> invalid then m.channelList.content = m.seriesParentContent
+        if m.seriesParentChannels <> invalid then m.allChannels = m.seriesParentChannels
+        m.catalogueSourceName = m.seriesParentSourceName
         m.showingEpisodes = false
         m.seriesParentContent = invalid
+        m.seriesParentChannels = invalid
+        m.seriesParentSourceName = ""
         showXtreamModeButtons()
         m.status.text = "Series catalogue. Select a series to view its episodes."
         m.channelList.SetFocus(true)
