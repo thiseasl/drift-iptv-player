@@ -122,7 +122,7 @@ class TizenAvPlayEngine implements MediaEngine {
           (error) => fail(new Error(`Tizen AVPlay could not prepare the stream: ${String(error)}`)),
         );
       } catch (error) {
-        reject(error);
+        fail(error);
       }
     });
   }
