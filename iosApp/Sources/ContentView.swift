@@ -1272,6 +1272,7 @@ private struct PlayerSheet: View {
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
     @State private var playbackError: String?
     @State private var retryCount = 0
@@ -1455,6 +1456,12 @@ private struct PlayerSheet: View {
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
             scheduleAutoRetry(message: "The stream stalled. Check your connection or retry playback.")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase != .active else { return }
+            // Persist the latest position when iOS backgrounds or interrupts the app;
+            // the sheet may remain presented, so onDisappear is not guaranteed here.
+            saveCurrentProgress()
         }
         .onAppear { startPlayback(resetRetryBudget: true) }
         .onDisappear {
