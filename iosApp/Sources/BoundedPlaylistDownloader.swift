@@ -11,6 +11,10 @@ enum BoundedPlaylistDownloader {
         let request = URLRequest(url: url)
         let (bytes, response) = try await ProviderURLSession.shared.bytes(for: request)
 
+        guard let http = response as? HTTPURLResponse,
+              (200..<300).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
         if response.expectedContentLength > Int64(maximumBytes) {
             throw PlaylistSizeError.fileTooLarge
         }
@@ -21,7 +25,13 @@ enum BoundedPlaylistDownloader {
             throw CocoaError(.fileWriteUnknown)
         }
 
-        let handle = try FileHandle(forWritingTo: fileURL)
+        let handle: FileHandle
+        do {
+            handle = try FileHandle(forWritingTo: fileURL)
+        } catch {
+            try? FileManager.default.removeItem(at: fileURL)
+            throw error
+        }
         var keepFile = false
         defer {
             try? handle.close()
