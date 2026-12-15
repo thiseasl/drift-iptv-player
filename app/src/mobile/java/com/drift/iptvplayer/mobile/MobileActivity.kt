@@ -465,7 +465,7 @@ private fun MobileHome(
                         }
                     }
                     Box {
-                    Button(onClick = { showProfileMenu = true }) {
+                    Button(onClick = { showProfileMenu = true }, modifier = Modifier.testTag("mobile.profile.menu")) {
                         Text(activeProfileName.take(18))
                     }
                     DropdownMenu(
