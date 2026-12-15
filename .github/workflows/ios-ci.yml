@@ -70,7 +70,7 @@ jobs:
 
       - name: Create and boot an iOS Simulator device
         run: |
-          RUNTIME_ID="$(xcrun simctl list runtimes | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^com\\.apple\\.CoreSimulator\\.SimRuntime\\.iOS-/) { print $i; exit } }')"
+          RUNTIME_ID="$(xcrun simctl list runtimes | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^com\.apple\\.CoreSimulator\\.SimRuntime\\.iOS-/) { print $i; exit } }')"
           if [ -z "$RUNTIME_ID" ]; then
             echo "No installed iOS Simulator runtime was found."
             xcrun simctl list runtimes
