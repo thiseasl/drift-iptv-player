@@ -5,6 +5,15 @@ on:
     branches: [main, "security/**"]
   pull_request:
     branches: [main]
+    paths:
+      - "app/**"
+      - "shared-core/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - "gradlew*"
+      - ".github/workflows/android-ci.yml"
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
