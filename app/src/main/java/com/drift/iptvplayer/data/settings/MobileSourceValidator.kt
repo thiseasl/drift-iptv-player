@@ -12,7 +12,11 @@ object MobileSourceValidator {
 
     fun validateXtream(server: String, username: String, password: String): String? {
         if (server.isBlank()) return "Enter your Xtream server URL."
-        parseHttpUrl(server) ?: return "Enter a valid HTTP or HTTPS Xtream server URL."
+        val serverUri = parseHttpUrl(server)
+            ?: return "Enter a valid HTTP or HTTPS Xtream server URL."
+        if (serverUri.rawUserInfo != null || serverUri.rawQuery != null || serverUri.rawFragment != null) {
+            return "Enter the Xtream server address without embedded credentials, query parameters or fragments."
+        }
         if (username.isBlank()) return "Enter your Xtream username."
         if (password.isBlank()) return "Enter your Xtream password."
         return null
