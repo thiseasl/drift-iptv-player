@@ -1,9 +1,12 @@
 package com.drift.iptvplayer.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 
@@ -27,6 +30,16 @@ class MobileActivitySmokeTest {
     fun playlistMenuExposesAddPlaylistAction() {
         composeRule.onNodeWithText("Playlists").performClick()
         composeRule.onNodeWithText("Add playlist").assertIsDisplayed()
+    }
+
+    @Test
+    fun sourceUrlSurvivesActivityRecreation() {
+        val playlistUrl = "https://provider.example/playlist.m3u"
+        composeRule.onNodeWithTag("mobile.source.m3u.url").performTextInput(playlistUrl)
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithTag("mobile.source.m3u.url").assertTextContains(playlistUrl)
     }
 
     @Test
