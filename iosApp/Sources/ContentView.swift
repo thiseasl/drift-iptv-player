@@ -1520,7 +1520,7 @@ private struct PlayerSheet: View {
                 if retryCount > 0, retryResetTask == nil {
                     retryResetTask = Task { @MainActor in
                         do {
-                            try await Task.sleep(nanoseconds: 10_000_000_000)
+                            try await Task.sleep(nanoseconds: IOSPlaybackRetryPolicy.stablePlaybackResetNanoseconds)
                         } catch {
                             // A new stall, pause or player replacement cancelled this timer.
                             return
