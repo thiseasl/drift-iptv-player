@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-private struct PlaylistChannel: Identifiable {
+private struct PlaylistChannel: Identifiable, Sendable {
     let id: String
     let name: String
     let groupTitle: String?
@@ -1066,38 +1066,44 @@ struct ContentView: View {
                 guard FileManager.default.fileExists(atPath: fileURL.path) else {
                     throw PlaylistLoadError.missingLocalFile
                 }
+                let fileSize = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber
+                guard let fileSize else { throw PlaylistLoadError.fileTooLarge }
+                try PlaylistLoadLimits.validateSize(fileSize.intValue)
                 // Avoid blocking the main actor while reading an imported playlist.
                 data = try await Task.detached(priority: .userInitiated) {
-                    try Data(contentsOf: fileURL)
+                    try Data(contentsOf: fileURL, options: .mappedIfSafe)
                 }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
-                let (downloaded, response) = try await ProviderURLSession.shared.data(from: url)
+                // Stream to a temporary file with a hard transfer-time byte ceiling.
+                let (temporaryFile, response) = try await BoundedPlaylistDownloader.download(from: url)
+                defer { try? FileManager.default.removeItem(at: temporaryFile) }
                 guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode) else {
                     throw PlaylistLoadError.invalidResponse
                 }
-                data = downloaded
-            }
-            guard data.count <= 50 * 1024 * 1024 else {
-                throw PlaylistLoadError.fileTooLarge
+                let fileSize = try FileManager.default.attributesOfItem(atPath: temporaryFile.path)[.size] as? NSNumber
+                guard let fileSize else { throw PlaylistLoadError.fileTooLarge }
+                try PlaylistLoadLimits.validateSize(fileSize.intValue)
+                data = try Data(contentsOf: temporaryFile, options: .mappedIfSafe)
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
             }
 
-            // The same Kotlin parser is used by Android and this native Swift client.
-            let parsed = M3uParser.shared.parse(content: text)
-            let mapped = parsed.map { item in
-                PlaylistChannel(
-                    id: item.id,
-                    name: item.name,
-                    groupTitle: item.groupTitle,
-                    epgChannelId: item.epgChannelId,
-                    streamURL: item.streamUrl.flatMap { URL(string: $0) },
-                    contentType: item.type.name
-                )
-            }
+            // Parse and map large catalogues away from the main actor to keep navigation responsive.
+            let mapped = await Task.detached(priority: .userInitiated) {
+                M3uParser.shared.parse(content: text).map { item in
+                    PlaylistChannel(
+                        id: item.id,
+                        name: item.name,
+                        groupTitle: item.groupTitle,
+                        epgChannelId: item.epgChannelId,
+                        streamURL: item.streamUrl.flatMap { URL(string: $0) },
+                        contentType: item.type.name
+                    )
+                }
+            }.value
 
             guard !mapped.isEmpty else {
                 throw PlaylistLoadError.emptyPlaylist
