@@ -1,5 +1,18 @@
 import Foundation
 
+/// Provider URLs can contain usernames, passwords or signed playlist tokens.
+/// Keep provider traffic out of persistent URL caches and bound stalled requests.
+enum ProviderURLSession {
+    static let shared: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 120
+        return URLSession(configuration: configuration)
+    }()
+}
+
 struct XtreamLiveChannel: Identifiable {
     let id: String
     let name: String
@@ -59,7 +72,7 @@ struct XtreamService {
     let password: String
     private let session: URLSession
 
-    init(serverAddress: String, username: String, password: String, session: URLSession = .shared) throws {
+    init(serverAddress: String, username: String, password: String, session: URLSession = ProviderURLSession.shared) throws {
         let trimmed = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed),
               let scheme = url.scheme?.lowercased(),
