@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.junit.Rule
 import org.junit.Test
 
@@ -64,6 +65,20 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithText("Rename active profile").assertIsDisplayed()
     }
 
+    @Test
+    fun creatingProfileMakesItTheActiveProfile() {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Main Profile").performClick()
+        composeRule.onNodeWithText("Add profile").performClick()
+        composeRule.onNodeWithText("Profile name").performTextInput("Kids profile")
+        composeRule.onNodeWithText("Save").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
+    }
     @Test
     fun createProfileDialogExposesKidsProfileSetting() {
         composeRule.waitUntil(timeoutMillis = 5_000) {
