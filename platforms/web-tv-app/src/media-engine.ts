@@ -1,5 +1,7 @@
 export interface MediaEngine {
   play(url: string): Promise<void>;
+  pause(): void;
+  resume(): Promise<void>;
   stop(): void;
 }
 
@@ -38,6 +40,14 @@ class BrowserMediaEngine implements MediaEngine {
     await this.video.play();
   }
 
+  pause(): void {
+    this.video.pause();
+  }
+
+  async resume(): Promise<void> {
+    await this.video.play();
+  }
+
   stop(): void {
     this.video.pause();
     this.video.removeAttribute("src");
@@ -59,6 +69,8 @@ class TizenAvPlayEngine implements MediaEngine {
         try { this.api.close(); } catch { /* AVPlay may not be open yet. */ }
 
         this.surface.style.display = "block";
+        this.surface.style.position = "absolute";
+        this.surface.style.zIndex = "1";
         this.surface.style.left = "0";
         this.surface.style.top = "100px";
         this.surface.style.width = "100%";
@@ -91,6 +103,14 @@ class TizenAvPlayEngine implements MediaEngine {
         reject(error);
       }
     });
+  }
+
+  pause(): void {
+    try { this.api.pause(); } catch { /* Ignore if no prepared session. */ }
+  }
+
+  async resume(): Promise<void> {
+    this.api.play();
   }
 
   stop(): void {
