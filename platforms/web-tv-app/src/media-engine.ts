@@ -136,6 +136,8 @@ class TizenAvPlayEngine implements MediaEngine {
   }
 
   stop(): void {
+    // Invalidate pending prepareAsync callbacks so a stopped session cannot start later.
+    this.sessionGeneration += 1;
     try { this.api.stop(); } catch { /* Ignore if no active session. */ }
     try { this.api.close(); } catch { /* Ignore if already closed. */ }
     this.surface.style.display = "none";
