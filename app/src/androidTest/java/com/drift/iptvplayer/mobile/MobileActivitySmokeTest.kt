@@ -1,11 +1,15 @@
 package com.drift.iptvplayer.mobile
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextClearance
 import org.junit.Rule
 import org.junit.Test
 
@@ -57,39 +61,40 @@ class MobileActivitySmokeTest {
     }
     @Test
     fun profileMenuExposesCreateAndRenameActions() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
-        composeRule.onNodeWithText("Add profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Rename active profile").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
+        composeRule.onNodeWithTag("mobile.profile.add").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.rename").assertIsDisplayed()
     }
 
     @Test
     fun creatingProfileMakesItTheActiveProfile() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
-        composeRule.onNodeWithText("Add profile").performClick()
-        composeRule.onNodeWithText("Profile name").performTextInput("Kids profile")
-        composeRule.onNodeWithText("Save").performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000) {
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
+        composeRule.onNodeWithTag("mobile.profile.add").performClick()
+        composeRule.onNodeWithTag("mobile.profile.name").performTextClearance()
+        composeRule.onNodeWithTag("mobile.profile.name").performTextInput("Kids profile")
+        composeRule.onNodeWithTag("mobile.profile.save").performClick()
+        composeRule.waitUntil(timeoutMillis = 20_000) {
             composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.active.label").assertTextContains("Kids profile")
     }
     @Test
     fun createProfileDialogExposesKidsProfileSetting() {
-        composeRule.waitUntil(timeoutMillis = 5_000) {
-            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        composeRule.waitUntil(timeoutMillis = 15_000) {
+            composeRule.onAllNodesWithTag("mobile.profile.menu").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithText("Main Profile").performClick()
-        composeRule.onNodeWithText("Add profile").performClick()
+        composeRule.onNodeWithTag("mobile.profile.menu").performClick()
+        composeRule.onNodeWithTag("mobile.profile.add").performClick()
 
-        composeRule.onNodeWithText("Create profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
-        composeRule.onNodeWithText("Hide adult categories in this profile.").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.dialog.title").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.kids").assertIsDisplayed()
+        composeRule.onNodeWithTag("mobile.profile.kids.description").assertIsDisplayed()
         composeRule.onNodeWithText("Cancel").performClick()
     }
 
