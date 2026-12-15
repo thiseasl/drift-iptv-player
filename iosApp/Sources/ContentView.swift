@@ -1086,7 +1086,7 @@ struct ContentView: View {
                 let fileSize = try FileManager.default.attributesOfItem(atPath: temporaryFile.path)[.size] as? NSNumber
                 guard let fileSize else { throw PlaylistLoadError.fileTooLarge }
                 try PlaylistLoadLimits.validateSize(fileSize.intValue)
-                data = try Data(contentsOf: temporaryFile, options: .mappedIfSafe)
+                data = try Data(contentsOf: temporaryFile)
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
