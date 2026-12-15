@@ -50,6 +50,14 @@ class PlaybackRetryPolicyTest {
     }
 
     @Test
+    fun retryBudgetResetsOnlyAtOrAfterStablePlaybackWindow() {
+        assertFalse(PlaybackRetryPolicy.shouldResetRetryBudget(9_999L))
+        assertTrue(PlaybackRetryPolicy.shouldResetRetryBudget(10_000L))
+        assertTrue(PlaybackRetryPolicy.shouldResetRetryBudget(15_000L))
+        assertFalse(PlaybackRetryPolicy.shouldResetRetryBudget(0L))
+    }
+
+    @Test
     fun retryBudgetIsThreeAttemptsAndRequiresStablePlaybackBeforeReset() {
         assertEquals(3, PlaybackRetryPolicy.MAX_ATTEMPTS)
         assertEquals(10_000L, PlaybackRetryPolicy.STABLE_PLAYBACK_RESET_MS)
