@@ -35,7 +35,7 @@ final class DRIFTSourceSetupUITests: XCTestCase {
 
         let profileMenu = app.descendants(matching: .any)["profile.menu"]
         XCTAssertTrue(profileMenu.waitForExistence(timeout: 10))
-        profileMenu.tap()
+        profileMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
 
         let addProfile = app.buttons["Add profile"]
         XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
@@ -50,7 +50,7 @@ final class DRIFTSourceSetupUITests: XCTestCase {
 
         XCTAssertTrue(profileMenu.label.contains(profileName))
 
-        profileMenu.tap()
+        profileMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         let deleteProfile = app.buttons["Delete current profile"]
         XCTAssertTrue(deleteProfile.waitForExistence(timeout: 5))
         deleteProfile.tap()
