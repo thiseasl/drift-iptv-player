@@ -1,6 +1,6 @@
 import Foundation
 
-enum PlaylistLoadError: LocalizedError {
+enum PlaylistSizeError: LocalizedError {
     case fileTooLarge
 
     var errorDescription: String? {
@@ -13,7 +13,7 @@ enum PlaylistLoadLimits {
 
     static func validateSize(_ byteCount: Int) throws {
         guard byteCount >= 0, byteCount <= maximumFileSizeBytes else {
-            throw PlaylistLoadError.fileTooLarge
+            throw PlaylistSizeError.fileTooLarge
         }
     }
 }
