@@ -12,6 +12,13 @@ sub init()
     m.channelList = m.top.findNode("channelList")
     m.searchField = m.top.findNode("catalogueSearch")
     m.categoryFilter = m.top.findNode("categoryFilter")
+    m.favoritesButton = m.top.findNode("favoritesButton")
+    m.toggleFavoriteButton = m.top.findNode("toggleFavoriteButton")
+    m.favorites = loadFavoriteIds()
+    m.showingFavorites = false
+    m.favoriteParentChannels = invalid
+    m.favoriteParentSourceName = ""
+    m.selectedChannelId = ""
     m.allChannels = []
     m.catalogueSourceName = ""
     m.seriesParentChannels = invalid
@@ -37,6 +44,8 @@ sub init()
     m.liveCatalogueButton.observeField("buttonSelected", "onLiveCatalogue")
     m.moviesCatalogueButton.observeField("buttonSelected", "onMoviesCatalogue")
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
+    m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
+    m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
     m.video.observeField("state", "onVideoStateChanged")
     m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
 
@@ -54,6 +63,8 @@ sub onConnect()
     m.status.text = "Loading M3U playlist…"
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
+    m.showingFavorites = false
+    m.favoriteParentChannels = invalid
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
@@ -189,7 +200,11 @@ sub renderCatalogue()
         matchesSearch = searchTerm = "" or Instr(1, searchableText, searchTerm) > 0
         matchesCategory = categoryTerm = "" or Instr(1, LCase(groupTitle), categoryTerm) > 0
 
-        if matchesSearch and matchesCategory
+        channelIdForFilter = ""
+        if channel.DoesExist("id") and channel.id <> invalid then channelIdForFilter = channel.id
+        isFavoriteForFilter = channelIdForFilter <> "" and m.favorites.DoesExist(channelIdForFilter)
+        matchesFavoriteForFilter = not m.showingFavorites or isFavoriteForFilter
+        if matchesSearch and matchesCategory and matchesFavoriteForFilter
             item = content.CreateChild("ContentNode")
             item.title = channelName
             item.description = groupTitle
@@ -209,17 +224,114 @@ sub renderCatalogue()
             else if channel.DoesExist("tvgId") and channel.tvgId <> invalid
                 epgChannelId = channel.tvgId
             end if
-            item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId })
-            filteredCount = filteredCount + 1
+            channelId = ""
+            if channel.DoesExist("id") and channel.id <> invalid then channelId = channel.id
+            item.AddFields({ contentType: contentType, seriesId: seriesId, epgChannelId: epgChannelId, channelId: channelId })
+            isFavorite = channelId <> "" and m.favorites.DoesExist(channelId)
+            matchesFavorite = not m.showingFavorites or isFavorite
+            if matchesFavorite then filteredCount = filteredCount + 1
         end if
     end for
 
     m.channelList.content = content
+    m.favoritesButton.visible = true
+    if m.showingFavorites
+        m.favoritesButton.text = "All Channels"
+    else
+        m.favoritesButton.text = "Favourites"
+    end if
+    updateFavoriteButton()
     if filteredCount = 0
         m.status.text = "No " + m.catalogueSourceName + " entries match these filters."
     else
         m.status.text = StrI(filteredCount) + " of " + StrI(m.allChannels.Count()) + " " + m.catalogueSourceName + " entries. Select a playable item."
     end if
+end sub
+
+sub onFavoritesCatalogue()
+    if m.showingFavorites
+        m.showingFavorites = false
+        if m.favoriteParentChannels <> invalid then m.allChannels = m.favoriteParentChannels
+        m.catalogueSourceName = m.favoriteParentSourceName
+        m.favoriteParentChannels = invalid
+        m.favoriteParentSourceName = ""
+        renderCatalogue()
+        return
+    end if
+
+    m.favoriteParentChannels = m.allChannels
+    m.favoriteParentSourceName = m.catalogueSourceName
+    m.showingFavorites = true
+    favorites = []
+    for each channel in m.allChannels
+        if channel.DoesExist("id") and channel.id <> invalid and m.favorites.DoesExist(channel.id)
+            favorites.Push(channel)
+        end if
+    end for
+    if favorites.Count() = 0
+        m.showingFavorites = false
+        m.favoriteParentChannels = invalid
+        m.favoriteParentSourceName = ""
+        m.status.text = "No favourites in the current source."
+        return
+    end if
+    showChannels(favorites, "Favourites")
+    m.showingFavorites = true
+end sub
+
+sub onToggleFavorite()
+    if m.selectedChannelId = ""
+        m.status.text = "Select a channel or movie first."
+        return
+    end if
+    if m.favorites.DoesExist(m.selectedChannelId)
+        m.favorites.Delete(m.selectedChannelId)
+        m.status.text = "Removed from favourites."
+    else
+        m.favorites[m.selectedChannelId] = true
+        m.status.text = "Added to favourites."
+    end if
+    saveFavoriteIds(m.favorites)
+    updateFavoriteButton()
+    if m.showingFavorites then renderCatalogue()
+end sub
+
+sub updateFavoriteButton()
+    if m.selectedChannelId = ""
+        m.toggleFavoriteButton.visible = false
+        return
+    end if
+    m.toggleFavoriteButton.visible = true
+    if m.favorites.DoesExist(m.selectedChannelId)
+        m.toggleFavoriteButton.text = "Remove Favourite"
+    else
+        m.toggleFavoriteButton.text = "Add Favourite"
+    end if
+end sub
+
+function loadFavoriteIds() as Object
+    result = {}
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return result
+    stored = section.Read("favoriteIds")
+    if stored = invalid or stored = "" then return result
+    parsed = ParseJson(stored)
+    if parsed <> invalid and type(parsed) = "roArray"
+        for each channelId in parsed
+            if channelId <> invalid and channelId <> ""
+                result[channelId] = true
+            end if
+        end for
+    end if
+    return result
+end function
+
+sub saveFavoriteIds(favorites as Object)
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    channelIds = favorites.GetFields()
+    section.Write("favoriteIds", FormatJson(channelIds))
+    section.Flush()
 end sub
 
 sub onPlaylistError()
@@ -244,6 +356,10 @@ sub onChannelSelected()
 
     item = m.channelList.content.GetChild(index)
     if item = invalid or item.url = invalid then return
+
+    m.selectedChannelId = ""
+    if item.DoesExist("channelId") and item.channelId <> invalid then m.selectedChannelId = item.channelId
+    updateFavoriteButton()
 
     contentType = "TV"
     if item.DoesExist("contentType") and item.contentType <> invalid
@@ -391,6 +507,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.currentVideoContent = invalid
         m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
+        return true
+    end if
+    if press and key = "back" and m.showingFavorites and not m.showingEpisodes
+        m.showingFavorites = false
+        if m.favoriteParentChannels <> invalid then m.allChannels = m.favoriteParentChannels
+        m.catalogueSourceName = m.favoriteParentSourceName
+        m.favoriteParentChannels = invalid
+        m.favoriteParentSourceName = ""
+        renderCatalogue()
         return true
     end if
     if press and key = "back" and m.showingEpisodes
