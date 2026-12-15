@@ -37,6 +37,7 @@ import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
@@ -586,7 +587,11 @@ class PlayerActivity : ComponentActivity() {
                     }
                     return
                 }
-                val isTransient = PlaybackRetryPolicy.shouldRetry(code)
+                val httpResponseCode = generateSequence(error as Throwable?) { it.cause }
+                    .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                    .firstOrNull()
+                    ?.responseCode
+                val isTransient = PlaybackRetryPolicy.shouldRetry(code, httpResponseCode)
                 if (isTransient && autoRetryCount < PlaybackRetryPolicy.MAX_ATTEMPTS) {
                     autoRetryCount++
                     val attempt = autoRetryCount
@@ -826,6 +831,15 @@ class PlayerActivity : ComponentActivity() {
     private fun retryCurrent() {
         errorOverlay = null
         val p = player ?: return
+        val item = p.currentMediaItem ?: return
+        // Recreate the failed media item at its last seekable position. Calling prepare()
+        // alone can restart VOD at the beginning on some Media3 error paths.
+        val resumePosition = if (p.isCurrentMediaItemSeekable) {
+            p.currentPosition.coerceAtLeast(0L)
+        } else {
+            C.TIME_UNSET
+        }
+        p.setMediaItem(item, resumePosition)
         p.prepare()
         p.playWhenReady = true
     }

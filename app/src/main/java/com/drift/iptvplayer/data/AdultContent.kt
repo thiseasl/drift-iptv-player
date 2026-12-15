@@ -1,14 +1,22 @@
 package com.drift.iptvplayer.data
 
-/** Categories hidden in kids profiles. */
+/** Content labels hidden in kids profiles. */
 object AdultContent {
+    private val keywords = listOf("adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus")
 
-    private val keywords = listOf("adult", "xxx", "18+", "porn")
+    fun isAdultCategory(name: String?): Boolean = containsAdultLabel(name)
 
-    fun isAdultCategory(name: String?): Boolean {
-        if (name.isNullOrBlank()) return false
-        val lower = name.lowercase()
-        return keywords.any { it in lower }
+    /** Check both provider category and title; providers do not label content consistently. */
+    fun isAdultContent(title: String?, category: String?): Boolean =
+        containsAdultLabel(title) || containsAdultLabel(category)
+
+    private fun containsAdultLabel(value: String?): Boolean {
+        if (value.isNullOrBlank()) return false
+        val normalized = value.lowercase()
+        val tokens = normalized.split(Regex("[^\\p{L}\\p{N}]+")).filter(String::isNotBlank)
+        return keywords.any { keyword ->
+            normalized.contains(keyword) || keyword in tokens
+        }
     }
 
     fun <T> filterChannels(items: List<T>, hide: Boolean, group: (T) -> String?): List<T> =

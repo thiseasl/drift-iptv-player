@@ -174,10 +174,13 @@ private fun MobileHome(
         )
     }.collectAsState(initial = emptyList())
     val visibleContinueWatchingMovies = if (kidsMode) {
-        continueWatchingMovies.filterNot { AdultContent.isAdultCategory(it.channel.groupTitle) }
+        continueWatchingMovies.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
     } else continueWatchingMovies
     val visibleContinueWatchingEpisodes = if (kidsMode) {
-        continueWatchingEpisodes.filterNot { AdultContent.isAdultCategory(it.seriesGroupTitle) }
+        continueWatchingEpisodes.filterNot {
+            AdultContent.isAdultContent(it.episode.seriesName, it.seriesGroupTitle) ||
+                AdultContent.isAdultContent(it.episode.episodeTitle, it.seriesGroupTitle)
+        }
     } else continueWatchingEpisodes
 
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
@@ -318,7 +321,7 @@ private fun MobileHome(
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
-                .filter { !kidsMode || !AdultContent.isAdultCategory(it.groupTitle) }
+                .filter { !kidsMode || !AdultContent.isAdultContent(it.name, it.groupTitle) }
                 .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
@@ -330,6 +333,14 @@ private fun MobileHome(
         derivedStateOf {
             if (groupSearch.isBlank()) availableGroups
             else availableGroups.filter { it.contains(groupSearch, ignoreCase = true) }
+        }
+    }
+
+    // If Kids Mode or a content-type change hides the selected category,
+    // fall back to All rather than leaving the catalogue on an empty filter.
+    LaunchedEffect(availableGroups, selectedGroup) {
+        if (selectedGroup != "All" && selectedGroup !in availableGroups) {
+            selectedGroup = "All"
         }
     }
 

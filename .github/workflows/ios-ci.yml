@@ -21,6 +21,10 @@ on:
       - ".github/workflows/ios-ci.yml"
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -50,12 +54,11 @@ jobs:
       - name: Generate iOS Xcode project
         run: xcodegen generate --spec iosApp/project.yml --project iosApp
 
-      - name: Build DRIFT iOS Simulator app
+      - name: Build and run DRIFT iOS Simulator tests
         run: >-
           xcodebuild
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
-          -destination 'generic/platform=iOS Simulator'
-          ARCHS=arm64
+          -destination 'platform=iOS Simulator,name=iPhone 16'
           CODE_SIGNING_ALLOWED=NO
-          build
+          test

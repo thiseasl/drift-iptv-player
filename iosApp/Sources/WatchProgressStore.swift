@@ -1,6 +1,6 @@
 import Foundation
 
-struct PlaybackProgress: Codable, Identifiable {
+struct PlaybackProgress: Codable, Identifiable, Equatable {
     let id: String
     let title: String
     let position: Double

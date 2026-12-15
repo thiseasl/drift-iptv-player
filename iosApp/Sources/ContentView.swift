@@ -15,15 +15,20 @@ private struct PlaylistChannel: Identifiable {
 }
 
 struct ContentView: View {
-    @State private var playlistURL = KeychainStore.load(account: "active-playlist-url") ?? ""
-    @State private var localPlaylistFileName = KeychainStore.load(account: "active-playlist-file") ?? ""
+    @State private var playlistURL = IOSPlaylistStore.initialConfiguration().playlistURL
+    @State private var localPlaylistFileName = IOSPlaylistStore.initialConfiguration().localFileName
     @State private var showPlaylistFileImporter = false
-    @State private var playlistXMLTVURL = KeychainStore.load(account: "playlist-xmltv-url") ?? ""
-    @State private var xtreamServer = KeychainStore.load(account: "xtream-server") ?? ""
-    @State private var xtreamUsername = KeychainStore.load(account: "xtream-username") ?? ""
-    @State private var xtreamPassword = KeychainStore.load(account: "xtream-password") ?? ""
-    @State private var sourceType = KeychainStore.load(account: "active-source-type") ??
-        (KeychainStore.load(account: "xtream-server") == nil ? "M3U" : "Xtream")
+    @State private var playlistXMLTVURL = IOSPlaylistStore.initialConfiguration().xmltvURL
+    @State private var xtreamServer = IOSPlaylistStore.initialConfiguration().xtreamServer
+    @State private var xtreamUsername = IOSPlaylistStore.initialConfiguration().xtreamUsername
+    @State private var xtreamPassword = IOSPlaylistStore.initialConfiguration().xtreamPassword
+    @State private var sourceType = IOSPlaylistStore.initialSourceType()
+    @State private var savedPlaylists = IOSPlaylistStore.loadMigratingLegacySource()
+    @State private var activePlaylistID = IOSPlaylistStore.activeID()
+    @State private var playlistName = ""
+    @State private var showRenamePlaylist = false
+    @State private var renamePlaylistName = ""
+    @State private var showDeletePlaylistConfirmation = false
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var selectedGroup = "All"
@@ -31,6 +36,7 @@ struct ContentView: View {
     @State private var selectedPlaylistType = "All"
     @State private var profiles = IOSProfileStore.loadProfiles()
     @State private var activeProfileID = IOSProfileStore.loadActiveProfileID()
+    @State private var kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
     @State private var showCreateProfile = false
     @State private var newProfileName = ""
     @State private var showRenameProfile = false
@@ -51,23 +57,28 @@ struct ContentView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
 
+    private var activeProfileName: String {
+        profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
+    }
+
     private var isKidsProfile: Bool {
-        IOSProfileStore.loadKidsProfileIDs().contains(activeProfileID)
+        kidsProfileIDs.contains(activeProfileID)
     }
 
     private func isAdultContent(_ channel: PlaylistChannel) -> Bool {
-        let metadata = [channel.groupTitle, channel.name].compactMap { $0 }
-        return metadata.contains { value in
-            let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
-            return ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"].contains { keyword in
-                normalized.contains(keyword) || tokens.contains(keyword)
-            }
-        }
+        IOSAdultContentPolicy.isAdultContent(title: channel.name, category: channel.groupTitle)
     }
 
-    private var activeProfileName: String {
-        profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
+    private func toggleKidsMode() {
+        let enabled = !isKidsProfile
+        IOSProfileStore.setKidsMode(enabled, profileID: activeProfileID)
+        kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
+        // A selected adult-only category may disappear when Kids Mode is enabled.
+        selectedGroup = "All"
+    }
+
+    private var activePlaylistName: String {
+        savedPlaylists.first(where: { $0.id == activePlaylistID })?.name ?? "Playlists"
     }
 
     private var availableGroups: [String] {
@@ -98,23 +109,138 @@ struct ContentView: View {
     }
 
     private var continueWatchingChannels: [PlaylistChannel] {
-        channels.compactMap { channel in
-            guard !isKidsProfile || !isAdultContent(channel),
-                  let progress = watchProgress[channel.id],
-                  progress.position > 0,
-                  progress.duration > 0,
-                  progress.position < progress.duration - 60,
-                  channel.streamURL != nil else { return nil }
-            return channel
-        }.sorted {
-            (watchProgress[$0.id]?.updatedAt ?? .distantPast) >
-                (watchProgress[$1.id]?.updatedAt ?? .distantPast)
+        var resumable: [PlaylistChannel] = []
+        for channel in channels {
+            if isKidsProfile && isAdultContent(channel) { continue }
+            guard let progress = watchProgress[channel.id] else { continue }
+            guard progress.position > 0, progress.duration > 0 else { continue }
+            guard progress.position < progress.duration - 60 else { continue }
+            guard channel.streamURL != nil else { continue }
+            resumable.append(channel)
+        }
+        return resumable.sorted { left, right in
+            let leftDate = watchProgress[left.id]?.updatedAt ?? .distantPast
+            let rightDate = watchProgress[right.id]?.updatedAt ?? .distantPast
+            return leftDate > rightDate
         }
     }
 
     private func recordProgress(_ progress: PlaybackProgress) {
         watchProgress[progress.id] = progress
         WatchProgressStore.save(watchProgress, profileID: activeProfileID)
+    }
+
+    @MainActor
+    private func selectPlaylist(_ playlist: IOSSavedPlaylist) async {
+        let configuration = IOSPlaylistStore.configuration(for: playlist.id)
+        activePlaylistID = playlist.id
+        IOSPlaylistStore.setActiveID(playlist.id)
+        playlistName = ""
+        channels = []
+        epgByChannelID = [:]
+        selectedChannel = nil
+        selectedSeries = nil
+        searchText = ""
+        selectedGroup = "All"
+        sourceType = playlist.sourceType
+        playlistURL = configuration.playlistURL
+        localPlaylistFileName = configuration.localFileName
+        playlistXMLTVURL = configuration.xmltvURL
+        xtreamServer = configuration.xtreamServer
+        xtreamUsername = configuration.xtreamUsername
+        xtreamPassword = configuration.xtreamPassword
+        _ = KeychainStore.save(playlist.sourceType, account: "active-source-type")
+        if !configuration.localFileName.isEmpty {
+            _ = KeychainStore.save(configuration.localFileName, account: "active-playlist-file")
+        } else {
+            _ = KeychainStore.delete(account: "active-playlist-file")
+        }
+        if playlist.sourceType == "Xtream" {
+            await connectXtream()
+        } else {
+            await loadPlaylist()
+        }
+    }
+
+    private func persistCurrentPlaylist() {
+        let requestedName = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
+        let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
+        let existingID = requestedName.isEmpty ? existing?.id : nil
+        let previousLocalFile = existing.flatMap { playlist in
+            playlist.sourceType == "M3UFile"
+                ? IOSPlaylistStore.configuration(for: playlist.id).localFileName
+                : nil
+        } ?? ""
+        let isM3USource = sourceType == "M3U" || sourceType == "M3UFile"
+        let isXtreamSource = sourceType == "Xtream"
+        let configuration = IOSPlaylistConfiguration(
+            playlistURL: sourceType == "M3U" ? playlistURL : "",
+            localFileName: sourceType == "M3UFile" ? localPlaylistFileName : "",
+            xmltvURL: isM3USource ? playlistXMLTVURL : "",
+            xtreamServer: isXtreamSource ? xtreamServer : "",
+            xtreamUsername: isXtreamSource ? xtreamUsername : "",
+            xtreamPassword: isXtreamSource ? xtreamPassword : ""
+        )
+        do {
+            let saved = try IOSPlaylistStore.save(
+                name: name,
+                existingID: existingID,
+                sourceType: sourceType,
+                configuration: configuration
+            )
+            savedPlaylists = IOSPlaylistStore.load()
+            activePlaylistID = saved.id
+            playlistName = ""
+            if !previousLocalFile.isEmpty, previousLocalFile != configuration.localFileName {
+                let stillReferenced = savedPlaylists.contains { playlist in
+                    playlist.id != saved.id &&
+                        IOSPlaylistStore.configuration(for: playlist.id).localFileName == previousLocalFile
+                }
+                if !stillReferenced {
+                    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                    let oldFileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                        .appendingPathComponent(previousLocalFile)
+                    try? FileManager.default.removeItem(at: oldFileURL)
+                }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func renameActivePlaylist() {
+        guard let activePlaylistID else { return }
+        do {
+            savedPlaylists = try IOSPlaylistStore.rename(id: activePlaylistID, name: renamePlaylistName)
+            showRenamePlaylist = false
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteActivePlaylist() {
+        guard let activePlaylistID else { return }
+        let oldConfiguration = IOSPlaylistStore.configuration(for: activePlaylistID)
+        do {
+            let result = try IOSPlaylistStore.delete(id: activePlaylistID)
+            if !oldConfiguration.localFileName.isEmpty,
+               !result.remaining.contains(where: {
+                   IOSPlaylistStore.configuration(for: $0.id).localFileName == oldConfiguration.localFileName
+               }) {
+                let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+                let fileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
+                    .appendingPathComponent(oldConfiguration.localFileName)
+                try? FileManager.default.removeItem(at: fileURL)
+            }
+            savedPlaylists = result.remaining
+            self.activePlaylistID = IOSPlaylistStore.activeID()
+            if let next = result.remaining.first(where: { $0.id == self.activePlaylistID }) {
+                Task { await selectPlaylist(next) }
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     var body: some View {
@@ -129,6 +255,41 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
+                    Menu {
+                        ForEach(savedPlaylists) { playlist in
+                            Button {
+                                Task { await selectPlaylist(playlist) }
+                            } label: {
+                                if playlist.id == activePlaylistID {
+                                    Label(playlist.name, systemImage: "checkmark")
+                                } else {
+                                    Text(playlist.name)
+                                }
+                            }
+                        }
+                        if !savedPlaylists.isEmpty {
+                            Divider()
+                            Button {
+                                renamePlaylistName = activePlaylistName
+                                showRenamePlaylist = true
+                            } label: {
+                                Label("Rename active playlist", systemImage: "pencil")
+                            }
+                            Button(role: .destructive) {
+                                showDeletePlaylistConfirmation = true
+                            } label: {
+                                Label("Delete active playlist", systemImage: "trash")
+                            }
+                            .disabled(savedPlaylists.count <= 1)
+                        }
+                    } label: {
+                        Label(activePlaylistName, systemImage: "list.bullet")
+                            .lineLimit(1)
+                            .frame(maxWidth: 112)
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .accessibilityLabel("Active playlist: \(activePlaylistName)")
+
                     Menu {
                         ForEach(profiles) { profile in
                             Button {
@@ -149,9 +310,12 @@ struct ContentView: View {
                             Label("Add profile", systemImage: "plus")
                         }
                         Button {
-                            IOSProfileStore.setKidsMode(!isKidsProfile, profileID: activeProfileID)
+                            toggleKidsMode()
                         } label: {
-                            Label(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode", systemImage: "figure.child")
+                            Label(
+                                isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode",
+                                systemImage: "figure.child"
+                            )
                         }
                         Button {
                             renameProfileName = activeProfileName
@@ -168,6 +332,7 @@ struct ContentView: View {
                     } label: {
                         Label(activeProfileName, systemImage: "person.crop.circle")
                             .lineLimit(1)
+                            .frame(maxWidth: 112)
                             .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityLabel("Active profile: \(activeProfileName)")
@@ -258,6 +423,17 @@ struct ContentView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
+
+                TextField("Save as a new playlist (optional)", text: $playlistName)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists && playlistName.isEmpty)
+                Text(
+                    savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists
+                        ? "Three playlists are saved. Update the active source or delete a playlist to add another."
+                        : "Leave the name blank to update the active playlist, or enter a name to save a new one."
+                )
+                .font(.caption)
+                .foregroundStyle(.secondary)
 
                 if let errorMessage {
                     Text(errorMessage)
@@ -446,6 +622,19 @@ struct ContentView: View {
             }
             .task {
                 guard channels.isEmpty else { return }
+                if !savedPlaylists.isEmpty {
+                    let active = savedPlaylists.first(where: { $0.id == activePlaylistID }) ?? savedPlaylists[0]
+                    activePlaylistID = active.id
+                    IOSPlaylistStore.setActiveID(active.id)
+                    let configuration = IOSPlaylistStore.configuration(for: active.id)
+                    sourceType = active.sourceType
+                    playlistURL = configuration.playlistURL
+                    localPlaylistFileName = configuration.localFileName
+                    playlistXMLTVURL = configuration.xmltvURL
+                    xtreamServer = configuration.xtreamServer
+                    xtreamUsername = configuration.xtreamUsername
+                    xtreamPassword = configuration.xtreamPassword
+                }
                 if sourceType == "M3UFile", !localPlaylistFileName.isEmpty {
                     await loadPlaylist()
                 } else if sourceType == "M3U", !playlistURL.isEmpty {
@@ -496,6 +685,24 @@ struct ContentView: View {
             } message: {
                 Text("This permanently deletes this profile's favourites and watch progress from this device. The Default profile cannot be deleted.")
             }
+            .alert("Rename playlist", isPresented: $showRenamePlaylist) {
+                TextField("Playlist name", text: $renamePlaylistName)
+                Button("Cancel", role: .cancel) { }
+                Button("Save") { renameActivePlaylist() }
+            } message: {
+                Text("Choose a name for this saved playlist.")
+            }
+            .confirmationDialog(
+                "Delete \(activePlaylistName)?",
+                isPresented: $showDeletePlaylistConfirmation,
+                titleVisibility: .visible
+            ) {
+                Button("Delete playlist", role: .destructive) {
+                    deleteActivePlaylist()
+                }
+            } message: {
+                Text("This removes the saved source from this device. The imported local file is deleted only when no other saved playlist uses it.")
+            }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
                     PlayerSheet(
@@ -518,26 +725,6 @@ struct ContentView: View {
         }
     }
 
-    private func persistLegacySourceCredentials() -> Bool {
-        let values: [(String, String)] = [
-            ("active-source-type", sourceType),
-            ("active-playlist-url", sourceType == "M3U" ? playlistURL : ""),
-            ("active-playlist-file", sourceType == "M3UFile" ? localPlaylistFileName : ""),
-            ("playlist-xmltv-url", (sourceType == "M3U" || sourceType == "M3UFile") ? playlistXMLTVURL : ""),
-            ("xtream-server", sourceType == "Xtream" ? xtreamServer : ""),
-            ("xtream-username", sourceType == "Xtream" ? xtreamUsername : ""),
-            ("xtream-password", sourceType == "Xtream" ? xtreamPassword : "")
-        ]
-        var succeeded = true
-        for (account, value) in values {
-            let saved = value.isEmpty
-                ? KeychainStore.delete(account: account)
-                : KeychainStore.save(value, account: account)
-            if !saved { succeeded = false }
-        }
-        return succeeded
-    }
-
     @MainActor
     private func connectXtream() async {
         isLoading = true
@@ -553,6 +740,7 @@ struct ContentView: View {
             let result = try await service.loadLiveCatalogue()
             catalogueMode = "Live"
             sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = result.map { item in
                 PlaylistChannel(
                     id: item.id,
@@ -565,9 +753,13 @@ struct ContentView: View {
             }
             searchText = ""
             selectedGroup = "All"
-            if !persistLegacySourceCredentials() {
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
                 errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -587,6 +779,7 @@ struct ContentView: View {
             )
             let movies = try await service.loadVodCatalogue()
             sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = movies.map { item in
                 PlaylistChannel(
                     id: "xt-movie:\(item.id)",
@@ -600,9 +793,13 @@ struct ContentView: View {
             catalogueMode = "Movies"
             searchText = ""
             selectedGroup = "All"
-            if !persistLegacySourceCredentials() {
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
                 errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -626,6 +823,7 @@ struct ContentView: View {
             )
             let series = try await service.loadSeriesCatalogue()
             sourceType = "Xtream"
+            _ = KeychainStore.save("Xtream", account: "active-source-type")
             channels = series.map { item in
                 PlaylistChannel(
                     id: "xt-series:\(item.id)",
@@ -639,9 +837,13 @@ struct ContentView: View {
             catalogueMode = "Series"
             searchText = ""
             selectedGroup = "All"
-            if !persistLegacySourceCredentials() {
+            let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
+                KeychainStore.save(xtreamUsername, account: "xtream-username") &&
+                KeychainStore.save(xtreamPassword, account: "xtream-password")
+            if !saved {
                 errorMessage = "Series loaded, but DRIFT could not securely save all account details."
             }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -757,6 +959,7 @@ struct ContentView: View {
         IOSProfileStore.saveProfiles(profiles)
         IOSProfileStore.deleteProfileData(profileID: deletedID)
         WatchProgressStore.delete(profileID: deletedID)
+        kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
         activeProfileID = IOSProfileStore.defaultProfile.id
     }
 
@@ -810,15 +1013,19 @@ struct ContentView: View {
                 let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 let importedURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
                     .appendingPathComponent(fileName)
-                let previousFile = localPlaylistFileName
+                guard KeychainStore.save(fileName, account: "active-playlist-file") else {
+                    try? FileManager.default.removeItem(at: importedURL)
+                    throw PlaylistLoadError.secureSaveFailed
+                }
+                guard KeychainStore.save("M3UFile", account: "active-source-type") else {
+                    KeychainStore.delete(account: "active-playlist-file")
+                    try? FileManager.default.removeItem(at: importedURL)
+                    throw PlaylistLoadError.secureSaveFailed
+                }
                 localPlaylistFileName = fileName
                 sourceType = "M3UFile"
                 isLoading = false
                 await loadPlaylist()
-                if errorMessage != nil {
-                    localPlaylistFileName = previousFile
-                    try? FileManager.default.removeItem(at: importedURL)
-                }
             } catch {
                 isLoading = false
                 errorMessage = error.localizedDescription
@@ -854,7 +1061,10 @@ struct ContentView: View {
                 guard FileManager.default.fileExists(atPath: fileURL.path) else {
                     throw PlaylistLoadError.missingLocalFile
                 }
-                data = try Data(contentsOf: fileURL)
+                // Avoid blocking the main actor while reading an imported playlist.
+                data = try await Task.detached(priority: .userInitiated) {
+                    try Data(contentsOf: fileURL)
+                }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
                 let (downloaded, response) = try await URLSession.shared.data(from: url)
@@ -863,6 +1073,9 @@ struct ContentView: View {
                     throw PlaylistLoadError.invalidResponse
                 }
                 data = downloaded
+            }
+            guard data.count <= 50 * 1024 * 1024 else {
+                throw PlaylistLoadError.fileTooLarge
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
@@ -889,16 +1102,24 @@ struct ContentView: View {
             catalogueMode = "Playlist"
             selectedPlaylistType = "All"
             sourceType = isLocalFile ? "M3UFile" : "M3U"
+            _ = KeychainStore.save(sourceType, account: "active-source-type")
             selectedGroup = "All"
             searchText = ""
             if !isLocalFile {
                 playlistURL = trimmed
+                if !KeychainStore.save(trimmed, account: "active-playlist-url") {
+                    errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
+                }
+            }
+            let guideURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if guideURL.isEmpty {
+                _ = KeychainStore.delete(account: "playlist-xmltv-url")
+            } else if !KeychainStore.save(guideURL, account: "playlist-xmltv-url") {
+                errorMessage = "Playlist connected, but DRIFT could not securely save the XMLTV guide URL."
             }
             epgByChannelID = [:]
             epgRefreshError = nil
-            if !persistLegacySourceCredentials() {
-                errorMessage = "Playlist connected, but DRIFT could not securely save its source details. You may need to enter them again next time."
-            }
+            persistCurrentPlaylist()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1032,8 +1253,13 @@ private struct PlayerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var player: AVPlayer?
     @State private var playbackError: String?
+    @State private var retryCount = 0
+    @State private var retryPosition = 0.0
+    @State private var retryTask: Task<Void, Never>?
+    @State private var retryResetTask: Task<Void, Never>?
     @State private var timeObserver: Any?
     @State private var position = 0.0
+    @State private var lastProgressSaveAt = Date.distantPast
     @State private var duration = 0.0
     @State private var isPlaying = false
     @State private var isSeeking = false
@@ -1200,15 +1426,21 @@ private struct PlayerSheet: View {
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
-            playbackError = item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+            scheduleAutoRetry(
+                message: item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+            )
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
-            playbackError = "The stream stalled. Check your connection or retry playback."
+            scheduleAutoRetry(message: "The stream stalled. Check your connection or retry playback.")
         }
-        .onAppear { startPlayback() }
+        .onAppear { startPlayback(resetRetryBudget: true) }
         .onDisappear {
+            retryTask?.cancel()
+            retryTask = nil
+            retryResetTask?.cancel()
+            retryResetTask = nil
             saveCurrentProgress()
             player?.pause()
             removeTimeObserver()
@@ -1243,7 +1475,14 @@ private struct PlayerSheet: View {
         .accessibilityLabel(isPlaying ? "Pause" : "Play")
     }
 
-    private func startPlayback() {
+    private func startPlayback(resetRetryBudget: Bool = false) {
+        if resetRetryBudget {
+            retryCount = 0
+            retryTask?.cancel()
+            retryTask = nil
+            retryResetTask?.cancel()
+            retryResetTask = nil
+        }
         playbackError = nil
         removeTimeObserver()
         player?.pause()
@@ -1260,14 +1499,45 @@ private struct PlayerSheet: View {
             queue: .main
         ) { time in
             saveProgress(position: time.seconds)
-            if !isSeeking, time.seconds.isFinite { position = max(time.seconds, 0) }
+            if isSeekable, time.seconds.isFinite, time.seconds >= 0 {
+                retryPosition = time.seconds
+                if !isSeeking { position = time.seconds }
+            }
             let itemDuration = instance.currentItem?.duration.seconds ?? 0
             duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
+            if isPlaying {
+                retryTask?.cancel()
+                retryTask = nil
+                playbackError = nil
+                // Do not reset the retry budget on the first brief playback tick:
+                // a flaky stream can report "playing" just before stalling again.
+                if retryCount > 0, retryResetTask == nil {
+                    retryResetTask = Task { @MainActor in
+                        do {
+                            try await Task.sleep(nanoseconds: 10_000_000_000)
+                        } catch {
+                            // A new stall, pause or player replacement cancelled this timer.
+                            return
+                        }
+                        guard player === instance,
+                              instance.timeControlStatus == .playing else {
+                            retryResetTask = nil
+                            return
+                        }
+                        retryCount = 0
+                        retryResetTask = nil
+                    }
+                }
+            } else if retryResetTask != nil {
+                retryResetTask?.cancel()
+                retryResetTask = nil
+            }
         }
-        position = max(resumePosition, 0)
-        if resumePosition > 0 {
-            instance.seek(to: CMTime(seconds: resumePosition, preferredTimescale: 600)) { _ in
+        let startPosition = retryPosition > 0 ? retryPosition : max(resumePosition, 0)
+        position = startPosition
+        if startPosition > 0 {
+            instance.seek(to: CMTime(seconds: startPosition, preferredTimescale: 600)) { _ in
                 instance.playImmediately(atRate: Float(playbackRate))
                 isPlaying = true
             }
@@ -1331,19 +1601,24 @@ private struct PlayerSheet: View {
 
     private func saveCurrentProgress() {
         guard let seconds = player?.currentTime().seconds else { return }
-        saveProgress(position: seconds)
+        saveProgress(position: seconds, force: true)
     }
 
-    private func saveProgress(position: Double) {
+    private func saveProgress(position: Double, force: Bool = false) {
         guard position.isFinite, position >= 0, isSeekable,
               let duration = player?.currentItem?.duration.seconds,
               duration.isFinite, duration > 0 else { return }
+        let now = Date()
+        // The player observer ticks every second. Persist periodically, but always
+        // force a write when pausing or leaving playback to keep resume accurate.
+        guard force || now.timeIntervalSince(lastProgressSaveAt) >= 10 else { return }
+        lastProgressSaveAt = now
         let progress = PlaybackProgress(
             id: id,
             title: title,
             position: position,
             duration: duration,
-            updatedAt: Date()
+            updatedAt: now
         )
         onProgress(progress)
     }
@@ -1370,8 +1645,37 @@ private struct PlayerSheet: View {
             : String(format: "%d:%02d", total / 60, total % 60)
     }
 
+    private func scheduleAutoRetry(message: String) {
+        guard retryCount < IOSPlaybackRetryPolicy.maximumAttempts else {
+            playbackError = message
+            return
+        }
+        retryResetTask?.cancel()
+        retryResetTask = nil
+        retryCount += 1
+        let attempt = retryCount
+        let currentPosition = player?.currentTime().seconds ?? position
+        if isSeekable, currentPosition.isFinite, currentPosition >= 0 {
+            retryPosition = currentPosition
+        } else {
+            retryPosition = 0
+        }
+        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/2)…"
+        let currentPlayer = player
+        retryTask?.cancel()
+        retryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: IOSPlaybackRetryPolicy.delayNanoseconds(forAttempt: attempt))
+            guard !Task.isCancelled, player === currentPlayer else { return }
+            startPlayback()
+        }
+    }
+
     private func retryPlayback() {
+        let currentPosition = player?.currentTime().seconds ?? position
+        if isSeekable, currentPosition.isFinite, currentPosition >= 0 {
+            retryPosition = currentPosition
+        }
         player?.pause()
-        startPlayback()
+        startPlayback(resetRetryBudget: true)
     }
 }

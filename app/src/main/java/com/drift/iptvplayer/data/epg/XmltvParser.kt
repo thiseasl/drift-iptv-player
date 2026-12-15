@@ -49,7 +49,7 @@ object XmltvParser {
             ?: return null
 
         val startMs = parseXmltvTime(startAttr) ?: return null
-        val stopMs = stopAttr?.let(::parseXmltvTime) ?: (startMs + DEFAULT_DURATION_MS)
+        val stopMs = resolveStopTime(startMs, stopAttr)
 
         var title: String? = null
         var description: String? = null
@@ -104,6 +104,12 @@ object XmltvParser {
             }
         }
     }
+
+    /** Rejects inverted/zero-length programme windows and falls back to a safe duration. */
+    internal fun resolveStopTime(startMs: Long, rawStop: String?): Long =
+        rawStop?.let(::parseXmltvTime)
+            ?.takeIf { it > startMs }
+            ?: (startMs + DEFAULT_DURATION_MS)
 
     /**
      * Accepts "YYYYMMDDhhmm[ss]" (UTC) optionally followed by a "+0200"-style offset.
