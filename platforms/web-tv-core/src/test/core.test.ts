@@ -167,3 +167,47 @@ test("Xtream series episode normalizer safely handles empty and invalid payloads
   assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: null }), []);
   assert.deepEqual(parseXtreamSeriesEpisodes(null), []);
 });
+
+test("M3U parser handles CRLF, blank lines, malformed entries and duplicate fallback IDs", () => {
+  const content = [
+    "#EXTM3U",
+    "",
+    "https://provider.example/live/u/p/orphan.ts",
+    "#EXTINF:-1,First channel",
+    "https://provider.example/live/u/p/1.ts",
+    "#EXTINF:-1,First channel",
+    "https://provider.example/live/u/p/1.ts",
+    "#EXTINF:-1 tvg-id=\"\" group-title=\"  \",   ",
+    "https://provider.example/live/u/p/2.ts",
+  ].join("\r\n");
+  const channels = parseM3u(content);
+  assert.equal(channels.length, 3);
+  assert.equal(channels[0]?.name, "First channel");
+  assert.equal(channels[1]?.id, `${channels[0]?.id}#2`);
+  assert.equal(channels[2]?.name, "Kanaal 3");
+  assert.equal(channels[2]?.groupTitle, null);
+});
+
+test("Xtream API URL keeps a base path and safely encodes optional parameters", () => {
+  const url = buildXtreamApiUrl(
+    { host: "https://provider.example:8443/portal/", username: "u&ser", password: "p?ss" },
+    "get_vod_streams",
+    { category_id: "10/20", include_adult: "0" },
+  );
+  assert.equal(url.pathname, "/portal/player_api.php");
+  assert.equal(url.searchParams.get("username"), "u&ser");
+  assert.equal(url.searchParams.get("password"), "p?ss");
+  assert.equal(url.searchParams.get("category_id"), "10/20");
+  assert.equal(url.searchParams.get("include_adult"), "0");
+});
+
+test("Xtream URL builders reject credentials embedded in the host URL", () => {
+  assert.throws(
+    () => buildXtreamApiUrl({ host: "https://user:pass@provider.example", username: "u", password: "p" }, "get_live_streams"),
+    /Invalid Xtream server URL/,
+  );
+  assert.throws(
+    () => buildXtreamStreamUrl({ host: "https://provider.example/path?token=x", username: "u", password: "p" }, "live", "1.ts"),
+    /Invalid Xtream server URL/,
+  );
+});
