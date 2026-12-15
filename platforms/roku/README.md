@@ -11,6 +11,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 - Xtream Live TV, Movies and Series catalogue retrieval, category mapping, and stream URL construction.
 - Series detail navigation with season/episode listing through `get_series_info` and native Video playback for supported episode URLs.
 - Remote-driven catalogue switching between Live TV, Movies and Series; Back returns from an episode list to its parent series catalogue.
+- Provider category names are mapped into the native list metadata for each catalogue; empty provider category responses fall back to uncategorised entries.
 - Xtream server URL validation rejects embedded user-info, query strings and fragments.
 - Touch-free channel list navigation using the Roku remote.
 - Native SceneGraph Video node playback for HLS, MP4 and DASH URLs.
