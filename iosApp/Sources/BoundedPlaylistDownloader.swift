@@ -12,7 +12,7 @@ enum BoundedPlaylistDownloader {
         let (bytes, response) = try await ProviderURLSession.shared.bytes(for: request)
 
         if response.expectedContentLength > Int64(maximumBytes) {
-            throw PlaylistLoadError.fileTooLarge
+            throw PlaylistSizeError.fileTooLarge
         }
 
         let fileURL = FileManager.default.temporaryDirectory
@@ -34,7 +34,7 @@ enum BoundedPlaylistDownloader {
 
         for try await byte in bytes {
             guard totalBytes < maximumBytes else {
-                throw PlaylistLoadError.fileTooLarge
+                throw PlaylistSizeError.fileTooLarge
             }
             totalBytes += 1
             buffer.append(byte)
