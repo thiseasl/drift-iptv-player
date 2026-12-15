@@ -1,14 +1,16 @@
 function init()
-    m.top.functionName = "loadXtreamLive"
+    m.top.functionName = "loadXtreamCatalogue"
 end function
 
-sub loadXtreamLive()
+sub loadXtreamCatalogue()
     server = trimWhitespace(m.top.server)
     username = trimWhitespace(m.top.username)
     password = m.top.password
+    mode = LCase(trimWhitespace(m.top.mode))
+    if mode = "" then mode = "live"
 
-    if not isHttpUrl(server)
-        m.top.error = "Enter a valid HTTP or HTTPS Xtream server URL."
+    if not isValidXtreamServer(server)
+        m.top.error = "Enter a valid HTTP or HTTPS Xtream server URL without embedded credentials, query parameters or fragments."
         return
     end if
     if username = "" or password = ""
@@ -22,72 +24,115 @@ sub loadXtreamLive()
 
     encodedUser = encodeSegment(username)
     encodedPassword = encodeSegment(password)
-    categories = loadLiveCategories(server, encodedUser, encodedPassword)
 
-    apiUrl = server + "/player_api.php?username=" + encodedUser + "&password=" + encodedPassword + "&action=get_live_streams"
-    body = fetchUrl(apiUrl, "live channel catalogue")
+    if mode = "episodes"
+        loadSeriesEpisodes(server, encodedUser, encodedPassword, valueToString(m.top.seriesId))
+        return
+    end if
+
+    action = "get_live_streams"
+    categoryAction = "get_live_categories"
+    if mode = "movie"
+        action = "get_vod_streams"
+        categoryAction = "get_vod_categories"
+    else if mode = "series"
+        action = "get_series"
+        categoryAction = "get_series_categories"
+    else
+        mode = "live"
+    end if
+
+    categories = loadCategories(server, encodedUser, encodedPassword, categoryAction)
+    apiUrl = server + "/player_api.php?username=" + encodedUser + "&password=" + encodedPassword + "&action=" + action
+    body = fetchUrl(apiUrl, "catalogue")
     if body = invalid then return
 
-    streams = ParseJson(body)
-    if streams = invalid or type(streams) <> "roArray"
-        m.top.error = "The Xtream provider returned an invalid live-channel response."
+    rows = ParseJson(body)
+    if rows = invalid or type(rows) <> "roArray"
+        m.top.error = "The Xtream provider returned an invalid catalogue response."
         return
     end if
 
     result = []
-    for each stream in streams
-        if stream <> invalid and stream.DoesExist("stream_id")
-            streamId = valueToString(stream.stream_id)
-            if streamId <> ""
-                extension = "ts"
-                if stream.DoesExist("container_extension") and stream.container_extension <> invalid
-                    extension = LCase(trimWhitespace(stream.container_extension))
-                end if
-                if extension = "" then extension = "ts"
+    for each row in rows
+        if row <> invalid
+            itemId = ""
+            if mode = "series"
+                if row.DoesExist("series_id") then itemId = valueToString(row.series_id)
+            else
+                if row.DoesExist("stream_id") then itemId = valueToString(row.stream_id)
+            end if
 
+            if itemId <> ""
                 categoryId = ""
-                if stream.DoesExist("category_id") and stream.category_id <> invalid
-                    categoryId = valueToString(stream.category_id)
+                if row.DoesExist("category_id") and row.category_id <> invalid
+                    categoryId = valueToString(row.category_id)
                 end if
-                groupTitle = categoryId
+                groupTitle = ""
                 if categoryId <> "" and categories.DoesExist(categoryId)
                     groupTitle = categories[categoryId]
                 end if
 
-                channelName = "Channel " + streamId
-                if stream.DoesExist("name") and stream.name <> invalid
-                    channelName = trimWhitespace(stream.name)
+                itemName = "Channel " + itemId
+                if mode = "movie" then itemName = "Movie " + itemId
+                if mode = "series" then itemName = "Series " + itemId
+                if row.DoesExist("name") and row.name <> invalid
+                    itemName = trimWhitespace(row.name)
                 end if
 
                 logoUrl = ""
-                if stream.DoesExist("stream_icon") and stream.stream_icon <> invalid
-                    logoUrl = stream.stream_icon
+                if mode = "series" and row.DoesExist("cover") and row.cover <> invalid
+                    logoUrl = row.cover
+                else if row.DoesExist("stream_icon") and row.stream_icon <> invalid
+                    logoUrl = row.stream_icon
+                end if
+
+                extension = "ts"
+                streamUrl = ""
+                contentType = "TV"
+                if mode = "movie"
+                    extension = "mp4"
+                    if row.DoesExist("container_extension") and row.container_extension <> invalid
+                        extension = LCase(trimWhitespace(row.container_extension))
+                    end if
+                    if extension = "" then extension = "mp4"
+                    streamUrl = server + "/movie/" + encodedUser + "/" + encodedPassword + "/" + itemId + "." + extension
+                    contentType = "MOVIE"
+                else if mode = "series"
+                    contentType = "SERIES"
+                else
+                    if row.DoesExist("container_extension") and row.container_extension <> invalid
+                        extension = LCase(trimWhitespace(row.container_extension))
+                    end if
+                    if extension = "" then extension = "ts"
+                    streamUrl = server + "/live/" + encodedUser + "/" + encodedPassword + "/" + itemId + "." + extension
                 end if
 
                 result.Push({
-                    id: "xtream-live-" + streamId
-                    name: channelName
-                    url: server + "/live/" + encodedUser + "/" + encodedPassword + "/" + streamId + "." + extension
+                    id: "xtream-" + mode + "-" + itemId
+                    name: itemName
+                    url: streamUrl
                     logoUrl: logoUrl
                     groupTitle: groupTitle
-                    contentType: "TV"
+                    contentType: contentType
+                    seriesId: itemId
                 })
             end if
         end if
     end for
 
     if result.Count() = 0
-        m.top.error = "The Xtream provider returned no live channels."
+        m.top.error = "The Xtream provider returned no " + mode + " entries."
         return
     end if
     m.top.error = ""
     m.top.channels = result
 end sub
 
-function loadLiveCategories(server as String, username as String, password as String) as Object
+function loadCategories(server as String, username as String, password as String, action as String) as Object
     result = {}
-    apiUrl = server + "/player_api.php?username=" + username + "&password=" + password + "&action=get_live_categories"
-    body = fetchUrl(apiUrl, "live category list")
+    apiUrl = server + "/player_api.php?username=" + username + "&password=" + password + "&action=" + action
+    body = fetchUrl(apiUrl, "category list")
     if body = invalid then return result
 
     categories = ParseJson(body)
@@ -104,6 +149,75 @@ function loadLiveCategories(server as String, username as String, password as St
     end for
     return result
 end function
+
+sub loadSeriesEpisodes(server as String, username as String, password as String, seriesId as String)
+    if seriesId = ""
+        m.top.error = "Select a valid series before loading its episodes."
+        return
+    end if
+
+    apiUrl = server + "/player_api.php?username=" + username + "&password=" + password + "&action=get_series_info&series_id=" + encodeSegment(seriesId)
+    body = fetchUrl(apiUrl, "series episodes")
+    if body = invalid then return
+
+    details = ParseJson(body)
+    if details = invalid or type(details) <> "roAssociativeArray" or not details.DoesExist("episodes") or details.episodes = invalid
+        m.top.error = "The Xtream provider returned no episode catalogue for this series."
+        return
+    end if
+
+    episodeGroups = details.episodes
+    if type(episodeGroups) <> "roAssociativeArray"
+        m.top.error = "The Xtream provider returned an invalid episode catalogue."
+        return
+    end if
+    result = []
+    for each seasonKey in episodeGroups.GetFields()
+        seasonEpisodes = episodeGroups[seasonKey]
+        if seasonEpisodes <> invalid and type(seasonEpisodes) = "roArray"
+            for each episode in seasonEpisodes
+                if episode <> invalid and episode.DoesExist("id")
+                    episodeId = valueToString(episode.id)
+                    if episodeId <> ""
+                        extension = "mp4"
+                        if episode.DoesExist("container_extension") and episode.container_extension <> invalid
+                            extension = LCase(trimWhitespace(episode.container_extension))
+                        end if
+                        if extension = "" then extension = "mp4"
+
+                        episodeName = "Episode " + episodeId
+                        if episode.DoesExist("title") and episode.title <> invalid
+                            episodeName = trimWhitespace(episode.title)
+                        end if
+                        episodeNumber = ""
+                        if episode.DoesExist("episode_num") and episode.episode_num <> invalid
+                            episodeNumber = valueToString(episode.episode_num)
+                        end if
+                        seasonLabel = "Season " + seasonKey
+                        if episodeNumber <> "" then seasonLabel = seasonLabel + " · Episode " + episodeNumber
+
+                        result.Push({
+                            id: "xtream-episode-" + episodeId
+                            name: episodeName
+                            url: server + "/series/" + username + "/" + password + "/" + episodeId + "." + extension
+                            logoUrl: ""
+                            groupTitle: seasonLabel
+                            contentType: "MOVIE"
+                            seriesId: ""
+                        })
+                    end if
+                end if
+            end for
+        end if
+    end for
+
+    if result.Count() = 0
+        m.top.error = "No playable episodes were returned for this series."
+        return
+    end if
+    m.top.error = ""
+    m.top.channels = result
+end sub
 
 function fetchUrl(url as String, description as String) as Dynamic
     transfer = CreateObject("roUrlTransfer")
@@ -130,6 +244,19 @@ function valueToString(value as Dynamic) as String
     if value = invalid then return ""
     if type(value) = "String" or type(value) = "roString" then return value
     return trimWhitespace(StrI(value))
+end function
+
+function isValidXtreamServer(value as String) as Boolean
+    lowerValue = LCase(value)
+    if Left(lowerValue, 7) <> "http://" and Left(lowerValue, 8) <> "https://" then return false
+    if Instr(1, value, "?") > 0 or Instr(1, value, "#") > 0 then return false
+
+    authorityStart = Instr(1, value, "://") + 3
+    authority = Mid(value, authorityStart)
+    slashIndex = Instr(1, authority, "/")
+    if slashIndex > 0 then authority = Left(authority, slashIndex - 1)
+    if authority = "" or Instr(1, authority, "@") > 0 then return false
+    return true
 end function
 
 function isHttpUrl(value as String) as Boolean
