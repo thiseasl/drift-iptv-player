@@ -83,6 +83,10 @@ const playerTitle = element<HTMLHeadingElement>("player-title");
 const videoPlayer = element<HTMLVideoElement>("video-player");
 const closePlayerButton = element<HTMLButtonElement>("close-player");
 const playerError = element<HTMLParagraphElement>("player-error");
+const avPlaySurface = element<HTMLElement>("av-player");
+const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
+  playerError.textContent = message;
+});
 
 let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
@@ -432,18 +436,15 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerTitle.textContent = channel.name;
   playerError.textContent = "";
   playerModal.hidden = false;
-  videoPlayer.src = channel.streamUrl;
   try {
-    await videoPlayer.play();
+    await mediaEngine.play(channel.streamUrl);
   } catch {
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
   }
 }
 
 function stopPlayback(): void {
-  videoPlayer.pause();
-  videoPlayer.removeAttribute("src");
-  videoPlayer.load();
+  mediaEngine.stop();
   playerModal.hidden = true;
   playerError.textContent = "";
 }
@@ -483,6 +484,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 window.addEventListener("beforeunload", () => {
-  videoPlayer.pause();
+  mediaEngine.stop();
   activeCredentials = null;
 });
