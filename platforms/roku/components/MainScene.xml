@@ -83,6 +83,8 @@
         <Button id="liveCatalogueButton" translation="[80,505]" text="Live TV" visible="false" />
         <Button id="moviesCatalogueButton" translation="[300,505]" text="Movies" visible="false" />
         <Button id="seriesCatalogueButton" translation="[520,505]" text="Series" visible="false" />
+        <Button id="favoritesButton" translation="[740,505]" text="Favourites" visible="false" />
+        <Button id="toggleFavoriteButton" translation="[920,505]" text="Add Favourite" visible="false" />
 
         <TextEditBox
             id="catalogueSearch"
