@@ -19,6 +19,7 @@ import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
   parseM3u,
+  parseXtreamSeriesEpisodes,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "@drift/web-tv-core";
@@ -32,7 +33,11 @@ interface XtreamLiveStream {
   container_extension?: string | null;
 }
 
+interface XtreamVodStream { stream_id: number | string; name: string; stream_icon?: string | null; category_id?: number | string | null; container_extension?: string | null; }
+interface XtreamSeriesRow { series_id: number | string; name: string; cover?: string | null; category_id?: number | string | null; }
+interface XtreamCategory { category_id: number | string; category_name: string; }
 type SourceMode = "m3u" | "xtream";
+type CatalogueMode = "TV" | "MOVIE" | "SERIES";
 
 export default function App() {
   const [mode, setMode] = useState<SourceMode>("m3u");
@@ -41,6 +46,10 @@ export default function App() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [channels, setChannels] = useState<PlaylistChannel[]>([]);
+  const [credentials, setCredentials] = useState<XtreamCredentials | null>(null);
+  const [catalogueMode, setCatalogueMode] = useState<CatalogueMode>("TV");
+  const [selectedSeries, setSelectedSeries] = useState<PlaylistChannel | null>(null);
+  const [seriesEpisodes, setSeriesEpisodes] = useState<PlaylistChannel[]>([]);
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -83,6 +92,8 @@ export default function App() {
         void initializePlayer();
       } else {
         setSelectedChannel(null);
+        setSelectedSeries(null);
+        setSeriesEpisodes([]);
         void deinitializePlayer();
       }
     });
@@ -98,10 +109,15 @@ export default function App() {
         stopPlayback();
         return true;
       }
+      if (selectedSeries) {
+        setSelectedSeries(null);
+        setSeriesEpisodes([]);
+        return true;
+      }
       return false;
     });
     return () => subscription.remove();
-  }, [selectedChannel]);
+  }, [selectedChannel, selectedSeries]);
 
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
@@ -129,6 +145,8 @@ export default function App() {
         const parsed = parseM3u(await response.text());
         if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
         setChannels(parsed);
+        setCredentials(null);
+        setCatalogueMode("TV");
       } else {
         const credentials: XtreamCredentials = {
           host: server.trim(),
@@ -138,6 +156,8 @@ export default function App() {
         if (!credentials.host || !credentials.username || !credentials.password) {
           throw new Error("Enter the server URL, username and password.");
         }
+        setCredentials(credentials);
+        setCatalogueMode("TV");
         const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
         if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
         const rows = await response.json() as XtreamLiveStream[];
@@ -160,6 +180,8 @@ export default function App() {
         if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
         setChannels(parsed);
       }
+      setSelectedSeries(null);
+      setSeriesEpisodes([]);
       setQuery("");
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load this source.");
@@ -168,6 +190,96 @@ export default function App() {
     }
   }
 
+  async function loadXtreamCatalogue(mode: "MOVIE" | "SERIES") {
+    if (!credentials || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const action = mode === "MOVIE" ? "get_vod_streams" : "get_series";
+      const categoryAction = mode === "MOVIE" ? "get_vod_categories" : "get_series_categories";
+      const responses = await Promise.all([
+        fetch(buildXtreamApiUrl(credentials, action).toString()),
+        fetch(buildXtreamApiUrl(credentials, categoryAction).toString()),
+      ]);
+      if (!responses[0].ok) throw new Error("Provider request failed (HTTP " + responses[0].status + ").");
+      const rows = await responses[0].json() as Array<XtreamVodStream | XtreamSeriesRow>;
+      const categories = responses[1].ok ? await responses[1].json() as XtreamCategory[] : [];
+      const names = new Map(categories.map((item) => [String(item.category_id), item.category_name]));
+      const mapped: PlaylistChannel[] = rows.map((row) => {
+        const vod = row as XtreamVodStream;
+        const series = row as XtreamSeriesRow;
+        const id = String(mode === "MOVIE" ? vod.stream_id : series.series_id);
+        const categoryId = row.category_id == null ? null : String(row.category_id);
+        const extension = vod.container_extension?.trim() || "mp4";
+        return {
+          id: (mode === "MOVIE" ? "xt-movie:" : "xt-series:") + id,
+          name: row.name || (mode === "MOVIE" ? "Movie " : "Series ") + id,
+          logoUrl: mode === "MOVIE" ? vod.stream_icon || null : series.cover || null,
+          groupTitle: categoryId ? names.get(categoryId) || null : null,
+          streamUrl: mode === "MOVIE" ? buildXtreamStreamUrl(credentials, "movie", id + "." + extension) : "",
+          epgChannelId: null,
+          type: mode,
+        };
+      });
+      if (mapped.length === 0) throw new Error("No " + (mode === "MOVIE" ? "movies" : "series") + " were returned by this provider.");
+      setChannels(mapped);
+      setCatalogueMode(mode);
+      setQuery("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load this catalogue.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadXtreamLive() {
+    if (!credentials || loading) return;
+    setLoading(true);
+    setError("");
+    try {
+      const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
+      if (!response.ok) throw new Error("Provider request failed (HTTP " + response.status + ").");
+      const rows = await response.json() as XtreamLiveStream[];
+      const live = rows.map((row) => {
+        const id = String(row.stream_id);
+        return { id: "xt-live:" + id, name: row.name || "Channel " + id, logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
+      });
+      if (live.length === 0) throw new Error("No live channels were returned by this provider.");
+      setChannels(live);
+      setCatalogueMode("TV");
+      setSelectedSeries(null);
+      setSeriesEpisodes([]);
+      setQuery("");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load live channels.");
+    } finally {
+      setLoading(false);
+    }
+  }
+  async function openSeries(series: PlaylistChannel) {
+    if (!credentials) return;
+    setError("");
+    setSelectedSeries(series);
+    setSeriesEpisodes([]);
+    try {
+      const id = series.id.replace("xt-series:", "");
+      const response = await fetch(buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString());
+      if (!response.ok) throw new Error("Episode request failed (HTTP " + response.status + ").");
+      const episodes = parseXtreamSeriesEpisodes(await response.json());
+      if (episodes.length === 0) throw new Error("No playable episodes were returned for this series.");
+      setSeriesEpisodes(episodes.map((episode) => ({
+        id: "xt-episode:" + episode.id,
+        name: episode.title,
+        logoUrl: null,
+        groupTitle: "Season " + episode.season + " · Episode " + (episode.episodeNumber || "—"),
+        streamUrl: buildXtreamStreamUrl(credentials, "series", episode.id + "." + episode.containerExtension),
+        epgChannelId: null,
+        type: "MOVIE" as const,
+      })));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load series episodes.");
+    }
+  }
   async function playChannel(channel: PlaylistChannel) {
     if (!playerRef.current || !playerReady) {
       setError("The media player is still initializing. Try again in a moment.");
@@ -205,7 +317,33 @@ export default function App() {
         <Text style={styles.subtitle}>IPTV PLAYER</Text>
       </View>
 
-      {selectedChannel && playerReady ? (
+      {selectedSeries ? (
+        <View style={styles.catalogue}>
+          <View style={styles.catalogueHeader}>
+            <View>
+              <Text style={styles.eyebrow}>SERIES EPISODES</Text>
+              <Text style={styles.title}>{selectedSeries.name}</Text>
+            </View>
+            <Pressable focusable onPress={() => { setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Back to series</Text>
+            </Pressable>
+          </View>
+          {!!error && <Text style={styles.error}>{error}</Text>}
+          <FlatList
+            data={seriesEpisodes}
+            keyExtractor={(item) => item.id}
+            renderItem={({ item }) => (
+              <Pressable focusable onPress={() => { setSelectedSeries(null); void playChannel(item); }} style={styles.channel}>
+                <View style={styles.channelInfo}>
+                  <Text style={styles.channelName}>{item.name}</Text>
+                  <Text style={styles.muted}>{item.groupTitle}</Text>
+                </View>
+                <Text style={styles.playLabel}>{item.type === "SERIES" ? "EPISODES" : "PLAY"}</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      ) : selectedChannel && playerReady ? (
         <View style={styles.playerScreen}>
           <View style={styles.playerHeader}>
             <View>
@@ -261,17 +399,30 @@ export default function App() {
           <View style={styles.catalogueHeader}>
             <View>
               <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
-              <Text style={styles.title}>Live channels</Text>
-              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} channels</Text>
+              <Text style={styles.title}>{catalogueMode === "TV" ? "Live channels" : catalogueMode === "MOVIE" ? "Movies" : "Series"}</Text>
+              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} {catalogueMode === "TV" ? "channels" : catalogueMode === "MOVIE" ? "movies" : "series"}</Text>
             </View>
-            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); }} style={styles.secondaryButton}>
+            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); setSelectedSeries(null); setSeriesEpisodes([]); setCredentials(null); }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
             </Pressable>
           </View>
+          {credentials && (
+            <View style={styles.modeRow}>
+              <Pressable focusable onPress={() => void loadXtreamLive()} style={[styles.modeButton, catalogueMode === "TV" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Live TV</Text>
+              </Pressable>
+              <Pressable focusable onPress={() => void loadXtreamCatalogue("MOVIE")} style={[styles.modeButton, catalogueMode === "MOVIE" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Movies</Text>
+              </Pressable>
+              <Pressable focusable onPress={() => void loadXtreamCatalogue("SERIES")} style={[styles.modeButton, catalogueMode === "SERIES" && styles.modeActive]}>
+                <Text style={styles.buttonText}>Series</Text>
+              </Pressable>
+            </View>
+          )}
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search channels or categories"
+            placeholder={catalogueMode === "TV" ? "Search channels or categories" : catalogueMode === "MOVIE" ? "Search movies" : "Search series"}
             placeholderTextColor="#8793ad"
             style={styles.input}
           />
@@ -284,7 +435,7 @@ export default function App() {
                 focusable
                 onFocus={() => setFocusedChannelId(item.id)}
                 onBlur={() => setFocusedChannelId(null)}
-                onPress={() => void playChannel(item)}
+                onPress={() => item.type === "SERIES" ? void openSeries(item) : void playChannel(item)}
                 style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}
               >
                 <View style={styles.channelInfo}>
