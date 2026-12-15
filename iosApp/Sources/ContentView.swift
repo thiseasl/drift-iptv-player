@@ -5,7 +5,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-private struct PlaylistChannel: Identifiable {
+private struct PlaylistChannel: Identifiable, Sendable {
     let id: String
     let name: String
     let groupTitle: String?
@@ -1093,17 +1093,19 @@ struct ContentView: View {
             }
 
             // The same Kotlin parser is used by Android and this native Swift client.
-            let parsed = M3uParser.shared.parse(content: text)
-            let mapped = parsed.map { item in
-                PlaylistChannel(
-                    id: item.id,
-                    name: item.name,
-                    groupTitle: item.groupTitle,
-                    epgChannelId: item.epgChannelId,
-                    streamURL: item.streamUrl.flatMap { URL(string: $0) },
-                    contentType: item.type.name
-                )
-            }
+            // Parse and map off the main actor so large playlists do not freeze navigation.
+            let mapped = await Task.detached(priority: .userInitiated) {
+                M3uParser.shared.parse(content: text).map { item in
+                    PlaylistChannel(
+                        id: item.id,
+                        name: item.name,
+                        groupTitle: item.groupTitle,
+                        epgChannelId: item.epgChannelId,
+                        streamURL: item.streamUrl.flatMap { URL(string: $0) },
+                        contentType: item.type.name
+                    )
+                }
+            }.value
 
             guard !mapped.isEmpty else {
                 throw PlaylistLoadError.emptyPlaylist
