@@ -7,11 +7,20 @@ sub init()
     m.connectXtreamButton = m.top.findNode("connectXtreamButton")
     m.status = m.top.findNode("status")
     m.channelList = m.top.findNode("channelList")
+    m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
+    m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
+    m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
     m.video = m.top.findNode("video")
+    m.showingEpisodes = false
+    m.seriesParentContent = invalid
+    m.seriesTitle = ""
 
     m.connectButton.observeField("buttonSelected", "onConnect")
     m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
     m.channelList.observeField("itemSelected", "onChannelSelected")
+    m.liveCatalogueButton.observeField("buttonSelected", "onLiveCatalogue")
+    m.moviesCatalogueButton.observeField("buttonSelected", "onMoviesCatalogue")
+    m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
     m.video.observeField("state", "onVideoStateChanged")
 
     m.top.setFocus(true)
@@ -56,17 +65,75 @@ sub onXtreamConnect()
     m.xtreamTask.server = server
     m.xtreamTask.username = username
     m.xtreamTask.password = password
+    m.xtreamTask.mode = "live"
+    m.xtreamTask.seriesId = ""
     m.xtreamTask.observeField("channels", "onXtreamLoaded")
     m.xtreamTask.observeField("error", "onXtreamError")
     m.xtreamTask.control = "RUN"
 end sub
 
 sub onPlaylistLoaded()
+    hideXtreamModeButtons()
+    m.showingEpisodes = false
+    m.seriesParentContent = invalid
     showChannels(m.playlistTask.channels, "M3U playlist")
 end sub
 
 sub onXtreamLoaded()
-    showChannels(m.xtreamTask.channels, "Xtream live TV")
+    mode = m.xtreamTask.mode
+    if mode = "episodes"
+        showChannels(m.xtreamTask.channels, "Series episodes")
+        m.status.text = "Episodes for " + m.seriesTitle + ". Press Back to return to the series catalogue."
+        return
+    end if
+
+    m.showingEpisodes = false
+    m.seriesParentContent = invalid
+    showXtreamModeButtons()
+    if mode = "movie"
+        showChannels(m.xtreamTask.channels, "Xtream movies")
+    else if mode = "series"
+        showChannels(m.xtreamTask.channels, "Xtream series")
+    else
+        showChannels(m.xtreamTask.channels, "Xtream live TV")
+    end if
+end sub
+
+sub onLiveCatalogue()
+    loadXtreamMode("live", "")
+end sub
+
+sub onMoviesCatalogue()
+    loadXtreamMode("movie", "")
+end sub
+
+sub onSeriesCatalogue()
+    loadXtreamMode("series", "")
+end sub
+
+sub loadXtreamMode(mode as String, seriesId as String)
+    m.status.text = "Loading Xtream " + mode + " catalogue…"
+    m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
+    m.xtreamTask.server = trimWhitespace(m.xtreamServer.text)
+    m.xtreamTask.username = trimWhitespace(m.xtreamUsername.text)
+    m.xtreamTask.password = m.xtreamPassword.text
+    m.xtreamTask.mode = mode
+    m.xtreamTask.seriesId = seriesId
+    m.xtreamTask.observeField("channels", "onXtreamLoaded")
+    m.xtreamTask.observeField("error", "onXtreamError")
+    m.xtreamTask.control = "RUN"
+end sub
+
+sub showXtreamModeButtons()
+    m.liveCatalogueButton.visible = true
+    m.moviesCatalogueButton.visible = true
+    m.seriesCatalogueButton.visible = true
+end sub
+
+sub hideXtreamModeButtons()
+    m.liveCatalogueButton.visible = false
+    m.moviesCatalogueButton.visible = false
+    m.seriesCatalogueButton.visible = false
 end sub
 
 sub showChannels(channels as Dynamic, sourceName as String)
@@ -82,6 +149,15 @@ sub showChannels(channels as Dynamic, sourceName as String)
         item.description = channel.groupTitle
         item.url = channel.url
         item.hdPosterUrl = channel.logoUrl
+        contentType = "TV"
+        if channel.DoesExist("contentType") and channel.contentType <> invalid
+            contentType = channel.contentType
+        end if
+        seriesId = ""
+        if channel.DoesExist("seriesId") and channel.seriesId <> invalid
+            seriesId = channel.seriesId
+        end if
+        item.AddFields({ contentType: contentType, seriesId: seriesId })
     end for
 
     m.channelList.content = content
@@ -111,6 +187,20 @@ sub onChannelSelected()
 
     item = m.channelList.content.GetChild(index)
     if item = invalid or item.url = invalid then return
+
+    contentType = "TV"
+    if item.DoesExist("contentType") and item.contentType <> invalid
+        contentType = item.contentType
+    end if
+    if contentType = "SERIES"
+        m.seriesParentContent = m.channelList.content
+        m.seriesTitle = item.title
+        m.showingEpisodes = true
+        seriesId = ""
+        if item.DoesExist("seriesId") and item.seriesId <> invalid then seriesId = item.seriesId
+        loadXtreamMode("episodes", seriesId)
+        return
+    end if
 
     streamUrl = item.url
     path = LCase(streamUrl)
@@ -155,6 +245,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
     if press and key = "back" and m.video.visible
         m.video.control = "stop"
         m.video.visible = false
+        m.channelList.SetFocus(true)
+        return true
+    end if
+    if press and key = "back" and m.showingEpisodes
+        if m.seriesParentContent <> invalid then m.channelList.content = m.seriesParentContent
+        m.showingEpisodes = false
+        m.seriesParentContent = invalid
+        showXtreamModeButtons()
+        m.status.text = "Series catalogue. Select a series to view its episodes."
         m.channelList.SetFocus(true)
         return true
     end if
