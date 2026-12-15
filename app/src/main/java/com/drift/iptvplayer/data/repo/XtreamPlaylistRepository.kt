@@ -94,7 +94,7 @@ class XtreamPlaylistRepository(
         // reason (they'd never be rendered).
         val keptEpgIds = live.mapNotNullTo(HashSet()) { it.epgChannelId }
         val programmes: List<ProgrammeEntity> = runCatchingCancellable {
-            api.getXmltv(username, password).useStream { stream ->
+            api.getXmltv(username, password).useXmltvStream { stream ->
                 XmltvParser.parse(stream) { key -> key in keptEpgIds }
             }
         }
@@ -107,7 +107,7 @@ class XtreamPlaylistRepository(
 
     override suspend fun fetchProgrammes(epgKeys: Set<String>): List<ProgrammeEntity> =
         withContext(Dispatchers.IO) {
-            api.getXmltv(username, password).useStream { stream ->
+            api.getXmltv(username, password).useXmltvStream { stream ->
                 XmltvParser.parse(stream) { key -> key in epgKeys }
             }
         }
@@ -122,6 +122,16 @@ class XtreamPlaylistRepository(
 
     private inline fun <T> ResponseBody.useStream(block: (java.io.InputStream) -> T): T =
         use { body -> body.byteStream().use(block) }
+
+    private inline fun ResponseBody.useXmltvStream(block: (java.io.InputStream) -> List<ProgrammeEntity>): List<ProgrammeEntity> =
+        use { body ->
+            if (body.contentLength() > MAX_XMLTV_BYTES) throw XmltvTooLargeException()
+            SizeLimitedInputStream(
+                body.byteStream(),
+                maximumBytes = MAX_XMLTV_BYTES,
+                tooLargeException = ::XmltvTooLargeException,
+            ).use(block)
+        }
 
     private fun mapLive(
         categories: List<XtreamCategory>,
