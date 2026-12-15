@@ -54,6 +54,7 @@ struct ContentView: View {
     @State private var epgRefreshError: String?
     @State private var selectedChannel: PlaylistChannel?
     @State private var selectedSeries: XtreamSeriesItem?
+    @State private var resumeEpisodeID: String?
     @State private var isLoading = false
     @State private var errorMessage: String?
 
@@ -144,6 +145,27 @@ struct ContentView: View {
             let rightDate = watchProgress[right.id]?.updatedAt ?? .distantPast
             return leftDate > rightDate
         }
+    }
+
+    private var continueWatchingEpisodes: [PlaybackProgress] {
+        watchProgress.values
+            .filter { progress in
+                guard let seriesID = progress.seriesID,
+                      progress.position > 0,
+                      progress.duration > 0,
+                      progress.position < progress.duration - 60 else { return false }
+                if isKidsProfile {
+                    let seriesChannel = channels.first { $0.id == seriesID }
+                    if IOSAdultContentPolicy.isAdultContent(
+                        title: progress.seriesTitle ?? progress.title,
+                        category: seriesChannel?.groupTitle
+                    ) { return false }
+                }
+                return true
+            }
+            .sorted { $0.updatedAt > $1.updatedAt }
+            .prefix(10)
+            .map { $0 }
     }
 
     private func recordProgress(_ progress: PlaybackProgress) {
@@ -528,6 +550,49 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
 
+                    if !continueWatchingEpisodes.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("CONTINUE SERIES")
+                                .font(.caption.weight(.semibold))
+                                .tracking(1.2)
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(continueWatchingEpisodes) { progress in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(progress.seriesTitle ?? progress.title)
+                                                .font(.headline)
+                                                .lineLimit(2)
+                                            Text(progress.title)
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                                .lineLimit(2)
+                                            if progress.duration > 0 {
+                                                ProgressView(value: min(progress.position / progress.duration, 1))
+                                                Text("\(Int((progress.position / progress.duration * 100).rounded()))% watched")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
+                                            Button("Continue") {
+                                                guard let seriesID = progress.seriesID else { return }
+                                                let channel = channels.first { $0.id == seriesID }
+                                                resumeEpisodeID = progress.id
+                                                selectedSeries = XtreamSeriesItem(
+                                                    id: seriesID,
+                                                    name: progress.seriesTitle ?? channel?.name ?? "Series",
+                                                    groupTitle: channel?.groupTitle
+                                                )
+                                            }
+                                            .buttonStyle(.borderedProminent)
+                                        }
+                                        .padding(12)
+                                        .frame(width: 210, alignment: .leading)
+                                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                    }
+                                }
+                            }
+                        }
+                    }
                     if !continueWatchingChannels.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("CONTINUE WATCHING")
@@ -740,11 +805,12 @@ struct ContentView: View {
                     )
                 }
             }
-            .sheet(item: $selectedSeries) { series in
+            .sheet(item: $selectedSeries, onDismiss: { resumeEpisodeID = nil }) { series in
                 SeriesEpisodesSheet(
                     series: series,
                     service: makeXtreamService(),
                     watchProgress: watchProgress,
+                    resumeEpisodeID: resumeEpisodeID,
                     onProgress: recordProgress
                 )
             }
@@ -1186,6 +1252,7 @@ private struct SeriesEpisodesSheet: View {
     let series: XtreamSeriesItem
     let service: XtreamService?
     let watchProgress: [String: PlaybackProgress]
+    let resumeEpisodeID: String?
     let onProgress: (PlaybackProgress) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [XtreamEpisode] = []
@@ -1202,7 +1269,11 @@ private struct SeriesEpisodesSheet: View {
                         title: selectedEpisode.name,
                         id: selectedEpisode.id,
                         resumePosition: watchProgress[selectedEpisode.id]?.position ?? 0,
-                        onProgress: onProgress
+                        onProgress: onProgress,
+                        seriesID: series.id,
+                        seriesTitle: series.name,
+                        season: selectedEpisode.season,
+                        episodeNumber: selectedEpisode.episodeNumber
                     )
                 } else if isLoading {
                     ProgressView("Loading episodes…")
@@ -1245,6 +1316,9 @@ private struct SeriesEpisodesSheet: View {
                 }
                 do {
                     episodes = try await service.loadEpisodes(seriesID: series.id)
+                    if let resumeEpisodeID {
+                        selectedEpisode = episodes.first { $0.id == resumeEpisodeID }
+                    }
                 } catch {
                     errorMessage = error.localizedDescription
                 }
@@ -1282,6 +1356,10 @@ private struct PlayerSheet: View {
     let id: String
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
+    var seriesID: String? = nil
+    var seriesTitle: String? = nil
+    var season: String? = nil
+    var episodeNumber: String? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
@@ -1657,7 +1735,11 @@ private struct PlayerSheet: View {
             title: title,
             position: position,
             duration: duration,
-            updatedAt: now
+            updatedAt: now,
+            seriesID: seriesID,
+            seriesTitle: seriesTitle,
+            season: season,
+            episodeNumber: episodeNumber
         )
         onProgress(progress)
     }
