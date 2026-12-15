@@ -7,10 +7,11 @@ series from **M3U** playlists and **Xtream Codes** providers, with a
 remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
 
 The Android TV client is the established Android implementation. A touch-first Android mobile variant now exists with M3U/Xtream setup, local playlist import, live/VOD/series browsing and playback. It remains a foundation rather than a release-ready mobile experience. The
-requested portfolio also includes iOS/iPadOS, Fire TV, Samsung Tizen, LG webOS,
-VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
-[platform readiness matrix](docs/platform-readiness.md) for what each one
-needs and the current status.
+planned portfolio also includes native iOS/iPadOS and tvOS clients, Android-based
+Fire TV, Fire TV Vega OS, Samsung Tizen, LG webOS, Roku, Hisense VIDAA, Windows
+(Microsoft Store), Whale TV and Titan OS. See the
+[platform readiness matrix](docs/platform-readiness.md) for implementation
+status and the remaining device, packaging, certification and store gates.
 The parallel TV delivery sequence and platform-specific completion gates are in the
 [TV platform workstream](docs/tv-platform-parallel-workstream.md).
 The approved eight-platform TV scope and acceptance criteria are in the
@@ -116,10 +117,18 @@ initial native SwiftUI client under `iosApp/`. The JVM target is used to execute
 not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
-A native Roku SceneGraph/BrightScript M3U player foundation is also present,
-with a remote-driven channel list, background playlist download and Video node
-playback for HLS/MP4/DASH. Its BrightScript compiler CI passes; device QA and
-Roku certification remain.
+A native Roku SceneGraph/BrightScript client supports M3U/Xtream Live,
+Movies and Series catalogues, series episode browsing, XMLTV Now/Next, search
+and category filtering, persistent favourites, bounded playback retries and
+native Video playback. Roku compiler CI passes; saved-source management,
+secure credential handling, watch progress, physical-device QA and certification
+remain.
+
+A separate React Native client targets Fire TV Vega OS (not Android-based Fire TV).
+It supports M3U/Xtream Live, Movies and Series catalogues, category mapping,
+series episode browsing and native playback URL construction. Vega TypeScript
+CI passes; adaptive HLS/DASH playback, secure persistence, SDK packaging and
+physical-device QA remain.
 
 The TypeScript web TV core is a tested domain package for M3U parsing,
 category filtering and Xtream URL construction. An initial browser-runtime TV client now supports M3U/Xtream live catalogue
@@ -128,11 +137,11 @@ navigation. It includes a Samsung Tizen AVPlay adapter, a Tizen widget manifest,
 webOS app metadata and automated Tizen/webOS staging. It is not yet signed or
 certified; physical-device QA, vendor certification and store release remain.
 
-The native iOS/iPadOS client supports M3U and Xtream catalogues, XMLTV EPG,
-Keychain credential storage, local profiles, favourites, watch progress, and
-AVPlayer transport/track/speed/aspect controls. Local M3U/M3U8 file import and
-M3U content-type filters are being validated in PR #71. The iOS Simulator
-workflow builds the native app; physical-device and provider QA remain.
+The native iOS/iPadOS client supports M3U and Xtream catalogues, local
+M3U/M3U8 file import, XMLTV EPG, Keychain credential storage, profiles and Kids
+Mode, favourites, Continue Watching, watch progress, and AVPlayer transport,
+track, speed, aspect and recovery controls. The iOS Simulator workflow builds
+and tests the native app; physical-device and provider QA remain.
 
 The Android TV and mobile clients are separate product flavors. The TV flavor retains its Leanback launcher and landscape behavior; the mobile flavor has a standard phone/tablet launcher and touch-first catalogue. See [Android mobile readiness](docs/android-mobile-readiness.md) for the remaining release gates.
 
