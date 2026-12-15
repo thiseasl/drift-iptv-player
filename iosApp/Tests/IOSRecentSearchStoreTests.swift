@@ -3,7 +3,7 @@ import XCTest
 
 final class IOSRecentSearchStoreTests: XCTestCase {
     func testSearchesAreDeduplicatedAndCappedPerProfile() {
-        let profileID = "recent-\\(UUID().uuidString)"
+        let profileID = "recent-\(UUID().uuidString)"
         defer { IOSRecentSearchStore.clear(profileID: profileID) }
 
         IOSRecentSearchStore.push("Drama", profileID: profileID)
@@ -12,15 +12,15 @@ final class IOSRecentSearchStoreTests: XCTestCase {
         XCTAssertEqual(IOSRecentSearchStore.load(profileID: profileID), ["drama", "Movies"])
 
         for index in 1...8 {
-            IOSRecentSearchStore.push("Query \\(index)", profileID: profileID)
+            IOSRecentSearchStore.push("Query \(index)", profileID: profileID)
         }
         XCTAssertEqual(IOSRecentSearchStore.load(profileID: profileID).count, IOSRecentSearchStore.maximumSearches)
         XCTAssertEqual(IOSRecentSearchStore.load(profileID: profileID).first, "Query 8")
     }
 
     func testSearchHistoryIsIsolatedAndCanBeClearedPerProfile() {
-        let first = "recent-first-\\(UUID().uuidString)"
-        let second = "recent-second-\\(UUID().uuidString)"
+        let first = "recent-first-\(UUID().uuidString)"
+        let second = "recent-second-\(UUID().uuidString)"
         defer {
             IOSRecentSearchStore.clear(profileID: first)
             IOSRecentSearchStore.clear(profileID: second)
