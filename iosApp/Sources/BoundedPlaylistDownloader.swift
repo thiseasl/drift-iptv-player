@@ -1,0 +1,54 @@
+import Foundation
+
+/// Streams remote M3U responses to disk while enforcing the size ceiling during transfer.
+/// Unlike URLSession.download(for:), this prevents an oversized response from consuming
+/// unbounded temporary-disk space before its final size can be inspected.
+enum BoundedPlaylistDownloader {
+    static func download(
+        from url: URL,
+        maximumBytes: Int = PlaylistLoadLimits.maximumFileSizeBytes
+    ) async throws -> (fileURL: URL, response: URLResponse) {
+        let request = URLRequest(url: url)
+        let (bytes, response) = try await ProviderURLSession.shared.bytes(for: request)
+
+        if response.expectedContentLength > Int64(maximumBytes) {
+            throw PlaylistLoadError.fileTooLarge
+        }
+
+        let fileURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("drift-playlist-\(UUID().uuidString).tmp")
+        guard FileManager.default.createFile(atPath: fileURL.path, contents: nil) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+
+        let handle = try FileHandle(forWritingTo: fileURL)
+        var keepFile = false
+        defer {
+            try? handle.close()
+            if !keepFile { try? FileManager.default.removeItem(at: fileURL) }
+        }
+
+        var buffer = Data()
+        buffer.reserveCapacity(64 * 1024)
+        var totalBytes = 0
+
+        for try await byte in bytes {
+            guard totalBytes < maximumBytes else {
+                throw PlaylistLoadError.fileTooLarge
+            }
+            totalBytes += 1
+            buffer.append(byte)
+            if buffer.count == 64 * 1024 {
+                try handle.write(contentsOf: buffer)
+                buffer.removeAll(keepingCapacity: true)
+            }
+        }
+
+        if !buffer.isEmpty {
+            try handle.write(contentsOf: buffer)
+        }
+        try handle.close()
+        keepFile = true
+        return (fileURL, response)
+    }
+}
