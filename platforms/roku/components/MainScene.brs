@@ -14,6 +14,9 @@ sub init()
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
     m.video = m.top.findNode("video")
+    m.playbackRetryTimer = m.top.findNode("playbackRetryTimer")
+    m.playbackRetryCount = 0
+    m.currentVideoContent = invalid
     m.showingEpisodes = false
     m.seriesParentContent = invalid
     m.seriesTitle = ""
@@ -27,6 +30,7 @@ sub init()
     m.moviesCatalogueButton.observeField("buttonSelected", "onMoviesCatalogue")
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
     m.video.observeField("state", "onVideoStateChanged")
+    m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
@@ -246,6 +250,9 @@ sub onChannelSelected()
     videoContent.title = item.title
     videoContent.streamFormat = streamFormat
 
+    m.playbackRetryTimer.control = "stop"
+    m.playbackRetryCount = 0
+    m.currentVideoContent = videoContent
     m.video.content = videoContent
     m.video.visible = true
     m.video.control = "play"
@@ -314,17 +321,37 @@ end sub
 
 sub onVideoStateChanged()
     if m.video.state = "error"
-        m.status.text = "Roku could not play this stream. Check the URL, codec and device support."
+        if m.playbackRetryCount < 2 and m.currentVideoContent <> invalid
+            m.playbackRetryCount = m.playbackRetryCount + 1
+            delaySeconds = 2.0
+            if m.playbackRetryCount = 2 then delaySeconds = 4.0
+            m.status.text = "Playback interrupted. Retrying (" + StrI(m.playbackRetryCount) + "/2)…"
+            m.playbackRetryTimer.duration = delaySeconds
+            m.playbackRetryTimer.control = "start"
+        else
+            m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
+        end if
     else if m.video.state = "finished"
+        m.playbackRetryTimer.control = "stop"
         m.video.visible = false
+        m.currentVideoContent = invalid
         m.channelList.SetFocus(true)
     end if
 end sub
 
+sub onPlaybackRetry()
+    if m.currentVideoContent = invalid or not m.video.visible then return
+    m.video.content = m.currentVideoContent
+    m.video.control = "play"
+end sub
+
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if press and key = "back" and m.video.visible
+        m.playbackRetryTimer.control = "stop"
         m.video.control = "stop"
         m.video.visible = false
+        m.currentVideoContent = invalid
+        m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
         return true
     end if
