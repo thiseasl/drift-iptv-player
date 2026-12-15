@@ -1,5 +1,6 @@
 package com.drift.iptvplayer.data.xtream
 
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 object XtreamUrls {
@@ -43,9 +44,15 @@ object XtreamUrls {
             .toString()
     }
 
-    private fun requireBaseUrl(host: String) =
-        host.trimEnd('/').toHttpUrlOrNull()
+    private fun requireBaseUrl(host: String): HttpUrl {
+        val url = host.trimEnd('/').toHttpUrlOrNull()
             ?: throw IllegalArgumentException("Invalid Xtream server URL")
+        require(
+            url.username.isEmpty() && url.password.isEmpty() &&
+                url.encodedQuery == null && url.encodedFragment == null,
+        ) { "Invalid Xtream server URL" }
+        return url
+    }
 
     private val TIMESHIFT_FORMAT = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd:HH-mm")
 }
