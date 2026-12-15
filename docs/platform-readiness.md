@@ -24,13 +24,13 @@
 
 ### Browser-based TV, Samsung Tizen and LG webOS
 - Shared TypeScript TV core and browser-runtime TV app provide M3U/Xtream live catalogue foundations, filtering and browser playback.
-- **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. Web TV app/core CI, Vega typecheck and Android CI passed before merge.
+- **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. PRs #143/#144 add audio/subtitle track selection, subtitle-off handling and Fit/Fill/Auto aspect controls; PR #149 exposes buffering and completion status. Web TV App CI passed for these changes. Physical Tizen validation and signed WGT packaging remain release gates.
 - LG webOS currently uses the browser HTML-video path and Back-key handling. Device lifecycle, codec and remote-control behavior require webOS SDK/emulator and physical-TV validation.
 - Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
 ### Roku
 - BrightScript/SceneGraph client foundation supports M3U and Xtream live TV setup, category mapping, stream URL construction and playlist validation.
-- **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. Roku SceneGraph compiler CI passed. XMLTV Now/Next is merged in PR #146; Roku SceneGraph compiler CI passed. Physical feed-size, timezone and device behavior still require Roku device testing. Saved sources, secure credential storage, playback recovery, physical-device playback and certification remain outstanding.
+- **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. PR #146 adds XMLTV Now/Next; PR #148 adds bounded playback retries; PR #150 adds catalogue search and category filtering. Roku SceneGraph compiler CI passed for these changes. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Saved sources, secure credential storage, watch progress and certification remain outstanding.
 
 ### Other targets
 - VIDAA, Whale TV, Titan OS, Windows and Apple tvOS do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
