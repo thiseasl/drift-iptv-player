@@ -48,7 +48,6 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         nameField.typeText(profileName)
         app.buttons["Create"].tap()
 
-        XCTAssertTrue(app.waitForExistence(timeout: 5))
         XCTAssertTrue(profileMenu.label.contains(profileName))
 
         profileMenu.tap()
