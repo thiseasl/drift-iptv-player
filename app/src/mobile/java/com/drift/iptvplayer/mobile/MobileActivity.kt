@@ -482,7 +482,8 @@ private fun MobileHome(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Add profile", modifier = Modifier.testTag("mobile.profile.add")) },
+                            text = { Text("Add profile") },
+                            modifier = Modifier.testTag("mobile.profile.add"),
                             onClick = {
                                 showProfileMenu = false
                                 profilesViewModel.startCreating("Profile %d")
@@ -490,7 +491,8 @@ private fun MobileHome(
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text("Rename active profile", modifier = Modifier.testTag("mobile.profile.rename")) },
+                            text = { Text("Rename active profile") },
+                            modifier = Modifier.testTag("mobile.profile.rename"),
                             onClick = {
                                 showProfileMenu = false
                                 profilesViewModel.startEditing(profileId)
