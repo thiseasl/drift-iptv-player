@@ -43,12 +43,17 @@ object XmltvParser {
     }
 
     private fun readProgramme(parser: XmlPullParser): ProgrammeEntity? {
-        val startAttr = parser.getAttributeValue(null, "start") ?: return null
+        // Always consume the complete programme element, even when its attributes are
+        // invalid. Returning while positioned on START_TAG would let the outer parser
+        // mistake nested markup inside this rejected entry for top-level XMLTV elements.
+        val startAttr = parser.getAttributeValue(null, "start")
+            ?: run { skipElement(parser); return null }
         val stopAttr = parser.getAttributeValue(null, "stop")
         val channel = parser.getAttributeValue(null, "channel")?.takeIf { it.isNotBlank() }
-            ?: return null
+            ?: run { skipElement(parser); return null }
 
-        val startMs = parseXmltvTime(startAttr) ?: return null
+        val startMs = parseXmltvTime(startAttr)
+            ?: run { skipElement(parser); return null }
         val stopMs = resolveStopTime(startMs, stopAttr)
 
         var title: String? = null
