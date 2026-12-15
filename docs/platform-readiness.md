@@ -25,7 +25,7 @@
 ### Browser-based TV, Samsung Tizen and LG webOS
 - Shared TypeScript TV core and browser-runtime TV app provide M3U/Xtream live catalogue foundations, filtering and browser playback.
 - **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. PRs #143/#144 add audio/subtitle track selection, subtitle-off handling and Fit/Fill/Auto aspect controls; PR #149 exposes buffering and completion status. Web TV App CI passed for these changes. Physical Tizen validation and signed WGT packaging remain release gates.
-- LG webOS currently uses the browser HTML-video path and Back-key handling. Device lifecycle, codec and remote-control behavior require webOS SDK/emulator and physical-TV validation.
+- LG webOS currently uses the browser HTML-video path and Back-key handling; audio/subtitle selection is available when the runtime exposes standard HTML media track APIs. A dedicated webOS lifecycle/media adapter, codec behavior and remote-control behavior still require SDK/emulator and physical-TV validation.
 - Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
 ### Roku
