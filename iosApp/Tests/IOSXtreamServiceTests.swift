@@ -59,11 +59,11 @@ final class IOSXtreamServiceTests: XCTestCase {
         ] {
             XCTAssertThrowsError(
                 try XtreamService(serverAddress: address, username: "user", password: "pass"),
-                "Expected invalid Xtream server address to be rejected: \\(address)"
+                "Expected invalid Xtream server address to be rejected: \(address)"
             ) { error in
                 guard let serviceError = error as? XtreamServiceError,
                       case .invalidServer = serviceError else {
-                    XCTFail("Expected invalidServer, received \\(error)")
+                    XCTFail("Expected invalidServer, received \(error)")
                     return
                 }
             }
