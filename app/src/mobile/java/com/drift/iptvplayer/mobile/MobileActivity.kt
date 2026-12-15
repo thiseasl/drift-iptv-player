@@ -229,16 +229,18 @@ private fun MobileHome(
     var editing by rememberSaveable(source) { mutableStateOf(source == null) }
     var useXtream by rememberSaveable(source) { mutableStateOf(source is SourceConfig.Xtream) }
     var useFile by rememberSaveable(source) { mutableStateOf(source is SourceConfig.M3uFile) }
-    var playlistUrl by rememberSaveable(source) {
+    // Source URLs and provider credentials may contain secrets; never put them in
+    // Android's saved-instance-state Bundle. Restore only the selected source mode.
+    var playlistUrl by remember(source) {
         mutableStateOf((source as? SourceConfig.M3u)?.url.orEmpty())
     }
-    var server by rememberSaveable(source) {
+    var server by remember(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.host.orEmpty())
     }
-    var username by rememberSaveable(source) {
+    var username by remember(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.username.orEmpty())
     }
-    var password by rememberSaveable(source) {
+    var password by remember(source) {
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by rememberSaveable { mutableStateOf(ContentType.TV.name) }
@@ -1076,7 +1078,7 @@ private fun SourceSetup(
                 label = { Text("M3U playlist URL") },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
-                modifier = Modifier.fillMaxWidth().testTag("mobile.source.m3u.url"),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
         OutlinedTextField(
