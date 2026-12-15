@@ -1,5 +1,16 @@
 import Foundation
 
+enum PlaylistLoadError: LocalizedError {
+    case fileTooLarge
+
+    var errorDescription: String? {
+        switch self {
+        case .fileTooLarge:
+            return "The playlist exceeds the 50 MB import limit."
+        }
+    }
+}
+
 enum PlaylistLoadLimits {
     static let maximumFileSizeBytes = 50 * 1024 * 1024
 
