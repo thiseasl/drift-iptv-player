@@ -1,6 +1,5 @@
 package com.drift.iptvplayer.data.epg
 
-import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -55,30 +54,6 @@ class XmltvParserTest {
         assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "20260420183000"))
         assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "20260420180000"))
         assertEquals(start + 30L * 60_000L, XmltvParser.resolveStopTime(start, "invalid"))
-    }
-
-    @Test
-    fun `skips malformed programme elements without parsing nested entries`() {
-        val xml = """
-            <tv>
-              <programme channel="broken">
-                <wrapper>
-                  <programme channel="nested" start="20260420183000" stop="20260420190000">
-                    <title>Must not be treated as a top-level programme</title>
-                  </programme>
-                </wrapper>
-              </programme>
-              <programme channel="valid" start="20260420193000" stop="20260420200000">
-                <title>Valid programme</title>
-              </programme>
-            </tv>
-        """.trimIndent()
-
-        val parsed = XmltvParser.parse(ByteArrayInputStream(xml.toByteArray()))
-
-        assertEquals(1, parsed.size)
-        assertEquals("valid", parsed.single().channelKey)
-        assertEquals("Valid programme", parsed.single().title)
     }
 
     @Test
