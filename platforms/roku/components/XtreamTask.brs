@@ -161,12 +161,16 @@ sub loadSeriesEpisodes(server as String, username as String, password as String,
     if body = invalid then return
 
     details = ParseJson(body)
-    if details = invalid or not details.DoesExist("episodes") or details.episodes = invalid
+    if details = invalid or type(details) <> "roAssociativeArray" or not details.DoesExist("episodes") or details.episodes = invalid
         m.top.error = "The Xtream provider returned no episode catalogue for this series."
         return
     end if
 
     episodeGroups = details.episodes
+    if type(episodeGroups) <> "roAssociativeArray"
+        m.top.error = "The Xtream provider returned an invalid episode catalogue."
+        return
+    end if
     result = []
     for each seasonKey in episodeGroups.GetFields()
         seasonEpisodes = episodeGroups[seasonKey]
