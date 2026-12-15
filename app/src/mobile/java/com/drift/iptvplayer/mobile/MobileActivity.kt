@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import java.io.File
@@ -157,6 +158,9 @@ private fun MobileHome(
     val kidsMode by app.kidsMode.collectAsState()
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
+    }.collectAsState(initial = emptyList())
+    val recentSearches by remember(profileId) {
+        app.settings.recentSearches(profileId)
     }.collectAsState(initial = emptyList())
     val continueWatchingMovies by remember(profileId) {
         app.database.channelDao().observeContinueWatching(
@@ -348,6 +352,14 @@ private fun MobileHome(
         }
     }
 
+    // Persist a profile-scoped search only after the user pauses typing.
+    LaunchedEffect(search, profileId) {
+        val query = search.trim()
+        if (query.length >= 2) {
+            delay(700)
+            app.settings.pushRecentSearch(profileId, query)
+        }
+    }
     val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
         derivedStateOf {
             MobileCatalogueFilter.filter(
@@ -918,6 +930,31 @@ private fun MobileHome(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("mobile.search"),
                 )
+                if (search.isBlank() && recentSearches.isNotEmpty()) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Recent searches", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelMedium)
+                            Spacer(Modifier.weight(1f))
+                            FilterChip(
+                                selected = false,
+                                onClick = { scope.launch { app.settings.clearRecentSearches(profileId) } },
+                                label = { Text("Clear") },
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            recentSearches.forEach { query ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { search = query },
+                                    label = { Text(query) },
+                                )
+                            }
+                        }
+                    }
+                }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = "${visibleChannels.size} items",
