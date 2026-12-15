@@ -64,4 +64,18 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithText("Rename active profile").assertIsDisplayed()
     }
 
+    @Test
+    fun createProfileDialogExposesKidsProfileSetting() {
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            composeRule.onAllNodesWithText("Main Profile").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText("Main Profile").performClick()
+        composeRule.onNodeWithText("Add profile").performClick()
+
+        composeRule.onNodeWithText("Create profile").assertIsDisplayed()
+        composeRule.onNodeWithText("Kids profile").assertIsDisplayed()
+        composeRule.onNodeWithText("Hide adult categories in this profile.").assertIsDisplayed()
+        composeRule.onNodeWithText("Cancel").performClick()
+    }
+
 }
