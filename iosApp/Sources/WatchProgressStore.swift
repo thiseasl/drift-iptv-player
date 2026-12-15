@@ -6,6 +6,10 @@ struct PlaybackProgress: Codable, Identifiable, Equatable {
     let position: Double
     let duration: Double
     let updatedAt: Date
+    var seriesID: String? = nil
+    var seriesTitle: String? = nil
+    var season: String? = nil
+    var episodeNumber: String? = nil
 }
 
 enum WatchProgressStore {
