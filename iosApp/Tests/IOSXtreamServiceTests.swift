@@ -51,6 +51,25 @@ final class IOSXtreamServiceTests: XCTestCase {
         return (response, Data(json.utf8))
     }
 
+    func testServerAddressRejectsEmbeddedCredentialsQueryAndFragment() {
+        for address in [
+            "https://user:pass@provider.example",
+            "https://provider.example?token=secret",
+            "https://provider.example#fragment"
+        ] {
+            XCTAssertThrowsError(
+                try XtreamService(serverAddress: address, username: "user", password: "pass"),
+                "Expected invalid Xtream server address to be rejected: \\(address)"
+            ) { error in
+                guard let serviceError = error as? XtreamServiceError,
+                      case .invalidServer = serviceError else {
+                    XCTFail("Expected invalidServer, received \\(error)")
+                    return
+                }
+            }
+        }
+    }
+
     func testLiveCatalogueMapsProviderCategoriesAndEPGIdentifiers() async throws {
         let (service, session) = try makeService()
         defer {
