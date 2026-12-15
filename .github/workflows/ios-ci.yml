@@ -51,6 +51,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Install iOS Simulator runtime
+        run: xcodebuild -downloadPlatform iOS
+
+      - name: Verify available iOS Simulator devices
+        run: xcrun simctl list devices available
+
       - name: Generate iOS Xcode project
         run: xcodegen generate --spec iosApp/project.yml --project iosApp
 
