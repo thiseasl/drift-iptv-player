@@ -98,4 +98,15 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithText("Cancel").performClick()
     }
 
+    @Test
+    fun xtreamSetupValidatesServerAndUsernameBeforeNetworkRequests() {
+        composeRule.onNodeWithText("Xtream Codes").performClick()
+        composeRule.onNodeWithText("Save and connect").performClick()
+        composeRule.onNodeWithText("Enter your Xtream server URL.").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Server URL").performTextInput("https://provider.example")
+        composeRule.onNodeWithText("Save and connect").performClick()
+        composeRule.onNodeWithText("Enter your Xtream username.").assertIsDisplayed()
+    }
+
 }
