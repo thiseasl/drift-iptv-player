@@ -1067,20 +1067,29 @@ struct ContentView: View {
                     throw PlaylistLoadError.missingLocalFile
                 }
                 // Avoid blocking the main actor while reading an imported playlist.
+                let fileSize = try FileManager.default.attributesOfItem(atPath: fileURL.path)[.size] as? NSNumber
+                guard let fileSize, fileSize.intValue <= 50 * 1024 * 1024 else {
+                    throw PlaylistLoadError.fileTooLarge
+                }
+                // Avoid blocking the main actor while reading an imported playlist.
                 data = try await Task.detached(priority: .userInitiated) {
-                    try Data(contentsOf: fileURL)
+                    try Data(contentsOf: fileURL, options: .mappedIfSafe)
                 }.value
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
-                let (downloaded, response) = try await ProviderURLSession.shared.data(from: url)
+                // Download to a temporary file so a large or malicious playlist cannot
+                // allocate its full response body in memory before the 50 MB limit check.
+                let (temporaryFile, response) = try await ProviderURLSession.shared.download(for: URLRequest(url: url))
+                defer { try? FileManager.default.removeItem(at: temporaryFile) }
                 guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode) else {
                     throw PlaylistLoadError.invalidResponse
                 }
-                data = downloaded
-            }
-            guard data.count <= 50 * 1024 * 1024 else {
-                throw PlaylistLoadError.fileTooLarge
+                let fileSize = try FileManager.default.attributesOfItem(atPath: temporaryFile.path)[.size] as? NSNumber
+                guard let fileSize, fileSize.intValue <= 50 * 1024 * 1024 else {
+                    throw PlaylistLoadError.fileTooLarge
+                }
+                data = try Data(contentsOf: temporaryFile, options: .mappedIfSafe)
             }
             guard let text = String(data: data, encoding: .utf8) else {
                 throw PlaylistLoadError.invalidEncoding
