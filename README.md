@@ -6,9 +6,7 @@ and Media3/ExoPlayer. DRIFT plays live channels, movies and
 series from **M3U** playlists and **Xtream Codes** providers, with a
 remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
 
-The Android TV client is the established Android implementation. A first
-Android mobile variant now exists with source setup, catalogue search and TV/VOD
-playback; it is a foundation, not yet a release-ready mobile experience. The
+The Android TV client is the established Android implementation. A touch-first Android mobile variant now exists with M3U/Xtream setup, local playlist import, live/VOD/series browsing and playback. It remains a foundation rather than a release-ready mobile experience. The
 requested portfolio also includes iOS/iPadOS, Fire TV, Samsung Tizen, LG webOS,
 VIDAA, Roku, Windows (Microsoft Store), Whale TV, and Titan OS. See the
 [platform readiness matrix](docs/platform-readiness.md) for what each one
@@ -134,12 +132,7 @@ AVPlayer transport/track/speed/aspect controls. Local M3U/M3U8 file import and
 M3U content-type filters are being validated in PR #71. The iOS Simulator
 workflow builds the native app; physical-device and provider QA remain.
 
-The Android manifest is currently TV-specific: it requires the Leanback
-feature, exposes only a Leanback launcher entry, and locks the main activity
-to landscape. Android phones and tablets therefore need a deliberate mobile
-application/manifest and touch-first UI work; the current Android TV APK is
-not considered the mobile release. See
-[Android mobile readiness](docs/android-mobile-readiness.md).
+The Android TV and mobile clients are separate product flavors. The TV flavor retains its Leanback launcher and landscape behavior; the mobile flavor has a standard phone/tablet launcher and touch-first catalogue. See [Android mobile readiness](docs/android-mobile-readiness.md) for the remaining release gates.
 
 This is deliberately a small proof of concept. Xtream networking, Android
 Room entities, XMLTV streaming, Android Keystore, Media3 playback, Compose UI,
@@ -265,9 +258,11 @@ remain in place to verify that the application consumes the extracted module.
 ## Known limitations
 
 - **Android mobile is an initial foundation, not feature parity.** The mobile
-  variant supports M3U/Xtream source entry, refresh, search, and TV/VOD playback.
-  Series details/episodes, adaptive tablet layouts, mobile-specific player
-  controls, accessibility review, and physical-device QA remain outstanding.
+  variant supports M3U URL, local M3U/M3U8 and Xtream setup; saved playlists;
+  live TV, movie and series catalogues; series seasons/episodes; profile-scoped
+  favourites and Continue Watching; cached EPG now/next; and touch-first
+  playback controls. Adaptive tablet refinement, accessibility review,
+  broader automated journey coverage and physical-device QA remain outstanding.
 - **Text entry on a remote is painful.** Use a USB keyboard or
   `adb shell input text`. A leanback-friendly input dialog is not yet
   implemented.
