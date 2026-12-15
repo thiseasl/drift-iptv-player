@@ -394,16 +394,15 @@ Treat this document as the master product and development strategy. The current 
 
 ## 14. Immediate execution priorities
 
-1. Stabilize the Android TV and Android mobile variants together. Complete mobile series, VOD details, adaptive phone/tablet layouts, touch playback controls, accessibility and lifecycle coverage without regressing TV.
-2. Complete the native iOS client: Xtream setup, Live/VOD/series flows, EPG, profile/watch progress, native playback controls, Keychain recovery, and Swift/Kotlin integration tests.
-3. Validate the full iOS XcodeGen project and shared framework in macOS CI; add simulator UI tests and then physical-device QA.
-4. Extract further shared domain rules only when they are genuinely platform-neutral. Keep platform playback, secure storage, UI, lifecycle and certification native.
-5. Start vendor/partner SDK feasibility and implementation workstreams for Tizen, webOS, Roku, Fire TV Vega, VIDAA, Whale TV, Titan OS and Windows. Do not treat them as one interchangeable runtime.
-6. Define platform-specific playback capability contracts and conformance fixtures before parallel clients diverge.
-7. Finalize account, billing, entitlement, restore, refunds and support rules before enabling payments.
-8. Keep the platform readiness matrix, release gates, security review and CI evidence current.
+The active execution order is intentionally narrower than the full long-term platform strategy:
 
-Do not replace working clients with an unvalidated rewrite, and do not release one platform publicly as a substitute for the coordinated multi-platform launch objective.
+1. Finish and harden core player functionality across the existing Android TV, Android mobile, and iOS clients: M3U/M3U8 and Xtream compatibility, large and malformed playlist handling, catalogue refresh, XMLTV/EPG, playback reliability and recovery, resume/watch progress, audio/subtitle selection, and actionable error states.
+2. Finish the Android phone/tablet application: source setup and saved-playlist management, Live/Movies/Series browsing, search/categories, profiles and Kids Mode, favourites, Continue Watching, EPG, touch playback controls, adaptive layouts, accessibility, lifecycle handling, and automated UI/regression coverage.
+3. Finish the native iOS/iPadOS application: M3U/Xtream source management, local imports, Live/Movies/Series browsing, XMLTV EPG, profiles and Kids Mode, favourites/watch progress, AVPlayer controls and recovery, accessibility, UI automation, and Swift/Kotlin integration validation.
+4. Run integrated regression and release-readiness reviews across the core and both mobile clients. Keep CI green, resolve regressions, and update the platform-readiness evidence. Physical-device/provider QA, signing, privacy declarations, and store approval must remain explicit external release gates until actually completed.
+5. Only after the core player and both mobile applications meet their functional and automated-validation exit criteria, resume TV-specific expansion beyond the existing Android TV client. Commercial infrastructure follows the agreed platform and product readiness decisions; do not let billing work displace core/mobile completion.
+
+Do not start a new TV platform workstream or commercial implementation while items 1–4 have unresolved engineering work. Do not mark a feature complete based solely on a successful compile; require targeted tests and integration evidence. Never claim physical-device validation, signing, certification, or store approval without evidence.
 
 ## 15. Definition of success
 
