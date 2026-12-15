@@ -9,6 +9,17 @@ import {
 import { createMediaEngine } from "./media-engine.js";
 import "./styles.css";
 
+declare global {
+  interface Window {
+    tizen?: {
+      tvinputdevice?: {
+        registerKeyBatch?: (keys: string[]) => void;
+        registerKey?: (key: string) => void;
+      };
+    };
+  }
+}
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     void navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(() => {
@@ -82,7 +93,12 @@ const playerModal = element<HTMLDivElement>("player-modal");
 const playerTitle = element<HTMLHeadingElement>("player-title");
 const videoPlayer = element<HTMLVideoElement>("video-player");
 const closePlayerButton = element<HTMLButtonElement>("close-player");
+const togglePlaybackButton = element<HTMLButtonElement>("toggle-playback");
 const playerError = element<HTMLParagraphElement>("player-error");
+const avPlaySurface = element<HTMLElement>("av-player");
+const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
+  playerError.textContent = message;
+});
 
 let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
@@ -111,6 +127,7 @@ changeSourceButton.addEventListener("click", () => {
   setupPanel.hidden = false;
 });
 closePlayerButton.addEventListener("click", stopPlayback);
+togglePlaybackButton.addEventListener("click", () => void togglePlayback());
 videoPlayer.addEventListener("error", () => {
   playerError.textContent = "This stream format is not supported by the current browser media engine.";
 });
@@ -432,18 +449,34 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerTitle.textContent = channel.name;
   playerError.textContent = "";
   playerModal.hidden = false;
-  videoPlayer.src = channel.streamUrl;
+  togglePlaybackButton.textContent = "Pause";
   try {
-    await videoPlayer.play();
+    await mediaEngine.play(channel.streamUrl);
   } catch {
+    togglePlaybackButton.textContent = "Play";
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
   }
 }
 
+async function togglePlayback(): Promise<void> {
+  if (playerModal.hidden) return;
+  if (togglePlaybackButton.textContent === "Pause") {
+    mediaEngine.pause();
+    togglePlaybackButton.textContent = "Play";
+    return;
+  }
+  try {
+    await mediaEngine.resume();
+    togglePlaybackButton.textContent = "Pause";
+    playerError.textContent = "";
+  } catch {
+    playerError.textContent = "Playback could not resume on this TV.";
+  }
+}
+
 function stopPlayback(): void {
-  videoPlayer.pause();
-  videoPlayer.removeAttribute("src");
-  videoPlayer.load();
+  mediaEngine.stop();
+  togglePlaybackButton.textContent = "Pause";
   playerModal.hidden = true;
   playerError.textContent = "";
 }
@@ -451,7 +484,30 @@ function stopPlayback(): void {
 // TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input
 // editing and video controls untouched; move focus among visible controls elsewhere.
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" || event.key === "Backspace") {
+  if (event.key === "MediaPlayPause") {
+    event.preventDefault();
+    void togglePlayback();
+    return;
+  }
+  if (event.key === "MediaPause") {
+    event.preventDefault();
+    mediaEngine.pause();
+    togglePlaybackButton.textContent = "Play";
+    return;
+  }
+  if (event.key === "MediaPlay") {
+    if (playerModal.hidden) return;
+    event.preventDefault();
+    void mediaEngine.resume().then(() => { togglePlaybackButton.textContent = "Pause"; });
+    return;
+  }
+  if (event.key === "MediaStop" && !playerModal.hidden) {
+    event.preventDefault();
+    stopPlayback();
+    return;
+  }
+  // LG webOS Back is keyCode 461; Samsung Tizen Back is keyCode 10009.
+  if (event.key === "Escape" || event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009) {
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
@@ -482,7 +538,33 @@ document.addEventListener("keydown", (event) => {
   focusable[nextIndex]?.focus();
 });
 
+function registerTizenMediaKeys(): void {
+  const input = window.tizen?.tvinputdevice;
+  if (!input) return;
+  const keys = ["MediaPlay", "MediaPause", "MediaPlayPause", "MediaStop"];
+  try {
+    if (input.registerKeyBatch) input.registerKeyBatch(keys);
+    else keys.forEach((key) => { try { input.registerKey?.(key); } catch { /* Key may be reserved. */ } });
+  } catch {
+    // Registration is best-effort; standard keyboard/remote events remain available.
+  }
+}
+
+registerTizenMediaKeys();
+
+document.addEventListener("visibilitychange", () => {
+  // TV platforms may suspend an app without unloading its document.
+  if (document.hidden && !playerModal.hidden) stopPlayback();
+});
+
+window.addEventListener("pagehide", () => {
+  // pagehide also fires when a TV runtime suspends or navigates away without
+  // dispatching beforeunload; release native AVPlay resources in either path.
+  mediaEngine.stop();
+  activeCredentials = null;
+});
+
 window.addEventListener("beforeunload", () => {
-  videoPlayer.pause();
+  mediaEngine.stop();
   activeCredentials = null;
 });

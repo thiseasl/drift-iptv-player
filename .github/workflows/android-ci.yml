@@ -55,8 +55,13 @@ jobs:
           ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 35
-          target: aosp_atd
+          target: google_apis
           arch: x86_64
           profile: pixel_2
           emulator-boot-timeout: 900
-          script: ./gradlew connectedMobileDebugAndroidTest
+          disable-animations: true
+          script: |
+            adb shell settings put global package_verifier_enable 0
+            adb shell settings put global verifier_verify_adb_installs 0
+            adb shell settings put global package_verifier_user_consent -1
+            ./gradlew connectedMobileDebugAndroidTest

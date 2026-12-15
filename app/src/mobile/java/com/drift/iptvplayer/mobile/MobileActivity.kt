@@ -465,7 +465,7 @@ private fun MobileHome(
                         }
                     }
                     Box {
-                    Button(onClick = { showProfileMenu = true }) {
+                    Button(onClick = { showProfileMenu = true }, modifier = Modifier.testTag("mobile.profile.menu")) {
                         Text(activeProfileName.take(18))
                     }
                     DropdownMenu(
@@ -483,6 +483,7 @@ private fun MobileHome(
                         }
                         DropdownMenuItem(
                             text = { Text("Add profile") },
+                            modifier = Modifier.testTag("mobile.profile.add"),
                             onClick = {
                                 showProfileMenu = false
                                 profilesViewModel.startCreating("Profile %d")
@@ -491,6 +492,7 @@ private fun MobileHome(
                         )
                         DropdownMenuItem(
                             text = { Text("Rename active profile") },
+                            modifier = Modifier.testTag("mobile.profile.rename"),
                             onClick = {
                                 showProfileMenu = false
                                 profilesViewModel.startEditing(profileId)
@@ -517,7 +519,7 @@ private fun MobileHome(
                         profilesViewModel.cancelEditing()
                         showProfileEditor = false
                     },
-                    title = { Text(if (draft.isNew) "Create profile" else "Rename profile") },
+                    title = { Text(if (draft.isNew) "Create profile" else "Rename profile", modifier = Modifier.testTag("mobile.profile.dialog.title")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
@@ -525,6 +527,7 @@ private fun MobileHome(
                                 onValueChange = profilesViewModel::updateDraftName,
                                 label = { Text("Profile name") },
                                 singleLine = true,
+                                modifier = Modifier.testTag("mobile.profile.name"),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -532,8 +535,8 @@ private fun MobileHome(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Kids profile")
-                                    Text("Hide adult categories in this profile.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                    Text("Kids profile", modifier = Modifier.testTag("mobile.profile.kids"))
+                                    Text("Hide adult categories in this profile.", modifier = Modifier.testTag("mobile.profile.kids.description"), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                 }
                                 Switch(checked = draft.isKids, onCheckedChange = profilesViewModel::updateDraftKids)
                             }
@@ -546,6 +549,7 @@ private fun MobileHome(
                                 showProfileEditor = false
                             },
                             enabled = draft.name.isNotBlank(),
+                            modifier = Modifier.testTag("mobile.profile.save"),
                         ) { Text("Save") }
                     },
                     dismissButton = {

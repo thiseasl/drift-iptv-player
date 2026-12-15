@@ -1,5 +1,7 @@
 export interface MediaEngine {
   play(url: string): Promise<void>;
+  pause(): void;
+  resume(): Promise<void>;
   stop(): void;
 }
 
@@ -38,6 +40,14 @@ class BrowserMediaEngine implements MediaEngine {
     await this.video.play();
   }
 
+  pause(): void {
+    this.video.pause();
+  }
+
+  async resume(): Promise<void> {
+    await this.video.play();
+  }
+
   stop(): void {
     this.video.pause();
     this.video.removeAttribute("src");
@@ -52,13 +62,27 @@ class TizenAvPlayEngine implements MediaEngine {
     private readonly onError: (message: string) => void,
   ) {}
 
+  private sessionGeneration = 0;
+
   play(url: string): Promise<void> {
+    const generation = ++this.sessionGeneration;
     return new Promise((resolve, reject) => {
+      let settled = false;
+      const fail = (error: unknown) => {
+        if (settled || generation !== this.sessionGeneration) return;
+        settled = true;
+        try { this.api.stop(); } catch { /* AVPlay may not have started. */ }
+        try { this.api.close(); } catch { /* AVPlay may already be closed. */ }
+        this.surface.style.display = "none";
+        reject(error);
+      };
       try {
         try { this.api.stop(); } catch { /* No previous AVPlay session. */ }
         try { this.api.close(); } catch { /* AVPlay may not be open yet. */ }
 
         this.surface.style.display = "block";
+        this.surface.style.position = "absolute";
+        this.surface.style.zIndex = "1";
         this.surface.style.left = "0";
         this.surface.style.top = "100px";
         this.surface.style.width = "100%";
@@ -73,27 +97,47 @@ class TizenAvPlayEngine implements MediaEngine {
         this.api.open(url);
         this.api.setDisplayRect(0, top, 1920, height);
         this.api.setListener({
-          onerror: (eventType) => this.onError(`Tizen AVPlay error: ${String(eventType)}`),
-          onerrormsg: (_eventType, message) => this.onError(message || "Tizen AVPlay could not play this stream."),
+          onerror: (eventType) => {
+            const message = `Tizen AVPlay error: ${String(eventType)}`;
+            this.onError(message);
+            if (!settled) fail(new Error(message));
+          },
+          onerrormsg: (_eventType, message) => {
+            const detail = message || "Tizen AVPlay could not play this stream.";
+            this.onError(detail);
+            if (!settled) fail(new Error(detail));
+          },
         });
         this.api.prepareAsync(
           () => {
+            if (generation !== this.sessionGeneration || settled) return;
             try {
               this.api.play();
+              settled = true;
               resolve();
             } catch (error) {
-              reject(error);
+              fail(error);
             }
           },
-          (error) => reject(new Error(`Tizen AVPlay could not prepare the stream: ${String(error)}`)),
+          (error) => fail(new Error(`Tizen AVPlay could not prepare the stream: ${String(error)}`)),
         );
       } catch (error) {
-        reject(error);
+        fail(error);
       }
     });
   }
 
+  pause(): void {
+    try { this.api.pause(); } catch { /* Ignore if no prepared session. */ }
+  }
+
+  async resume(): Promise<void> {
+    this.api.play();
+  }
+
   stop(): void {
+    // Invalidate pending prepareAsync callbacks so a stopped session cannot start later.
+    this.sessionGeneration += 1;
     try { this.api.stop(); } catch { /* Ignore if no active session. */ }
     try { this.api.close(); } catch { /* Ignore if already closed. */ }
     this.surface.style.display = "none";
