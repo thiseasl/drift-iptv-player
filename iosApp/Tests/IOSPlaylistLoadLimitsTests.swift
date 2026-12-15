@@ -11,8 +11,8 @@ final class IOSPlaylistLoadLimitsTests: XCTestCase {
             try PlaylistLoadLimits.validateSize(PlaylistLoadLimits.maximumFileSizeBytes + 1)
         ) { error in
             XCTAssertEqual(
-                (error as? PlaylistLoadError)?.errorDescription,
-                PlaylistLoadError.fileTooLarge.errorDescription
+                (error as? PlaylistSizeError)?.errorDescription,
+                PlaylistSizeError.fileTooLarge.errorDescription
             )
         }
     }
