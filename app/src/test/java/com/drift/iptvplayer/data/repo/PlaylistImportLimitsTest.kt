@@ -2,6 +2,7 @@ package com.drift.iptvplayer.data.repo
 
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayInputStream
@@ -27,6 +28,39 @@ class PlaylistImportLimitsTest {
         }.exceptionOrNull()
 
         assertTrue(failure is PlaylistTooLargeException)
+    }
+
+    @Test
+    fun `bounds bulk reads and detects overflow on the next read`() {
+        val input = byteArrayOf(1, 2, 3, 4)
+        val buffer = ByteArray(5)
+
+        val limited = SizeLimitedInputStream(ByteArrayInputStream(input), maximumBytes = 3)
+        assertEquals(3, limited.read(buffer, 1, 4))
+        assertArrayEquals(byteArrayOf(0, 1, 2, 3, 0), buffer)
+        assertTrue(runCatching { limited.read() }.exceptionOrNull() is PlaylistTooLargeException)
+    }
+
+    @Test
+    fun `skip never bypasses the configured byte limit`() {
+        val limited = SizeLimitedInputStream(
+            ByteArrayInputStream(byteArrayOf(1, 2, 3, 4)),
+            maximumBytes = 3,
+        )
+
+        assertEquals(3L, limited.skip(10))
+        assertTrue(runCatching { limited.read() }.exceptionOrNull() is PlaylistTooLargeException)
+    }
+
+    @Test
+    fun `allows skipping an exactly sized stream`() {
+        val limited = SizeLimitedInputStream(
+            ByteArrayInputStream(byteArrayOf(1, 2, 3)),
+            maximumBytes = 3,
+        )
+
+        assertEquals(3L, limited.skip(10))
+        assertEquals(-1, limited.read())
     }
 
     @Test
