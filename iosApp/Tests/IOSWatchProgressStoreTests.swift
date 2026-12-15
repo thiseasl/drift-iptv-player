@@ -9,7 +9,11 @@ final class IOSWatchProgressStoreTests: XCTestCase {
             title: "Test movie",
             position: 42,
             duration: 100,
-            updatedAt: Date()
+            updatedAt: Date(),
+            seriesID: "series-42",
+            seriesTitle: "Test series",
+            season: "2",
+            episodeNumber: "4"
         )
         defer { WatchProgressStore.delete(profileID: profileID) }
 
@@ -22,6 +26,18 @@ final class IOSWatchProgressStoreTests: XCTestCase {
         XCTAssertTrue(WatchProgressStore.load(profileID: profileID).isEmpty)
     }
 
+    func testLegacyProgressWithoutSeriesMetadataStillDecodes() throws {
+        let legacy = """
+        {"id":"legacy-movie","title":"Legacy movie","position":25,"duration":90,"updatedAt":0}
+        """
+        let progress = try JSONDecoder().decode(PlaybackProgress.self, from: Data(legacy.utf8))
+
+        XCTAssertEqual(progress.id, "legacy-movie")
+        XCTAssertNil(progress.seriesID)
+        XCTAssertNil(progress.seriesTitle)
+        XCTAssertNil(progress.season)
+        XCTAssertNil(progress.episodeNumber)
+    }
     func testDefaultProfileMigratesLegacyWatchProgress() throws {
         let defaults = UserDefaults.standard
         let legacyKey = "drift.ios.watch-progress.v1"
