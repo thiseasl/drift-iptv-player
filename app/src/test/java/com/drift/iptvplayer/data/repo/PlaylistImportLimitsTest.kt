@@ -30,6 +30,18 @@ class PlaylistImportLimitsTest {
     }
 
     @Test
+    fun `uses a dedicated XMLTV size error for oversized feeds`() {
+        val failure = runCatching {
+            SizeLimitedInputStream(
+                ByteArrayInputStream(byteArrayOf(1, 2, 3, 4)),
+                maximumBytes = 3,
+                tooLargeException = ::XmltvTooLargeException,
+            ).use { it.readBytes() }
+        }.exceptionOrNull()
+
+        assertTrue(failure is XmltvTooLargeException)
+    }
+    @Test
     fun `rejects oversized imported files before parsing`() = runTest {
         val file = Files.createTempFile("drift-oversized", ".m3u8").toFile()
         try {
