@@ -78,6 +78,7 @@ struct ContentView: View {
         favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: profileID)
         watchProgress = WatchProgressStore.load(profileID: profileID)
         recentSearches = IOSRecentSearchStore.load(profileID: profileID)
+        searchText = ""
         favoritesOnly = false
         selectedGroup = "All"
         resumeEpisodeID = nil
@@ -788,6 +789,7 @@ struct ContentView: View {
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
                 recentSearches = IOSRecentSearchStore.load(profileID: newProfileID)
+                searchText = ""
                 selectedGroup = "All"
                 favoritesOnly = false
             }
