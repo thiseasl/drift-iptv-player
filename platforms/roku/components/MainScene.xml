@@ -109,6 +109,8 @@
             color="0x9DA8C6FF"
             font="font:MediumSystemFont" />
 
+        <Timer id="playbackRetryTimer" duration="2.0" repeat="false" />
+
         <Video
             id="video"
             translation="[0,0]"
