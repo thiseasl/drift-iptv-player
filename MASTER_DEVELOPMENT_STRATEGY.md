@@ -30,24 +30,24 @@ The product must remain useful without any optional metadata provider. Third-par
 
 ## 3. Target platforms
 
-The product strategy covers all of the following targets:
+The repository now contains implementation foundations across several mobile and TV targets. Use `docs/platform-readiness.md`, `docs/android-mobile-readiness.md`, and `docs/phase-3-tv-platform-scope.md` as the detailed evidence sources. A code foundation or successful CI run is not proof of physical-device compatibility, certification, or store availability.
 
-| Platform | Target form factor | Current implementation status |
+| Platform | Current implementation status | Remaining release gates |
 |---|---|---|
-| Android | Phones and tablets | Separate touch-first `mobile` flavor with M3U URL/file and Xtream sources, up to three saved playlists with add/switch/rename/delete, searchable Live/Movies/Series catalogues, favourites, EPG Now/Next, Continue Watching, adaptive cards and a dedicated mobile player. Android playlist import, playlist management, saved-playlist validation, catalogue filtering and mobile profile create/rename/delete (including kids profiles) are merged with Android CI passing. Not release-ready: Compose UI/accessibility tests, lifecycle/PiP assessment, physical-device/provider QA, signing, store assets, privacy review and Play submission remain. |
-| Android TV | Smart TVs and TV devices | Existing native implementation remains the reference Android TV client; regression QA continues. |
-| Fire TV (Android-based) | Fire TV devices running compatible Android-based Fire OS | Android TV compatibility foundation only; device-specific QA and Amazon Appstore release remain. |
-| Fire TV Vega OS | Fire TV devices running Vega OS | Not implemented; separate SDK/client required. |
-| iOS and iPadOS | iPhone and iPad | Native SwiftUI client is merged: M3U/Xtream catalogues, XMLTV Now/Next, Keychain credentials, local profile management/favourites/watch progress, and AVPlayer transport, audio/subtitle, speed, display and recovery controls. Open PR #71 adds local M3U/M3U8 file import, background file validation and Live/Movies/Series M3U filters; Android CI passed and iOS Simulator CI is queued for the latest head. Accessibility/localization, XCTest/UI automation, physical-device/provider QA, signing, privacy declarations and App Store submission remain. |
-| Samsung Tizen | Samsung Smart TVs | Not implemented; vendor SDK and media API validation required. |
-| LG webOS | LG Smart TVs | Not implemented; vendor SDK and media API validation required. |
-| Windows | Desktop and compatible Windows devices | Not implemented; client stack and playback integration to be selected. |
-| Roku | Roku streaming devices and TVs | Not implemented; BrightScript/SceneGraph client required. |
-| VIDAA | Compatible VIDAA televisions | Not implemented; vendor SDK and partner access to be validated. |
-| Whale TV | Compatible Whale TV devices | Not implemented; vendor SDK and partner access to be validated. |
-| Titan OS | Compatible Titan OS televisions | Not implemented; vendor SDK and partner access to be validated. |
+| Android phones and tablets | Separate touch-first Kotlin/Compose `mobile` flavor with M3U URL/file and Xtream setup, saved playlists, Live/Movies/Series, search/categories, profiles/Kids Mode, favourites, EPG Now/Next, Continue Watching and a mobile Media3 player. Android CI has passed unit tests, APK assembly and emulator UI smoke tests. | Finish UI/accessibility coverage, adaptive phone/tablet/foldable validation, lifecycle/PiP checks, physical-device/provider QA, signing, privacy review and Play submission. |
+| Android TV / Google TV | Established native Kotlin/Compose for TV and Media3 client; remains the reference Android TV implementation. | Complete playback/remote regression, representative physical-device and codec testing, signing, store assets and release review. |
+| Fire TV (Android-based) | Reuse of the Android TV application is the intended route where Fire OS/API compatibility permits; not a separately validated release. | Fire OS compatibility, Amazon remote/input behaviour, physical-device playback, packaging and Amazon Appstore review. |
+| Fire TV Vega OS | Separate React Native/Vega client. Live catalogue foundation and Xtream Movies/Series, categories, episode browsing and native playback URL handling are merged; Vega TypeScript CI has passed. | Complete and validate adaptive HLS/DASH playback, persistence, EPG/remote UX, SDK packaging and physical-device QA. |
+| iOS and iPadOS | Native SwiftUI/AVPlayer client with M3U/Xtream, local M3U/M3U8 import, XMLTV EPG, Keychain credentials, profiles/Kids Mode, favourites, watch progress, Continue Watching and playback controls/recovery. | Complete successful simulator CI, UI/accessibility automation, physical iPhone/iPad and provider QA, signing, privacy declarations and App Store submission. |
+| Samsung Tizen | Browser-runtime TV client with Samsung AVPlay adapter, browser fallback, remote/media-key handling, audio/subtitle selection, aspect controls and buffering/completion status. Web TV application CI has passed. | Physical Samsung TV and codec validation, lifecycle/recovery QA, signed WGT packaging and Samsung certification. |
+| LG webOS | Browser-runtime TV client with webOS metadata, browser playback and Back-key handling; audio/subtitle selection is available where the runtime exposes standard HTML media track APIs. Web TV application CI has passed. | Dedicated webOS media/lifecycle adapter, remote/focus and codec validation, physical-device QA, signed IPK packaging and LG certification. |
+| Roku | Native BrightScript/SceneGraph client with M3U/Xtream Live/Movies/Series, XMLTV Now/Next, search/categories, registry-backed favourites and bounded playback retries. Roku compiler CI has passed. | Saved-source management, secure credential strategy, watch progress, physical-device/feed-size/timezone QA and Roku certification. |
+| Apple TV (tvOS) | No complete tvOS client yet; the native iOS SwiftUI client and Apple shared-core framework provide a starting point. | Build a dedicated tvOS target, Siri Remote UX, TV layouts, persistence/playback parity, simulator/device tests and App Store readiness. |
+| Hisense VIDAA | No complete native client confirmed. | Confirm SDK/partner access, implement the client and platform adapters, then test, package and certify. |
+| Windows | No complete Windows client or distribution package confirmed. | Select a supported Windows stack and playback approach, implement the client, test and package for Microsoft Store. |
+| Whale TV and Titan OS | No complete native clients confirmed. | Validate vendor SDKs, partner access, media/input capabilities, implementation scope and distribution requirements before committing release dates. |
 
-A platform being listed as a target does not mean it is already implemented, technically validated, certified, or available in a store. Maintain an evidence-based platform-readiness document and update it as work is completed.
+The approved Phase 3 TV scope is eight platform families: Android TV/Google TV, Android-based Fire TV, Fire TV Vega OS, Samsung Tizen, LG webOS, Apple tvOS, Roku and Hisense VIDAA. Windows, Whale TV and Titan OS remain additional roadmap targets and must not be advertised as supported until their own clients and release gates are complete. Panasonic support requires model/OS-specific feasibility assessment.
 
 ## 4. Product experience and functional scope
 
@@ -394,15 +394,15 @@ Treat this document as the master product and development strategy. The current 
 
 ## 14. Immediate execution priorities
 
-The active execution order is intentionally narrower than the full long-term platform strategy:
+The current programme has four coordinated workstreams. Core player and mobile remain the highest product priorities, while independent TV implementation and CI work may proceed in parallel when it does not destabilize shared contracts or mobile releases.
 
-1. Finish and harden core player functionality across the existing Android TV, Android mobile, and iOS clients: M3U/M3U8 and Xtream compatibility, large and malformed playlist handling, catalogue refresh, XMLTV/EPG, playback reliability and recovery, resume/watch progress, audio/subtitle selection, and actionable error states.
-2. Finish the Android phone/tablet application: source setup and saved-playlist management, Live/Movies/Series browsing, search/categories, profiles and Kids Mode, favourites, Continue Watching, EPG, touch playback controls, adaptive layouts, accessibility, lifecycle handling, and automated UI/regression coverage.
-3. Finish the native iOS/iPadOS application: M3U/Xtream source management, local imports, Live/Movies/Series browsing, XMLTV EPG, profiles and Kids Mode, favourites/watch progress, AVPlayer controls and recovery, accessibility, UI automation, and Swift/Kotlin integration validation.
-4. Run integrated regression and release-readiness reviews across the core and both mobile clients. Keep CI green, resolve regressions, and update the platform-readiness evidence. Physical-device/provider QA, signing, privacy declarations, and store approval must remain explicit external release gates until actually completed.
-5. Only after the core player and both mobile applications meet their functional and automated-validation exit criteria, resume TV-specific expansion beyond the existing Android TV client. Commercial infrastructure follows the agreed platform and product readiness decisions; do not let billing work displace core/mobile completion.
+1. **Finish Phase 1 — Core Player Functionality.** Audit and harden M3U/M3U8 and Xtream compatibility, large/malformed playlist handling, refresh and caching, XMLTV/EPG, playback lifecycle and recovery, resume/watch progress, audio/subtitle/aspect controls, error states and long-session stability. Require targeted automated tests and representative device/provider validation.
+2. **Finish Phase 2 — Android and iOS mobile applications.** Complete source setup and saved-playlist journeys, Live/Movies/Series browsing, search/categories, profiles/Kids Mode, favourites, Continue Watching, EPG, touch-first playback, responsive layouts, accessibility, lifecycle handling and automated UI/regression coverage. Complete physical phone/tablet QA and store preparation.
+3. **Continue Phase 3 — TV applications in parallel where safe.** Complete Android TV and Android-based Fire TV validation; finish Vega adaptive playback and persistence; finish Tizen/webOS media, lifecycle and remote-control adapters; complete Roku persistence/security/device QA; and implement tvOS and VIDAA after SDK/device feasibility is confirmed. Keep Windows, Whale TV and Titan OS as separately scoped roadmap targets.
+4. **Build Phase 4 — Commercial infrastructure.** The 7-day trial, €9.99/year and €24.99 lifetime pricing are approved and documented. Backend provider, identity provider, device limits and cross-store account rules remain decisions to resolve before implementation. Then build accounts, entitlement verification, native store billing, restore, renewal/refund/revocation handling, website, support and legal disclosures. Keep production purchase entry points disabled until end-to-end storefront tests pass.
+5. **Complete product-wide release readiness.** Run cross-platform regression, security/privacy and accessibility reviews; validate real devices and provider streams; prepare signed packages, store assets and certification submissions; and coordinate launch only when each platform is genuinely approved and ready.
 
-Do not start a new TV platform workstream or commercial implementation while items 1–4 have unresolved engineering work. Do not mark a feature complete based solely on a successful compile; require targeted tests and integration evidence. Never claim physical-device validation, signing, certification, or store approval without evidence.
+Do not declare a phase complete based solely on a successful compile or a merged pull request. Record automated CI, physical-device QA, signing, certification and store approval as separate evidence-based gates. Do not invent vendor access, device results, billing-provider decisions or store approvals.
 
 ## 15. Definition of success
 
