@@ -23,6 +23,7 @@ sub init()
     m.catalogueSourceName = ""
     m.seriesParentChannels = invalid
     m.seriesParentSourceName = ""
+    m.seriesParentWasFavorites = false
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
@@ -247,7 +248,7 @@ sub renderCatalogue()
     end for
 
     m.channelList.content = content
-    m.favoritesButton.visible = true
+    m.favoritesButton.visible = not m.showingEpisodes
     if m.showingFavorites
         m.favoritesButton.text = "All Channels"
     else
@@ -310,7 +311,7 @@ sub onToggleFavorite()
 end sub
 
 sub updateFavoriteButton()
-    if m.selectedChannelId = ""
+    if m.showingEpisodes or m.selectedChannelId = ""
         m.toggleFavoriteButton.visible = false
         return
     end if
@@ -384,6 +385,8 @@ sub onChannelSelected()
         m.seriesParentContent = m.channelList.content
         m.seriesParentChannels = m.allChannels
         m.seriesParentSourceName = m.catalogueSourceName
+        m.seriesParentWasFavorites = m.showingFavorites
+        m.showingFavorites = false
         m.seriesTitle = item.title
         m.showingEpisodes = true
         seriesId = ""
@@ -532,14 +535,16 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
     if press and key = "back" and m.showingEpisodes
-        if m.seriesParentContent <> invalid then m.channelList.content = m.seriesParentContent
         if m.seriesParentChannels <> invalid then m.allChannels = m.seriesParentChannels
         m.catalogueSourceName = m.seriesParentSourceName
         m.showingEpisodes = false
+        m.showingFavorites = m.seriesParentWasFavorites
         m.seriesParentContent = invalid
         m.seriesParentChannels = invalid
         m.seriesParentSourceName = ""
+        m.seriesParentWasFavorites = false
         showXtreamModeButtons()
+        renderCatalogue()
         m.status.text = "Series catalogue. Select a series to view its episodes."
         m.channelList.SetFocus(true)
         return true
