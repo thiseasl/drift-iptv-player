@@ -10,7 +10,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextClearance
-import androidx.compose.ui.semantics.SemanticsProperties
 import org.junit.Rule
 import org.junit.Test
 
@@ -81,11 +80,7 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithTag("mobile.profile.name").performTextInput("Kids profile")
         composeRule.onNodeWithTag("mobile.profile.save").performClick()
         composeRule.waitUntil(timeoutMillis = 20_000) {
-            composeRule.onAllNodesWithTag("mobile.profile.active.label")
-                .fetchSemanticsNodes().any { node ->
-                    node.config.getOrNull(SemanticsProperties.Text)
-                        ?.any { text -> text.text.contains("Kids profile") } == true
-                }
+            composeRule.onAllNodesWithText("Kids profile").fetchSemanticsNodes().isNotEmpty()
         }
         composeRule.onNodeWithTag("mobile.profile.active.label").assertTextContains("Kids profile")
     }
