@@ -5,7 +5,9 @@ This is a separate native React Native for Vega application for Fire TV devices 
 ## Current foundation
 
 - React Native 0.83 with the Vega 2.0 runtime.
-- M3U/M3U8 playlist URL setup and Xtream Codes live-channel retrieval.
+- M3U/M3U8 playlist URL setup and Xtream Codes live, VOD movie and series catalogue retrieval.
+- Provider category mapping and navigation between Live TV, Movies and Series.
+- Series episode listing with season/episode labels and native Vega playback URL construction.
 - Reuse of the compiled TypeScript web TV core for M3U parsing and Xtream URL construction.
 - Remote-focus channel list and search.
 - Vega W3C Media Player integration using `VideoPlayer` and `KeplerVideoView`.
@@ -34,7 +36,7 @@ The build produces architecture-specific `.vpkg` packages under `build/`. GitHub
 ## Remaining work
 
 - Integrate Shaka/MSE for HLS/DASH and validate MPEG-TS sequence mode.
-- Add movie/series catalogues, EPG, profiles, favourites, watch progress and parental controls.
+- Add EPG, profiles, favourites, watch progress and parental controls.
 - Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.
 - Complete secure source storage, lifecycle/resume tests, accessibility, localization, store assets, Appstore policy review and physical-device QA.
 - Confirm OS 2.0 minimum support against the actual target device matrix.
