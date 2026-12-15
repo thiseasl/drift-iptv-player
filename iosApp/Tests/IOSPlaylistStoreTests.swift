@@ -28,6 +28,8 @@ final class IOSPlaylistStoreTests: XCTestCase {
     }
 
     func testSavedPlaylistRestoresItsSourceConfiguration() throws {
+        KeychainStore.useInMemoryStorageForTesting()
+        defer { KeychainStore.resetInMemoryStorageForTesting() }
         let baseline = IOSPlaylistStore.load()
         guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
@@ -81,6 +83,8 @@ final class IOSPlaylistStoreTests: XCTestCase {
     }
 
     func testPlaylistNamesAreRequiredAndUnique() throws {
+        KeychainStore.useInMemoryStorageForTesting()
+        defer { KeychainStore.resetInMemoryStorageForTesting() }
         let baseline = IOSPlaylistStore.load()
         guard baseline.count < IOSPlaylistStore.maximumPlaylists else {
             throw XCTSkip("No saved-playlist slot is available for this isolated test.")
@@ -124,6 +128,8 @@ final class IOSPlaylistStoreTests: XCTestCase {
     }
 
     func testPlaylistLimitAndLastPlaylistProtection() throws {
+        KeychainStore.useInMemoryStorageForTesting()
+        defer { KeychainStore.resetInMemoryStorageForTesting() }
         let defaults = UserDefaults.standard
         let restore = makeRestoreAction()
         var createdIDs: [String] = []

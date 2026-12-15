@@ -3,12 +3,27 @@ import Security
 
 enum KeychainStore {
     private static let service = Bundle.main.bundleIdentifier ?? "com.drift.iptvplayer.ios"
+    // XCTest uses an isolated in-memory backend so persistence rules can be tested
+    // without depending on the simulator's boot/unlock state. Production never enables it.
+    private static var inMemoryValues: [String: String]?
+
+    static func useInMemoryStorageForTesting() {
+        inMemoryValues = [:]
+    }
+
+    static func resetInMemoryStorageForTesting() {
+        inMemoryValues = nil
+    }
 
     /// Saves or replaces a value without creating duplicate generic-password items.
     /// Returns false when Keychain rejects the operation so callers can surface a
     /// persistence error instead of silently claiming that credentials were saved.
     @discardableResult
     static func save(_ value: String, account: String) -> Bool {
+        if inMemoryValues != nil {
+            inMemoryValues?[account] = value
+            return true
+        }
         guard let data = value.data(using: .utf8) else { return false }
 
         let identity: [String: Any] = [
@@ -35,6 +50,9 @@ enum KeychainStore {
     }
 
     static func load(account: String) -> String? {
+        if let inMemoryValues {
+            return inMemoryValues[account]
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -53,6 +71,10 @@ enum KeychainStore {
 
     @discardableResult
     static func delete(account: String) -> Bool {
+        if inMemoryValues != nil {
+            inMemoryValues?.removeValue(forKey: account)
+            return true
+        }
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
