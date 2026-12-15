@@ -182,6 +182,8 @@ class ProfilesViewModel : ViewModel() {
                         isKids = draft.isKids,
                     ),
                 )
+                // Match iOS behavior: creating a profile immediately switches the active context.
+                settings.setActiveProfile(id)
             } else {
                 // Use upsert (REPLACE) instead of the targeted UPDATE rename() to keep the
                 // edit path identical to the create path — Room's REPLACE strategy regenerates
