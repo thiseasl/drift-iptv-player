@@ -50,6 +50,19 @@ declare global {
   }
 }
 
+interface BrowserAudioTrack {
+  label?: string;
+  language?: string;
+  enabled: boolean;
+}
+
+interface BrowserAudioTrackList {
+  readonly length: number;
+  readonly [index: number]: BrowserAudioTrack;
+}
+
+type VideoWithAudioTracks = HTMLVideoElement & { audioTracks?: BrowserAudioTrackList };
+
 class BrowserMediaEngine implements MediaEngine {
   constructor(
     private readonly video: HTMLVideoElement,
@@ -81,11 +94,45 @@ class BrowserMediaEngine implements MediaEngine {
   }
 
   getTracks(): MediaTrack[] {
-    return [];
+    const tracks: MediaTrack[] = [];
+    const audioTracks = (this.video as VideoWithAudioTracks).audioTracks;
+    if (audioTracks) {
+      for (let index = 0; index < audioTracks.length; index += 1) {
+        const track = audioTracks[index];
+        if (!track) continue;
+        const label = track.label?.trim() || track.language?.trim() || `Audio track ${index + 1}`;
+        tracks.push({ kind: "AUDIO", index, label });
+      }
+    }
+
+    for (let index = 0; index < this.video.textTracks.length; index += 1) {
+      const track = this.video.textTracks[index];
+      if (!track || (track.kind !== "subtitles" && track.kind !== "captions")) continue;
+      const label = track.label?.trim() || track.language?.trim() || `Subtitle track ${index + 1}`;
+      tracks.push({ kind: "TEXT", index, label });
+    }
+    return tracks;
   }
 
-  selectTrack(_kind: MediaTrackKind, _index: number): void {
-    // Browser track selection is not consistently exposed by TV runtimes.
+  selectTrack(kind: MediaTrackKind, index: number): void {
+    if (kind === "AUDIO") {
+      const audioTracks = (this.video as VideoWithAudioTracks).audioTracks;
+      if (!audioTracks) throw new Error("This browser runtime does not expose audio track selection.");
+      if (index >= audioTracks.length) throw new Error("The selected audio track is no longer available.");
+      for (let trackIndex = 0; trackIndex < audioTracks.length; trackIndex += 1) {
+        const track = audioTracks[trackIndex];
+        if (track) track.enabled = index >= 0 && trackIndex === index;
+      }
+      return;
+    }
+
+    if (index >= this.video.textTracks.length) throw new Error("The selected subtitle track is no longer available.");
+    for (let trackIndex = 0; trackIndex < this.video.textTracks.length; trackIndex += 1) {
+      const track = this.video.textTracks[trackIndex];
+      if (!track) continue;
+      const isSubtitle = track.kind === "subtitles" || track.kind === "captions";
+      track.mode = isSubtitle && index >= 0 && trackIndex === index ? "showing" : "disabled";
+    }
   }
 
   setAspectRatio(mode: AspectRatioMode): void {

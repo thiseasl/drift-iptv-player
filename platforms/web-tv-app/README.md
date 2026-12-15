@@ -9,6 +9,7 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 - M3U parsing, Xtream URL construction and category/domain logic imported from `../web-tv-core`.
 - Channel search and category filtering.
 - Browser HTML video playback for streams supported by the device media engine.
+- Browser audio and subtitle track selection when the runtime exposes `audioTracks` and `textTracks`; unsupported track APIs are reported as unavailable rather than simulated.
 - Samsung Tizen AVPlay adapter with native TV media API detection, asynchronous preparation, event/error callbacks, and the platform's fixed 1920×1080 display coordinate handling.
 - Tizen widget manifest and webOS app metadata.
 - Automated staging scripts for Tizen and webOS package folders, validated in CI.
