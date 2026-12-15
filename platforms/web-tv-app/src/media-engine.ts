@@ -1,5 +1,7 @@
 export interface MediaEngine {
   play(url: string): Promise<void>;
+  pause(): void;
+  resume(): Promise<void>;
   stop(): void;
 }
 
@@ -35,6 +37,14 @@ class BrowserMediaEngine implements MediaEngine {
   async play(url: string): Promise<void> {
     this.video.hidden = false;
     this.video.src = url;
+    await this.video.play();
+  }
+
+  pause(): void {
+    this.video.pause();
+  }
+
+  async resume(): Promise<void> {
     await this.video.play();
   }
 
@@ -91,6 +101,14 @@ class TizenAvPlayEngine implements MediaEngine {
         reject(error);
       }
     });
+  }
+
+  pause(): void {
+    try { this.api.pause(); } catch { /* Ignore if no prepared session. */ }
+  }
+
+  async resume(): Promise<void> {
+    this.api.play();
   }
 
   stop(): void {
