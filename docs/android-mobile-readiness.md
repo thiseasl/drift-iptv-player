@@ -42,7 +42,7 @@ The mobile variant compiles in Android CI. This is build validation only, not a 
 
 ## Remaining mobile work
 
-- Add automated Compose UI and accessibility coverage for source setup, playlist management, profile management, category selection, navigation and playback entry. The current playlist import and playlist-management changes are covered by Android unit/build CI, but not yet by end-to-end UI automation.
+- Expand automated Compose UI and accessibility coverage for source setup, playlist management, category selection, navigation, favourites, Continue Watching and playback entry. Profile menu, profile creation dialog and active-profile selection have smoke coverage; playlist import and playlist-management changes are covered by Android unit/build CI.
 - Validate adaptive catalogue and detail layouts on compact phones, foldables and expanded tablets; refine breakpoints and density after device testing.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.
 - Validate the new mobile-specific player controls, orientation changes, picture-in-picture feasibility and background playback behavior on physical phones/tablets.
