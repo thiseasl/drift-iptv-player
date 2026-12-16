@@ -103,7 +103,7 @@ Deno.serve(async (request: Request) => {
         startsAt: selected.starts_at,
         expiresAt: selected.expires_at,
         verifiedAt: selected.verified_at,
-        }
+      }
       : {
         type: "FREE",
         active: false,
@@ -112,7 +112,7 @@ Deno.serve(async (request: Request) => {
         startsAt: null,
         expiresAt: null,
         verifiedAt: null,
-        },
+      },
     checkedAt: new Date(now).toISOString(),
   });
 });
