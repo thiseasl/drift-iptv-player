@@ -318,8 +318,8 @@ struct TVHomeView: View {
         if let key = activePlaybackKey, let player {
             let position = player.currentTime().seconds
             let duration = player.currentItem?.duration.seconds ?? .nan
-            if position.isFinite, position > 0 {
-                if duration.isFinite, duration > 0, duration - position <= 60 {
+            if position.isFinite, position > 0, duration.isFinite, duration > 0 {
+                if duration - position <= 60 {
                     watchProgressSeconds.removeValue(forKey: key)
                 } else {
                     watchProgressSeconds[key] = position
