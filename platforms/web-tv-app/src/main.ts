@@ -214,6 +214,7 @@ let continueWatchingOnly = false;
 let watchProgress: Record<string, number> = {};
 let activePlayingChannelId = "";
 let progressTimer: number | null = null;
+let playbackGeneration = 0;
 let epgNowNext = new Map<string, XmltvNowNext>();
 let epgRequestGeneration = 0;
 
@@ -750,6 +751,7 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
+  const generation = ++playbackGeneration;
   saveCurrentWatchProgress();
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;
@@ -762,9 +764,14 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerError.textContent = "";
   playerModal.hidden = false;
   togglePlaybackButton.textContent = "Pause";
+  togglePlaybackButton.disabled = true;
   try {
     const resumeSeconds = channel.type === "TV" ? 0 : (watchProgress[channel.id] ?? 0);
     await mediaEngine.play(channel.streamUrl, resumeSeconds);
+    // Closing or replacing the player while a native/browser start is pending invalidates
+    // this continuation; never resurrect a stopped session or its progress timer.
+    if (generation !== playbackGeneration || playerModal.hidden) return;
+    togglePlaybackButton.disabled = false;
     // Live TV is not seekable watch progress; only VOD and episodes enter Continue Watching.
     activePlayingChannelId = channel.type === "TV" ? "" : channel.id;
     if (activePlayingChannelId) progressTimer = window.setInterval(saveCurrentWatchProgress, 10_000);
@@ -775,6 +782,8 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
     populateTrackControls();
     mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto");
   } catch {
+    if (generation !== playbackGeneration) return;
+    togglePlaybackButton.disabled = false;
     togglePlaybackButton.textContent = "Play";
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
   }
@@ -797,12 +806,14 @@ async function togglePlayback(): Promise<void> {
 }
 
 function stopPlayback(): void {
+  playbackGeneration += 1;
   saveCurrentWatchProgress();
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;
   activePlayingChannelId = "";
   mediaEngine.stop();
   resetTrackControls();
+  togglePlaybackButton.disabled = false;
   togglePlaybackButton.textContent = "Pause";
   playerModal.hidden = true;
   playerError.textContent = "";
@@ -887,7 +898,8 @@ document.addEventListener("visibilitychange", () => {
 
 window.addEventListener("pagehide", () => {
   // pagehide also fires when a TV runtime suspends or navigates away without
-  // dispatching beforeunload; release native AVPlay resources in either path.
+  // dispatching beforeunload; invalidate pending starts and release native AVPlay resources.
+  playbackGeneration += 1;
   saveCurrentWatchProgress();
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;

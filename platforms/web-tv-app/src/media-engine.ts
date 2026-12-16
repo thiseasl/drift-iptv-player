@@ -69,6 +69,9 @@ interface BrowserAudioTrackList {
 type VideoWithAudioTracks = HTMLVideoElement & { audioTracks?: BrowserAudioTrackList };
 
 class BrowserMediaEngine implements MediaEngine {
+  private playbackGeneration = 0;
+  private cancelResumeWait: (() => void) | null = null;
+
   constructor(
     private readonly video: HTMLVideoElement,
     private readonly onStatus: (status: MediaPlaybackStatus) => void,
@@ -79,22 +82,45 @@ class BrowserMediaEngine implements MediaEngine {
   }
 
   async play(url: string, startAtSeconds = 0): Promise<void> {
+    this.cancelResumeWait?.();
+    this.cancelResumeWait = null;
+    const generation = ++this.playbackGeneration;
     this.video.hidden = false;
     this.video.src = url;
     if (startAtSeconds > 0) {
       await new Promise<void>((resolve, reject) => {
-        const onLoaded = () => {
+        const cleanup = () => {
+          this.video.removeEventListener("loadedmetadata", onLoaded);
           this.video.removeEventListener("error", onError);
-          try { this.video.currentTime = startAtSeconds; resolve(); } catch (error) { reject(error); }
+          this.cancelResumeWait = null;
+        };
+        const onLoaded = () => {
+          cleanup();
+          // Some provider streams expose duration but do not support seeking. Do not
+          // turn an optional resume point into a playback failure.
+          try {
+            const duration = this.video.duration;
+            if (!Number.isFinite(duration) || startAtSeconds < duration) {
+              this.video.currentTime = startAtSeconds;
+            }
+          } catch {
+            // Fall back to the beginning when the browser rejects the seek.
+          }
+          resolve();
         };
         const onError = () => {
-          this.video.removeEventListener("loadedmetadata", onLoaded);
-          reject(new Error("The browser could not seek to the saved playback position."));
+          cleanup();
+          reject(new Error("The browser could not load metadata for this stream."));
+        };
+        this.cancelResumeWait = () => {
+          cleanup();
+          resolve();
         };
         this.video.addEventListener("loadedmetadata", onLoaded, { once: true });
         this.video.addEventListener("error", onError, { once: true });
       });
     }
+    if (generation !== this.playbackGeneration) return;
     await this.video.play();
   }
 
@@ -107,6 +133,9 @@ class BrowserMediaEngine implements MediaEngine {
   }
 
   stop(): void {
+    this.playbackGeneration += 1;
+    this.cancelResumeWait?.();
+    this.cancelResumeWait = null;
     this.video.pause();
     this.video.removeAttribute("src");
     this.video.load();
@@ -234,7 +263,11 @@ class TizenAvPlayEngine implements MediaEngine {
             if (generation !== this.sessionGeneration || settled) return;
             try {
               if (Number.isFinite(startAtSeconds) && startAtSeconds > 0) {
-                this.api.seekTo(Math.round(startAtSeconds * 1000));
+                try {
+                  this.api.seekTo(Math.round(startAtSeconds * 1000));
+                } catch {
+                  // Seeking is optional; unsupported provider streams still start from the beginning.
+                }
               }
               this.api.play();
               settled = true;
