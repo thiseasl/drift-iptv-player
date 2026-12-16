@@ -41,7 +41,7 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
         addProfile.tap()
 
-        let nameField = app.textFields["profile.create.name"]
+        let nameField = app.alerts["Create profile"].textFields["Profile name"]
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         let profileName = "UI Test \(UUID().uuidString.prefix(6))"
         nameField.tap()
