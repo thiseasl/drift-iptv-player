@@ -45,7 +45,6 @@ final class IOSXMLTVParserTests: XCTestCase {
         let programme = delegate.programmes[0]
         XCTAssertEqual(programme.stop.timeIntervalSince(programme.start), 30 * 60, accuracy: 1)
     }
-}
 
     func testTimezoneOffsetsAreAppliedToXMLTVProgrammeTimes() {
         let xml = """
@@ -70,3 +69,4 @@ final class IOSXMLTVParserTests: XCTestCase {
         XCTAssertEqual(delegate.programmes.first?.title, "Current programme")
         XCTAssertEqual(delegate.programmes.last?.title, "Next programme")
     }
+}
