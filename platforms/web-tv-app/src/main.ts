@@ -314,7 +314,7 @@ async function connectSource(): Promise<void> {
     }
 
     if (channels.length === 0) throw new Error("No channels were found in this source.");
-    activeSourceScope = stableJavaHashHex(sourceIdentity);
+    activeSourceScope = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
     favoriteIds = readStoredIds(`drift:favourites:${activeSourceScope}`);
     recentIds = readStoredRecentIds(`drift:recent:${activeSourceScope}`);
     favoritesOnly = false;
@@ -645,10 +645,6 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
-  if (channel.type !== "SERIES" && activeSourceScope) {
-    recentIds = [channel.id, ...recentIds.filter((id) => id !== channel.id)].slice(0, 50);
-    persistLibraryState();
-  }
   playerTitle.textContent = channel.name;
   playerStatus.textContent = "";
   playerError.textContent = "";
@@ -658,6 +654,10 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   togglePlaybackButton.textContent = "Pause";
   try {
     await mediaEngine.play(channel.streamUrl);
+    if (channel.type !== "SERIES" && activeSourceScope) {
+      recentIds = [channel.id, ...recentIds.filter((id) => id !== channel.id)].slice(0, 50);
+      persistLibraryState();
+    }
     populateTrackControls();
     mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto");
   } catch {
