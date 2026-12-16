@@ -31,6 +31,31 @@ if ("serviceWorker" in navigator) {
 const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
 const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
 
+const XTREAM_REQUEST_TIMEOUT_MS = 20_000;
+
+/** Bound every provider API request so a stalled Xtream server cannot leave
+ * setup, catalogue loading or episode navigation spinning indefinitely. */
+async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = XTREAM_REQUEST_TIMEOUT_MS,
+): Promise<Response> {
+  if (typeof AbortController === "undefined") return fetch(input, init);
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(input, { ...init, signal: controller.signal });
+    return response;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`The provider request timed out after ${Math.round(timeoutMs / 1000)} seconds.`);
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
+
 async function readBoundedPlaylist(response: Response): Promise<string> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_PLAYLIST_BYTES) {
@@ -230,8 +255,8 @@ async function connectSource(): Promise<void> {
       }
 
       const [response, categoriesResponse] = await Promise.all([
-        fetch(buildXtreamApiUrl(credentials, "get_live_streams")),
-        fetch(buildXtreamApiUrl(credentials, "get_live_categories")),
+        fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_streams")),
+        fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_categories")),
       ]);
       if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
       const rows = await response.json() as XtreamLiveStream[];
@@ -292,8 +317,8 @@ async function loadXtreamMovies(): Promise<void> {
   catalogueError.textContent = "";
   try {
     const [streamsResponse, categoriesResponse] = await Promise.all([
-      fetch(buildXtreamApiUrl(activeCredentials, "get_vod_streams")),
-      fetch(buildXtreamApiUrl(activeCredentials, "get_vod_categories")),
+      fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_streams")),
+      fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_categories")),
     ]);
     if (!streamsResponse.ok) throw new Error(`Movie catalogue request failed (HTTP ${streamsResponse.status}).`);
     const rows = await streamsResponse.json() as XtreamVodStream[];
@@ -341,8 +366,8 @@ async function loadXtreamSeries(): Promise<void> {
   catalogueError.textContent = "";
   try {
     const [streamsResponse, categoriesResponse] = await Promise.all([
-      fetch(buildXtreamApiUrl(activeCredentials, "get_series")),
-      fetch(buildXtreamApiUrl(activeCredentials, "get_series_categories")),
+      fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series")),
+      fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_categories")),
     ]);
     if (!streamsResponse.ok) throw new Error(`Series catalogue request failed (HTTP ${streamsResponse.status}).`);
     const rows = await streamsResponse.json() as XtreamSeriesRow[];
@@ -388,7 +413,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
   seriesError.textContent = "";
   seriesModal.hidden = false;
   try {
-    const response = await fetch(buildXtreamApiUrl(activeCredentials, "get_series_info", {
+    const response = await fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_info", {
       series_id: series.id.replace("xt-series:", ""),
     }));
     if (!response.ok) throw new Error(`Episode request failed (HTTP ${response.status}).`);
