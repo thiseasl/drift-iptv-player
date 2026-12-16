@@ -139,3 +139,8 @@ revoke insert, update, delete on public.drift_entitlement_grants from anon, auth
 
 grant select on public.drift_devices to authenticated;
 grant select on public.drift_entitlement_grants to authenticated;
+
+grant all on public.drift_devices to service_role;
+grant all on public.drift_entitlement_grants to service_role;
+grant all on public.drift_purchase_transactions to service_role;
+grant all on public.drift_entitlement_events to service_role;
