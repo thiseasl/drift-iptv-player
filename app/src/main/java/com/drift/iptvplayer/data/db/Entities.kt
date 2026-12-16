@@ -81,6 +81,17 @@ data class WatchlistEntity(
 )
 
 @Entity(
+    tableName = "recent_watch",
+    primaryKeys = ["profileId", "channelId"],
+    indices = [Index(value = ["profileId", "watchedAt"])],
+)
+data class RecentWatchEntity(
+    val profileId: String,
+    val channelId: String,
+    val watchedAt: Long,
+)
+
+@Entity(
     tableName = "watch_progress",
     primaryKeys = ["profileId", "channelId"],
     indices = [Index("profileId")],
@@ -138,6 +149,17 @@ data class ContinueWatchingEpisodeRow(
     val progressUpdatedAt: Long,
     val positionMs: Long,
     val durationMs: Long,
+)
+
+data class RecentlyWatchedChannelRow(
+    @androidx.room.Embedded val channel: ChannelEntity,
+    val watchedAt: Long,
+)
+
+data class RecentlyWatchedEpisodeRow(
+    @androidx.room.Embedded val episode: WatchedEpisodeEntity,
+    val seriesGroupTitle: String?,
+    val watchedAt: Long,
 )
 
 /**
