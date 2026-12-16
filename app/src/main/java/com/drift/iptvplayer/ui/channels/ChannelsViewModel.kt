@@ -93,6 +93,8 @@ data class ChannelsUiState(
      * the current tab so each tab only shows its own "Verder kijken" items.
      */
     val continueWatching: List<Channel> = emptyList(),
+    /** Profile-scoped history of the most recently started channels, movies and series. */
+    val recentlyWatched: List<Channel> = emptyList(),
     /**
      * Id → progress fraction (0..1) for items with saved watch progress. Used by the card
      * rendering path to draw a thin progress bar across the bottom of any card whose id
@@ -145,6 +147,7 @@ data class ChannelsUiState(
         const val MY_LIST = "My List"
         const val FAVORITES = "Favourites"
         const val CONTINUE_WATCHING = "Continue Watching"
+        const val RECENTLY_WATCHED = "Recently Watched"
         const val POPULAR_NOW = "Popular Now"
         const val MAX_PER_RAIL = 200
         const val MAX_RAILS = 60
@@ -244,6 +247,7 @@ private object ChannelsDerivations {
         categories: List<String>,
         favoriteIds: Set<String>,
         continueWatching: List<Channel>,
+        recentlyWatched: List<Channel>,
         popularSeries: List<Channel>,
         popularMovies: List<Channel>,
     ): List<Rail> {
@@ -260,6 +264,15 @@ private object ChannelsDerivations {
                         ),
                     )
                 }
+            }
+            if (recentlyWatched.isNotEmpty()) {
+                add(
+                    Rail(
+                        title = ChannelsUiState.RECENTLY_WATCHED,
+                        channels = recentlyWatched.take(ChannelsUiState.MAX_PER_RAIL),
+                        isDirectPlay = selectedType != ContentType.SERIES,
+                    ),
+                )
             }
             if (selectedType == ContentType.SERIES && popularSeries.isNotEmpty()) {
                 add(Rail(ChannelsUiState.POPULAR_NOW, popularSeries.take(ChannelsUiState.MAX_PER_RAIL)))
@@ -458,6 +471,20 @@ class ChannelsViewModel : ViewModel() {
             .onEach { results -> _state.update { it.copy(searchResults = results) } }
             .launchIn(viewModelScope)
 
+        // Recently watched is profile-scoped and ordered by the most recent successful play.
+        combine(activeProfileIdFlow, selectedTypeFlow, app.kidsMode) { profileId, type, kids ->
+            Triple(profileId, type, kids)
+        }
+            .flatMapLatest { (profileId, type, kids) ->
+                dao.observeRecentlyWatchedChannels(profileId, type.name, 50)
+                    .map { rows ->
+                        AdultContent.filterChannels(rows.map { it.toDomain() }, kids) { it.groupTitle }
+                    }
+            }
+            .flowOn(Dispatchers.Default)
+            .onEach { items -> _state.update { it.copy(recentlyWatched = items) } }
+            .launchIn(viewModelScope)
+
         // Favourites / last-watched / recent searches are per-profile: re-subscribe whenever
         // the active profile id changes so switching profiles swaps these lists atomically.
         activeProfileIdFlow
@@ -607,6 +634,7 @@ class ChannelsViewModel : ViewModel() {
                     categories = s.categories,
                     favoriteIds = s.favoriteIds,
                     continueWatching = s.continueWatching,
+                    recentlyWatched = s.recentlyWatched,
                     popularSeries = s.popularSeries,
                     popularMovies = s.popularMovies,
                     lastWatchedId = s.lastWatchedId,
@@ -636,6 +664,7 @@ class ChannelsViewModel : ViewModel() {
                         inputs.categories,
                         inputs.favoriteIds,
                         inputs.continueWatching,
+                        inputs.recentlyWatched,
                         inputs.popularSeries,
                         inputs.popularMovies,
                     ),
@@ -883,6 +912,7 @@ private data class DerivationInputs(
     val categories: List<String>,
     val favoriteIds: Set<String>,
     val continueWatching: List<Channel>,
+    val recentlyWatched: List<Channel>,
     val popularSeries: List<Channel>,
     val popularMovies: List<Channel>,
     val lastWatchedId: String?,
