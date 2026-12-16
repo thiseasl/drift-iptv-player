@@ -65,10 +65,12 @@ jobs:
         run: ./gradlew :shared-core:jvmTest
 
       - name: Run Android unit tests
-        run: ./gradlew test
+        # Room exports one schema snapshot shared by mobile and TV flavors; serialize KSP
+        # workers so parallel flavor tasks cannot read the snapshot while it is being written.
+        run: ./gradlew --max-workers=1 test
 
       - name: Assemble Android debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew --max-workers=1 assembleDebug
 
       - name: Run Android mobile UI smoke tests
         uses: reactivecircus/android-emulator-runner@v2
