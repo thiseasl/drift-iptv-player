@@ -10,7 +10,7 @@ This is a separate native React Native for Vega application for Fire TV devices 
 - Series episode listing with season/episode labels and native Vega playback URL construction.
 - Reuse of the compiled TypeScript web TV core for M3U parsing and Xtream URL construction.
 - Remote-focus channel list and search.
-- Vega W3C Media Player integration using `VideoPlayer` and `KeplerVideoView`.
+- Vega W3C Media Player integration using `VideoPlayer` and `KeplerVideoView`, with play/pause, 10-second seek controls and elapsed/duration display for seekable VOD.
 - Direct URL-mode playback for supported progressive/transport-stream formats such as MPEG-TS, MP4 and MKV.
 - Explicit lifecycle deinitialization when the app is backgrounded.
 - Provider credentials are held in memory only; this foundation does not persist them.
