@@ -11,10 +11,12 @@ export type AspectRatioMode = "fit" | "fill" | "auto";
 export type MediaPlaybackStatus = "buffering" | "ready" | "completed";
 
 export interface MediaEngine {
-  play(url: string): Promise<void>;
+  play(url: string, startAtSeconds?: number): Promise<void>;
   pause(): void;
   resume(): Promise<void>;
   stop(): void;
+  getPositionSeconds(): number;
+  getDurationSeconds(): number;
   getTracks(): MediaTrack[];
   selectTrack(kind: MediaTrackKind, index: number): void;
   setAspectRatio(mode: AspectRatioMode): void;
@@ -39,6 +41,9 @@ interface TizenAvPlayApi {
   setSelectTrack(type: string, index: number): void;
   setSilentSubtitle(enabled: boolean): void;
   setDisplayMethod(mode: string): void;
+  getCurrentTime(): number;
+  getDuration(): number;
+  seekTo(milliseconds: number): void;
   play(): void;
   pause(): void;
   stop(): void;
@@ -73,9 +78,23 @@ class BrowserMediaEngine implements MediaEngine {
     this.video.addEventListener("ended", () => this.onStatus("completed"));
   }
 
-  async play(url: string): Promise<void> {
+  async play(url: string, startAtSeconds = 0): Promise<void> {
     this.video.hidden = false;
     this.video.src = url;
+    if (startAtSeconds > 0) {
+      await new Promise<void>((resolve, reject) => {
+        const onLoaded = () => {
+          this.video.removeEventListener("error", onError);
+          try { this.video.currentTime = startAtSeconds; resolve(); } catch (error) { reject(error); }
+        };
+        const onError = () => {
+          this.video.removeEventListener("loadedmetadata", onLoaded);
+          reject(new Error("The browser could not seek to the saved playback position."));
+        };
+        this.video.addEventListener("loadedmetadata", onLoaded, { once: true });
+        this.video.addEventListener("error", onError, { once: true });
+      });
+    }
     await this.video.play();
   }
 
@@ -92,6 +111,9 @@ class BrowserMediaEngine implements MediaEngine {
     this.video.removeAttribute("src");
     this.video.load();
   }
+
+  getPositionSeconds(): number { return Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0; }
+  getDurationSeconds(): number { return Number.isFinite(this.video.duration) ? this.video.duration : 0; }
 
   getTracks(): MediaTrack[] {
     const tracks: MediaTrack[] = [];
@@ -150,7 +172,7 @@ class TizenAvPlayEngine implements MediaEngine {
 
   private sessionGeneration = 0;
 
-  play(url: string): Promise<void> {
+  play(url: string, startAtSeconds = 0): Promise<void> {
     const generation = ++this.sessionGeneration;
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -211,6 +233,9 @@ class TizenAvPlayEngine implements MediaEngine {
           () => {
             if (generation !== this.sessionGeneration || settled) return;
             try {
+              if (Number.isFinite(startAtSeconds) && startAtSeconds > 0) {
+                this.api.seekTo(Math.round(startAtSeconds * 1000));
+              }
               this.api.play();
               settled = true;
               resolve();
@@ -274,6 +299,14 @@ class TizenAvPlayEngine implements MediaEngine {
         ? "PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO"
         : "PLAYER_DISPLAY_MODE_LETTER_BOX";
     this.api.setDisplayMethod(displayMode);
+  }
+
+  getPositionSeconds(): number {
+    try { return Math.max(0, this.api.getCurrentTime() / 1000); } catch { return 0; }
+  }
+
+  getDurationSeconds(): number {
+    try { return Math.max(0, this.api.getDuration() / 1000); } catch { return 0; }
   }
 
   stop(): void {
