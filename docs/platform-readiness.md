@@ -1,6 +1,6 @@
 # DRIFT platform readiness
 
-**Review date:** 15 December 2026  
+**Review date:** 16 December 2026  
 **Overall status:** Active development; no platform is release-certified.
 
 ## Current development state
@@ -9,7 +9,7 @@
 - Native Kotlin/Compose/Media3 app with separate TV and touch-first mobile product flavors.
 - M3U/M3U8 URL and local-file imports, Xtream authentication, saved sources, profile-scoped favourites and Kids Mode, Live/Movies/Series catalogues, search/category filtering, XMLTV Now/Next, Continue Watching, and dedicated mobile playback controls.
 - Recent merged work includes bounded playlist/XMLTV downloads, bounded playback retry policies, profile switching/creation fixes, series episode progress and Continue Watching, Kids Mode enforcement for already-open content, and profile-scoped recent searches on Android.
-- Android CI exercises shared Kotlin tests, Android unit tests, debug APK assembly and emulator UI smoke tests. Physical phone, tablet and TV validation is still required.
+- Android CI exercises shared Kotlin tests, Android unit tests, debug APK assembly and emulator UI smoke tests. PR #176 adds UI regression coverage proving malformed M3U URLs and Xtream server URLs with embedded credentials are rejected before network access. PR #175 restores Skip Intro after seeking backwards. Both were merged on 16 December 2026 after the full Android CI workflow passed. Physical phone, tablet and TV validation is still required.
 - **Merged:** PR #124 integrates the Samsung Tizen AVPlay adapter, browser fallback, remote/media-key lifecycle, AVPlay error cleanup and shared TV-core regressions. Web TV app/core, Vega typecheck and Android CI passed before merge. Audio/subtitle selection, subtitle-off handling, Fit/Fill/Auto aspect controls, and buffering/completion status are implemented; Web TV App CI passed. Physical Tizen device validation and signed WGT packaging remain release gates.
 
 ### iOS and iPadOS
@@ -33,7 +33,8 @@
 - **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. PR #146 adds XMLTV Now/Next; PR #148 adds bounded playback retries; PR #150 adds catalogue search and category filtering; PR #151 adds registry-backed favourites that persist item IDs only. Roku SceneGraph compiler CI passed for these changes. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Saved sources, secure credential storage, watch progress and certification remain outstanding.
 
 ### Other targets
-- VIDAA, Whale TV, Titan OS, Windows and Apple tvOS do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
+- Apple tvOS now has an initial native SwiftUI/AVPlayer foundation (PR #161), including HTTPS M3U/M3U8 loading, basic EXTINF parsing, channel search/category filtering and player cleanup. It is not feature-complete: Xtream, XMLTV EPG, profiles, favourites, watch progress, audio/subtitle UI, adaptive recovery and offline source persistence remain outstanding.
+- VIDAA, Whale TV, Titan OS and Windows do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
 - Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
 
 ## Cross-platform engineering principles
@@ -53,4 +54,4 @@ Before any platform is described as production-ready, complete:
 4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
 5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Current merge gates:** All currently identified feature and infrastructure PRs have been merged. Remaining work is implementation and validation: Android emulator reliability on main, Tizen physical-device QA and signed WGT, webOS media adapter and signed IPK, Vega adaptive playback and SDK packaging, Roku saved sources/security and physical-device QA, tvOS, VIDAA feasibility, and platform certification. No platform is release-certified.
+**Current merge gates:** The identified Android feature PRs #175 and #176 have been merged; the post-merge Android CI run is queued and must complete successfully on main. Remaining work is implementation and validation: Android emulator reliability on main, physical-device QA for Android/iOS, Tizen physical-device QA and signed WGT, webOS media adapter and signed IPK, Vega adaptive playback and SDK packaging, Roku saved sources/security and physical-device QA, tvOS feature parity, VIDAA/Whale/Titan/Windows feasibility, and platform certification. No platform is release-certified.
