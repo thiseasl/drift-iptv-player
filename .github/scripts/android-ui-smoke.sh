@@ -38,4 +38,17 @@ if [[ "$package_manager_ready" != "true" ]]; then
   exit 1
 fi
 
-./gradlew connectedMobileDebugAndroidTest
+# Prevent a stalled instrumentation runner from occupying the hosted worker indefinitely.
+# Keep diagnostics from the emulator in the job log when Gradle or instrumentation times out.
+on_failure() {
+  status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "Android instrumentation smoke tests failed (exit $status). Recent emulator log:"
+    adb logcat -d -t 500 || true
+    adb shell dumpsys activity activities || true
+  fi
+  exit "$status"
+}
+trap on_failure ERR
+
+timeout --signal=TERM --kill-after=60s 30m ./gradlew --console=plain --stacktrace connectedMobileDebugAndroidTest
