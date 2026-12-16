@@ -319,7 +319,8 @@ sub renderCatalogue()
         if channel.DoesExist("id") and channel.id <> invalid then channelIdForFilter = channel.id
         isFavoriteForFilter = channelIdForFilter <> "" and m.favorites.DoesExist(channelIdForFilter)
         matchesFavoriteForFilter = not m.showingFavorites or isFavoriteForFilter
-        if matchesSearch and matchesCategory and matchesFavoriteForFilter
+        matchesRecentForFilter = not m.showingRecent or (channelIdForFilter <> "" and m.recentIds.Find(channelIdForFilter) >= 0)
+        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter
             item = content.CreateChild("ContentNode")
             item.title = channelName
             item.description = groupTitle
@@ -347,7 +348,8 @@ sub renderCatalogue()
     end for
 
     m.channelList.content = content
-    m.favoritesButton.visible = not m.showingEpisodes
+    m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent
+    m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites
     if m.showingFavorites
         m.favoritesButton.text = "All Channels"
     else
@@ -391,6 +393,72 @@ sub onFavoritesCatalogue()
     showChannels(favorites, "Favourites")
     m.showingFavorites = true
 end sub
+
+sub onRecentlyWatchedCatalogue()
+    if m.showingRecent
+        m.showingRecent = false
+        if m.recentParentChannels <> invalid then m.allChannels = m.recentParentChannels
+        m.catalogueSourceName = m.recentParentSourceName
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        renderCatalogue()
+        return
+    end if
+
+    m.recentParentChannels = m.allChannels
+    m.recentParentSourceName = m.catalogueSourceName
+    recent = []
+    for each recentId in m.recentIds
+        for each channel in m.allChannels
+            if channel.DoesExist("id") and channel.id = recentId
+                recent.Push(channel)
+                exit for
+            end if
+        end for
+    end for
+    if recent.Count() = 0
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        m.status.text = "No recently watched items in the current catalogue."
+        return
+    end if
+    showChannels(recent, "Recently watched")
+    m.showingRecent = true
+end sub
+
+sub recordRecentlyWatched(channelId as String)
+    if channelId = "" or m.favoriteSourceKey = "" then return
+    updated = [channelId]
+    for each existingId in m.recentIds
+        if existingId <> channelId and updated.Count() < 50
+            updated.Push(existingId)
+        end if
+    end for
+    m.recentIds = updated
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section <> invalid
+        section.Write("recentIds." + m.favoriteSourceKey, FormatJson(m.recentIds))
+        section.Flush()
+    end if
+end sub
+
+function loadRecentIds(sourceKey as String) as Object
+    result = []
+    if sourceKey = "" then return result
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return result
+    stored = section.Read("recentIds." + sourceKey)
+    if stored = invalid or stored = "" then return result
+    parsed = ParseJson(stored)
+    if parsed <> invalid and type(parsed) = "roArray"
+        for each itemId in parsed
+            if itemId <> invalid and itemId <> "" and result.Count() < 50
+                if result.Find(itemId) < 0 then result.Push(itemId)
+            end if
+        end for
+    end if
+    return result
+end function
 
 sub onToggleFavorite()
     if m.selectedChannelId = ""
@@ -510,7 +578,9 @@ sub onChannelSelected()
         m.seriesParentChannels = m.allChannels
         m.seriesParentSourceName = m.catalogueSourceName
         m.seriesParentWasFavorites = m.showingFavorites
+        m.seriesParentWasRecent = m.showingRecent
         m.showingFavorites = false
+        m.showingRecent = false
         m.seriesTitle = item.title
         m.showingEpisodes = true
         seriesId = ""
@@ -539,6 +609,7 @@ sub onChannelSelected()
         return
     end if
 
+    recordRecentlyWatched(m.selectedChannelId)
     videoContent = CreateObject("roSGNode", "ContentNode")
     videoContent.url = streamUrl
     videoContent.title = item.title
@@ -663,10 +734,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.catalogueSourceName = m.seriesParentSourceName
         m.showingEpisodes = false
         m.showingFavorites = m.seriesParentWasFavorites
+        m.showingRecent = m.seriesParentWasRecent
         m.seriesParentContent = invalid
         m.seriesParentChannels = invalid
         m.seriesParentSourceName = ""
         m.seriesParentWasFavorites = false
+        m.seriesParentWasRecent = false
         showXtreamModeButtons()
         renderCatalogue()
         m.status.text = "Series catalogue. Select a series to view its episodes."
