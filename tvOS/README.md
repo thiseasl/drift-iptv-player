@@ -7,7 +7,8 @@ The tvOS target is a separate SwiftUI application and does not reuse the iPhone/
 - Native SwiftUI Apple TV app target with Siri Remote focusable controls.
 - HTTPS M3U/M3U8 playlist loading with a 25 MB streaming import ceiling and a bounded request timeout.
 - Basic EXTINF name and group-title parsing, channel search and category filtering.
-- Persistent favourites keyed by stream URL, with a favourites-only catalogue filter.
+- Persistent favourites keyed by a SHA-256 digest of the stream URL, with a favourites-only catalogue filter.
+- Persistent Recently Watched history keyed by the same non-reversible digest, capped at 50 items and recorded only after AVPlayer begins advancing playback.
 - Native AVPlayer/VideoPlayer playback for formats supported by the Apple TV OS media stack.
 - Explicit playback cleanup when leaving the player screen.
 - Secure persistence of the active HTTPS playlist URL in the Apple Keychain, restricted to the current device.
@@ -15,7 +16,7 @@ The tvOS target is a separate SwiftUI application and does not reuse the iPhone/
 
 ## Known limitations
 
-This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, XMLTV EPG, profiles, watch progress, subtitles/audio selection UI, adaptive recovery, accessibility review and provider/device QA remain. Playlist URL persistence is implemented; Xtream credentials are not yet supported by this tvOS client. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
+This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, XMLTV EPG, profiles, resume-from-position watch progress, subtitles/audio selection UI, adaptive recovery, accessibility review and provider/device QA remain. Playlist URL persistence is implemented; Xtream credentials are not yet supported by this tvOS client. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
 
 The current implementation accepts HTTPS playlist and stream URLs only. HTTP media URLs are rejected rather than weakening App Transport Security globally. Any future exception must be narrowly scoped, reviewed against Apple's media-streaming exception guidance, and justified during App Store review.
 
