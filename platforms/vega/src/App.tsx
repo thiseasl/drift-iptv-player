@@ -153,7 +153,6 @@ export default function App() {
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
   const [playerReady, setPlayerReady] = useState(false);
   const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
-  const [activeSourceScope, setActiveSourceScope] = useState("");
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [watchProgress, setWatchProgress] = useState<Record<string, number>>({});
@@ -333,7 +332,6 @@ export default function App() {
       const scope = makeSourceScope(sourceIdentity);
       await loadLibraryForSource(scope);
       activeSourceScopeRef.current = scope;
-      setActiveSourceScope(scope);
       setLibraryFilter("ALL");
       setSelectedSeries(null);
       setSeriesEpisodes([]);
@@ -673,7 +671,19 @@ export default function App() {
               <Text style={styles.title}>{catalogueMode === "TV" ? "Live channels" : catalogueMode === "MOVIE" ? "Movies" : "Series"}</Text>
               <Text style={styles.muted}>{visibleChannels.length} of {channels.length} {catalogueMode === "TV" ? "channels" : catalogueMode === "MOVIE" ? "movies" : "series"}</Text>
             </View>
-            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); setSelectedSeries(null); setSeriesEpisodes([]); setCredentials(null); }} style={styles.secondaryButton}>
+            <Pressable focusable onPress={() => {
+                stopPlayback();
+                activeSourceScopeRef.current = "";
+                setFavoriteIds([]);
+                setRecentIds([]);
+                watchProgressRef.current = {};
+                setWatchProgress({});
+                setLibraryFilter("ALL");
+                setChannels([]);
+                setSelectedSeries(null);
+                setSeriesEpisodes([]);
+                setCredentials(null);
+              }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
             </Pressable>
           </View>
