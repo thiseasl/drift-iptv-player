@@ -99,6 +99,17 @@ function downloadPlaylistText(url: string): Promise<string> {
 }
 
 type CatalogueMode = "TV" | "MOVIE" | "SERIES";
+
+function formatPlaybackTime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remaining = total % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+}
 type LibraryFilter = "ALL" | "FAVOURITES" | "RECENT" | "CONTINUE";
 
 function makeSourceScope(identity: string): string {
@@ -153,6 +164,9 @@ export default function App() {
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
   const [playerReady, setPlayerReady] = useState(false);
   const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
+  const [isPaused, setIsPaused] = useState(false);
+  const [playbackPosition, setPlaybackPosition] = useState(0);
+  const [playbackDuration, setPlaybackDuration] = useState(0);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [watchProgress, setWatchProgress] = useState<Record<string, number>>({});
@@ -211,6 +225,18 @@ export default function App() {
       void deinitializePlayer();
     };
   }, [deinitializePlayer, initializePlayer]);
+
+  useEffect(() => {
+    if (!selectedChannel || !playerReady) return;
+    const timer = setInterval(() => {
+      const player = playerRef.current;
+      if (!player) return;
+      setPlaybackPosition(Number.isFinite(player.currentTime) ? player.currentTime : 0);
+      setPlaybackDuration(Number.isFinite(player.duration) ? player.duration : 0);
+      setIsPaused(player.paused);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [selectedChannel?.id, playerReady]);
 
   useEffect(() => {
     const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
@@ -429,6 +455,37 @@ export default function App() {
       // Ignore a stop request while the media player is releasing resources.
     }
     setSelectedChannel(null);
+    setIsPaused(true);
+    setPlaybackPosition(0);
+    setPlaybackDuration(0);
+  }
+
+  async function togglePlayback(): Promise<void> {
+    const player = playerRef.current;
+    if (!player || !selectedChannel) return;
+    try {
+      if (player.paused) {
+        await player.play();
+        setIsPaused(false);
+      } else {
+        player.pause();
+        setIsPaused(true);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Playback could not be resumed.");
+    }
+  }
+
+  function seekBy(seconds: number): void {
+    const player = playerRef.current;
+    if (!player || !Number.isFinite(player.duration) || player.duration <= 0) return;
+    const target = Math.max(0, Math.min(player.duration - 1, player.currentTime + seconds));
+    try {
+      player.currentTime = target;
+      setPlaybackPosition(target);
+    } catch {
+      setError("Seeking is not supported by this stream.");
+    }
   }
 
   async function loadXtreamCatalogue(mode: "MOVIE" | "SERIES") {
@@ -567,6 +624,9 @@ export default function App() {
       if (generation !== playbackGenerationRef.current) return;
       await player.play();
       if (generation !== playbackGenerationRef.current) return;
+      setIsPaused(false);
+      setPlaybackPosition(Number.isFinite(player.currentTime) ? player.currentTime : 0);
+      setPlaybackDuration(Number.isFinite(player.duration) ? player.duration : 0);
       recordRecentlyWatched(channel.id);
       activePlaybackIdRef.current = channel.type === "TV" ? null : channel.id;
       if (activePlaybackIdRef.current) {
@@ -623,6 +683,18 @@ export default function App() {
             </Pressable>
           </View>
           <KeplerVideoView style={styles.video} videoPlayer={playerRef.current as VideoPlayer} />
+          <View style={styles.transportRow}>
+            <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(-10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
+              <Text style={styles.buttonText}>−10s</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => void togglePlayback()} style={styles.transportButton}>
+              <Text style={styles.buttonText}>{isPaused ? "Play" : "Pause"}</Text>
+            </Pressable>
+            <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
+              <Text style={styles.buttonText}>+10s</Text>
+            </Pressable>
+            <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : "LIVE"}</Text>
+          </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       ) : channels.length === 0 ? (
@@ -815,5 +887,9 @@ const styles = StyleSheet.create({
   playLabel: { color: "#59d5e6", fontSize: 13, fontWeight: "900", letterSpacing: 2 },
   playerScreen: { flex: 1 },
   playerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
-  video: { flex: 1, backgroundColor: "#000000" }
+  video: { flex: 1, backgroundColor: "#000000" },
+  transportRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14, paddingVertical: 16 },
+  transportButton: { minWidth: 86, minHeight: 48, borderRadius: 10, backgroundColor: "#202b49", alignItems: "center", justifyContent: "center" },
+  transportDisabled: { opacity: 0.4 },
+  playbackTime: { color: "#ffffff", fontSize: 15, fontWeight: "700", minWidth: 120, textAlign: "right" }
 });
