@@ -1,3 +1,5 @@
+import { resolveActiveGrant, type Grant } from "../_shared/entitlements.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -5,8 +7,6 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
-
-import { resolveActiveGrant, type Grant } from "../_shared/entitlements.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
