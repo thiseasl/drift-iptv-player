@@ -120,16 +120,19 @@ Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 A native Roku SceneGraph/BrightScript client supports M3U/Xtream Live,
 Movies and Series catalogues, series episode browsing, XMLTV Now/Next, search
 and category filtering, persistent favourites and recently watched history,
-encrypted single-source persistence, bounded playback retries and native Video
-playback. Roku compiler CI passes; multi-source management, profiles,
-resume-from-position watch progress, parental controls, advanced player controls,
-audio/subtitle selection, physical-device QA and certification remain.
+encrypted single-source persistence, source-scoped VOD/episode watch progress
+and Continue Watching/resume, bounded playback retries and native Video
+playback. Roku compiler CI passes; multi-source management, profiles, parental
+controls, advanced player controls, audio/subtitle selection, physical-device QA
+and certification remain.
 
 A separate React Native client targets Fire TV Vega OS (not Android-based Fire TV).
-It supports M3U/Xtream Live, Movies and Series catalogues, category mapping,
-series episode browsing and native playback URL construction. Vega TypeScript
-CI passes; adaptive HLS/DASH playback, secure persistence, SDK packaging and
-physical-device QA remain.
+It supports M3U/Xtream Live, Movies and Series catalogues, XMLTV Now/Next,
+source-scoped favourites, recently watched and Continue Watching/resume for
+VOD/episodes, plus native play/pause and bounded seek controls. Vega TypeScript
+CI passes; adaptive HLS/DASH playback, secure source credential storage,
+profiles/Kids Mode, audio/subtitle selection, SDK packaging and physical-device
+QA remain.
 
 The TypeScript web TV core is a tested domain package for M3U parsing,
 category filtering and Xtream URL construction. An initial browser-runtime TV client now supports M3U/Xtream live catalogue
@@ -141,8 +144,14 @@ certified; physical-device QA, vendor certification and store release remain.
 The native iOS/iPadOS client supports M3U and Xtream catalogues, local
 M3U/M3U8 file import, XMLTV EPG, Keychain credential storage, profiles and Kids
 Mode, favourites, Continue Watching, watch progress, and AVPlayer transport,
-track, speed, aspect and recovery controls. The iOS Simulator workflow builds
-and tests the native app; physical-device and provider QA remain.
+track, speed, aspect and recovery controls. Profile-scoped Recently Watched is
+being validated in PR #195. The iOS Simulator workflow builds and tests the
+native app; physical-device and provider QA remain.
+
+The separate Apple TV/tvOS client now supports M3U, XMLTV Now/Next, search and
+category filtering, Keychain playlist/guide URL storage, favourites, Recently
+Watched and Continue Watching/resume. Xtream, profiles, Kids Mode, audio/subtitle
+UI and adaptive recovery remain outstanding.
 
 The Android TV and mobile clients are separate product flavors. The TV flavor retains its Leanback launcher and landscape behavior; the mobile flavor has a standard phone/tablet launcher and touch-first catalogue. See [Android mobile readiness](docs/android-mobile-readiness.md) for the remaining release gates.
 
