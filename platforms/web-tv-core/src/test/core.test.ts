@@ -210,3 +210,17 @@ test("Xtream URL builders reject credentials embedded in the host URL", () => {
     /Invalid Xtream server URL/,
   );
 });
+
+ 
+test("Xtream URL builders reject empty or whitespace-only usernames", () => {
+  for (const username of ["", "   ", "\t"]) {
+    assert.throws(
+      () => buildXtreamApiUrl({ host: "https://provider.example", username, password: "p" }, "get_live_streams"),
+      /username must not be empty/,
+    );
+    assert.throws(
+      () => buildXtreamStreamUrl({ host: "https://provider.example", username, password: "p" }, "live", "1.ts"),
+      /username must not be empty/,
+    );
+  }
+});
