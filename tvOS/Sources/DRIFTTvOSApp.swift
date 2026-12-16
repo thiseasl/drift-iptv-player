@@ -58,7 +58,6 @@ struct TVHomeView: View {
                     TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                        .textFieldStyle(.roundedBorder)
                     Button {
                         Task { await loadPlaylist() }
                     } label: {
@@ -69,7 +68,6 @@ struct TVHomeView: View {
                 }
                 if !entries.isEmpty {
                     TextField("Search channels and categories", text: $searchText)
-                        .textFieldStyle(.roundedBorder)
                     List(filteredEntries) { entry in
                         Button {
                             play(entry)
