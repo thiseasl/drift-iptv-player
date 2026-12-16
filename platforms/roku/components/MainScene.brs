@@ -343,6 +343,19 @@ function loadFavoriteIds(sourceKey as String) as Object
     if sourceKey = "" then return result
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return result
+
+    ' Older builds stored favourites globally. Migrate that legacy list once
+    ' to the first source opened after this update, then keep future sources isolated.
+    migration = section.Read("favoriteSourceMigrationV1")
+    if migration <> "1"
+        legacy = section.Read("favoriteIds")
+        if legacy <> invalid and legacy <> ""
+            section.Write("favoriteIds." + sourceKey, legacy)
+        end if
+        section.Write("favoriteSourceMigrationV1", "1")
+        section.Flush()
+    end if
+
     stored = section.Read("favoriteIds." + sourceKey)
     if stored = invalid or stored = "" then return result
     parsed = ParseJson(stored)
