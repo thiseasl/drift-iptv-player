@@ -240,6 +240,20 @@ interface ChannelDao {
     ): Flow<List<RecentlyWatchedChannelRow>>
 
     @Query(
+        "SELECT c.* FROM channels c JOIN (" +
+            "SELECT e.seriesChannelId AS seriesChannelId, MAX(r.watchedAt) AS watchedAt " +
+            "FROM recent_watch r JOIN watched_episodes e " +
+            "ON e.episodeId = r.channelId AND e.profileId = r.profileId " +
+            "WHERE r.profileId = :profileId GROUP BY e.seriesChannelId" +
+            ") recent ON recent.seriesChannelId = c.id " +
+            "ORDER BY recent.watchedAt DESC LIMIT :limit",
+    )
+    fun observeRecentlyWatchedSeries(
+        profileId: String,
+        limit: Int = 10,
+    ): Flow<List<ChannelEntity>>
+
+    @Query(
         "SELECT e.*, c.groupTitle AS seriesGroupTitle, r.watchedAt AS watchedAt " +
             "FROM recent_watch r " +
             "INNER JOIN watched_episodes e ON e.episodeId = r.channelId AND e.profileId = r.profileId " +
