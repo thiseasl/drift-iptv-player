@@ -87,34 +87,35 @@ struct TVHomeView: View {
                         Spacer()
                     }
                     List(filteredEntries) { entry in
-                        Button {
-                            play(entry)
-                        } label: {
-                            HStack(spacing: 18) {
-                                Image(systemName: "play.rectangle.fill")
-                                    .font(.title2)
-                                    .foregroundStyle(.cyan)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(entry.name).font(.headline)
-                                    if !entry.category.isEmpty {
-                                        Text(entry.category)
-                                            .font(.subheadline)
-                                            .foregroundStyle(.secondary)
+                        HStack(spacing: 18) {
+                            Button {
+                                play(entry)
+                            } label: {
+                                HStack(spacing: 18) {
+                                    Image(systemName: "play.rectangle.fill")
+                                        .font(.title2)
+                                        .foregroundStyle(.cyan)
+                                    VStack(alignment: .leading, spacing: 4) {
+                                        Text(entry.name).font(.headline)
+                                        if !entry.category.isEmpty {
+                                            Text(entry.category)
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                    if selectedEntry?.id == entry.id {
+                                        Image(systemName: "speaker.wave.2.fill").foregroundStyle(.cyan)
                                     }
                                 }
-                                Spacer()
-                                Button {
-                                    toggleFavorite(entry)
-                                } label: {
-                                    Image(systemName: favoriteIDs.contains(entry.streamURL.absoluteString) ? "star.fill" : "star")
-                                        .foregroundStyle(.yellow)
-                                }
-                                .buttonStyle(.plain)
-                                if selectedEntry?.id == entry.id {
-                                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(.cyan)
-                                }
+                                .padding(.vertical, 8)
                             }
-                            .padding(.vertical, 8)
+                            Spacer()
+                            Button {
+                                toggleFavorite(entry)
+                            } label: {
+                                Image(systemName: favoriteIDs.contains(entry.streamURL.absoluteString) ? "star.fill" : "star")
+                                    .foregroundStyle(.yellow)
+                            }
                         }
                     }
                     .listStyle(.plain)
