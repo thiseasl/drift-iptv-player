@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+psql -v ON_ERROR_STOP=1 <<'SQL'
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE FUNCTION auth.uid()
+RETURNS uuid
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid
+$$;
+GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+SQL
+
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
+# Reapplying the schema must be safe: indexes, tables and policies are idempotent.
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
+
+psql -v ON_ERROR_STOP=1 <<'SQL'
+INSERT INTO auth.users (id) VALUES
+  ('11111111-1111-4111-8111-111111111111'),
+  ('22222222-2222-4222-8222-222222222222');
+
+INSERT INTO public.drift_devices (user_id, installation_id, platform)
+VALUES
+  ('11111111-1111-4111-8111-111111111111', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'ios'),
+  ('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'android');
+
+INSERT INTO public.drift_entitlement_grants (
+  user_id, entitlement_type, status, source_store, product_key,
+  starts_at, expires_at, verified_at, external_transaction_id
+) VALUES
+  (
+    '11111111-1111-4111-8111-111111111111',
+    'PREMIUM_YEARLY', 'active', 'apple', 'drift_premium_yearly',
+    now(), now() + interval '1 year', now(), 'ios-test-transaction'
+  ),
+  (
+    '22222222-2222-4222-8222-222222222222',
+    'PREMIUM_LIFETIME', 'active', 'google_play', 'drift_premium_lifetime',
+    now(), null, now(), 'android-test-transaction'
+  );
+SQL
+
+# An authenticated user can read only their own devices and entitlement grants.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM public.drift_devices) <> 1 THEN
+    RAISE EXCEPTION 'RLS did not isolate device rows by user';
+  END IF;
+  IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 1 THEN
+    RAISE EXCEPTION 'RLS did not isolate entitlement rows by user';
+  END IF;
+END
+$$;
+ROLLBACK;
+SQL
+
+# Client roles must not read purchase tokens or provider-event records.
+if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_purchase_transactions;" >/dev/null 2>&1; then
+  echo "Authenticated role unexpectedly read purchase transaction data."
+  exit 1
+fi
+if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_entitlement_events;" >/dev/null 2>&1; then
+  echo "Authenticated role unexpectedly read provider event data."
+  exit 1
+fi
+
+# The service role can access both users' rows for trusted server processing.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+BEGIN;
+SET LOCAL ROLE service_role;
+DO $$
+BEGIN
+  IF (SELECT count(*) FROM public.drift_devices) <> 2 THEN
+    RAISE EXCEPTION 'Service role should bypass device RLS';
+  END IF;
+END
+$$;
+ROLLBACK;
+SQL

@@ -18,8 +18,26 @@ permissions:
 
 jobs:
   edge-functions:
-    name: Format and type-check Edge Functions
+    name: Validate Supabase schema and Edge Functions
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,6 +45,10 @@ jobs:
         uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Validate database migration and row-level security
+        run: bash supabase/tests/migration-smoke.sh
       - name: Check formatting
         run: deno fmt --check supabase/functions
       - name: Type-check functions
