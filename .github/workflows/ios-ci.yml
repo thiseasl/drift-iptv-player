@@ -32,6 +32,7 @@ jobs:
   ios-simulator-framework:
     name: Build iOS Simulator shared framework
     runs-on: macos-15
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -91,5 +92,9 @@ jobs:
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
           -destination 'id=${{ env.DRIFT_SIMULATOR_ID }}'
+          -parallel-testing-enabled NO
+          -test-timeouts-enabled YES
+          -default-test-execution-time-allowance 120
+          -maximum-test-execution-time-allowance 300
           CODE_SIGNING_ALLOWED=NO
           test
