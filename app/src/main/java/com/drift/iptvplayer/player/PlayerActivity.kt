@@ -87,6 +87,7 @@ class PlayerActivity : ComponentActivity() {
     private var liveProgramme by mutableStateOf<com.drift.iptvplayer.data.db.ProgrammeEntity?>(null)
     private var liveProgrammeJob: kotlinx.coroutines.Job? = null
     private var playingChannel: Channel? = null
+    private var lastRecentWatchKey: String? = null
     private var progressJob: Job? = null
     private var statsJob: Job? = null
     private var cueJob: Job? = null
@@ -573,6 +574,16 @@ class PlayerActivity : ComponentActivity() {
                 autoRetryResetJob?.cancel()
                 autoRetryResetJob = null
                 if (isPlaying) {
+                    playingChannel?.let { channel ->
+                        val profileId = IptvApp.get().activeProfileId.value
+                        val recentKey = "$profileId|${channel.id}"
+                        if (lastRecentWatchKey != recentKey) {
+                            lastRecentWatchKey = recentKey
+                            lifecycleScope.launch(Dispatchers.IO) {
+                                dao.recordRecentlyWatched(profileId, channel.id)
+                            }
+                        }
+                    }
                     // A brief PLAYING transition is not proof of a healthy stream. Keep
                     // the retry budget until playback has remained stable for 10 seconds,
                     // otherwise a flapping provider can reset the counter indefinitely.
@@ -752,6 +763,7 @@ class PlayerActivity : ComponentActivity() {
         saveCurrentProgress()
         playingChannel?.let { if (it.id != channel.id && !Catchup.isCatchupId(it.id)) previousChannel = it }
         playingChannel = channel
+        lastRecentWatchKey = null
         if (!Catchup.isCatchupId(channel.id)) liveReturn = null
         currentIndex = index
         currentChannelType = channel.type
