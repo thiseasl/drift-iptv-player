@@ -185,7 +185,7 @@ struct TVHomeView: View {
                     : nil
                 pendingCategory = Self.attribute("group-title", in: line) ?? ""
             } else if !line.hasPrefix("#"), let name = pendingName, let url = URL(string: line),
-                      ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.host != nil {
+                      url.scheme?.lowercased() == "https", url.host != nil {
                 result.append(TVPlaylistEntry(
                     id: UUID().uuidString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
@@ -233,7 +233,7 @@ private enum TVPlaylistError: LocalizedError {
         case .invalidResponse: return "The playlist server returned an unsuccessful response."
         case .tooLarge: return "The playlist exceeds the 25 MB import limit."
         case .invalidEncoding: return "The playlist is not valid UTF-8."
-        case .empty: return "No playable entries were found in this playlist."
+        case .empty: return "No HTTPS playable entries were found in this playlist."
         }
     }
 }
