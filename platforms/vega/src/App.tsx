@@ -203,6 +203,8 @@ export default function App() {
       }
     });
     return () => {
+      saveCurrentWatchProgress();
+      clearProgressTimer();
       subscription.remove();
       void deinitializePlayer();
     };
