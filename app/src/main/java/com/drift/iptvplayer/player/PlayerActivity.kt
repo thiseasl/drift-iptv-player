@@ -574,7 +574,7 @@ class PlayerActivity : ComponentActivity() {
                 autoRetryResetJob?.cancel()
                 autoRetryResetJob = null
                 if (isPlaying) {
-                    playingChannel?.let { channel ->
+                    playingChannel?.takeUnless { Catchup.isCatchupId(it.id) }?.let { channel ->
                         val profileId = IptvApp.get().activeProfileId.value
                         val recentKey = "$profileId|${channel.id}"
                         if (lastRecentWatchKey != recentKey) {
