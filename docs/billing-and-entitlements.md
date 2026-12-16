@@ -1,6 +1,6 @@
 # DRIFT pricing, billing and entitlement specification
 
-**Status:** Approved commercial pricing; billing implementation not yet enabled.
+**Status:** Approved commercial pricing; Supabase entitlement/device foundation implemented; production billing remains disabled.
 **Applies to:** All DRIFT client platforms and storefronts.
 
 ## 1. Canonical launch pricing
@@ -51,8 +51,8 @@ Apple, Google Play, Amazon and any other storefront each have their own product 
 Do not assume that a purchase in one storefront automatically unlocks a build distributed by another storefront. Cross-store recognition requires a deliberate account-linking design, server-side receipt verification, privacy disclosures, fraud controls and confirmation that each applicable store permits the flow. Until that is implemented and tested, describe purchases as applying to the relevant storefront/platform purchase channel.
 
 Required implementation gates before enabling purchases:
-1. Choose and document the billing/entitlement service and backend ownership.
-2. Define account creation, recovery, device limits and cross-platform recognition rules.
+1. Supabase is the selected backend implementation baseline. Its initial PostgreSQL schema and authenticated device registration/revocation and entitlement-snapshot functions are implemented. Provision and secure the production project, define operational ownership, region, backups and secrets before production use.
+2. Define Supabase Auth sign-in/recovery UX, device limits and cross-platform recognition rules.
 3. Create and verify each storefront's product IDs and price tiers.
 4. Implement native purchase, acknowledgement/finish-transaction, restore, pending and error handling.
 5. Verify receipts/tokens server-side and securely persist entitlement events.
@@ -69,7 +69,7 @@ Use these stable internal offer keys in shared specifications and analytics:
 - `drift_premium_yearly`
 - `drift_premium_lifetime`
 
-These are internal keys, not promised storefront product IDs. Store-specific SKU/product identifiers must be created and recorded separately after the billing design is selected. Never hard-code a store's localized price string: use the storefront's localized product display price at checkout, while keeping the approved EUR launch prices as the commercial baseline.
+These are internal keys, not promised storefront product IDs. Store-specific SKU/product identifiers must be created and recorded separately after the production project and storefront configuration are ready. Never hard-code a store's localized price string: use the storefront's localized product display price at checkout, while keeping the approved EUR launch prices as the commercial baseline.
 
 ## 7. Acceptance criteria
 
