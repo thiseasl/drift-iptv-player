@@ -28,6 +28,13 @@ for attempt in {1..60}; do
     break
   fi
   echo "Waiting for Android package manager (attempt $attempt/60)..."
+  # Hosted emulators can briefly lose the ADB transport while system_server
+  # is still starting. Reconnect periodically instead of treating one broken
+  # pipe as a permanent package-manager failure.
+  if (( attempt % 10 == 0 )); then
+    adb reconnect offline || true
+    adb wait-for-device || true
+  fi
   sleep 2
 done
 
