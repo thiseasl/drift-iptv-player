@@ -64,6 +64,21 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(profileMenu.label.contains("Default"))
     }
 
+    func testInvalidM3UURLIsRejectedBeforeNetworkRequest() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let playlistURL = app.textFields["source.m3u.url"]
+        XCTAssertTrue(playlistURL.waitForExistence(timeout: 10))
+        playlistURL.tap()
+        playlistURL.typeText("not-a-url")
+        app.buttons["source.m3u.connect"].tap()
+
+        let error = app.staticTexts["source.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "Enter a valid HTTP or HTTPS playlist URL.")
+    }
+
     func testActivePlaylistCanBeRenamedAndRestored() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-testing-seed-playlist"]
