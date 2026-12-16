@@ -32,6 +32,7 @@ struct ContentView: View {
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var recentSearches = IOSRecentSearchStore.load(profileID: IOSProfileStore.loadActiveProfileID())
+    @State private var recentWatchEntries = IOSRecentWatchStore.load(profileID: IOSProfileStore.loadActiveProfileID())
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
     @State private var selectedPlaylistType = "All"
@@ -78,6 +79,7 @@ struct ContentView: View {
         favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: profileID)
         watchProgress = WatchProgressStore.load(profileID: profileID)
         recentSearches = IOSRecentSearchStore.load(profileID: profileID)
+        recentWatchEntries = IOSRecentWatchStore.load(profileID: profileID)
         searchText = ""
         favoritesOnly = false
         selectedGroup = "All"
@@ -178,6 +180,29 @@ struct ContentView: View {
     private func recordProgress(_ progress: PlaybackProgress) {
         watchProgress[progress.id] = progress
         WatchProgressStore.save(watchProgress, profileID: activeProfileID)
+    }
+
+    private func recordRecentlyWatched(_ channelID: String) {
+        recentWatchEntries = IOSRecentWatchStore.record(
+            channelID: channelID,
+            playlistID: activePlaylistID ?? "default",
+            profileID: activeProfileID
+        )
+    }
+
+    private var recentlyWatchedChannels: [PlaylistChannel] {
+        var channelsByKey: [String: PlaylistChannel] = [:]
+        for channel in channels {
+            let key = IOSRecentWatchStore.itemKey(
+                channelID: channel.id,
+                playlistID: activePlaylistID ?? "default"
+            )
+            channelsByKey[key] = channel
+        }
+        return recentWatchEntries.compactMap { channelsByKey[$0.id] }
+            .filter { !isKidsProfile || !isAdultContent($0) }
+            .prefix(10)
+            .map { $0 }
     }
 
     @MainActor
@@ -802,6 +827,7 @@ struct ContentView: View {
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
                 recentSearches = IOSRecentSearchStore.load(profileID: newProfileID)
+                recentWatchEntries = IOSRecentWatchStore.load(profileID: newProfileID)
                 searchText = ""
                 selectedGroup = "All"
                 favoritesOnly = false
@@ -1107,6 +1133,7 @@ struct ContentView: View {
         IOSProfileStore.saveProfiles(profiles)
         IOSProfileStore.deleteProfileData(profileID: deletedID)
         WatchProgressStore.delete(profileID: deletedID)
+        IOSRecentWatchStore.delete(profileID: deletedID)
         kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
         activateProfile(IOSProfileStore.defaultProfile.id)
     }
