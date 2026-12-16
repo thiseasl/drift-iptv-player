@@ -51,4 +51,33 @@ class HttpClientTest {
             HttpClient.redact("--> GET https://user:secret@host/api?access_token=eyJhbGci&api_key=abc123"),
         )
     }
+
+    @Test
+    fun `redacts the full set of supported credential query aliases`() {
+        val input = "https://provider.test/list?token=t1&api-secret=s1&client_secret=s2&authorization=Bearer%20abc&auth=a1&secret=s3&session=s4&apikey=k1&keep=visible"
+        assertEquals(
+            "https://provider.test/list?token=***&api-secret=***&client_secret=***&authorization=***&auth=***&secret=***&session=***&apikey=***&keep=visible",
+            HttpClient.redact(input),
+        )
+    }
+
+    @Test
+    fun `redacts credentials regardless of query parameter casing`() {
+        assertEquals(
+            "https://provider.test/list?UserName=***&PASSWORD=***&Access_Token=***&ApiKey=***",
+            HttpClient.redact("https://provider.test/list?UserName=alice&PASSWORD=secret&Access_Token=jwt&ApiKey=key"),
+        )
+    }
+
+    @Test
+    fun `sanitizes provider error messages containing user info and Xtream stream paths`() {
+        val error = IllegalStateException(
+            "Playback failed: https://alice:secret@provider.test/live/alice/secret/123.ts"
+        )
+
+        assertEquals(
+            "Playback failed: https://***:***@provider.test/live/***/***/123.ts",
+            HttpClient.safeErrorMessage(error),
+        )
+    }
 }
