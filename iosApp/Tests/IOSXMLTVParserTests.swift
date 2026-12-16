@@ -46,3 +46,27 @@ final class IOSXMLTVParserTests: XCTestCase {
         XCTAssertEqual(programme.stop.timeIntervalSince(programme.start), 30 * 60, accuracy: 1)
     }
 }
+
+    func testTimezoneOffsetsAreAppliedToXMLTVProgrammeTimes() {
+        let xml = """
+        <tv>
+          <programme channel="known" start="20261217220000 +0200" stop="20261217230000 +0200">
+            <title>Current programme</title>
+          </programme>
+          <programme channel="known" start="20261217230000 +0200" stop="20261218000000 +0200">
+            <title>Next programme</title>
+          </programme>
+        </tv>
+        """
+        let parser = XMLParser(data: Data(xml.utf8))
+        let delegate = XMLTVParserDelegate(channelIDs: ["known"])
+        parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
+
+        XCTAssertTrue(parser.parse(), parser.parserError?.localizedDescription ?? "XML parsing failed")
+        XCTAssertEqual(delegate.programmes.count, 2)
+        let expectedStart = ISO8601DateFormatter().date(from: "2026-12-17T20:00:00Z")
+        XCTAssertEqual(delegate.programmes.first?.start, expectedStart)
+        XCTAssertEqual(delegate.programmes.first?.title, "Current programme")
+        XCTAssertEqual(delegate.programmes.last?.title, "Next programme")
+    }
