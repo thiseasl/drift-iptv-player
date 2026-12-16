@@ -15,7 +15,7 @@ The tvOS target is a separate SwiftUI application and does not reuse the iPhone/
 
 ## Known limitations
 
-This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, XMLTV EPG, Xtream Codes, XMLTV EPG, profiles, watch progress, subtitles/audio selection UI, adaptive recovery, accessibility review and provider/device QA remain. Playlist URL persistence is implemented; Xtream credentials are not yet supported by this tvOS client. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
+This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, XMLTV EPG, profiles, watch progress, subtitles/audio selection UI, adaptive recovery, accessibility review and provider/device QA remain. Playlist URL persistence is implemented; Xtream credentials are not yet supported by this tvOS client. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
 
 The current implementation accepts HTTPS playlist and stream URLs only. HTTP media URLs are rejected rather than weakening App Transport Security globally. Any future exception must be narrowly scoped, reviewed against Apple's media-streaming exception guidance, and justified during App Store review.
 
