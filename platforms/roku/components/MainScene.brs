@@ -39,6 +39,7 @@ sub init()
     m.playbackRetryTimer = m.top.findNode("playbackRetryTimer")
     m.playbackRetryCount = 0
     m.currentVideoContent = invalid
+    m.pendingRecentId = ""
     m.showingEpisodes = false
     m.seriesParentContent = invalid
     m.seriesTitle = ""
@@ -191,6 +192,10 @@ sub onXtreamConnect()
     m.status.text = "Connecting to Xtream and loading live channels…"
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
+    m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -609,7 +614,7 @@ sub onChannelSelected()
         return
     end if
 
-    recordRecentlyWatched(m.selectedChannelId)
+    m.pendingRecentId = m.selectedChannelId
     videoContent = CreateObject("roSGNode", "ContentNode")
     videoContent.url = streamUrl
     videoContent.title = item.title
@@ -685,7 +690,12 @@ sub onEpgError()
 end sub
 
 sub onVideoStateChanged()
+    if m.video.state = "playing" and m.pendingRecentId <> ""
+        recordRecentlyWatched(m.pendingRecentId)
+        m.pendingRecentId = ""
+    end if
     if m.video.state = "error"
+        m.pendingRecentId = ""
         if m.playbackRetryCount < 2 and m.currentVideoContent <> invalid
             m.playbackRetryCount = m.playbackRetryCount + 1
             delaySeconds = 2.0
@@ -716,6 +726,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.video.control = "stop"
         m.video.visible = false
         m.currentVideoContent = invalid
+        m.pendingRecentId = ""
         m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
         return true
