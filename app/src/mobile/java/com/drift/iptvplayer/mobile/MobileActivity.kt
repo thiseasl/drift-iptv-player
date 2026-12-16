@@ -799,6 +799,107 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
+                val recentChannelRows = when (selectedType) {
+                    ContentType.TV.name -> visibleRecentlyWatchedTv
+                    ContentType.MOVIE.name -> visibleRecentlyWatchedMovies
+                    else -> emptyList()
+                }
+                if (recentChannelRows.isNotEmpty()) {
+                    Text(
+                        "RECENTLY WATCHED",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        recentChannelRows.forEach { recent ->
+                            Card(modifier = Modifier.width(240.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(recent.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        recent.channel.groupTitle ?: "Uncategorised",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Button(onClick = { onPlay(recent.channel, 0L) }) {
+                                        Text(if (selectedType == ContentType.TV.name) "Tune in" else "Watch again")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+                if (selectedType == ContentType.SERIES.name && visibleRecentlyWatchedEpisodes.isNotEmpty()) {
+                    Text(
+                        "RECENTLY WATCHED",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        visibleRecentlyWatchedEpisodes.forEach { recent ->
+                            val stored = recent.episode
+                            val episode = Episode(
+                                id = stored.episodeId,
+                                rawId = stored.episodeId.removePrefix("xt-episode:"),
+                                seasonNumber = stored.seasonNumber,
+                                episodeNumber = stored.episodeNumber,
+                                title = stored.episodeTitle,
+                                streamUrl = stored.streamUrl,
+                                coverUrl = stored.coverUrl,
+                                plot = null,
+                                durationSecs = stored.durationSecs,
+                            )
+                            val season = SeriesSeason(
+                                number = stored.seasonNumber,
+                                label = "Season ${stored.seasonNumber}",
+                                episodes = listOf(episode),
+                            )
+                            val series = SeriesRef(
+                                channelId = stored.seriesChannelId,
+                                name = stored.seriesName,
+                                cover = stored.coverUrl,
+                            )
+                            Card(modifier = Modifier.width(280.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(stored.seriesName, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        "S${stored.seasonNumber} · E${stored.episodeNumber} — ${stored.episodeTitle}",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                    )
+                                    Button(onClick = {
+                                        scope.launch {
+                                            val resumeMs = app.database.channelDao()
+                                                .getProgress(profileId, stored.episodeId)?.positionMs ?: 0L
+                                            onPlayEpisode(episode, season, series, resumeMs)
+                                        }
+                                    }) {
+                                        Text("Watch again")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
