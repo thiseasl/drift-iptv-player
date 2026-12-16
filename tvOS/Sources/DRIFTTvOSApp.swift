@@ -1,6 +1,7 @@
 import AVKit
 import Foundation
 import SwiftUI
+import Security
 
 private struct TVPlaylistEntry: Identifiable {
     let id: String
@@ -19,7 +20,7 @@ struct DRIFTTvOSApp: App {
 }
 
 struct TVHomeView: View {
-    @State private var playlistURL = ""
+    @State private var playlistURL = TVPlaylistStore.load()
     @State private var searchText = ""
     @State private var entries: [TVPlaylistEntry] = []
     @State private var selectedEntry: TVPlaylistEntry?
@@ -131,10 +132,9 @@ struct TVHomeView: View {
     @MainActor
     private func loadPlaylist() async {
         let value = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: value),
-              url.scheme?.lowercased() == "https",
-              url.host != nil else {
-            errorMessage = "Enter a valid HTTPS playlist URL."
+        guard TVPlaylistStore.isSafeHTTPSURL(value),
+              let url = URL(string: value) else {
+            errorMessage = "Enter a valid HTTPS playlist URL without embedded credentials or a fragment."
             return
         }
         isLoading = true
@@ -163,6 +163,7 @@ struct TVHomeView: View {
             let parsed = parseM3U(text)
             guard !parsed.isEmpty else { throw TVPlaylistError.empty }
             entries = parsed
+            TVPlaylistStore.save(value)
             searchText = ""
         } catch {
             errorMessage = error.localizedDescription
@@ -182,8 +183,8 @@ struct TVHomeView: View {
                     ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
                     : nil
                 pendingCategory = Self.attribute("group-title", in: line) ?? ""
-            } else if !line.hasPrefix("#"), let name = pendingName, let url = URL(string: line),
-                      url.scheme?.lowercased() == "https", url.host != nil {
+            } else if !line.hasPrefix("#"), let name = pendingName,
+                      TVPlaylistStore.isSafeHTTPSURL(line), let url = URL(string: line) {
                 result.append(TVPlaylistEntry(
                     id: UUID().uuidString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
@@ -217,6 +218,59 @@ struct TVHomeView: View {
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+    }
+}
+
+
+/// Stores only the user's playlist URL. Provider credentials are never embedded
+/// in this value; Keychain accessibility is restricted to this Apple TV.
+private enum TVPlaylistStore {
+    private static let service = "com.drift.iptvplayer.tvOS"
+    private static let account = "active-playlist-url"
+
+    static func isSafeHTTPSURL(_ value: String) -> Bool {
+        guard let components = URLComponents(string: value),
+              components.scheme?.lowercased() == "https",
+              let host = components.host, !host.isEmpty,
+              components.user == nil,
+              components.password == nil,
+              components.fragment == nil,
+              components.url != nil else {
+            return false
+        }
+        return true
+    }
+
+    static func load() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8),
+              isSafeHTTPSURL(value) else {
+            return ""
+        }
+        return value
+    }
+
+    static func save(_ value: String) {
+        guard isSafeHTTPSURL(value), let data = value.data(using: .utf8) else { return }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
     }
 }
 
