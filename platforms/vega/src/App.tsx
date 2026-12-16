@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AsyncStorage } from "@amazon-devices/react-native-kepler";
+import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
 import {
   ActivityIndicator,
   AppState,
@@ -161,6 +161,7 @@ export default function App() {
   const activeSourceScopeRef = useRef("");
   const watchProgressRef = useRef<Record<string, number>>({});
   const activePlaybackIdRef = useRef<string | null>(null);
+  const playbackGenerationRef = useRef(0);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const initializePlayer = useCallback(async () => {
@@ -177,6 +178,7 @@ export default function App() {
   }, []);
 
   const deinitializePlayer = useCallback(async () => {
+    playbackGenerationRef.current += 1;
     const player = playerRef.current;
     playerRef.current = null;
     setPlayerReady(false);
@@ -416,6 +418,7 @@ export default function App() {
   }
 
   function stopPlayback(): void {
+    playbackGenerationRef.current += 1;
     saveCurrentWatchProgress();
     clearProgressTimer();
     activePlaybackIdRef.current = null;
@@ -526,6 +529,7 @@ export default function App() {
       return;
     }
     stopPlayback();
+    const generation = ++playbackGenerationRef.current;
     const url = channel.streamUrl.toLowerCase();
     if (url.includes(".m3u8") || url.includes(".mpd")) {
       setError("HLS/DASH adaptive playback needs the Vega Shaka/MSE adapter. This initial build supports direct URL-mode streams such as MPEG-TS, MP4 and MKV.");
@@ -560,13 +564,16 @@ export default function App() {
           player.addEventListener("error", onError, { once: true });
         });
       }
+      if (generation !== playbackGenerationRef.current) return;
       await player.play();
+      if (generation !== playbackGenerationRef.current) return;
       recordRecentlyWatched(channel.id);
       activePlaybackIdRef.current = channel.type === "TV" ? null : channel.id;
       if (activePlaybackIdRef.current) {
         progressTimerRef.current = setInterval(saveCurrentWatchProgress, 10_000);
       }
     } catch (reason) {
+      if (generation !== playbackGenerationRef.current) return;
       setError(reason instanceof Error ? reason.message : "Playback could not start on this Vega device.");
     }
   }
