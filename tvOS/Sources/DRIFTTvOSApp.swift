@@ -33,6 +33,9 @@ struct TVHomeView: View {
     @State private var recentlyWatchedIDs = UserDefaults.standard.stringArray(forKey: "recentlyWatchedStreamIDs") ?? []
     @State private var recentlyWatchedOnly = false
     @State private var playbackTimeObserver: Any?
+    @State private var recordedPlaybackKey: String?
+    @State private var watchProgressSeconds = UserDefaults.standard.dictionary(forKey: "watchProgressSeconds") as? [String: Double] ?? [:]
+    @State private var continueWatchingOnly = false
     @State private var selectedCategory = "All"
 
     private var filteredEntries: [TVPlaylistEntry] {
@@ -45,7 +48,8 @@ struct TVHomeView: View {
             let key = favoriteKey(for: entry)
             let matchesFavorites = !favoritesOnly || favoriteIDs.contains(key)
             let matchesRecentlyWatched = !recentlyWatchedOnly || recentlyWatchedIDs.contains(key)
-            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched
+            let matchesContinueWatching = !continueWatchingOnly || watchProgressSeconds[key] != nil
+            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched && matchesContinueWatching
         }
     }
 
@@ -93,7 +97,11 @@ struct TVHomeView: View {
                         }
                         Button(recentlyWatchedOnly ? "Recently Watched: On" : "Recently Watched: Off") {
                             recentlyWatchedOnly.toggle()
-                            if recentlyWatchedOnly { favoritesOnly = false }
+                            if recentlyWatchedOnly { favoritesOnly = false; continueWatchingOnly = false }
+                        }
+                        Button(continueWatchingOnly ? "Continue Watching: On" : "Continue Watching: Off") {
+                            continueWatchingOnly.toggle()
+                            if continueWatchingOnly { favoritesOnly = false; recentlyWatchedOnly = false }
                         }
                         Spacer()
                     }
@@ -265,17 +273,29 @@ struct TVHomeView: View {
         let next = AVPlayer(url: entry.streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
+        let key = favoriteKey(for: entry)
+        recordedPlaybackKey = nil
+        if let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
+            next.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
+        }
         let observer = next.addPeriodicTimeObserver(
-            forInterval: CMTime(seconds: 1, preferredTimescale: 600),
+            forInterval: CMTime(seconds: 10, preferredTimescale: 600),
             queue: .main
         ) { time in
             guard time.seconds.isFinite, time.seconds > 0, next.rate > 0 else { return }
             Task { @MainActor in
-                recordRecentlyWatched(entry)
-                if let token = playbackTimeObserver {
-                    next.removeTimeObserver(token)
-                    playbackTimeObserver = nil
+                if recordedPlaybackKey != key {
+                    recordRecentlyWatched(entry)
+                    recordedPlaybackKey = key
                 }
+                guard let duration = next.currentItem?.duration.seconds,
+                      duration.isFinite, duration > 0 else { return }
+                if duration - time.seconds <= 60 {
+                    watchProgressSeconds.removeValue(forKey: key)
+                } else {
+                    watchProgressSeconds[key] = time.seconds
+                }
+                UserDefaults.standard.set(watchProgressSeconds, forKey: "watchProgressSeconds")
             }
         }
         playbackTimeObserver = observer
