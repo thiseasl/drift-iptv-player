@@ -1,0 +1,37 @@
+name: tvOS App CI
+
+on:
+  pull_request:
+    paths:
+      - "tvOS/**"
+      - "iosApp/project.yml"
+      - ".github/workflows/tvos-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tvOS/**"
+      - "iosApp/project.yml"
+      - ".github/workflows/tvos-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build tvOS Simulator app
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate --spec iosApp/project.yml --project iosApp
+      - name: Build tvOS Simulator app
+        run: |
+          xcodebuild \
+            -project iosApp/DRIFT.xcodeproj \
+            -scheme DRIFTtvOS \
+            -destination 'generic/platform=tvOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

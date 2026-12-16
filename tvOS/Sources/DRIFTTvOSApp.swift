@@ -1,0 +1,237 @@
+import AVKit
+import Foundation
+import SwiftUI
+
+private struct TVPlaylistEntry: Identifiable {
+    let id: String
+    let name: String
+    let category: String
+    let streamURL: URL
+}
+
+@main
+struct DRIFTTvOSApp: App {
+    var body: some Scene {
+        WindowGroup {
+            TVHomeView().preferredColorScheme(.dark)
+        }
+    }
+}
+
+struct TVHomeView: View {
+    @State private var playlistURL = ""
+    @State private var searchText = ""
+    @State private var entries: [TVPlaylistEntry] = []
+    @State private var selectedEntry: TVPlaylistEntry?
+    @State private var player: AVPlayer?
+    @State private var isLoading = false
+    @State private var errorMessage: String?
+
+    private var filteredEntries: [TVPlaylistEntry] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return entries }
+        return entries.filter {
+            $0.name.localizedCaseInsensitiveContains(query)
+                || $0.category.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 22) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("DRIFT")
+                            .font(.system(size: 44, weight: .black, design: .rounded))
+                            .tracking(3)
+                        Text("Your entertainment, organised.")
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if !entries.isEmpty {
+                        Text("\(entries.count) channels")
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                HStack(spacing: 16) {
+                    TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button {
+                        Task { await loadPlaylist() }
+                    } label: {
+                        if isLoading { ProgressView() }
+                        else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                    }
+                    .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                if !entries.isEmpty {
+                    TextField("Search channels and categories", text: $searchText)
+                    List(filteredEntries) { entry in
+                        Button {
+                            play(entry)
+                        } label: {
+                            HStack(spacing: 18) {
+                                Image(systemName: "play.rectangle.fill")
+                                    .font(.title2)
+                                    .foregroundStyle(.cyan)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(entry.name).font(.headline)
+                                    if !entry.category.isEmpty {
+                                        Text(entry.category)
+                                            .font(.subheadline)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                Spacer()
+                                if selectedEntry?.id == entry.id {
+                                    Image(systemName: "speaker.wave.2.fill").foregroundStyle(.cyan)
+                                }
+                            }
+                            .padding(.vertical, 8)
+                        }
+                    }
+                    .listStyle(.plain)
+                } else {
+                    ContentUnavailableView(
+                        "Connect your playlist",
+                        systemImage: "play.rectangle.on.rectangle",
+                        description: Text("DRIFT is a player only. Add an HTTPS M3U playlist you are authorised to use.")
+                    )
+                    .frame(maxHeight: .infinity)
+                }
+                if let errorMessage {
+                    Text(errorMessage).foregroundStyle(.red).font(.callout)
+                }
+            }
+            .padding(44)
+            .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+            .navigationTitle("")
+            .navigationBarHidden(true)
+            .fullScreenCover(item: $selectedEntry, onDismiss: stopPlayback) { entry in
+                VStack(spacing: 18) {
+                    HStack {
+                        Text(entry.name).font(.headline)
+                        Spacer()
+                        Button("Close") { selectedEntry = nil }
+                    }
+                    if let player {
+                        VideoPlayer(player: player).background(.black)
+                    } else {
+                        ContentUnavailableView("Unable to play stream", systemImage: "exclamationmark.triangle")
+                    }
+                }
+                .padding(28)
+                .background(.black)
+            }
+        }
+    }
+
+    @MainActor
+    private func loadPlaylist() async {
+        let value = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let url = URL(string: value),
+              url.scheme?.lowercased() == "https",
+              url.host != nil else {
+            errorMessage = "Enter a valid HTTPS playlist URL."
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 30
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw TVPlaylistError.invalidResponse
+            }
+            if response.expectedContentLength > 25 * 1024 * 1024 {
+                throw TVPlaylistError.tooLarge
+            }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > 25 * 1024 * 1024 { throw TVPlaylistError.tooLarge }
+            }
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw TVPlaylistError.invalidEncoding
+            }
+            let parsed = parseM3U(text)
+            guard !parsed.isEmpty else { throw TVPlaylistError.empty }
+            entries = parsed
+            searchText = ""
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func parseM3U(_ source: String) -> [TVPlaylistEntry] {
+        var result: [TVPlaylistEntry] = []
+        var pendingName: String?
+        var pendingCategory = ""
+        for rawLine in source.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
+            let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            if line.lowercased().hasPrefix("#extinf") {
+                let parts = line.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
+                pendingName = parts.count > 1
+                    ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
+                    : nil
+                pendingCategory = Self.attribute("group-title", in: line) ?? ""
+            } else if !line.hasPrefix("#"), let name = pendingName, let url = URL(string: line),
+                      url.scheme?.lowercased() == "https", url.host != nil {
+                result.append(TVPlaylistEntry(
+                    id: UUID().uuidString,
+                    name: name.isEmpty ? "Channel \(result.count + 1)" : name,
+                    category: pendingCategory,
+                    streamURL: url
+                ))
+                pendingName = nil
+                pendingCategory = ""
+            }
+        }
+        return result
+    }
+
+    private static func attribute(_ name: String, in line: String) -> String? {
+        guard let keyRange = line.range(of: name + "=\"") else { return nil }
+        let valueStart = keyRange.upperBound
+        guard let valueEnd = line[valueStart...].firstIndex(of: "\"") else { return nil }
+        return String(line[valueStart..<valueEnd])
+    }
+
+    private func play(_ entry: TVPlaylistEntry) {
+        stopPlayback()
+        selectedEntry = entry
+        let next = AVPlayer(url: entry.streamURL)
+        next.automaticallyWaitsToMinimizeStalling = true
+        player = next
+        next.play()
+    }
+
+    private func stopPlayback() {
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        player = nil
+    }
+}
+
+private enum TVPlaylistError: LocalizedError {
+    case invalidResponse
+    case tooLarge
+    case invalidEncoding
+    case empty
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "The playlist server returned an unsuccessful response."
+        case .tooLarge: return "The playlist exceeds the 25 MB import limit."
+        case .invalidEncoding: return "The playlist is not valid UTF-8."
+        case .empty: return "No HTTPS playable entries were found in this playlist."
+        }
+    }
+}
