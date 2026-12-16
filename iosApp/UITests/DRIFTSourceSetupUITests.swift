@@ -29,6 +29,7 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(sourcePicker.buttons["M3U file"].exists)
         XCTAssertTrue(sourcePicker.buttons["Xtream Codes"].exists)
     }
+
     func testProfileCanBeCreatedAndDeletedFromTheProfileMenu() {
         let app = XCUIApplication()
         app.launch()
@@ -63,4 +64,35 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(profileMenu.label.contains("Default"))
     }
 
+    func testActivePlaylistCanBeRenamedAndRestored() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let playlistMenu = app.descendants(matching: .any)["playlist.menu"]
+        XCTAssertTrue(playlistMenu.waitForExistence(timeout: 10))
+
+        let originalName = playlistMenu.label.replacingOccurrences(of: "Active playlist: ", with: "")
+        playlistMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let renameAction = app.buttons["Rename active playlist"]
+        XCTAssertTrue(renameAction.waitForExistence(timeout: 5))
+        renameAction.tap()
+
+        let nameField = app.alerts["Rename playlist"].textFields["Playlist name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        let renamed = "UI Playlist \(UUID().uuidString.prefix(6))"
+        nameField.tap()
+        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + renamed)
+        app.buttons["Save"].tap()
+        XCTAssertTrue(playlistMenu.label.contains(renamed))
+
+        playlistMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(renameAction.waitForExistence(timeout: 5))
+        renameAction.tap()
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        nameField.tap()
+        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + originalName)
+        app.buttons["Save"].tap()
+
+        XCTAssertTrue(playlistMenu.label.contains(originalName))
+    }
 }
