@@ -68,4 +68,16 @@ class HttpClientTest {
             HttpClient.redact("https://provider.test/list?UserName=alice&PASSWORD=secret&Access_Token=jwt&ApiKey=key"),
         )
     }
+
+    @Test
+    fun `sanitizes provider error messages containing user info and Xtream stream paths`() {
+        val error = IllegalStateException(
+            "Playback failed: https://alice:secret@provider.test/live/alice/secret/123.ts"
+        )
+
+        assertEquals(
+            "Playback failed: https://***:***@provider.test/live/***/***/123.ts",
+            HttpClient.safeErrorMessage(error),
+        )
+    }
 }
