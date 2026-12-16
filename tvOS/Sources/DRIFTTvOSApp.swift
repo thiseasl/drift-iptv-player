@@ -82,8 +82,9 @@ struct TVHomeView: View {
                                 Button(category) { selectedCategory = category }
                             }
                         }
-                        Toggle("Favourites only", isOn: $favoritesOnly)
-                            .toggleStyle(.button)
+                        Button(favoritesOnly ? "Favourites: On" : "Favourites: Off") {
+                            favoritesOnly.toggle()
+                        }
                         Spacer()
                     }
                     List(filteredEntries) { entry in
