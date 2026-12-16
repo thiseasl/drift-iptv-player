@@ -172,4 +172,27 @@ final class IOSPlaylistStoreTests: XCTestCase {
         XCTAssertEqual(IOSPlaylistStore.load().count, 1)
         XCTAssertThrowsError(try IOSPlaylistStore.delete(id: createdIDs.last!))
     }
+
+    #if DEBUG
+    func testUITestSeedCreatesMetadataWithoutProviderCredentials() throws {
+        KeychainStore.useInMemoryStorageForTesting()
+        defer { KeychainStore.resetInMemoryStorageForTesting() }
+        let defaults = UserDefaults.standard
+        let restore = makeRestoreAction()
+        defaults.removeObject(forKey: recordsKey)
+        defaults.removeObject(forKey: activeIDKey)
+        defer { restore() }
+
+        let seeded = try XCTUnwrap(IOSPlaylistStore.seedForUITesting())
+        XCTAssertEqual(IOSPlaylistStore.load(), [seeded])
+        XCTAssertEqual(IOSPlaylistStore.activeID(), seeded.id)
+
+        let configuration = IOSPlaylistStore.configuration(for: seeded.id)
+        XCTAssertTrue(configuration.playlistURL.isEmpty)
+        XCTAssertTrue(configuration.localFileName.isEmpty)
+        XCTAssertTrue(configuration.xtreamServer.isEmpty)
+        XCTAssertTrue(configuration.xtreamUsername.isEmpty)
+        XCTAssertTrue(configuration.xtreamPassword.isEmpty)
+    }
+    #endif
 }

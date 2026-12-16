@@ -136,6 +136,27 @@ enum IOSPlaylistStore {
             ((KeychainStore.load(account: "xtream-server") == nil) ? "M3U" : "Xtream")
     }
 
+    #if DEBUG
+    /// Seeds playlist metadata without creating a real provider source for UI automation.
+    /// The empty configuration deliberately prevents the app launch task from making a network request.
+    static func seedForUITesting() -> IOSSavedPlaylist? {
+        let existing = load()
+        if let first = existing.first { return first }
+        let record = IOSSavedPlaylist(
+            id: UUID().uuidString.lowercased(),
+            name: "UI Test Playlist",
+            sourceType: "M3U"
+        )
+        do {
+            try persist([record])
+            setActiveID(record.id)
+            return record
+        } catch {
+            return nil
+        }
+    }
+    #endif
+
     static func activeID() -> String? {
         UserDefaults.standard.string(forKey: activeIDKey)
     }

@@ -407,6 +407,7 @@ struct ContentView: View {
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
                                 .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("source.m3u.url")
                         } else {
                             Button {
                                 showPlaylistFileImporter = true
@@ -436,6 +437,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("source.m3u.connect")
                         .disabled(
                             isLoading ||
                                 (sourceType == "M3U" && playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
@@ -494,6 +496,7 @@ struct ContentView: View {
 
                 if let errorMessage {
                     Text(errorMessage)
+                        .accessibilityIdentifier("source.error")
                         .font(.footnote)
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -747,6 +750,14 @@ struct ContentView: View {
                 }
             }
             .task {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-playlist"),
+                   savedPlaylists.isEmpty,
+                   let seeded = IOSPlaylistStore.seedForUITesting() {
+                    savedPlaylists = IOSPlaylistStore.load()
+                    activePlaylistID = seeded.id
+                }
+                #endif
                 guard channels.isEmpty else { return }
                 if !savedPlaylists.isEmpty {
                     let active = savedPlaylists.first(where: { $0.id == activePlaylistID }) ?? savedPlaylists[0]
