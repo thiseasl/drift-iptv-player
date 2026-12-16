@@ -109,4 +109,28 @@ class MobileActivitySmokeTest {
         composeRule.onNodeWithText("Enter your Xtream username.").assertIsDisplayed()
     }
 
+
+    @Test
+    fun invalidM3uUrlIsRejectedBeforeNetworkRequest() {
+        composeRule.onNodeWithText("M3U playlist URL").performTextInput("not-a-url")
+        composeRule.onNodeWithText("Save and connect").performClick()
+
+        composeRule.onNodeWithText("Enter a valid HTTP or HTTPS playlist URL.")
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun xtreamServerWithEmbeddedCredentialsIsRejectedBeforeNetworkRequest() {
+        composeRule.onNodeWithText("Xtream Codes").performClick()
+        composeRule.onNodeWithText("Server URL")
+            .performTextInput("https://user:password@provider.example")
+        composeRule.onNodeWithText("Username").performTextInput("account")
+        composeRule.onNodeWithText("Password").performTextInput("secret")
+        composeRule.onNodeWithText("Save and connect").performClick()
+
+        composeRule.onNodeWithText(
+            "Enter the Xtream server address without embedded credentials, query parameters or fragments."
+        ).assertIsDisplayed()
+    }
+
 }
