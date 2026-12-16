@@ -87,6 +87,7 @@ class PlayerActivity : ComponentActivity() {
     private var liveProgramme by mutableStateOf<com.drift.iptvplayer.data.db.ProgrammeEntity?>(null)
     private var liveProgrammeJob: kotlinx.coroutines.Job? = null
     private var playingChannel: Channel? = null
+    private var recentlyWatchedRecordedId: String? = null
     private var progressJob: Job? = null
     private var statsJob: Job? = null
     private var cueJob: Job? = null
@@ -573,6 +574,23 @@ class PlayerActivity : ComponentActivity() {
                 autoRetryResetJob?.cancel()
                 autoRetryResetJob = null
                 if (isPlaying) {
+                    val channel = playingChannel
+                    if (channel != null && !Catchup.isCatchupId(channel.id)) {
+                        val recentId = if (channel.type == ContentType.SERIES) {
+                            seriesMeta?.seriesChannelId ?: channel.id
+                        } else {
+                            channel.id
+                        }
+                        if (recentlyWatchedRecordedId != recentId) {
+                            recentlyWatchedRecordedId = recentId
+                            val app = IptvApp.get()
+                            val profileId = app.activeProfileId.value
+                            app.appScope.launch {
+                                dao.recordRecentlyWatched(profileId, recentId)
+                                dao.trimRecentlyWatched(profileId, 50)
+                            }
+                        }
+                    }
                     // A brief PLAYING transition is not proof of a healthy stream. Keep
                     // the retry budget until playback has remained stable for 10 seconds,
                     // otherwise a flapping provider can reset the counter indefinitely.
@@ -752,6 +770,7 @@ class PlayerActivity : ComponentActivity() {
         saveCurrentProgress()
         playingChannel?.let { if (it.id != channel.id && !Catchup.isCatchupId(it.id)) previousChannel = it }
         playingChannel = channel
+        recentlyWatchedRecordedId = null
         if (!Catchup.isCatchupId(channel.id)) liveReturn = null
         currentIndex = index
         currentChannelType = channel.type
