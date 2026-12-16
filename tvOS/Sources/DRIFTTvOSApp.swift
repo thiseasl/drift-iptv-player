@@ -1,4 +1,5 @@
 import AVKit
+import Foundation
 import SwiftUI
 
 private struct TVPlaylistEntry: Identifiable {
@@ -149,6 +150,9 @@ struct TVHomeView: View {
             guard let http = response as? HTTPURLResponse,
                   (200..<300).contains(http.statusCode) else {
                 throw TVPlaylistError.invalidResponse
+            }
+            if response.expectedContentLength > 25 * 1024 * 1024 {
+                throw TVPlaylistError.tooLarge
             }
             var data = Data()
             for try await byte in bytes {
