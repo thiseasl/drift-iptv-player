@@ -70,6 +70,8 @@ Allowed entitlement values: `FREE_TRIAL`, `PREMIUM_YEARLY`, `PREMIUM_LIFETIME`, 
 
 Clients must also be able to represent pending verification, offline/stale cache, billing retry, grace period, cancellation that remains active until period end, expiry, refund, and revocation. A lifetime entitlement has no expiry timestamp.
 
+The current Supabase `entitlement-snapshot` read function includes the selected grant status in `entitlement.status`. Only server-verified `active`, `grace_period`, and `billing_retry` grants can authorize access, and each remains bounded by its verified start and expiry timestamps. A revoked, unverified, pending, expired, or future-dated grant never unlocks Premium. Client applications cannot create or mutate grants.
+
 ## 5. Verification and security requirements
 
 - Verify purchase tokens/transactions with the storefront server APIs; never trust a client assertion or screenshot.

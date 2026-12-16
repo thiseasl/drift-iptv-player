@@ -56,3 +56,6 @@ jobs:
           deno check supabase/functions/device-register/index.ts
           deno check supabase/functions/device-revoke/index.ts
           deno check supabase/functions/entitlement-snapshot/index.ts
+          deno check supabase/functions/_shared/entitlements.ts
+      - name: Test entitlement resolution
+        run: deno test supabase/functions/_shared/entitlements_test.ts
