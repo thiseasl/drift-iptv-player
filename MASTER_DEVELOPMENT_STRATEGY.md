@@ -39,9 +39,9 @@ The repository now contains implementation foundations across several mobile and
 | Fire TV (Android-based) | Reuse of the Android TV application is the intended route where Fire OS/API compatibility permits; not a separately validated release. | Fire OS compatibility, Amazon remote/input behaviour, physical-device playback, packaging and Amazon Appstore review. |
 | Fire TV Vega OS | Separate React Native/Vega client. Live catalogue foundation and Xtream Movies/Series, categories, episode browsing and native playback URL handling are merged; Vega TypeScript CI has passed. | Complete and validate adaptive HLS/DASH playback, persistence, EPG/remote UX, SDK packaging and physical-device QA. |
 | iOS and iPadOS | Native SwiftUI/AVPlayer client with M3U/Xtream, local M3U/M3U8 import, XMLTV EPG, Keychain credentials, profiles/Kids Mode, favourites, watch progress, Continue Watching and playback controls/recovery. | Complete successful simulator CI, UI/accessibility automation, physical iPhone/iPad and provider QA, signing, privacy declarations and App Store submission. |
-| Samsung Tizen | Browser-runtime TV client with Samsung AVPlay adapter, browser fallback, remote/media-key handling, audio/subtitle selection, aspect controls and buffering/completion status. Web TV application CI has passed. | Physical Samsung TV and codec validation, lifecycle/recovery QA, signed WGT packaging and Samsung certification. |
+| Samsung Tizen | Browser-runtime TV client with Samsung AVPlay adapter, browser fallback, remote/media-key handling, audio/subtitle selection, aspect controls, buffering/completion status and AVPlay runtime-error session cleanup. Web TV application CI has passed. | Physical Samsung TV and codec validation, lifecycle/recovery QA, signed WGT packaging and Samsung certification. |
 | LG webOS | Browser-runtime TV client with webOS metadata, browser playback and Back-key handling; audio/subtitle selection is available where the runtime exposes standard HTML media track APIs. Web TV application CI has passed. | Dedicated webOS media/lifecycle adapter, remote/focus and codec validation, physical-device QA, signed IPK packaging and LG certification. |
-| Roku | Native BrightScript/SceneGraph client with M3U/Xtream Live/Movies/Series, XMLTV Now/Next, search/categories, registry-backed favourites and bounded playback retries. Roku compiler CI has passed. | Saved-source management, secure credential strategy, watch progress, physical-device/feed-size/timezone QA and Roku certification. |
+| Roku | Native BrightScript/SceneGraph client with M3U/Xtream Live/Movies/Series, XMLTV Now/Next, search/categories, source-scoped registry-backed favourites (SHA-256 source keys with one-time legacy migration) and bounded playback retries. Roku compiler CI has passed. | Saved-source management, secure credential strategy, watch progress, physical-device/feed-size/timezone QA and Roku certification. |
 | Apple TV (tvOS) | No complete tvOS client yet; the native iOS SwiftUI client and Apple shared-core framework provide a starting point. | Build a dedicated tvOS target, Siri Remote UX, TV layouts, persistence/playback parity, simulator/device tests and App Store readiness. |
 | Hisense VIDAA | No complete native client confirmed. | Confirm SDK/partner access, implement the client and platform adapters, then test, package and certify. |
 | Windows | No complete Windows client or distribution package confirmed. | Select a supported Windows stack and playback approach, implement the client, test and package for Microsoft Store. |
@@ -156,12 +156,17 @@ Before major implementation changes, produce and maintain:
 
 ## 6. Backend, accounts, and entitlements
 
-A backend may be required for account management and commercial entitlements. Design it around clear, independently testable responsibilities:
-- Account registration, authentication, and recovery.
-- Device registration and management.
-- Subscription and lifetime entitlement records.
-- Store-purchase verification and entitlement reconciliation.
-- Restore-purchase workflows where applicable.
+**Backend implementation baseline: Supabase.** The first backend increment is now merged: PostgreSQL tables for device registrations, entitlement grants, purchase transactions and a provider-event ledger; row-level security; and authenticated Edge Functions for device registration, device revocation and entitlement snapshots. Deno formatting/type-check CI is in place.
+
+This is a backend foundation, not a production billing service. No production Supabase project has been provisioned or connected to the apps. Supabase Auth sign-in/recovery UX and client integration remain pending. The current API does not impose a device limit, create trials or accept purchase claims.
+
+Extend the service through independently testable responsibilities:
+- Account registration, authentication and recovery through Supabase Auth.
+- Client integration for device registration and management.
+- Trusted seven-day trial eligibility and grant policy.
+- Apple App Store, Google Play and Amazon receipt/token verification.
+- Authenticated store notifications, idempotent event processing and entitlement reconciliation.
+- Restore-purchase workflows, renewals, grace periods, refunds, chargebacks and revocations.
 - Customer-support operations and auditable entitlement changes.
 
 Keep IPTV provider credentials on the user's device by default. Do not send playlist URLs or provider credentials to DRIFT servers unless a separately justified feature requires it, the user is clearly informed, and appropriate security and privacy controls are implemented.
@@ -399,7 +404,7 @@ The current programme has four coordinated workstreams. Core player and mobile r
 1. **Finish Phase 1 — Core Player Functionality.** Audit and harden M3U/M3U8 and Xtream compatibility, large/malformed playlist handling, refresh and caching, XMLTV/EPG, playback lifecycle and recovery, resume/watch progress, audio/subtitle/aspect controls, error states and long-session stability. Require targeted automated tests and representative device/provider validation.
 2. **Finish Phase 2 — Android and iOS mobile applications.** Complete source setup and saved-playlist journeys, Live/Movies/Series browsing, search/categories, profiles/Kids Mode, favourites, Continue Watching, EPG, touch-first playback, responsive layouts, accessibility, lifecycle handling and automated UI/regression coverage. Complete physical phone/tablet QA and store preparation.
 3. **Continue Phase 3 — TV applications in parallel where safe.** Complete Android TV and Android-based Fire TV validation; finish Vega adaptive playback and persistence; finish Tizen/webOS media, lifecycle and remote-control adapters; complete Roku persistence/security/device QA; and implement tvOS and VIDAA after SDK/device feasibility is confirmed. Keep Windows, Whale TV and Titan OS as separately scoped roadmap targets.
-4. **Build Phase 4 — Commercial infrastructure.** The 7-day trial, €9.99/year and €24.99 lifetime pricing are approved and documented. Backend provider, identity provider, device limits and cross-store account rules remain decisions to resolve before implementation. Then build accounts, entitlement verification, native store billing, restore, renewal/refund/revocation handling, website, support and legal disclosures. Keep production purchase entry points disabled until end-to-end storefront tests pass.
+4. **Build Phase 4 — Commercial infrastructure.** The 7-day trial, €9.99/year and €24.99 lifetime pricing are approved and documented. Supabase is the backend implementation baseline and its initial schema/read APIs are merged. Provision the production project, select Supabase Auth sign-in/recovery methods, define device limits and cross-store rules, then integrate clients and implement trusted trial grants, store receipt verification, native billing, restore, renewal/refund/revocation handling, website, support and legal disclosures. Keep production purchase entry points disabled until end-to-end storefront tests pass.
 5. **Complete product-wide release readiness.** Run cross-platform regression, security/privacy and accessibility reviews; validate real devices and provider streams; prepare signed packages, store assets and certification submissions; and coordinate launch only when each platform is genuinely approved and ready.
 
 Do not declare a phase complete based solely on a successful compile or a merged pull request. Record automated CI, physical-device QA, signing, certification and store approval as separate evidence-based gates. Do not invent vendor access, device results, billing-provider decisions or store approvals.
