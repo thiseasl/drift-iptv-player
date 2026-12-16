@@ -4,6 +4,7 @@ import { CategoryFilter, prefixCode } from "../category-filter.js";
 import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
+import { parseXmltvNowNext, parseXmltvTimestamp } from "../xmltv.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -223,4 +224,39 @@ test("Xtream URL builders reject empty or whitespace-only usernames", () => {
       /username must not be empty/,
     );
   }
+});
+
+test("XMLTV timestamp parser applies positive and negative timezone offsets", () => {
+  assert.equal(parseXmltvTimestamp("20261217220000 +0200"), Date.UTC(2026, 11, 17, 20, 0, 0));
+  assert.equal(parseXmltvTimestamp("20261217190000 -0500"), Date.UTC(2026, 11, 18, 0, 0, 0));
+  assert.equal(parseXmltvTimestamp("202612172000"), Date.UTC(2026, 11, 17, 20, 0, 0));
+  assert.equal(parseXmltvTimestamp("not-a-date"), null);
+});
+
+test("XMLTV parser returns Now and Next per channel and decodes programme titles", () => {
+  const xml = [
+    '<tv>',
+    '<programme start="20261217200000 +0000" stop="20261217210000 +0000" channel="news">',
+    '<title lang="en">News &amp; Weather</title></programme>',
+    '<programme start="20261217210000 +0000" stop="20261217220000 +0000" channel="news">',
+    '<title><![CDATA[Evening <Report>]]></title></programme>',
+    '<programme start="20261217230000 +0000" stop="20261218000000 +0000" channel="sports">',
+    '<title>Late Match</title></programme>',
+    '</tv>',
+  ].join("");
+  const guide = parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30, 0));
+
+  assert.equal(guide.get("news")?.now?.title, "News & Weather");
+  assert.equal(guide.get("news")?.next?.title, "Evening <Report>");
+  assert.equal(guide.get("sports")?.now, null);
+  assert.equal(guide.get("sports")?.next?.title, "Late Match");
+});
+
+test("XMLTV parser skips malformed, empty and non-positive programme ranges", () => {
+  const xml = [
+    '<programme start="invalid" stop="20261217210000 +0000" channel="bad"><title>Bad time</title></programme>',
+    '<programme start="20261217210000 +0000" stop="20261217200000 +0000" channel="bad"><title>Reverse range</title></programme>',
+    '<programme start="20261217200000 +0000" stop="20261217210000 +0000" channel="missing-title"></programme>',
+  ].join("");
+  assert.equal(parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30)).size, 0);
 });
