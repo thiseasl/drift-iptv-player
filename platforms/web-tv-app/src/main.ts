@@ -4,6 +4,8 @@ import {
   parseM3u,
   parseXtreamSeriesEpisodes,
   stableJavaHashHex,
+  parseXmltvNowNext,
+  type XmltvNowNext,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
@@ -157,6 +159,7 @@ const playlistUrlInput = element<HTMLInputElement>("playlist-url");
 const serverInput = element<HTMLInputElement>("server-url");
 const usernameInput = element<HTMLInputElement>("username");
 const passwordInput = element<HTMLInputElement>("password");
+const xmltvUrlInput = element<HTMLInputElement>("xmltv-url");
 const connectButton = element<HTMLButtonElement>("connect-button");
 const formError = element<HTMLDivElement>("form-error");
 const setupPanel = element<HTMLElement>("setup-panel");
@@ -206,6 +209,8 @@ let favoriteIds = new Set<string>();
 let recentIds: string[] = [];
 let favoritesOnly = false;
 let recentlyWatchedOnly = false;
+let epgNowNext = new Map<string, XmltvNowNext>();
+let epgRequestGeneration = 0;
 
 sourceMode.addEventListener("change", () => {
   const isXtream = sourceMode.value === "xtream";
@@ -237,6 +242,8 @@ loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
 changeSourceButton.addEventListener("click", () => {
+  epgRequestGeneration += 1;
+  epgNowNext.clear();
   stopPlayback();
   cataloguePanel.hidden = true;
   setupPanel.hidden = false;
@@ -258,6 +265,8 @@ async function connectSource(): Promise<void> {
   formError.textContent = "";
   channels = [];
   activeCredentials = null;
+  epgNowNext = new Map();
+  const guideGeneration = ++epgRequestGeneration;
   let sourceIdentity = "";
 
   try {
@@ -329,6 +338,7 @@ async function connectSource(): Promise<void> {
     searchInput.value = "";
     categoryFilter.value = "";
     renderCatalogue();
+    void loadXmltvGuide(guideGeneration);
   } catch (error) {
     const message = error instanceof TypeError
       ? "The browser could not access this provider. Cross-origin (CORS) restrictions may block playlist/API requests; this requires a platform networking adapter or an approved proxy."
@@ -338,6 +348,31 @@ async function connectSource(): Promise<void> {
     loading = false;
     connectButton.disabled = false;
     connectButton.textContent = "Save and connect";
+  }
+}
+
+async function loadXmltvGuide(generation: number): Promise<void> {
+  const url = xmltvUrlInput.value.trim();
+  if (!url) return;
+  if (!isHttpUrl(url)) {
+    catalogueError.textContent = "Enter a valid HTTP or HTTPS XMLTV guide URL.";
+    return;
+  }
+
+  try {
+    const xml = await downloadPlaylist(url);
+    const parsed = parseXmltvNowNext(xml);
+    if (generation !== epgRequestGeneration) return;
+    epgNowNext = parsed;
+    if (parsed.size === 0) {
+      catalogueError.textContent = "The XMLTV guide loaded, but no valid programme entries were found.";
+    }
+    renderCatalogue();
+  } catch (error) {
+    if (generation !== epgRequestGeneration) return;
+    catalogueError.textContent = error instanceof Error
+      ? `TV guide unavailable: ${error.message}`
+      : "TV guide unavailable.";
   }
 }
 
@@ -590,6 +625,21 @@ function renderCatalogue(): void {
     const group = document.createElement("p");
     group.textContent = channel.groupTitle || "Uncategorised";
     details.append(name, group);
+    if (channel.epgChannelId) {
+      const schedule = epgNowNext.get(channel.epgChannelId);
+      if (schedule?.now) {
+        const nowLabel = document.createElement("p");
+        nowLabel.className = "programme-now";
+        nowLabel.textContent = `Now: ${schedule.now.title}`;
+        details.append(nowLabel);
+      }
+      if (schedule?.next) {
+        const nextLabel = document.createElement("p");
+        nextLabel.className = "programme-next";
+        nextLabel.textContent = `Next: ${schedule.next.title}`;
+        details.append(nextLabel);
+      }
+    }
 
     const favorite = document.createElement("button");
     favorite.className = "favorite-button";
