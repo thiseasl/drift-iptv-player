@@ -851,27 +851,6 @@ private fun MobileHome(
                     ) {
                         visibleRecentlyWatchedEpisodes.forEach { recent ->
                             val stored = recent.episode
-                            val episode = Episode(
-                                id = stored.episodeId,
-                                rawId = stored.episodeId.removePrefix("xt-episode:"),
-                                seasonNumber = stored.seasonNumber,
-                                episodeNumber = stored.episodeNumber,
-                                title = stored.episodeTitle,
-                                streamUrl = stored.streamUrl,
-                                coverUrl = stored.coverUrl,
-                                plot = null,
-                                durationSecs = stored.durationSecs,
-                            )
-                            val season = SeriesSeason(
-                                number = stored.seasonNumber,
-                                label = "Season ${stored.seasonNumber}",
-                                episodes = listOf(episode),
-                            )
-                            val series = SeriesRef(
-                                channelId = stored.seriesChannelId,
-                                name = stored.seriesName,
-                                cover = stored.coverUrl,
-                            )
                             Card(modifier = Modifier.width(280.dp)) {
                                 Column(
                                     modifier = Modifier.padding(14.dp),
@@ -886,12 +865,12 @@ private fun MobileHome(
                                     )
                                     Button(onClick = {
                                         scope.launch {
-                                            val resumeMs = app.database.channelDao()
-                                                .getProgress(profileId, stored.episodeId)?.positionMs ?: 0L
-                                            onPlayEpisode(episode, season, series, resumeMs)
+                                            app.database.channelDao()
+                                                .getChannelById(stored.seriesChannelId)
+                                                ?.let { selectedSeries = it }
                                         }
                                     }) {
-                                        Text("Watch again")
+                                        Text("Open series")
                                     }
                                 }
                             }
