@@ -36,3 +36,5 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Type-check client and shared core
         run: npm run typecheck
+      - name: Test provider source URL validation
+        run: npm run test:validation

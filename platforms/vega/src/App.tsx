@@ -15,6 +15,7 @@ import {
   KeplerVideoView,
   VideoPlayer,
 } from "@amazon-devices/react-native-w3cmedia";
+import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
@@ -202,9 +203,8 @@ export default function App() {
         const url = playlistUrl.trim();
         // React Native's Vega runtime does not expose the browser URL type.
         // Validate the scheme without relying on DOM URL typings.
-        if (!/^https?:\/\/\S+$/i.test(url)) {
-          throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
-        }
+        const validationError = validateM3uSourceUrl(url);
+        if (validationError) throw new Error(validationError);
         const playlistText = await downloadPlaylistText(url);
         const parsed = parseM3u(playlistText);
         if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
@@ -220,6 +220,8 @@ export default function App() {
         if (!credentials.host || !credentials.username || !credentials.password) {
           throw new Error("Enter the server URL, username and password.");
         }
+        const validationError = validateXtreamServerUrl(credentials.host);
+        if (validationError) throw new Error(validationError);
         setCredentials(credentials);
         setCatalogueMode("TV");
         const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());

@@ -5,6 +5,7 @@
   "scripts": {
     "pretypecheck": "npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "typecheck": "tsc --noEmit",
+    "test:validation": "node --experimental-strip-types --test src/source-validation.test.mjs",
     "prebuild:app": "npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor"
