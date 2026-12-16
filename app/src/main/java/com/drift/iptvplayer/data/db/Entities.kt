@@ -81,6 +81,17 @@ data class WatchlistEntity(
 )
 
 @Entity(
+    tableName = "recently_watched",
+    primaryKeys = ["profileId", "channelId"],
+    indices = [Index("profileId"), Index(value = ["profileId", "watchedAt"])],
+)
+data class RecentlyWatchedEntity(
+    val profileId: String,
+    val channelId: String,
+    val watchedAt: Long,
+)
+
+@Entity(
     tableName = "watch_progress",
     primaryKeys = ["profileId", "channelId"],
     indices = [Index("profileId")],
