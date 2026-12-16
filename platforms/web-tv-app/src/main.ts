@@ -3,6 +3,7 @@ import {
   buildXtreamStreamUrl,
   parseM3u,
   parseXtreamSeriesEpisodes,
+  stableJavaHashHex,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
@@ -163,6 +164,8 @@ const cataloguePanel = element<HTMLElement>("catalogue-panel");
 const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
 const searchInput = element<HTMLInputElement>("search");
 const categoryFilter = element<HTMLSelectElement>("category-filter");
+const favoritesFilterButton = element<HTMLButtonElement>("favorites-filter");
+const recentFilterButton = element<HTMLButtonElement>("recent-filter");
 const loadMoviesButton = element<HTMLButtonElement>("load-movies");
 const loadSeriesButton = element<HTMLButtonElement>("load-series");
 const seriesModal = element<HTMLDivElement>("series-modal");
@@ -198,6 +201,11 @@ const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
 let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
 let loading = false;
+let activeSourceScope = "";
+let favoriteIds = new Set<string>();
+let recentIds: string[] = [];
+let favoritesOnly = false;
+let recentlyWatchedOnly = false;
 
 sourceMode.addEventListener("change", () => {
   const isXtream = sourceMode.value === "xtream";
@@ -213,6 +221,18 @@ sourceForm.addEventListener("submit", (event) => {
 
 searchInput.addEventListener("input", renderCatalogue);
 categoryFilter.addEventListener("change", renderCatalogue);
+favoritesFilterButton.addEventListener("click", () => {
+  favoritesOnly = !favoritesOnly;
+  favoritesFilterButton.textContent = favoritesOnly ? "Favourites: On" : "Favourites: Off";
+  favoritesFilterButton.setAttribute("aria-pressed", String(favoritesOnly));
+  renderCatalogue();
+});
+recentFilterButton.addEventListener("click", () => {
+  recentlyWatchedOnly = !recentlyWatchedOnly;
+  recentFilterButton.textContent = recentlyWatchedOnly ? "Recently watched: On" : "Recently watched: Off";
+  recentFilterButton.setAttribute("aria-pressed", String(recentlyWatchedOnly));
+  renderCatalogue();
+});
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
@@ -238,6 +258,7 @@ async function connectSource(): Promise<void> {
   formError.textContent = "";
   channels = [];
   activeCredentials = null;
+  let sourceIdentity = "";
 
   try {
     cataloguePanel.querySelector("h1")!.textContent = "Live catalogue";
@@ -254,6 +275,7 @@ async function connectSource(): Promise<void> {
         throw new Error("Enter the server URL, username and password.");
       }
 
+      sourceIdentity = `xtream|${credentials.host.toLocaleLowerCase()}|${credentials.username}`;
       const [response, categoriesResponse] = await Promise.all([
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_streams")),
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_categories")),
@@ -287,10 +309,20 @@ async function connectSource(): Promise<void> {
       loadSeriesButton.hidden = true;
       const url = playlistUrlInput.value.trim();
       if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
+      sourceIdentity = `m3u|${url}`;
       channels = parseM3u(await downloadPlaylist(url));
     }
 
     if (channels.length === 0) throw new Error("No channels were found in this source.");
+    activeSourceScope = stableJavaHashHex(sourceIdentity);
+    favoriteIds = readStoredIds(`drift:favourites:${activeSourceScope}`);
+    recentIds = readStoredRecentIds(`drift:recent:${activeSourceScope}`);
+    favoritesOnly = false;
+    recentlyWatchedOnly = false;
+    favoritesFilterButton.textContent = "Favourites: Off";
+    recentFilterButton.textContent = "Recently watched: Off";
+    favoritesFilterButton.setAttribute("aria-pressed", "false");
+    recentFilterButton.setAttribute("aria-pressed", "false");
     populateCategories();
     setupPanel.hidden = true;
     cataloguePanel.hidden = false;
@@ -465,6 +497,36 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
   }
 }
 
+function readStoredIds(key: string): Set<string> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) || "[]");
+    return new Set(Array.isArray(parsed) ? parsed.filter((value): value is string => typeof value === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function readStoredRecentIds(key: string): string[] {
+  return [...readStoredIds(key)].slice(0, 50);
+}
+
+function persistLibraryState(): void {
+  if (!activeSourceScope) return;
+  try {
+    localStorage.setItem(`drift:favourites:${activeSourceScope}`, JSON.stringify([...favoriteIds]));
+    localStorage.setItem(`drift:recent:${activeSourceScope}`, JSON.stringify(recentIds.slice(0, 50)));
+  } catch {
+    // Storage can be disabled or full on TV browsers; current-session state still works.
+  }
+}
+
+function toggleFavorite(channel: PlaylistChannel): void {
+  if (favoriteIds.has(channel.id)) favoriteIds.delete(channel.id);
+  else favoriteIds.add(channel.id);
+  persistLibraryState();
+  renderCatalogue();
+}
+
 function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
@@ -487,7 +549,9 @@ function renderCatalogue(): void {
     (!query ||
       channel.name.toLocaleLowerCase().includes(query) ||
       (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) &&
-    (!category || channel.groupTitle === category),
+    (!category || channel.groupTitle === category) &&
+    (!favoritesOnly || favoriteIds.has(channel.id)) &&
+    (!recentlyWatchedOnly || recentIds.includes(channel.id)),
   );
 
   const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : channels[0]?.type === "SERIES" ? "series" : "channels";
@@ -527,6 +591,14 @@ function renderCatalogue(): void {
     group.textContent = channel.groupTitle || "Uncategorised";
     details.append(name, group);
 
+    const favorite = document.createElement("button");
+    favorite.className = "favorite-button";
+    favorite.type = "button";
+    favorite.textContent = favoriteIds.has(channel.id) ? "★" : "☆";
+    favorite.setAttribute("aria-label", favoriteIds.has(channel.id) ? `Remove ${channel.name} from favourites` : `Add ${channel.name} to favourites`);
+    favorite.setAttribute("aria-pressed", String(favoriteIds.has(channel.id)));
+    favorite.addEventListener("click", () => toggleFavorite(channel));
+
     const play = document.createElement("button");
     play.className = "play-button";
     play.type = "button";
@@ -536,7 +608,7 @@ function renderCatalogue(): void {
       else void startPlayback(channel);
     });
 
-    card.append(logo, details, play);
+    card.append(logo, details, favorite, play);
     channelGrid.append(card);
   }
 }
@@ -573,6 +645,10 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
+  if (channel.type !== "SERIES" && activeSourceScope) {
+    recentIds = [channel.id, ...recentIds.filter((id) => id !== channel.id)].slice(0, 50);
+    persistLibraryState();
+  }
   playerTitle.textContent = channel.name;
   playerStatus.textContent = "";
   playerError.textContent = "";
