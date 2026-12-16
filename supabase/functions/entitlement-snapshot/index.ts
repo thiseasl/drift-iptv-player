@@ -1,4 +1,4 @@
-import { resolveActiveGrant, type Grant } from "../_shared/entitlements.ts";
+import { type Grant, resolveActiveGrant } from "../_shared/entitlements.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
