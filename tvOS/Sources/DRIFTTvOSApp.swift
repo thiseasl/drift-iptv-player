@@ -40,6 +40,8 @@ struct TVHomeView: View {
     @State private var guideByChannel: [String: TVProgrammeSchedule] = [:]
     @State private var selectedEntry: TVPlaylistEntry?
     @State private var player: AVPlayer?
+    @State private var audioSelectionGroup: AVMediaSelectionGroup?
+    @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "favoriteStreamURLs") ?? [])
@@ -191,6 +193,30 @@ struct TVHomeView: View {
                         Text(entry.name).font(.headline)
                         Spacer()
                         Button("Close") { selectedEntry = nil }
+                    }
+                    HStack(spacing: 20) {
+                        if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
+                            Menu("Audio") {
+                                ForEach(audioSelectionGroup.options.indices, id: \.self) { index in
+                                    Button(audioSelectionGroup.options[index].displayName) {
+                                        player?.currentItem?.select(audioSelectionGroup.options[index], in: audioSelectionGroup)
+                                    }
+                                }
+                            }
+                        }
+                        if let subtitleSelectionGroup, !subtitleSelectionGroup.options.isEmpty {
+                            Menu("Subtitles") {
+                                Button("Off") {
+                                    player?.currentItem?.select(nil, in: subtitleSelectionGroup)
+                                }
+                                ForEach(subtitleSelectionGroup.options.indices, id: \.self) { index in
+                                    Button(subtitleSelectionGroup.options[index].displayName) {
+                                        player?.currentItem?.select(subtitleSelectionGroup.options[index], in: subtitleSelectionGroup)
+                                    }
+                                }
+                            }
+                        }
+                        Spacer()
                     }
                     if let player {
                         VideoPlayer(player: player).background(.black)
@@ -355,6 +381,9 @@ struct TVHomeView: View {
         let next = AVPlayer(url: entry.streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
+        audioSelectionGroup = nil
+        subtitleSelectionGroup = nil
+        Task { await loadMediaSelectionGroups(for: next.currentItem) }
         let key = favoriteKey(for: entry)
         recordedPlaybackKey = nil
         activePlaybackKey = key
@@ -383,6 +412,21 @@ struct TVHomeView: View {
         }
         playbackTimeObserver = observer
         next.play()
+    }
+
+    @MainActor
+    private func loadMediaSelectionGroups(for item: AVPlayerItem?) async {
+        guard let item else { return }
+        do {
+            audioSelectionGroup = try await item.asset.loadMediaSelectionGroup(for: .audible)
+        } catch {
+            audioSelectionGroup = nil
+        }
+        do {
+            subtitleSelectionGroup = try await item.asset.loadMediaSelectionGroup(for: .legible)
+        } catch {
+            subtitleSelectionGroup = nil
+        }
     }
 
     private func recordRecentlyWatched(_ entry: TVPlaylistEntry) {
@@ -415,6 +459,8 @@ struct TVHomeView: View {
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+        audioSelectionGroup = nil
+        subtitleSelectionGroup = nil
         activePlaybackKey = nil
     }
 }
