@@ -97,7 +97,8 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         let renamed = "UI Playlist \(UUID().uuidString.prefix(6))"
         nameField.tap()
-        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + renamed)
+        let originalFieldValue = nameField.value as? String ?? ""
+        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: originalFieldValue.count) + renamed)
         app.buttons["Save"].tap()
         XCTAssertTrue(playlistMenu.label.contains(renamed))
 
@@ -106,7 +107,8 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         renameAction.tap()
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
         nameField.tap()
-        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + originalName)
+        let renamedFieldValue = nameField.value as? String ?? ""
+        nameField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: renamedFieldValue.count) + originalName)
         app.buttons["Save"].tap()
 
         XCTAssertTrue(playlistMenu.label.contains(originalName))
