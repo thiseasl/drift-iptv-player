@@ -407,6 +407,7 @@ struct ContentView: View {
                                 .autocorrectionDisabled()
                                 .keyboardType(.URL)
                                 .textFieldStyle(.roundedBorder)
+                                .accessibilityIdentifier("source.m3u.url")
                         } else {
                             Button {
                                 showPlaylistFileImporter = true
@@ -436,6 +437,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("source.m3u.connect")
                         .disabled(
                             isLoading ||
                                 (sourceType == "M3U" && playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) ||
@@ -494,6 +496,7 @@ struct ContentView: View {
 
                 if let errorMessage {
                     Text(errorMessage)
+                        .accessibilityIdentifier("source.error")
                         .font(.footnote)
                         .foregroundStyle(.red)
                         .frame(maxWidth: .infinity, alignment: .leading)
