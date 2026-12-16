@@ -15,7 +15,12 @@ sub init()
     m.categoryFilter = m.top.findNode("categoryFilter")
     m.favoritesButton = m.top.findNode("favoritesButton")
     m.toggleFavoriteButton = m.top.findNode("toggleFavoriteButton")
+    m.recentlyWatchedButton = m.top.findNode("recentlyWatchedButton")
     m.favorites = {}
+    m.recentIds = []
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
     m.favoriteSourceKey = ""
     m.showingFavorites = false
     m.favoriteParentChannels = invalid
@@ -26,6 +31,7 @@ sub init()
     m.seriesParentChannels = invalid
     m.seriesParentSourceName = ""
     m.seriesParentWasFavorites = false
+    m.seriesParentWasRecent = false
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
@@ -52,6 +58,7 @@ sub init()
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
+    m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
     m.video.observeField("state", "onVideoStateChanged")
     m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
 
@@ -146,6 +153,10 @@ sub onConnect()
     m.status.text = "Loading M3U playlist…"
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
+    m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
