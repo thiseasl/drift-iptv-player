@@ -8,7 +8,19 @@ private struct TVPlaylistEntry: Identifiable {
     let id: String
     let name: String
     let category: String
+    let epgChannelId: String?
     let streamURL: URL
+}
+
+private struct TVProgramme: Sendable {
+    let title: String
+    let start: Date
+    let stop: Date
+}
+
+private struct TVProgrammeSchedule: Sendable {
+    let now: TVProgramme?
+    let next: TVProgramme?
 }
 
 @main
@@ -22,8 +34,10 @@ struct DRIFTTvOSApp: App {
 
 struct TVHomeView: View {
     @State private var playlistURL = TVPlaylistStore.load()
+    @State private var xmltvURL = TVPlaylistStore.loadGuideURL()
     @State private var searchText = ""
     @State private var entries: [TVPlaylistEntry] = []
+    @State private var guideByChannel: [String: TVProgrammeSchedule] = [:]
     @State private var selectedEntry: TVPlaylistEntry?
     @State private var player: AVPlayer?
     @State private var isLoading = false
@@ -84,6 +98,9 @@ struct TVHomeView: View {
                     }
                     .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                TextField("XMLTV EPG URL (optional)", text: $xmltvURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 if !entries.isEmpty {
                     TextField("Search channels and categories", text: $searchText)
                     HStack(spacing: 18) {
@@ -121,6 +138,19 @@ struct TVHomeView: View {
                                             Text(entry.category)
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
+                                        }
+                                        if let channelId = entry.epgChannelId,
+                                           let schedule = guideByChannel[channelId] {
+                                            if let current = schedule.now {
+                                                Text("Now: \\(current.title)")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.cyan)
+                                            }
+                                            if let next = schedule.next {
+                                                Text("Next: \\(next.title)")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
                                     }
                                     if selectedEntry?.id == entry.id {
@@ -209,6 +239,16 @@ struct TVHomeView: View {
             guard !parsed.isEmpty else { throw TVPlaylistError.empty }
             entries = parsed
             TVPlaylistStore.save(value)
+            guideByChannel = [:]
+            let guideValue = xmltvURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if guideValue.isEmpty {
+                TVPlaylistStore.saveGuideURL("")
+            } else if TVPlaylistStore.isSafeHTTPSURL(guideValue) {
+                TVPlaylistStore.saveGuideURL(guideValue)
+                await loadGuide(from: guideValue)
+            } else {
+                errorMessage = "Playlist connected, but the XMLTV guide URL must be a safe HTTPS URL."
+            }
             searchText = ""
         } catch {
             errorMessage = error.localizedDescription
@@ -234,6 +274,7 @@ struct TVHomeView: View {
                     id: url.absoluteString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
                     category: pendingCategory,
+                    epgChannelId: Self.attribute("tvg-id", in: pendingLine ?? ""),
                     streamURL: url
                 ))
                 pendingName = nil
