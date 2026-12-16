@@ -142,12 +142,12 @@ struct TVHomeView: View {
                                         if let channelId = entry.epgChannelId,
                                            let schedule = guideByChannel[channelId] {
                                             if let current = schedule.now {
-                                                Text("Now: \\(current.title)")
+                                                Text("Now: \(current.title)")
                                                     .font(.caption)
                                                     .foregroundStyle(.cyan)
                                             }
                                             if let next = schedule.next {
-                                                Text("Next: \\(next.title)")
+                                                Text("Next: \(next.title)")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -255,10 +255,47 @@ struct TVHomeView: View {
         }
     }
 
+    @MainActor
+    private func loadGuide(from value: String) async {
+        guard TVPlaylistStore.isSafeHTTPSURL(value), let url = URL(string: value) else {
+            errorMessage = "Enter a valid HTTPS XMLTV guide URL."
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 30
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw TVGuideError.invalidResponse
+            }
+            if response.expectedContentLength > 25 * 1024 * 1024 {
+                throw TVGuideError.tooLarge
+            }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > 25 * 1024 * 1024 { throw TVGuideError.tooLarge }
+            }
+            let parsed = try await Task.detached(priority: .utility) {
+                try TVGuideParser.parse(data: data, now: Date())
+            }.value
+            guideByChannel = parsed
+            if parsed.isEmpty {
+                errorMessage = "Playlist connected, but the XMLTV guide contained no usable programmes."
+            }
+        } catch {
+            guideByChannel = [:]
+            errorMessage = "Playlist connected, but the TV guide could not be loaded: \(error.localizedDescription)"
+        }
+    }
+
     private func parseM3U(_ source: String) -> [TVPlaylistEntry] {
         var result: [TVPlaylistEntry] = []
         var pendingName: String?
         var pendingCategory = ""
+        var pendingLine = ""
         for rawLine in source.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty else { continue }
@@ -268,6 +305,7 @@ struct TVHomeView: View {
                     ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
                     : nil
                 pendingCategory = Self.attribute("group-title", in: line) ?? ""
+                pendingLine = line
             } else if !line.hasPrefix("#"), let name = pendingName,
                       TVPlaylistStore.isSafeHTTPSURL(line), let url = URL(string: line) {
                 result.append(TVPlaylistEntry(
@@ -279,6 +317,7 @@ struct TVHomeView: View {
                 ))
                 pendingName = nil
                 pendingCategory = ""
+                pendingLine = ""
             }
         }
         return result
