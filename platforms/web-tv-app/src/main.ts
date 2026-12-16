@@ -37,8 +37,7 @@ async function readBoundedPlaylist(response: Response): Promise<string> {
     throw new Error("The playlist exceeds the 25 MB import limit.");
   }
 
-  const reader = response.body?.getReader();
-  if (!reader) {
+  if (!response.body || typeof response.body.getReader !== "function" || typeof TextDecoder === "undefined") {
     const text = await response.text();
     if (new Blob([text]).size > MAX_PLAYLIST_BYTES) {
       throw new Error("The playlist exceeds the 25 MB import limit.");
@@ -46,6 +45,7 @@ async function readBoundedPlaylist(response: Response): Promise<string> {
     return text;
   }
 
+  const reader = response.body.getReader();
   const decoder = new TextDecoder();
   const chunks: string[] = [];
   let receivedBytes = 0;
