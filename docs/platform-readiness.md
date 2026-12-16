@@ -41,6 +41,10 @@
 - VIDAA, Whale TV, Titan OS and Windows do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
 - Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
 
+### Commercial entitlement infrastructure
+- Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented. Entitlement resolution handles verified active, grace-period, billing-retry, expiry and revocation states; backend CI passed after the grace-period correction (PR #193).
+- Google Play Billing, Apple StoreKit purchases/restores, Amazon billing, storefront product configuration, receipt/token verification, webhook processing, trial eligibility, auth UX, licensing UI and production secret provisioning are not complete. Purchases must remain disabled until these are implemented and tested.
+
 ## Cross-platform engineering principles
 
 - Keep playlist parsing, Xtream URL semantics and provider-independent rules covered by shared fixtures and regression tests.
