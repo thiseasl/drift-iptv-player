@@ -33,7 +33,6 @@ struct TVHomeView: View {
 
     private var filteredEntries: [TVPlaylistEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return entries }
         return entries.filter { entry in
             let matchesSearch = query.isEmpty
                 || entry.name.localizedCaseInsensitiveContains(query)
@@ -77,9 +76,9 @@ struct TVHomeView: View {
                 if !entries.isEmpty {
                     TextField("Search channels and categories", text: $searchText)
                     HStack(spacing: 18) {
-                        Menu("Category: \\(selectedCategory)") {
+                        Menu("Category: \(selectedCategory)") {
                             Button("All") { selectedCategory = "All" }
-                            ForEach(Array(Set(entries.map(\\.category).filter { !$0.isEmpty })).sorted(), id: \\.self) { category in
+                            ForEach(Array(Set(entries.map(\.category).filter { !$0.isEmpty })).sorted(), id: \.self) { category in
                                 Button(category) { selectedCategory = category }
                             }
                         }
