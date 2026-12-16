@@ -37,6 +37,7 @@ jobs:
   test:
     name: Shared core tests and Android debug build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out source
         uses: actions/checkout@v4
