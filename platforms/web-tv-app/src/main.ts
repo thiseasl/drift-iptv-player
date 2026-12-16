@@ -169,6 +169,7 @@ const searchInput = element<HTMLInputElement>("search");
 const categoryFilter = element<HTMLSelectElement>("category-filter");
 const favoritesFilterButton = element<HTMLButtonElement>("favorites-filter");
 const recentFilterButton = element<HTMLButtonElement>("recent-filter");
+const continueFilterButton = element<HTMLButtonElement>("continue-filter");
 const loadMoviesButton = element<HTMLButtonElement>("load-movies");
 const loadSeriesButton = element<HTMLButtonElement>("load-series");
 const seriesModal = element<HTMLDivElement>("series-modal");
@@ -209,6 +210,10 @@ let favoriteIds = new Set<string>();
 let recentIds: string[] = [];
 let favoritesOnly = false;
 let recentlyWatchedOnly = false;
+let continueWatchingOnly = false;
+let watchProgress: Record<string, number> = {};
+let activePlayingChannelId = "";
+let progressTimer: number | null = null;
 let epgNowNext = new Map<string, XmltvNowNext>();
 let epgRequestGeneration = 0;
 
@@ -234,8 +239,24 @@ favoritesFilterButton.addEventListener("click", () => {
 });
 recentFilterButton.addEventListener("click", () => {
   recentlyWatchedOnly = !recentlyWatchedOnly;
+  if (recentlyWatchedOnly) { favoritesOnly = false; continueWatchingOnly = false; }
   recentFilterButton.textContent = recentlyWatchedOnly ? "Recently watched: On" : "Recently watched: Off";
   recentFilterButton.setAttribute("aria-pressed", String(recentlyWatchedOnly));
+  favoritesFilterButton.textContent = "Favourites: Off";
+  favoritesFilterButton.setAttribute("aria-pressed", "false");
+  continueFilterButton.textContent = "Continue Watching: Off";
+  continueFilterButton.setAttribute("aria-pressed", "false");
+  renderCatalogue();
+});
+continueFilterButton.addEventListener("click", () => {
+  continueWatchingOnly = !continueWatchingOnly;
+  if (continueWatchingOnly) { favoritesOnly = false; recentlyWatchedOnly = false; }
+  continueFilterButton.textContent = continueWatchingOnly ? "Continue Watching: On" : "Continue Watching: Off";
+  continueFilterButton.setAttribute("aria-pressed", String(continueWatchingOnly));
+  favoritesFilterButton.textContent = "Favourites: Off";
+  favoritesFilterButton.setAttribute("aria-pressed", "false");
+  recentFilterButton.textContent = "Recently watched: Off";
+  recentFilterButton.setAttribute("aria-pressed", "false");
   renderCatalogue();
 });
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
@@ -326,12 +347,16 @@ async function connectSource(): Promise<void> {
     activeSourceScope = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
     favoriteIds = readStoredIds(`drift:favourites:${activeSourceScope}`);
     recentIds = readStoredRecentIds(`drift:recent:${activeSourceScope}`);
+    watchProgress = readStoredProgress(`drift:progress:${activeSourceScope}`);
     favoritesOnly = false;
     recentlyWatchedOnly = false;
+    continueWatchingOnly = false;
     favoritesFilterButton.textContent = "Favourites: Off";
     recentFilterButton.textContent = "Recently watched: Off";
     favoritesFilterButton.setAttribute("aria-pressed", "false");
     recentFilterButton.setAttribute("aria-pressed", "false");
+    continueFilterButton.textContent = "Continue Watching: Off";
+    continueFilterButton.setAttribute("aria-pressed", "false");
     populateCategories();
     setupPanel.hidden = true;
     cataloguePanel.hidden = false;
@@ -545,6 +570,35 @@ function readStoredRecentIds(key: string): string[] {
   return [...readStoredIds(key)].slice(0, 50);
 }
 
+function readStoredProgress(key: string): Record<string, number> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) || "{}");
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] =>
+      typeof entry[1] === "number" && Number.isFinite(entry[1]) && entry[1] > 0,
+    ));
+  } catch { return {}; }
+}
+
+function persistWatchProgress(): void {
+  if (!activeSourceScope) return;
+  try { localStorage.setItem(`drift:progress:${activeSourceScope}`, JSON.stringify(watchProgress)); }
+  catch { /* Storage can be disabled or full; playback remains available in this session. */ }
+}
+
+function saveCurrentWatchProgress(): void {
+  if (!activePlayingChannelId) return;
+  const position = mediaEngine.getPositionSeconds();
+  const duration = mediaEngine.getDurationSeconds();
+  if (!Number.isFinite(position) || position < 30) return;
+  if (Number.isFinite(duration) && duration > 0 && duration - position <= 60) {
+    delete watchProgress[activePlayingChannelId];
+  } else {
+    watchProgress[activePlayingChannelId] = position;
+  }
+  persistWatchProgress();
+}
+
 function persistLibraryState(): void {
   if (!activeSourceScope) return;
   try {
@@ -586,7 +640,8 @@ function renderCatalogue(): void {
       (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) &&
     (!category || channel.groupTitle === category) &&
     (!favoritesOnly || favoriteIds.has(channel.id)) &&
-    (!recentlyWatchedOnly || recentIds.includes(channel.id)),
+    (!recentlyWatchedOnly || recentIds.includes(channel.id)) &&
+    (!continueWatchingOnly || watchProgress[channel.id] !== undefined),
   );
 
   const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : channels[0]?.type === "SERIES" ? "series" : "channels";
@@ -695,6 +750,11 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
+  saveCurrentWatchProgress();
+  if (progressTimer !== null) window.clearInterval(progressTimer);
+  progressTimer = null;
+  activePlayingChannelId = "";
+  mediaEngine.stop();
   playerTitle.textContent = channel.name;
   playerStatus.textContent = "";
   playerError.textContent = "";
@@ -703,7 +763,11 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerModal.hidden = false;
   togglePlaybackButton.textContent = "Pause";
   try {
-    await mediaEngine.play(channel.streamUrl);
+    const resumeSeconds = channel.type === "TV" ? 0 : (watchProgress[channel.id] ?? 0);
+    await mediaEngine.play(channel.streamUrl, resumeSeconds);
+    // Live TV is not seekable watch progress; only VOD and episodes enter Continue Watching.
+    activePlayingChannelId = channel.type === "TV" ? "" : channel.id;
+    if (activePlayingChannelId) progressTimer = window.setInterval(saveCurrentWatchProgress, 10_000);
     if (channel.type !== "SERIES" && activeSourceScope) {
       recentIds = [channel.id, ...recentIds.filter((id) => id !== channel.id)].slice(0, 50);
       persistLibraryState();
@@ -733,6 +797,10 @@ async function togglePlayback(): Promise<void> {
 }
 
 function stopPlayback(): void {
+  saveCurrentWatchProgress();
+  if (progressTimer !== null) window.clearInterval(progressTimer);
+  progressTimer = null;
+  activePlayingChannelId = "";
   mediaEngine.stop();
   resetTrackControls();
   togglePlaybackButton.textContent = "Pause";
@@ -820,6 +888,10 @@ document.addEventListener("visibilitychange", () => {
 window.addEventListener("pagehide", () => {
   // pagehide also fires when a TV runtime suspends or navigates away without
   // dispatching beforeunload; release native AVPlay resources in either path.
+  saveCurrentWatchProgress();
+  if (progressTimer !== null) window.clearInterval(progressTimer);
+  progressTimer = null;
+  activePlayingChannelId = "";
   mediaEngine.stop();
   activeCredentials = null;
 });
