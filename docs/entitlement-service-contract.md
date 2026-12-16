@@ -1,6 +1,6 @@
 # DRIFT account and entitlement service contract
 
-**Status:** Architecture contract for implementation planning. No production billing provider or backend vendor has been selected.
+**Status:** Supabase is the implementation baseline for the first backend increment. Production project ownership, region and store-verification credentials remain deployment gates.
 **Authority:** `docs/billing-and-entitlements.md` remains the source of truth for prices and commercial rules.
 
 ## 1. Service boundaries
@@ -94,16 +94,16 @@ Whether a payment method is required and whether a trial converts to a paid subs
 
 The following are intentionally unresolved; do not invent defaults in client code:
 
-1. Backend hosting/provider and operational owner.
-2. Identity provider and supported sign-in methods (including account recovery).
-3. Device limit and device replacement policy.
+1. Supabase project owner, production region, environments and operational ownership.
+2. Supabase Auth sign-in methods and account-recovery experience.
+3. Device limit and device replacement policy; the initial registration API does not impose a cap.
 4. Whether cross-store account linking is allowed by each target storefront and the intended customer experience.
 5. Store product identifiers, regional price tiers, tax display and promotion dates.
 6. Trial policy per storefront, including conversion behavior.
 7. Data residency, retention, privacy notice, deletion and support workflows.
 8. Monitoring, incident response, backups and production environment ownership.
 
-A short architecture decision record must resolve these choices before service implementation begins.
+The Supabase schema and authenticated device/entitlement read APIs are being implemented as the first increment. The remaining decisions must be recorded before production account, purchase or trial flows are enabled.
 
 ## 8. Production release gates
 
