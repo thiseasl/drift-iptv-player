@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import AsyncStorage from "@react-native-async-storage/async-storage";
+import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
 import {
   ActivityIndicator,
   AppState,
