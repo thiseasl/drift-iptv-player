@@ -189,12 +189,22 @@ class TizenAvPlayEngine implements MediaEngine {
           onerror: (eventType) => {
             const message = `Tizen AVPlay error: ${String(eventType)}`;
             this.onError(message);
-            if (!settled) fail(new Error(message));
+            if (!settled) {
+              fail(new Error(message));
+            } else if (generation === this.sessionGeneration) {
+              // AVPlay can report a runtime failure after prepareAsync resolved.
+              // Tear down the active session so the surface and decoder are released.
+              this.stop();
+            }
           },
           onerrormsg: (_eventType, message) => {
             const detail = message || "Tizen AVPlay could not play this stream.";
             this.onError(detail);
-            if (!settled) fail(new Error(detail));
+            if (!settled) {
+              fail(new Error(detail));
+            } else if (generation === this.sessionGeneration) {
+              this.stop();
+            }
           },
         });
         this.api.prepareAsync(
