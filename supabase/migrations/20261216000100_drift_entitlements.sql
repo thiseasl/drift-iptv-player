@@ -49,7 +49,12 @@ create table if not exists public.drift_entitlement_grants (
     updated_at timestamptz not null default now(),
     check (
         (entitlement_type = 'PREMIUM_LIFETIME' and expires_at is null)
-        or entitlement_type <> 'PREMIUM_LIFETIME'
+        or (entitlement_type in ('FREE_TRIAL', 'PREMIUM_YEARLY') and expires_at is not null)
+    ),
+    check (
+        (entitlement_type = 'FREE_TRIAL' and product_key = 'drift_trial_7d' and source_store = 'backend')
+        or (entitlement_type = 'PREMIUM_YEARLY' and product_key = 'drift_premium_yearly' and source_store <> 'backend')
+        or (entitlement_type = 'PREMIUM_LIFETIME' and product_key = 'drift_premium_lifetime' and source_store <> 'backend')
     ),
     unique (source_store, external_transaction_id)
 );
