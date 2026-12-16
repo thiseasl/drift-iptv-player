@@ -24,7 +24,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 
 ## Limitations
 
-This remains an early TV foundation. EPG, profiles, favourites, watch progress, parental controls, multi-source management, profiles, watch progress, parental controls, advanced player controls, audio/subtitle selection and device-specific format support are not implemented. Encrypted single-source persistence is implemented, but it still requires physical-device validation.
+This remains an early TV foundation. Multi-source management, profiles, watch progress, parental controls, advanced player controls, audio/subtitle selection and broader device-specific format support are not implemented. Encrypted single-source persistence is implemented, but it still requires physical-device validation. Because the encryption key is device-scoped, users must re-enter source details after moving to another Roku device.
 
 Direct MPEG-TS URLs are not treated as HLS automatically. Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
 
