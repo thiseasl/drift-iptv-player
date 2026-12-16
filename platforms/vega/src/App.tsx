@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AsyncStorage } from "@amazon-devices/react-native-kepler";
 import {
   ActivityIndicator,
   AppState,
@@ -98,6 +99,39 @@ function downloadPlaylistText(url: string): Promise<string> {
 }
 
 type CatalogueMode = "TV" | "MOVIE" | "SERIES";
+type LibraryFilter = "ALL" | "FAVOURITES" | "RECENT" | "CONTINUE";
+
+function makeSourceScope(identity: string): string {
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let index = 0; index < identity.length; index += 1) {
+    const code = identity.charCodeAt(index);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+  return (first >>> 0).toString(16) + (second >>> 0).toString(16);
+}
+
+function parseStoredIds(value: string | null): string[] {
+  if (!value) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === "string").slice(0, 1000)
+      : [];
+  } catch { return []; }
+}
+
+function parseStoredProgress(value: string | null): Record<string, number> {
+  if (!value) return {};
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter((entry): entry is [string, number] =>
+      typeof entry[1] === "number" && Number.isFinite(entry[1]) && entry[1] > 0,
+    ));
+  } catch { return {}; }
+}
 
 export default function App() {
   const [mode, setMode] = useState<SourceMode>("m3u");
@@ -119,7 +153,15 @@ export default function App() {
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
   const [playerReady, setPlayerReady] = useState(false);
   const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [recentIds, setRecentIds] = useState<string[]>([]);
+  const [watchProgress, setWatchProgress] = useState<Record<string, number>>({});
+  const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("ALL");
   const playerRef = useRef<VideoPlayer | null>(null);
+  const activeSourceScopeRef = useRef("");
+  const watchProgressRef = useRef<Record<string, number>>({});
+  const activePlaybackIdRef = useRef<string | null>(null);
+  const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const initializePlayer = useCallback(async () => {
     if (playerRef.current) return;
@@ -154,13 +196,15 @@ export default function App() {
       if (state === "active") {
         void initializePlayer();
       } else {
-        setSelectedChannel(null);
+        stopPlayback();
         setSelectedSeries(null);
         setSeriesEpisodes([]);
         void deinitializePlayer();
       }
     });
     return () => {
+      saveCurrentWatchProgress();
+      clearProgressTimer();
       subscription.remove();
       void deinitializePlayer();
     };
@@ -189,14 +233,23 @@ export default function App() {
 
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    return channels.filter((channel) => {
+    const filtered = channels.filter((channel) => {
       const category = channel.groupTitle?.trim() || "";
-      return (selectedCategory === "All" || category === selectedCategory) &&
+      const matchesLibrary = libraryFilter === "ALL" ||
+        (libraryFilter === "FAVOURITES" && favoriteIds.includes(channel.id)) ||
+        (libraryFilter === "RECENT" && recentIds.includes(channel.id)) ||
+        (libraryFilter === "CONTINUE" && watchProgress[channel.id] !== undefined);
+      return matchesLibrary &&
+        (selectedCategory === "All" || category === selectedCategory) &&
         (!normalized ||
           channel.name.toLocaleLowerCase().includes(normalized) ||
           category.toLocaleLowerCase().includes(normalized));
     });
-  }, [channels, query, selectedCategory]);
+    if (libraryFilter === "RECENT") {
+      filtered.sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id));
+    }
+    return filtered;
+  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress]);
 
   async function loadXmltvGuide(): Promise<void> {
     const url = xmltvUrl.trim();
@@ -226,8 +279,10 @@ export default function App() {
     setError("");
     setGuideByChannel(new Map());
     try {
+      let sourceIdentity = "";
       if (mode === "m3u") {
         const url = playlistUrl.trim();
+        sourceIdentity = "m3u:" + url;
         // React Native's Vega runtime does not expose the browser URL type.
         // Validate the scheme without relying on DOM URL typings.
         const validationError = validateM3uSourceUrl(url);
@@ -250,6 +305,7 @@ export default function App() {
         }
         const validationError = validateXtreamServerUrl(credentials.host);
         if (validationError) throw new Error(validationError);
+        sourceIdentity = "xtream:" + credentials.host.toLowerCase() + ":" + credentials.username.toLowerCase();
         setCredentials(credentials);
         setCatalogueMode("TV");
         const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
@@ -275,6 +331,10 @@ export default function App() {
         setChannels(parsed);
         await loadXmltvGuide();
       }
+      const scope = makeSourceScope(sourceIdentity);
+      await loadLibraryForSource(scope);
+      activeSourceScopeRef.current = scope;
+      setLibraryFilter("ALL");
       setSelectedSeries(null);
       setSeriesEpisodes([]);
       setQuery("");
@@ -284,6 +344,88 @@ export default function App() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function loadLibraryForSource(scope: string): Promise<void> {
+    try {
+      const [favourites, recent, progress] = await Promise.all([
+        AsyncStorage.getItem(`drift:${scope}:favourites`),
+        AsyncStorage.getItem(`drift:${scope}:recent`),
+        AsyncStorage.getItem(`drift:${scope}:progress`),
+      ]);
+      const storedProgress = parseStoredProgress(progress);
+      setFavoriteIds(parseStoredIds(favourites));
+      setRecentIds(parseStoredIds(recent));
+      watchProgressRef.current = storedProgress;
+      setWatchProgress(storedProgress);
+    } catch {
+      setFavoriteIds([]);
+      setRecentIds([]);
+      watchProgressRef.current = {};
+      setWatchProgress({});
+      setError("Saved library data could not be loaded on this device.");
+    }
+  }
+
+  async function persistLibraryValue(kind: "favourites" | "recent" | "progress", value: unknown): Promise<void> {
+    const scope = activeSourceScopeRef.current;
+    if (!scope) return;
+    try {
+      await AsyncStorage.setItem(`drift:${scope}:${kind}`, JSON.stringify(value));
+    } catch {
+      setError("DRIFT could not save your library changes on this device.");
+    }
+  }
+
+  function toggleFavorite(channelId: string): void {
+    const next = favoriteIds.includes(channelId)
+      ? favoriteIds.filter((id) => id !== channelId)
+      : [...favoriteIds, channelId];
+    setFavoriteIds(next);
+    void persistLibraryValue("favourites", next);
+  }
+
+  function recordRecentlyWatched(channelId: string): void {
+    const next = [channelId, ...recentIds.filter((id) => id !== channelId)].slice(0, 50);
+    setRecentIds(next);
+    void persistLibraryValue("recent", next);
+  }
+
+  function saveCurrentWatchProgress(): void {
+    const player = playerRef.current;
+    const channelId = activePlaybackIdRef.current;
+    const scope = activeSourceScopeRef.current;
+    if (!player || !channelId || !scope) return;
+    const position = player.currentTime;
+    const duration = player.duration;
+    if (!Number.isFinite(position) || position < 30) return;
+    const next = { ...watchProgressRef.current };
+    if (Number.isFinite(duration) && duration > 0 && duration - position <= 60) {
+      delete next[channelId];
+    } else {
+      next[channelId] = position;
+    }
+    watchProgressRef.current = next;
+    setWatchProgress(next);
+    void persistLibraryValue("progress", next);
+  }
+
+  function clearProgressTimer(): void {
+    if (progressTimerRef.current !== null) clearInterval(progressTimerRef.current);
+    progressTimerRef.current = null;
+  }
+
+  function stopPlayback(): void {
+    saveCurrentWatchProgress();
+    clearProgressTimer();
+    activePlaybackIdRef.current = null;
+    try {
+      playerRef.current?.pause();
+      if (playerRef.current) playerRef.current.src = "";
+    } catch {
+      // Ignore a stop request while the media player is releasing resources.
+    }
+    setSelectedChannel(null);
   }
 
   async function loadXtreamCatalogue(mode: "MOVIE" | "SERIES") {
@@ -383,6 +525,7 @@ export default function App() {
       setError("The media player is still initializing. Try again in a moment.");
       return;
     }
+    stopPlayback();
     const url = channel.streamUrl.toLowerCase();
     if (url.includes(".m3u8") || url.includes(".mpd")) {
       setError("HLS/DASH adaptive playback needs the Vega Shaka/MSE adapter. This initial build supports direct URL-mode streams such as MPEG-TS, MP4 and MKV.");
@@ -391,21 +534,41 @@ export default function App() {
     setError("");
     setSelectedChannel(channel);
     try {
-      playerRef.current.src = channel.streamUrl;
-      await playerRef.current.play();
+      const player = playerRef.current;
+      const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
+      player.src = channel.streamUrl;
+      if (resumeSeconds > 30) {
+        await new Promise<void>((resolve) => {
+          if (player.readyState >= 1) {
+            try { player.currentTime = resumeSeconds; } catch { /* Continue from the beginning if the saved seek is unsupported. */ }
+            resolve();
+            return;
+          }
+          const cleanup = () => {
+            player.removeEventListener("loadedmetadata", onLoaded);
+            player.removeEventListener("error", onError);
+            clearTimeout(timeout);
+          };
+          const onLoaded = () => {
+            cleanup();
+            try { player.currentTime = resumeSeconds; } catch { /* Continue from the beginning if the saved seek is unsupported. */ }
+            resolve();
+          };
+          const onError = () => { cleanup(); resolve(); };
+          const timeout = setTimeout(() => { cleanup(); resolve(); }, 10_000);
+          player.addEventListener("loadedmetadata", onLoaded, { once: true });
+          player.addEventListener("error", onError, { once: true });
+        });
+      }
+      await player.play();
+      recordRecentlyWatched(channel.id);
+      activePlaybackIdRef.current = channel.type === "TV" ? null : channel.id;
+      if (activePlaybackIdRef.current) {
+        progressTimerRef.current = setInterval(saveCurrentWatchProgress, 10_000);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Playback could not start on this Vega device.");
     }
-  }
-
-  function stopPlayback() {
-    try {
-      playerRef.current?.pause();
-      if (playerRef.current) playerRef.current.src = "";
-    } catch {
-      // Ignore a stop request while the media player is releasing resources.
-    }
-    setSelectedChannel(null);
   }
 
   return (
@@ -510,9 +673,33 @@ export default function App() {
               <Text style={styles.title}>{catalogueMode === "TV" ? "Live channels" : catalogueMode === "MOVIE" ? "Movies" : "Series"}</Text>
               <Text style={styles.muted}>{visibleChannels.length} of {channels.length} {catalogueMode === "TV" ? "channels" : catalogueMode === "MOVIE" ? "movies" : "series"}</Text>
             </View>
-            <Pressable focusable onPress={() => { setChannels([]); setSelectedChannel(null); setSelectedSeries(null); setSeriesEpisodes([]); setCredentials(null); }} style={styles.secondaryButton}>
+            <Pressable focusable onPress={() => {
+                stopPlayback();
+                activeSourceScopeRef.current = "";
+                setFavoriteIds([]);
+                setRecentIds([]);
+                watchProgressRef.current = {};
+                setWatchProgress({});
+                setLibraryFilter("ALL");
+                setChannels([]);
+                setSelectedSeries(null);
+                setSeriesEpisodes([]);
+                setCredentials(null);
+              }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
             </Pressable>
+          </View>
+          <View style={styles.modeRow}>
+            {([
+              ["ALL", "All"],
+              ["FAVOURITES", "Favourites"],
+              ["RECENT", "Recently Watched"],
+              ["CONTINUE", "Continue Watching"],
+            ] as const).map(([filter, label]) => (
+              <Pressable key={filter} focusable onPress={() => setLibraryFilter(filter)} style={[styles.modeButton, libraryFilter === filter && styles.modeActive]}>
+                <Text style={styles.buttonText}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
           {credentials && (
             <View style={styles.modeRow}>
@@ -555,25 +742,30 @@ export default function App() {
             data={visibleChannels}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
-              <Pressable
-                focusable
-                onFocus={() => setFocusedChannelId(item.id)}
-                onBlur={() => setFocusedChannelId(null)}
-                onPress={() => item.type === "SERIES" ? void openSeries(item) : void playChannel(item)}
-                style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}
-              >
-                <View style={styles.channelInfo}>
-                  <Text style={styles.channelName}>{item.name}</Text>
-                  <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
-                  {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.now && (
-                    <Text style={styles.programmeNow}>Now: {guideByChannel.get(item.epgChannelId)?.now?.title}</Text>
-                  )}
-                  {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.next && (
-                    <Text style={styles.muted}>Next: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
-                  )}
-                </View>
-                <Text style={styles.playLabel}>PLAY</Text>
-              </Pressable>
+              <View style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}>
+                <Pressable
+                  focusable
+                  onFocus={() => setFocusedChannelId(item.id)}
+                  onBlur={() => setFocusedChannelId(null)}
+                  onPress={() => item.type === "SERIES" ? void openSeries(item) : void playChannel(item)}
+                  style={styles.channelBody}
+                >
+                  <View style={styles.channelInfo}>
+                    <Text style={styles.channelName}>{item.name}</Text>
+                    <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
+                    {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.now && (
+                      <Text style={styles.programmeNow}>Now: {guideByChannel.get(item.epgChannelId)?.now?.title}</Text>
+                    )}
+                    {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.next && (
+                      <Text style={styles.muted}>Next: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
+                    )}
+                  </View>
+                  <Text style={styles.playLabel}>PLAY</Text>
+                </Pressable>
+                <Pressable focusable onPress={() => toggleFavorite(item.id)} style={styles.favoriteButton}>
+                  <Text style={styles.favoriteLabel}>{favoriteIds.includes(item.id) ? "★" : "☆"}</Text>
+                </Pressable>
+              </View>
             )}
           />
         </View>
@@ -605,7 +797,10 @@ const styles = StyleSheet.create({
   error: { color: "#ff8998", fontSize: 14, marginTop: 12 },
   catalogue: { flex: 1 },
   catalogueHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 },
-  channel: { minHeight: 76, flexDirection: "row", alignItems: "center", justifyContent: "space-between", backgroundColor: "#141c34", borderRadius: 12, paddingHorizontal: 18, marginVertical: 6, borderWidth: 2, borderColor: "transparent" },
+  channel: { minHeight: 76, flexDirection: "row", alignItems: "center", backgroundColor: "#141c34", borderRadius: 12, paddingHorizontal: 18, marginVertical: 6, borderWidth: 2, borderColor: "transparent" },
+  channelBody: { flex: 1, minHeight: 72, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  favoriteButton: { minWidth: 54, minHeight: 54, alignItems: "center", justifyContent: "center", marginLeft: 12 },
+  favoriteLabel: { color: "#59d5e6", fontSize: 26, fontWeight: "900" },
   channelFocused: { borderColor: "#59d5e6", backgroundColor: "#1d2b4d" },
   channelInfo: { flex: 1 },
   channelName: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
