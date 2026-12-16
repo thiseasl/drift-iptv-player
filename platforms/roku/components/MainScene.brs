@@ -16,9 +16,15 @@ sub init()
     m.favoritesButton = m.top.findNode("favoritesButton")
     m.toggleFavoriteButton = m.top.findNode("toggleFavoriteButton")
     m.recentlyWatchedButton = m.top.findNode("recentlyWatchedButton")
+    m.continueWatchingButton = m.top.findNode("continueWatchingButton")
     m.favorites = {}
     m.recentIds = []
+    m.watchProgress = {}
+    m.currentProgressId = ""
     m.showingRecent = false
+    m.showingContinue = false
+    m.continueParentChannels = invalid
+    m.continueParentSourceName = ""
     m.recentParentChannels = invalid
     m.recentParentSourceName = ""
     m.favoriteSourceKey = ""
@@ -32,6 +38,7 @@ sub init()
     m.seriesParentSourceName = ""
     m.seriesParentWasFavorites = false
     m.seriesParentWasRecent = false
+    m.seriesParentWasContinue = false
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
@@ -60,7 +67,10 @@ sub init()
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
     m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
+    m.continueWatchingButton.observeField("buttonSelected", "onContinueWatchingCatalogue")
+    m.video.notificationInterval = 10
     m.video.observeField("state", "onVideoStateChanged")
+    m.video.observeField("position", "onPlaybackPositionChanged")
     m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
 
     m.top.setFocus(true)
@@ -155,7 +165,11 @@ sub onConnect()
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.watchProgress = loadWatchProgress(m.favoriteSourceKey)
     m.showingRecent = false
+    m.showingContinue = false
+    m.continueParentChannels = invalid
+    m.continueParentSourceName = ""
     m.recentParentChannels = invalid
     m.recentParentSourceName = ""
     m.recentlyWatchedButton.visible = false
@@ -195,7 +209,11 @@ sub onXtreamConnect()
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.watchProgress = loadWatchProgress(m.favoriteSourceKey)
     m.showingRecent = false
+    m.showingContinue = false
+    m.continueParentChannels = invalid
+    m.continueParentSourceName = ""
     m.recentParentChannels = invalid
     m.recentParentSourceName = ""
     m.epgGuide = {}
@@ -355,8 +373,9 @@ sub renderCatalogue()
     end for
 
     m.channelList.content = content
-    m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent
-    m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites
+    m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent and not m.showingContinue
+    m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingContinue
+    m.continueWatchingButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingRecent
     if m.showingFavorites
         m.favoritesButton.text = "All Channels"
     else
@@ -366,6 +385,11 @@ sub renderCatalogue()
         m.recentlyWatchedButton.text = "All Channels"
     else
         m.recentlyWatchedButton.text = "Recently Watched"
+    end if
+    if m.showingContinue
+        m.continueWatchingButton.text = "All Videos"
+    else
+        m.continueWatchingButton.text = "Continue Watching"
     end if
     updateFavoriteButton()
     if filteredCount = 0
@@ -440,6 +464,36 @@ sub onRecentlyWatchedCatalogue()
     renderCatalogue()
 end sub
 
+sub onContinueWatchingCatalogue()
+    if m.showingContinue
+        m.showingContinue = false
+        if m.continueParentChannels <> invalid then m.allChannels = m.continueParentChannels
+        m.catalogueSourceName = m.continueParentSourceName
+        m.continueParentChannels = invalid
+        m.continueParentSourceName = ""
+        renderCatalogue()
+        return
+    end if
+
+    m.continueParentChannels = m.allChannels
+    m.continueParentSourceName = m.catalogueSourceName
+    resumable = []
+    for each channel in m.allChannels
+        if channel.DoesExist("id") and channel.id <> invalid and m.watchProgress.DoesExist(channel.id)
+            resumable.Push(channel)
+        end if
+    end for
+    if resumable.Count() = 0
+        m.continueParentChannels = invalid
+        m.continueParentSourceName = ""
+        m.status.text = "No items are ready to continue in the current catalogue."
+        return
+    end if
+    showChannels(resumable, "Continue Watching")
+    m.showingContinue = true
+    renderCatalogue()
+end sub
+
 sub recordRecentlyWatched(channelId as String)
     if channelId = "" or m.favoriteSourceKey = "" then return
     updated = [channelId]
@@ -454,6 +508,50 @@ sub recordRecentlyWatched(channelId as String)
         section.Write("recentIds." + m.favoriteSourceKey, FormatJson(m.recentIds))
         section.Flush()
     end if
+end sub
+
+function loadWatchProgress(sourceKey as String) as Object
+    result = {}
+    if sourceKey = "" then return result
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return result
+    stored = section.Read("watchProgress." + sourceKey)
+    if stored = invalid or stored = "" then return result
+    parsed = ParseJson(stored)
+    if parsed <> invalid and type(parsed) = "roAssociativeArray"
+        for each channelId in parsed.GetFields()
+            position = parsed[channelId]
+            if channelId <> "" and position <> invalid and position > 0
+                result[channelId] = position
+            end if
+        end for
+    end if
+    return result
+end function
+
+sub persistWatchProgress()
+    if m.favoriteSourceKey = "" then return
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    section.Write("watchProgress." + m.favoriteSourceKey, FormatJson(m.watchProgress))
+    section.Flush()
+end sub
+
+sub saveCurrentWatchProgress()
+    if m.currentProgressId = "" or m.favoriteSourceKey = "" then return
+    position = m.video.position
+    duration = m.video.duration
+    if position = invalid or position < 30 then return
+    if duration <> invalid and duration > 0 and duration - position <= 60
+        if m.watchProgress.DoesExist(m.currentProgressId) then m.watchProgress.Delete(m.currentProgressId)
+    else
+        m.watchProgress[m.currentProgressId] = position
+    end if
+    persistWatchProgress()
+end sub
+
+sub onPlaybackPositionChanged()
+    saveCurrentWatchProgress()
 end sub
 
 function loadRecentIds(sourceKey as String) as Object
@@ -593,8 +691,10 @@ sub onChannelSelected()
         m.seriesParentSourceName = m.catalogueSourceName
         m.seriesParentWasFavorites = m.showingFavorites
         m.seriesParentWasRecent = m.showingRecent
+        m.seriesParentWasContinue = m.showingContinue
         m.showingFavorites = false
         m.showingRecent = false
+        m.showingContinue = false
         m.seriesTitle = item.title
         m.showingEpisodes = true
         seriesId = ""
@@ -623,11 +723,20 @@ sub onChannelSelected()
         return
     end if
 
+    saveCurrentWatchProgress()
+    m.currentProgressId = ""
+    if contentType <> "TV" and m.selectedChannelId <> ""
+        m.currentProgressId = m.selectedChannelId
+    end if
     m.pendingRecentId = m.selectedChannelId
     videoContent = CreateObject("roSGNode", "ContentNode")
     videoContent.url = streamUrl
     videoContent.title = item.title
     videoContent.streamFormat = streamFormat
+    if m.currentProgressId <> "" and m.watchProgress.DoesExist(m.currentProgressId)
+        resumePosition = m.watchProgress[m.currentProgressId]
+        if resumePosition <> invalid and resumePosition > 30 then videoContent.playStart = resumePosition
+    end if
 
     m.playbackRetryTimer.control = "stop"
     m.playbackRetryCount = 0
@@ -716,6 +825,8 @@ sub onVideoStateChanged()
             m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
         end if
     else if m.video.state = "finished"
+        saveCurrentWatchProgress()
+        m.currentProgressId = ""
         m.pendingRecentId = ""
         m.playbackRetryTimer.control = "stop"
         m.video.visible = false
@@ -732,6 +843,8 @@ end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if press and key = "back" and m.video.visible
+        saveCurrentWatchProgress()
+        m.currentProgressId = ""
         m.playbackRetryTimer.control = "stop"
         m.video.control = "stop"
         m.video.visible = false
@@ -739,6 +852,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.pendingRecentId = ""
         m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
+        return true
+    end if
+    if press and key = "back" and m.showingContinue and not m.showingEpisodes
+        m.showingContinue = false
+        if m.continueParentChannels <> invalid then m.allChannels = m.continueParentChannels
+        m.catalogueSourceName = m.continueParentSourceName
+        m.continueParentChannels = invalid
+        m.continueParentSourceName = ""
+        renderCatalogue()
         return true
     end if
     if press and key = "back" and m.showingRecent and not m.showingEpisodes
@@ -765,11 +887,13 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.showingEpisodes = false
         m.showingFavorites = m.seriesParentWasFavorites
         m.showingRecent = m.seriesParentWasRecent
+        m.showingContinue = m.seriesParentWasContinue
         m.seriesParentContent = invalid
         m.seriesParentChannels = invalid
         m.seriesParentSourceName = ""
         m.seriesParentWasFavorites = false
         m.seriesParentWasRecent = false
+        m.seriesParentWasContinue = false
         showXtreamModeButtons()
         renderCatalogue()
         m.status.text = "Series catalogue. Select a series to view its episodes."
