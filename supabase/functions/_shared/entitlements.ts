@@ -1,6 +1,13 @@
 export type Grant = {
   entitlement_type: "FREE_TRIAL" | "PREMIUM_YEARLY" | "PREMIUM_LIFETIME";
-  status: "pending" | "active" | "grace_period" | "billing_retry" | "expired" | "refunded" | "revoked";
+  status:
+    | "pending"
+    | "active"
+    | "grace_period"
+    | "billing_retry"
+    | "expired"
+    | "refunded"
+    | "revoked";
   source_store: string;
   product_key: string;
   starts_at: string;
@@ -21,25 +28,42 @@ const ENTITLEMENT_PRIORITY = {
  * valid; the recorded expiry still bounds those states. Revoked and unverified
  * grants never unlock Premium.
  */
-export function resolveActiveGrant(grants: Grant[], nowMs: number): Grant | null {
+export function resolveActiveGrant(
+  grants: Grant[],
+  nowMs: number,
+): Grant | null {
   const eligible = grants.filter((grant) => {
-    if (!["active", "grace_period", "billing_retry"].includes(grant.status)) return false;
+    if (
+      !["active", "grace_period", "billing_retry"].includes(grant.status)
+    ) return false;
     if (grant.revoked_at !== null) return false;
 
     const startsAt = Date.parse(grant.starts_at);
-    const verifiedAt = grant.verified_at === null ? Number.NaN : Date.parse(grant.verified_at);
-    if (!Number.isFinite(startsAt) || startsAt > nowMs || !Number.isFinite(verifiedAt) || verifiedAt > nowMs) {
+    const verifiedAt = grant.verified_at === null
+      ? Number.NaN
+      : Date.parse(grant.verified_at);
+    if (
+      !Number.isFinite(startsAt) ||
+      startsAt > nowMs ||
+      !Number.isFinite(verifiedAt) ||
+      verifiedAt > nowMs
+    ) {
       return false;
     }
 
-    if (grant.entitlement_type === "PREMIUM_LIFETIME" && grant.expires_at === null) return true;
+    if (
+      grant.entitlement_type === "PREMIUM_LIFETIME" &&
+      grant.expires_at === null
+    ) return true;
     if (grant.expires_at === null) return false;
+
     const expiresAt = Date.parse(grant.expires_at);
     return Number.isFinite(expiresAt) && expiresAt > nowMs;
   });
 
   eligible.sort((left, right) =>
-    ENTITLEMENT_PRIORITY[right.entitlement_type] - ENTITLEMENT_PRIORITY[left.entitlement_type] ||
+    ENTITLEMENT_PRIORITY[right.entitlement_type] -
+      ENTITLEMENT_PRIORITY[left.entitlement_type] ||
     Date.parse(right.starts_at) - Date.parse(left.starts_at)
   );
   return eligible[0] ?? null;
