@@ -1,0 +1,2 @@
+[functions.entitlement-snapshot]
+verify_jwt = true
