@@ -66,6 +66,7 @@ final class DRIFTSourceSetupUITests: XCTestCase {
 
     func testActivePlaylistCanBeRenamedAndRestored() {
         let app = XCUIApplication()
+        app.launchArguments = ["--ui-testing-seed-playlist"]
         app.launch()
 
         let playlistMenu = app.descendants(matching: .any)["playlist.menu"]
