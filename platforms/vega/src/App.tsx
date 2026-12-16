@@ -418,6 +418,7 @@ export default function App() {
   }
 
   function stopPlayback(): void {
+    playbackGenerationRef.current += 1;
     saveCurrentWatchProgress();
     clearProgressTimer();
     activePlaybackIdRef.current = null;
