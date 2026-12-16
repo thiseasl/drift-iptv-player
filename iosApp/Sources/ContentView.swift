@@ -753,12 +753,7 @@ struct ContentView: View {
                 #if DEBUG
                 if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-playlist"),
                    savedPlaylists.isEmpty,
-                   let seeded = try? IOSPlaylistStore.save(
-                       name: "UI Test Playlist",
-                       existingID: nil,
-                       sourceType: "M3U",
-                       configuration: IOSPlaylistConfiguration()
-                   ) {
+                   let seeded = IOSPlaylistStore.seedForUITesting() {
                     savedPlaylists = IOSPlaylistStore.load()
                     activePlaylistID = seeded.id
                 }
