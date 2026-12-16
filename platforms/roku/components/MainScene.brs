@@ -158,6 +158,7 @@ sub onConnect()
     m.showingRecent = false
     m.recentParentChannels = invalid
     m.recentParentSourceName = ""
+    m.recentlyWatchedButton.visible = false
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -398,6 +399,7 @@ sub onFavoritesCatalogue()
     end if
     showChannels(favorites, "Favourites")
     m.showingFavorites = true
+    renderCatalogue()
 end sub
 
 sub onRecentlyWatchedCatalogue()
@@ -430,6 +432,7 @@ sub onRecentlyWatchedCatalogue()
     end if
     showChannels(recent, "Recently watched")
     m.showingRecent = true
+    renderCatalogue()
 end sub
 
 sub recordRecentlyWatched(channelId as String)
