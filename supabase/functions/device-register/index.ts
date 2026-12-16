@@ -1,13 +1,24 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
 
 const platforms = new Set([
-  "android", "android_tv", "fire_tv_android", "fire_tv_vega",
-  "ios", "ipados", "tvos", "tizen", "webos", "roku", "vidaa", "windows",
+  "android",
+  "android_tv",
+  "fire_tv_android",
+  "fire_tv_vega",
+  "ios",
+  "ipados",
+  "tvos",
+  "tizen",
+  "webos",
+  "roku",
+  "vidaa",
+  "windows",
 ]);
 
 function json(status: number, body: unknown): Response {
@@ -15,11 +26,17 @@ function json(status: number, body: unknown): Response {
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") {
+    return json(405, { error: "method_not_allowed" });
+  }
 
   const authorization = request.headers.get("Authorization");
-  if (!authorization?.startsWith("Bearer ")) return json(401, { error: "authentication_required" });
+  if (!authorization?.startsWith("Bearer ")) {
+    return json(401, { error: "authentication_required" });
+  }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
@@ -46,17 +63,26 @@ Deno.serve(async (request: Request) => {
   const platform = input.platform;
   const deviceName = input.deviceName;
   const appVersion = input.appVersion;
-  if (typeof installationId !== "string"
-    || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId)) {
+  if (
+    typeof installationId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(installationId)
+  ) {
     return json(400, { error: "invalid_installation_id" });
   }
   if (typeof platform !== "string" || !platforms.has(platform)) {
     return json(400, { error: "unsupported_platform" });
   }
-  if (deviceName !== undefined && (typeof deviceName !== "string" || deviceName.length > 120)) {
+  if (
+    deviceName !== undefined &&
+    (typeof deviceName !== "string" || deviceName.length > 120)
+  ) {
     return json(400, { error: "invalid_device_name" });
   }
-  if (appVersion !== undefined && (typeof appVersion !== "string" || appVersion.length > 40)) {
+  if (
+    appVersion !== undefined &&
+    (typeof appVersion !== "string" || appVersion.length > 40)
+  ) {
     return json(400, { error: "invalid_app_version" });
   }
 
@@ -82,7 +108,14 @@ Deno.serve(async (request: Request) => {
   });
   if (!response.ok) return json(503, { error: "device_registration_failed" });
 
-  const rows = await response.json() as Array<{ id: string; platform: string; device_name: string | null; last_seen_at: string }>;
+  const rows = await response.json() as Array<
+    {
+      id: string;
+      platform: string;
+      device_name: string | null;
+      last_seen_at: string;
+    }
+  >;
   const device = rows[0];
   if (!device) return json(503, { error: "device_registration_failed" });
   return json(200, {
