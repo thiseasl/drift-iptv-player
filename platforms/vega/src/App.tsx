@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AsyncStorage } from "@amazon-devices/react-native-kepler";
+import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
 import {
   ActivityIndicator,
   AppState,
