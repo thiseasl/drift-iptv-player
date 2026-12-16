@@ -2,12 +2,14 @@ name: DRIFT
 options:
   deploymentTarget:
     iOS: "17.0"
+    tvOS: "17.0"
   createIntermediateGroups: true
   bundleIdPrefix: com.drift.iptvplayer
 settings:
   base:
     SWIFT_VERSION: "5.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    TVOS_DEPLOYMENT_TARGET: "17.0"
 targets:
   DRIFT:
     type: application
@@ -31,6 +33,21 @@ targets:
         script: |
           cd "$SRCROOT/.."
           ./gradlew :shared-core:embedAndSignAppleFrameworkForXcode
+
+  DRIFTtvOS:
+    type: application
+    platform: tvOS
+    sources:
+      - path: ../tvOS/Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.tvos
+        PRODUCT_NAME: DRIFT
+        INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        TARGETED_DEVICE_FAMILY: "3"
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
 
   DRIFTTests:
     type: bundle.unit-test
@@ -67,3 +84,7 @@ schemes:
       targets:
         - DRIFTTests
         - DRIFTUITests
+  DRIFTtvOS:
+    build:
+      targets:
+        DRIFTtvOS: all
