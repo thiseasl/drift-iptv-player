@@ -39,6 +39,7 @@ targets:
     platform: tvOS
     sources:
       - path: ../tvOS/Sources
+      - path: Sources/XMLTVParser.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.tvos

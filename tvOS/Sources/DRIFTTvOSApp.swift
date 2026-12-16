@@ -8,7 +8,19 @@ private struct TVPlaylistEntry: Identifiable {
     let id: String
     let name: String
     let category: String
+    let epgChannelId: String?
     let streamURL: URL
+}
+
+private struct TVProgramme: Sendable {
+    let title: String
+    let start: Date
+    let stop: Date
+}
+
+private struct TVProgrammeSchedule: Sendable {
+    let now: TVProgramme?
+    let next: TVProgramme?
 }
 
 @main
@@ -22,8 +34,10 @@ struct DRIFTTvOSApp: App {
 
 struct TVHomeView: View {
     @State private var playlistURL = TVPlaylistStore.load()
+    @State private var xmltvURL = TVPlaylistStore.loadGuideURL()
     @State private var searchText = ""
     @State private var entries: [TVPlaylistEntry] = []
+    @State private var guideByChannel: [String: TVProgrammeSchedule] = [:]
     @State private var selectedEntry: TVPlaylistEntry?
     @State private var player: AVPlayer?
     @State private var isLoading = false
@@ -84,6 +98,9 @@ struct TVHomeView: View {
                     }
                     .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
+                TextField("XMLTV EPG URL (optional)", text: $xmltvURL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 if !entries.isEmpty {
                     TextField("Search channels and categories", text: $searchText)
                     HStack(spacing: 18) {
@@ -121,6 +138,19 @@ struct TVHomeView: View {
                                             Text(entry.category)
                                                 .font(.subheadline)
                                                 .foregroundStyle(.secondary)
+                                        }
+                                        if let channelId = entry.epgChannelId,
+                                           let schedule = guideByChannel[channelId] {
+                                            if let current = schedule.now {
+                                                Text("Now: \(current.title)")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.cyan)
+                                            }
+                                            if let next = schedule.next {
+                                                Text("Next: \(next.title)")
+                                                    .font(.caption)
+                                                    .foregroundStyle(.secondary)
+                                            }
                                         }
                                     }
                                     if selectedEntry?.id == entry.id {
@@ -209,9 +239,56 @@ struct TVHomeView: View {
             guard !parsed.isEmpty else { throw TVPlaylistError.empty }
             entries = parsed
             TVPlaylistStore.save(value)
+            guideByChannel = [:]
+            let guideValue = xmltvURL.trimmingCharacters(in: .whitespacesAndNewlines)
+            if guideValue.isEmpty {
+                TVPlaylistStore.saveGuideURL("")
+            } else if TVPlaylistStore.isSafeHTTPSURL(guideValue) {
+                TVPlaylistStore.saveGuideURL(guideValue)
+                await loadGuide(from: guideValue)
+            } else {
+                errorMessage = "Playlist connected, but the XMLTV guide URL must be a safe HTTPS URL."
+            }
             searchText = ""
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadGuide(from value: String) async {
+        guard TVPlaylistStore.isSafeHTTPSURL(value), let url = URL(string: value) else {
+            errorMessage = "Enter a valid HTTPS XMLTV guide URL."
+            return
+        }
+        do {
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 30
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+            let (bytes, response) = try await URLSession.shared.bytes(for: request)
+            guard let http = response as? HTTPURLResponse,
+                  (200..<300).contains(http.statusCode) else {
+                throw TVGuideError.invalidResponse
+            }
+            if response.expectedContentLength > 25 * 1024 * 1024 {
+                throw TVGuideError.tooLarge
+            }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > 25 * 1024 * 1024 { throw TVGuideError.tooLarge }
+            }
+            let channelIDs = Set(entries.compactMap(\.epgChannelId))
+            let parsed = try await Task.detached(priority: .utility) {
+                try TVGuideParser.parse(data: data, channelIDs: channelIDs, now: Date())
+            }.value
+            guideByChannel = parsed
+            if parsed.isEmpty {
+                errorMessage = "Playlist connected, but the XMLTV guide contained no usable programmes."
+            }
+        } catch {
+            guideByChannel = [:]
+            errorMessage = "Playlist connected, but the TV guide could not be loaded: \(error.localizedDescription)"
         }
     }
 
@@ -219,6 +296,7 @@ struct TVHomeView: View {
         var result: [TVPlaylistEntry] = []
         var pendingName: String?
         var pendingCategory = ""
+        var pendingLine = ""
         for rawLine in source.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n") {
             let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !line.isEmpty else { continue }
@@ -228,16 +306,19 @@ struct TVHomeView: View {
                     ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines)
                     : nil
                 pendingCategory = Self.attribute("group-title", in: line) ?? ""
+                pendingLine = line
             } else if !line.hasPrefix("#"), let name = pendingName,
                       TVPlaylistStore.isSafeHTTPSURL(line), let url = URL(string: line) {
                 result.append(TVPlaylistEntry(
                     id: url.absoluteString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
                     category: pendingCategory,
+                    epgChannelId: Self.attribute("tvg-id", in: pendingLine),
                     streamURL: url
                 ))
                 pendingName = nil
                 pendingCategory = ""
+                pendingLine = ""
             }
         }
         return result
@@ -358,6 +439,36 @@ private enum TVPlaylistStore {
         return true
     }
 
+    static func loadGuideURL() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "active-xmltv-url",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8),
+              isSafeHTTPSURL(value) else { return "" }
+        return value
+    }
+
+    static func saveGuideURL(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "active-xmltv-url"
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty, isSafeHTTPSURL(value), let data = value.data(using: .utf8) else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
     static func load() -> String {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -388,6 +499,50 @@ private enum TVPlaylistStore {
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
+    }
+}
+
+private enum TVGuideParser {
+    static func parse(
+        data: Data,
+        channelIDs: Set<String>,
+        now: Date
+    ) throws -> [String: TVProgrammeSchedule] {
+        let xmlParser = XMLParser(data: data)
+        let delegate = XMLTVParserDelegate(channelIDs: channelIDs)
+        xmlParser.delegate = delegate
+        xmlParser.shouldResolveExternalEntities = false
+        guard xmlParser.parse() else { throw TVGuideError.invalidXML }
+
+        return Dictionary(grouping: delegate.programmes, by: \.channelID).mapValues { programmes in
+            let sorted = programmes.sorted { $0.start < $1.start }
+            let currentIndex = sorted.firstIndex { $0.start <= now && now < $0.stop }
+            let current = currentIndex.map { sorted[$0] }
+            let next: EPGProgramme?
+            if let current {
+                next = sorted.first { $0.start >= current.stop }
+            } else {
+                next = sorted.first { $0.start > now }
+            }
+            return TVProgrammeSchedule(
+                now: current.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) },
+                next: next.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) }
+            )
+        }
+    }
+}
+
+private enum TVGuideError: LocalizedError {
+    case invalidResponse
+    case tooLarge
+    case invalidXML
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "The guide server returned an unsuccessful response."
+        case .tooLarge: return "The XMLTV guide exceeds the 25 MB import limit."
+        case .invalidXML: return "The XMLTV guide is malformed or could not be parsed."
+        }
     }
 }
 
