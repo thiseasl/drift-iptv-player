@@ -4,7 +4,9 @@ const NOW = Date.parse("2026-12-17T00:00:00.000Z");
 
 function assertEqual<T>(actual: T, expected: T, message: string): void {
   if (actual !== expected) {
-    throw new Error(`${message}: expected ${String(expected)}, received ${String(actual)}`);
+    throw new Error(
+      `${message}: expected ${String(expected)}, received ${String(actual)}`,
+    );
   }
 }
 
@@ -23,12 +25,24 @@ function grant(overrides: Partial<Grant> = {}): Grant {
 }
 
 Deno.test("active yearly grant is selected", () => {
-  assertEqual(resolveActiveGrant([grant()], NOW)?.entitlement_type, "PREMIUM_YEARLY", "yearly grant");
+  assertEqual(
+    resolveActiveGrant([grant()], NOW)?.entitlement_type,
+    "PREMIUM_YEARLY",
+    "yearly grant",
+  );
 });
 
 Deno.test("verified grace-period and billing-retry grants retain access until expiry", () => {
-  assertEqual(resolveActiveGrant([grant({ status: "grace_period" })], NOW)?.status, "grace_period", "grace period");
-  assertEqual(resolveActiveGrant([grant({ status: "billing_retry" })], NOW)?.status, "billing_retry", "billing retry");
+  assertEqual(
+    resolveActiveGrant([grant({ status: "grace_period" })], NOW)?.status,
+    "grace_period",
+    "grace period",
+  );
+  assertEqual(
+    resolveActiveGrant([grant({ status: "billing_retry" })], NOW)?.status,
+    "billing_retry",
+    "billing retry",
+  );
 });
 
 Deno.test("expired, future, revoked, unverified and pending grants do not unlock access", () => {
@@ -50,7 +64,11 @@ Deno.test("lifetime entitlement does not require an expiry", () => {
     product_key: "drift_premium_lifetime",
     expires_at: null,
   });
-  assertEqual(resolveActiveGrant([lifetime], NOW)?.entitlement_type, "PREMIUM_LIFETIME", "lifetime grant");
+  assertEqual(
+    resolveActiveGrant([lifetime], NOW)?.entitlement_type,
+    "PREMIUM_LIFETIME",
+    "lifetime grant",
+  );
 });
 
 Deno.test("lifetime outranks yearly and trial grants", () => {
