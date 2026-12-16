@@ -340,6 +340,7 @@ struct ContentView: View {
                             .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityLabel("Active playlist: \(activePlaylistName)")
+                    .accessibilityIdentifier("playlist.menu")
 
                     Menu {
                         ForEach(profiles) { profile in
@@ -387,6 +388,7 @@ struct ContentView: View {
                             .font(.subheadline.weight(.semibold))
                     }
                     .accessibilityLabel("Active profile: \(activeProfileName)")
+                    .accessibilityIdentifier("profile.menu")
                 }
 
                 Picker("Source type", selection: $sourceType) {
@@ -795,6 +797,7 @@ struct ContentView: View {
             }
             .alert("Create profile", isPresented: $showCreateProfile) {
                 TextField("Profile name", text: $newProfileName)
+                    .accessibilityIdentifier("profile.create.name")
                 Button("Cancel", role: .cancel) { }
                 Button("Create") { createProfile() }
             } message: {

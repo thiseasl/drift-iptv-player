@@ -29,4 +29,38 @@ final class DRIFTSourceSetupUITests: XCTestCase {
         XCTAssertTrue(sourcePicker.buttons["M3U file"].exists)
         XCTAssertTrue(sourcePicker.buttons["Xtream Codes"].exists)
     }
+    func testProfileCanBeCreatedAndDeletedFromTheProfileMenu() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let profileMenu = app.descendants(matching: .any)["profile.menu"]
+        XCTAssertTrue(profileMenu.waitForExistence(timeout: 10))
+        profileMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+
+        let addProfile = app.buttons["Add profile"]
+        XCTAssertTrue(addProfile.waitForExistence(timeout: 5))
+        addProfile.tap()
+
+        let nameField = app.alerts["Create profile"].textFields["Profile name"]
+        XCTAssertTrue(nameField.waitForExistence(timeout: 5))
+        let profileName = "UI Test \(UUID().uuidString.prefix(6))"
+        nameField.tap()
+        nameField.typeText(profileName)
+        app.buttons["Create"].tap()
+
+        XCTAssertTrue(profileMenu.label.contains(profileName))
+
+        profileMenu.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        let deleteProfile = app.buttons["Delete current profile"]
+        XCTAssertTrue(deleteProfile.waitForExistence(timeout: 5))
+        deleteProfile.tap()
+
+        let confirmDelete = app.buttons["Delete profile and its local data"]
+        XCTAssertTrue(confirmDelete.waitForExistence(timeout: 5))
+        confirmDelete.tap()
+
+        XCTAssertTrue(profileMenu.waitForExistence(timeout: 5))
+        XCTAssertTrue(profileMenu.label.contains("Default"))
+    }
+
 }
