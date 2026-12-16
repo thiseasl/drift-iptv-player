@@ -6,16 +6,7 @@ const corsHeaders = {
   "Content-Type": "application/json",
 };
 
-type Grant = {
-  entitlement_type: "FREE_TRIAL" | "PREMIUM_YEARLY" | "PREMIUM_LIFETIME";
-  status: string;
-  source_store: string;
-  product_key: string;
-  starts_at: string;
-  expires_at: string | null;
-  verified_at: string | null;
-  revoked_at: string | null;
-};
+import { resolveActiveGrant, type Grant } from "../_shared/entitlements.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: corsHeaders });
@@ -70,29 +61,7 @@ Deno.serve(async (request: Request) => {
 
   const grants = await grantsResponse.json() as Grant[];
   const now = Date.now();
-  const active = grants.filter((grant) => {
-    const starts = Date.parse(grant.starts_at);
-    const expires = grant.expires_at === null
-      ? Number.POSITIVE_INFINITY
-      : Date.parse(grant.expires_at);
-    return grant.status === "active" &&
-      grant.revoked_at === null &&
-      Number.isFinite(starts) &&
-      starts <= now &&
-      (grant.expires_at === null ||
-        (Number.isFinite(expires) && expires > now));
-  });
-
-  const priority = {
-    PREMIUM_LIFETIME: 3,
-    PREMIUM_YEARLY: 2,
-    FREE_TRIAL: 1,
-  } as const;
-  active.sort((a, b) =>
-    priority[b.entitlement_type] - priority[a.entitlement_type]
-  );
-
-  const selected = active[0];
+  const selected = resolveActiveGrant(grants, now);
   return json(200, {
     entitlement: selected
       ? {
@@ -103,6 +72,7 @@ Deno.serve(async (request: Request) => {
         startsAt: selected.starts_at,
         expiresAt: selected.expires_at,
         verifiedAt: selected.verified_at,
+        status: selected.status,
       }
       : {
         type: "FREE",
@@ -112,6 +82,7 @@ Deno.serve(async (request: Request) => {
         startsAt: null,
         expiresAt: null,
         verifiedAt: null,
+        status: "none",
       },
     checkedAt: new Date(now).toISOString(),
   });
