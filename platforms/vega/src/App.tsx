@@ -37,6 +37,63 @@ interface XtreamVodStream { stream_id: number | string; name: string; stream_ico
 interface XtreamSeriesRow { series_id: number | string; name: string; cover?: string | null; category_id?: number | string | null; }
 interface XtreamCategory { category_id: number | string; category_name: string; }
 type SourceMode = "m3u" | "xtream";
+const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
+const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
+
+function downloadPlaylistText(url: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    let settled = false;
+
+    const fail = (message: string) => {
+      if (settled) return;
+      settled = true;
+      request.abort();
+      reject(new Error(message));
+    };
+
+    request.open("GET", url, true);
+    request.timeout = PLAYLIST_DOWNLOAD_TIMEOUT_MS;
+    request.onprogress = (event) => {
+      if (event.loaded > MAX_PLAYLIST_BYTES) {
+        fail("The playlist exceeds the 25 MB import limit.");
+      }
+    };
+    request.onload = () => {
+      if (settled) return;
+      if (request.status < 200 || request.status >= 300) {
+        settled = true;
+        reject(new Error(`Playlist request failed (HTTP ${request.status}).`));
+        return;
+      }
+      const text = request.responseText || "";
+      if (text.length > MAX_PLAYLIST_BYTES) {
+        settled = true;
+        reject(new Error("The playlist exceeds the 25 MB import limit."));
+        return;
+      }
+      settled = true;
+      resolve(text);
+    };
+    request.onerror = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("The playlist could not be downloaded. Check the URL and network connection."));
+    };
+    request.ontimeout = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("The playlist request timed out after 30 seconds."));
+    };
+    request.onabort = () => {
+      if (settled) return;
+      settled = true;
+      reject(new Error("The playlist download was cancelled."));
+    };
+    request.send();
+  });
+}
+
 type CatalogueMode = "TV" | "MOVIE" | "SERIES";
 
 export default function App() {
@@ -148,9 +205,8 @@ export default function App() {
         if (!/^https?:\/\/\S+$/i.test(url)) {
           throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
         }
-        const response = await fetch(url);
-        if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
-        const parsed = parseM3u(await response.text());
+        const playlistText = await downloadPlaylistText(url);
+        const parsed = parseM3u(playlistText);
         if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
         setChannels(parsed);
         setCredentials(null);

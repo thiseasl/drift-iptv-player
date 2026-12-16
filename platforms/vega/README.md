@@ -5,7 +5,7 @@ This is a separate native React Native for Vega application for Fire TV devices 
 ## Current foundation
 
 - React Native 0.83 with the Vega 2.0 runtime.
-- M3U/M3U8 playlist URL setup and Xtream Codes live, VOD movie and series catalogue retrieval.
+- M3U/M3U8 playlist URL setup with a 25 MB transfer ceiling and 30-second timeout, plus Xtream Codes live, VOD movie and series catalogue retrieval.
 - Provider category mapping and navigation between Live TV, Movies and Series.
 - Series episode listing with season/episode labels and native Vega playback URL construction.
 - Reuse of the compiled TypeScript web TV core for M3U parsing and Xtream URL construction.
