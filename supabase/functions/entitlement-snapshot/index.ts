@@ -51,7 +51,10 @@ Deno.serve(async (request: Request) => {
   if (!user.id) return json(401, { error: "invalid_session" });
 
   const grantsUrl = new URL("/rest/v1/drift_entitlement_grants", supabaseUrl);
-  grantsUrl.searchParams.set("select", "entitlement_type,status,source_store,product_key,starts_at,expires_at,verified_at,revoked_at");
+  grantsUrl.searchParams.set(
+    "select",
+    "entitlement_type,status,source_store,product_key,starts_at,expires_at,verified_at,revoked_at",
+  );
   grantsUrl.searchParams.set("user_id", `eq.${user.id}`);
   grantsUrl.searchParams.set("order", "starts_at.desc");
 
@@ -93,23 +96,23 @@ Deno.serve(async (request: Request) => {
   return json(200, {
     entitlement: selected
       ? {
-        type: selected.entitlement_type,
-        active: true,
-        source: selected.source_store,
-        productKey: selected.product_key,
-        startsAt: selected.starts_at,
-        expiresAt: selected.expires_at,
-        verifiedAt: selected.verified_at,
-      }
+          type: selected.entitlement_type,
+          active: true,
+          source: selected.source_store,
+          productKey: selected.product_key,
+          startsAt: selected.starts_at,
+          expiresAt: selected.expires_at,
+          verifiedAt: selected.verified_at,
+        }
       : {
-        type: "FREE",
-        active: false,
-        source: null,
-        productKey: null,
-        startsAt: null,
-        expiresAt: null,
-        verifiedAt: null,
-      },
+          type: "FREE",
+          active: false,
+          source: null,
+          productKey: null,
+          startsAt: null,
+          expiresAt: null,
+          verifiedAt: null,
+        },
     checkedAt: new Date(now).toISOString(),
   });
 });
