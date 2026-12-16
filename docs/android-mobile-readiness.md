@@ -1,7 +1,7 @@
 # DRIFT Android mobile readiness
 
-**Status:** Initial implementation merged; not release-ready  
-**Reviewed against:** `app/src/main/AndroidManifest.xml` and the current Android TV application structure  
+**Status:** Initial implementation and source-validation UI regressions merged; not release-ready  
+**Reviewed against:** `app/src/main/AndroidManifest.xml` and the current Android TV application structure (16 December 2026)  
 **Purpose:** Define the safe path from the existing TV-only Android app to a coordinated Android phone/tablet client.
 
 ## Evidence in the current manifest
@@ -42,7 +42,7 @@ The mobile variant compiles in Android CI. This is build validation only, not a 
 
 ## Remaining mobile work
 
-- Expand automated Compose UI and accessibility coverage for source setup, playlist management, category selection, navigation, favourites, Continue Watching and playback entry. Profile menu, profile creation dialog and active-profile selection have smoke coverage; playlist import and playlist-management changes are covered by Android unit/build CI.
+- Expand automated Compose UI and accessibility coverage for source setup, playlist management, category selection, navigation, favourites, Continue Watching and playback entry. Profile menu, profile creation dialog and active-profile selection have smoke coverage. Merged UI tests now verify malformed M3U URLs and Xtream server URLs containing embedded credentials are rejected before network requests. Playlist import and playlist-management changes also have Android unit/build coverage.
 - Validate adaptive catalogue and detail layouts on compact phones, foldables and expanded tablets; refine breakpoints and density after device testing.
 - Replace D-pad-only assumptions with touch, back gesture and accessibility-friendly interaction.
 - Validate the new mobile-specific player controls, orientation changes, picture-in-picture feasibility and background playback behavior on physical phones/tablets.
