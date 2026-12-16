@@ -278,8 +278,9 @@ struct TVHomeView: View {
                 data.append(byte)
                 if data.count > 25 * 1024 * 1024 { throw TVGuideError.tooLarge }
             }
+            let channelIDs = Set(entries.compactMap(\.epgChannelId))
             let parsed = try await Task.detached(priority: .utility) {
-                try TVGuideParser.parse(data: data, now: Date())
+                try TVGuideParser.parse(data: data, channelIDs: channelIDs, now: Date())
             }.value
             guideByChannel = parsed
             if parsed.isEmpty {
@@ -501,103 +502,33 @@ private enum TVPlaylistStore {
     }
 }
 
-private final class TVGuideParser: NSObject, XMLParserDelegate {
-    private var programmes: [String: [TVProgramme]] = [:]
-    private var activeChannel: String?
-    private var activeStart: Date?
-    private var activeStop: Date?
-    private var activeTitle = ""
-    private var readingTitle = false
+private enum TVGuideParser {
+    static func parse(
+        data: Data,
+        channelIDs: Set<String>,
+        now: Date
+    ) throws -> [String: TVProgrammeSchedule] {
+        let xmlParser = XMLParser(data: data)
+        let delegate = XMLTVParserDelegate(channelIDs: channelIDs)
+        xmlParser.delegate = delegate
+        xmlParser.shouldResolveExternalEntities = false
+        guard xmlParser.parse() else { throw TVGuideError.invalidXML }
 
-    static func parse(data: Data, now: Date) throws -> [String: TVProgrammeSchedule] {
-        let delegate = TVGuideParser()
-        let parser = XMLParser(data: data)
-        parser.delegate = delegate
-        parser.shouldResolveExternalEntities = false
-        guard parser.parse() else { throw TVGuideError.invalidXML }
-        return delegate.schedules(at: now)
-    }
-
-    func parser(
-        _ parser: XMLParser,
-        didStartElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName qName: String?,
-        attributes attributeDict: [String: String] = [:]
-    ) {
-        if elementName == "programme" {
-            activeChannel = attributeDict["channel"]?.trimmingCharacters(in: .whitespacesAndNewlines)
-            activeStart = attributeDict["start"].flatMap(Self.parseDate)
-            activeStop = attributeDict["stop"].flatMap(Self.parseDate)
-            activeTitle = ""
-        } else if elementName == "title", activeChannel != nil {
-            readingTitle = true
-            activeTitle = ""
-        }
-    }
-
-    func parser(_ parser: XMLParser, foundCharacters string: String) {
-        if readingTitle { activeTitle += string }
-    }
-
-    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
-        if readingTitle, let value = String(data: CDATABlock, encoding: .utf8) {
-            activeTitle += value
-        }
-    }
-
-    func parser(
-        _ parser: XMLParser,
-        didEndElement elementName: String,
-        namespaceURI: String?,
-        qualifiedName qName: String?
-    ) {
-        if elementName == "title" {
-            readingTitle = false
-        } else if elementName == "programme" {
-            if let channel = activeChannel, !channel.isEmpty,
-               let start = activeStart, let stop = activeStop, stop > start {
-                let title = activeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !title.isEmpty {
-                    programmes[channel, default: []].append(
-                        TVProgramme(title: title, start: start, stop: stop)
-                    )
-                }
-            }
-            activeChannel = nil
-            activeStart = nil
-            activeStop = nil
-            activeTitle = ""
-            readingTitle = false
-        }
-    }
-
-    private func schedules(at now: Date) -> [String: TVProgrammeSchedule] {
-        programmes.mapValues { items in
-            let sorted = items.sorted { $0.start < $1.start }
+        return Dictionary(grouping: delegate.programmes, by: \.channelID).mapValues { programmes in
+            let sorted = programmes.sorted { $0.start < $1.start }
             let currentIndex = sorted.firstIndex { $0.start <= now && now < $0.stop }
             let current = currentIndex.map { sorted[$0] }
-            let next: TVProgramme?
+            let next: EPGProgramme?
             if let current {
                 next = sorted.first { $0.start >= current.stop }
             } else {
                 next = sorted.first { $0.start > now }
             }
-            return TVProgrammeSchedule(now: current, next: next)
+            return TVProgrammeSchedule(
+                now: current.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) },
+                next: next.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) }
+            )
         }
-    }
-
-    private static func parseDate(_ value: String) -> Date? {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        for format in ["yyyyMMddHHmmss Z", "yyyyMMddHHmm Z", "yyyyMMddHHmmss", "yyyyMMddHHmm"] {
-            formatter.dateFormat = format
-            if let date = formatter.date(from: value.trimmingCharacters(in: .whitespacesAndNewlines)) {
-                return date
-            }
-        }
-        return nil
     }
 }
 
