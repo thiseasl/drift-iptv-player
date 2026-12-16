@@ -312,7 +312,7 @@ struct TVHomeView: View {
                     id: url.absoluteString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
                     category: pendingCategory,
-                    epgChannelId: Self.attribute("tvg-id", in: pendingLine ?? ""),
+                    epgChannelId: Self.attribute("tvg-id", in: pendingLine),
                     streamURL: url
                 ))
                 pendingName = nil
@@ -438,6 +438,36 @@ private enum TVPlaylistStore {
         return true
     }
 
+    static func loadGuideURL() -> String {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "active-xmltv-url",
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let value = String(data: data, encoding: .utf8),
+              isSafeHTTPSURL(value) else { return "" }
+        return value
+    }
+
+    static func saveGuideURL(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: "active-xmltv-url"
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard !value.isEmpty, isSafeHTTPSURL(value), let data = value.data(using: .utf8) else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
     static func load() -> String {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
@@ -468,6 +498,120 @@ private enum TVPlaylistStore {
         item[kSecValueData as String] = data
         item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
         SecItemAdd(item as CFDictionary, nil)
+    }
+}
+
+private final class TVGuideParser: NSObject, XMLParserDelegate {
+    private var programmes: [String: [TVProgramme]] = [:]
+    private var activeChannel: String?
+    private var activeStart: Date?
+    private var activeStop: Date?
+    private var activeTitle = ""
+    private var readingTitle = false
+
+    static func parse(data: Data, now: Date) throws -> [String: TVProgrammeSchedule] {
+        let delegate = TVGuideParser()
+        let parser = XMLParser(data: data)
+        parser.delegate = delegate
+        parser.shouldResolveExternalEntities = false
+        guard parser.parse() else { throw TVGuideError.invalidXML }
+        return delegate.schedules(at: now)
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didStartElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?,
+        attributes attributeDict: [String: String] = [:]
+    ) {
+        if elementName == "programme" {
+            activeChannel = attributeDict["channel"]?.trimmingCharacters(in: .whitespacesAndNewlines)
+            activeStart = attributeDict["start"].flatMap(Self.parseDate)
+            activeStop = attributeDict["stop"].flatMap(Self.parseDate)
+            activeTitle = ""
+        } else if elementName == "title", activeChannel != nil {
+            readingTitle = true
+            activeTitle = ""
+        }
+    }
+
+    func parser(_ parser: XMLParser, foundCharacters string: String) {
+        if readingTitle { activeTitle += string }
+    }
+
+    func parser(_ parser: XMLParser, foundCDATA CDATABlock: Data) {
+        if readingTitle, let value = String(data: CDATABlock, encoding: .utf8) {
+            activeTitle += value
+        }
+    }
+
+    func parser(
+        _ parser: XMLParser,
+        didEndElement elementName: String,
+        namespaceURI: String?,
+        qualifiedName qName: String?
+    ) {
+        if elementName == "title" {
+            readingTitle = false
+        } else if elementName == "programme" {
+            if let channel = activeChannel, !channel.isEmpty,
+               let start = activeStart, let stop = activeStop, stop > start {
+                let title = activeTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !title.isEmpty {
+                    programmes[channel, default: []].append(
+                        TVProgramme(title: title, start: start, stop: stop)
+                    )
+                }
+            }
+            activeChannel = nil
+            activeStart = nil
+            activeStop = nil
+            activeTitle = ""
+            readingTitle = false
+        }
+    }
+
+    private func schedules(at now: Date) -> [String: TVProgrammeSchedule] {
+        programmes.mapValues { items in
+            let sorted = items.sorted { $0.start < $1.start }
+            let currentIndex = sorted.firstIndex { $0.start <= now && now < $0.stop }
+            let current = currentIndex.map { sorted[$0] }
+            let next: TVProgramme?
+            if let current {
+                next = sorted.first { $0.start >= current.stop }
+            } else {
+                next = sorted.first { $0.start > now }
+            }
+            return TVProgrammeSchedule(now: current, next: next)
+        }
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        for format in ["yyyyMMddHHmmss Z", "yyyyMMddHHmm Z", "yyyyMMddHHmmss", "yyyyMMddHHmm"] {
+            formatter.dateFormat = format
+            if let date = formatter.date(from: value.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                return date
+            }
+        }
+        return nil
+    }
+}
+
+private enum TVGuideError: LocalizedError {
+    case invalidResponse
+    case tooLarge
+    case invalidXML
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: return "The guide server returned an unsuccessful response."
+        case .tooLarge: return "The XMLTV guide exceeds the 25 MB import limit."
+        case .invalidXML: return "The XMLTV guide is malformed or could not be parsed."
+        }
     }
 }
 
