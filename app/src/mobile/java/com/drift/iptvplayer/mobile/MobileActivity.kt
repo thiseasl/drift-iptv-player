@@ -171,6 +171,24 @@ private fun MobileHome(
         )
     }.collectAsState(initial = emptyList())
 
+    val recentlyWatchedMovies by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedChannels(
+            profileId = profileId,
+            type = ContentType.MOVIE.name,
+            limit = 10,
+        )
+    }.collectAsState(initial = emptyList())
+    val recentlyWatchedTv by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedChannels(
+            profileId = profileId,
+            type = ContentType.TV.name,
+            limit = 10,
+        )
+    }.collectAsState(initial = emptyList())
+    val recentlyWatchedEpisodes by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedEpisodes(profileId, limit = 10)
+    }.collectAsState(initial = emptyList())
+
     // Series episodes live outside the channels table, so use their dedicated progress projection.
     val continueWatchingEpisodes by remember(profileId) {
         app.database.channelDao().observeContinueWatchingEpisodes(
@@ -188,6 +206,19 @@ private fun MobileHome(
                 AdultContent.isAdultContent(it.episode.episodeTitle, it.seriesGroupTitle)
         }
     } else continueWatchingEpisodes
+
+    val visibleRecentlyWatchedMovies = if (kidsMode) {
+        recentlyWatchedMovies.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
+    } else recentlyWatchedMovies
+    val visibleRecentlyWatchedTv = if (kidsMode) {
+        recentlyWatchedTv.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
+    } else recentlyWatchedTv
+    val visibleRecentlyWatchedEpisodes = if (kidsMode) {
+        recentlyWatchedEpisodes.filterNot {
+            AdultContent.isAdultContent(it.episode.seriesName, it.seriesGroupTitle) ||
+                AdultContent.isAdultContent(it.episode.episodeTitle, it.seriesGroupTitle)
+        }
+    } else recentlyWatchedEpisodes
 
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
