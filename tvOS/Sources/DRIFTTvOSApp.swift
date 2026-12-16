@@ -34,6 +34,7 @@ struct TVHomeView: View {
     @State private var recentlyWatchedOnly = false
     @State private var playbackTimeObserver: Any?
     @State private var recordedPlaybackKey: String?
+    @State private var activePlaybackKey: String?
     @State private var watchProgressSeconds = UserDefaults.standard.dictionary(forKey: "watchProgressSeconds") as? [String: Double] ?? [:]
     @State private var continueWatchingOnly = false
     @State private var selectedCategory = "All"
@@ -275,6 +276,7 @@ struct TVHomeView: View {
         player = next
         let key = favoriteKey(for: entry)
         recordedPlaybackKey = nil
+        activePlaybackKey = key
         if let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
             next.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
         }
@@ -313,6 +315,18 @@ struct TVHomeView: View {
     }
 
     private func stopPlayback() {
+        if let key = activePlaybackKey, let player {
+            let position = player.currentTime().seconds
+            let duration = player.currentItem?.duration.seconds ?? .nan
+            if position.isFinite, position > 0 {
+                if duration.isFinite, duration > 0, duration - position <= 60 {
+                    watchProgressSeconds.removeValue(forKey: key)
+                } else {
+                    watchProgressSeconds[key] = position
+                }
+                UserDefaults.standard.set(watchProgressSeconds, forKey: "watchProgressSeconds")
+            }
+        }
         if let token = playbackTimeObserver, let player {
             player.removeTimeObserver(token)
             playbackTimeObserver = nil
@@ -320,6 +334,7 @@ struct TVHomeView: View {
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
+        activePlaybackKey = nil
     }
 }
 
