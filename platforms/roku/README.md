@@ -5,7 +5,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 ## Current functionality
 
 - M3U/M3U8 URL entry using Roku's TextEditBox.
-- Xtream Codes server, username and password entry, with credentials held in memory only.
+- Xtream Codes server, username and password entry, with the last successfully loaded source encrypted at rest using Roku's device-scoped roDeviceCrypto API.
 - M3U playlist download in a SceneGraph Task using `roUrlTransfer`, HTTP response validation, UTF-8 BOM handling and EXT-M3U header validation.
 - Optional XMLTV URL with Now/Next programme lookup, including timezone-offset parsing and a compact in-memory guide cache keyed by channel ID.
 - Basic EXTINF, tvg-id, tvg-logo, group-title and EXTGRP parsing, including unique IDs for duplicate provider IDs.
@@ -16,14 +16,15 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 - Xtream server URL validation rejects embedded user-info, query strings and fragments.
 - Touch-free channel list navigation using the Roku remote.
 - On-device catalogue search across item names and category names, plus a category substring filter for Live, Movies and Series.
-- Persistent favourites for the current source, stored as channel IDs in the Roku registry; provider credentials and stream URLs are not stored.
+- Persistent favourites scoped to each source using SHA-256 source keys, with one-time migration of legacy global favourites.
+- Last successfully loaded M3U/Xtream source and optional XMLTV URL are encrypted before being written to the Roku registry; the user can explicitly forget the saved source. The app restores fields but does not auto-connect.
 - Native SceneGraph Video node playback for HLS, MP4 and DASH URLs.
 - Back key returns from playback to the channel list and cancels any pending retry.
 - Playback errors receive at most two automatic retries with increasing delays; retries stop when the viewer exits playback.
 
 ## Limitations
 
-This remains an early TV foundation. EPG, profiles, favourites, watch progress, parental controls, secure persistent credential storage, advanced player controls, audio/subtitle selection and device-specific format support are not implemented.
+This remains an early TV foundation. EPG, profiles, favourites, watch progress, parental controls, multi-source management, profiles, watch progress, parental controls, advanced player controls, audio/subtitle selection and device-specific format support are not implemented. Encrypted single-source persistence is implemented, but it still requires physical-device validation.
 
 Direct MPEG-TS URLs are not treated as HLS automatically. Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
 

@@ -4,6 +4,7 @@ sub init()
     m.xtreamServer = m.top.findNode("xtreamServer")
     m.xtreamUsername = m.top.findNode("xtreamUsername")
     m.xtreamPassword = m.top.findNode("xtreamPassword")
+    m.clearSavedSourceButton = m.top.findNode("clearSavedSourceButton")
     m.connectXtreamButton = m.top.findNode("connectXtreamButton")
     m.status = m.top.findNode("status")
     m.xmltvUrl = m.top.findNode("xmltvUrl")
@@ -38,8 +39,11 @@ sub init()
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
 
+    restoreSavedSource()
+
     m.connectButton.observeField("buttonSelected", "onConnect")
     m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
+    m.clearSavedSourceButton.observeField("buttonSelected", "onClearSavedSource")
     m.channelList.observeField("itemSelected", "onChannelSelected")
     m.searchField.observeField("text", "onCatalogueFilterChanged")
     m.categoryFilter.observeField("text", "onCatalogueFilterChanged")
@@ -53,6 +57,83 @@ sub init()
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
+end sub
+
+sub restoreSavedSource()
+    saved = loadEncryptedSource()
+    if saved = invalid then return
+
+    if saved.DoesExist("sourceType") and saved.sourceType = "M3U"
+        if saved.DoesExist("playlistUrl") then m.urlField.text = saved.playlistUrl
+    else if saved.DoesExist("sourceType") and saved.sourceType = "Xtream"
+        if saved.DoesExist("server") then m.xtreamServer.text = saved.server
+        if saved.DoesExist("username") then m.xtreamUsername.text = saved.username
+        if saved.DoesExist("password") then m.xtreamPassword.text = saved.password
+    end if
+    if saved.DoesExist("xmltvUrl") then m.xmltvUrl.text = saved.xmltvUrl
+    m.status.text = "Saved source details restored. Press Connect to load your catalogue."
+end sub
+
+sub persistActiveSource(sourceType as String, playlistUrl as String, server as String, username as String, password as String, xmltvUrl as String)
+    payload = {
+        sourceType: sourceType
+        playlistUrl: playlistUrl
+        server: server
+        username: username
+        password: password
+        xmltvUrl: xmltvUrl
+    }
+    bytes = CreateObject("roByteArray")
+    bytes.FromAsciiString(FormatJson(payload))
+    crypto = CreateObject("roDeviceCrypto")
+    if crypto = invalid
+        m.status.text = "Connected, but this Roku device does not support encrypted source persistence."
+        return
+    end if
+
+    encrypted = crypto.Encrypt(bytes, "device")
+    if encrypted = invalid
+        m.status.text = "Connected, but DRIFT could not securely save the source on this device."
+        return
+    end if
+
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    section.Write("activeSourceEncrypted", encrypted.ToBase64String())
+    section.Flush()
+end sub
+
+function loadEncryptedSource() as Dynamic
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return invalid
+    stored = section.Read("activeSourceEncrypted")
+    if stored = invalid or stored = "" then return invalid
+
+    encrypted = CreateObject("roByteArray")
+    encrypted.FromBase64String(stored)
+    crypto = CreateObject("roDeviceCrypto")
+    if crypto = invalid then return invalid
+    decrypted = crypto.Decrypt(encrypted, "device")
+    if decrypted = invalid then return invalid
+
+    payload = ParseJson(decrypted.ToAsciiString())
+    if payload = invalid or type(payload) <> "roAssociativeArray" then return invalid
+    return payload
+end function
+
+sub onClearSavedSource()
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section <> invalid
+        section.Write("activeSourceEncrypted", "")
+        section.Flush()
+    end if
+
+    m.urlField.text = ""
+    m.xtreamServer.text = ""
+    m.xtreamUsername.text = ""
+    m.xtreamPassword.text = ""
+    m.xmltvUrl.text = ""
+    m.status.text = "Saved source details cleared from this device."
 end sub
 
 sub onConnect()
@@ -121,6 +202,7 @@ sub onXtreamConnect()
 end sub
 
 sub onPlaylistLoaded()
+    persistActiveSource("M3U", m.urlField.text, "", "", "", m.xmltvUrl.text)
     hideXtreamModeButtons()
     m.showingEpisodes = false
     m.seriesParentContent = invalid
@@ -138,6 +220,7 @@ sub onXtreamLoaded()
 
     m.showingEpisodes = false
     m.seriesParentContent = invalid
+    persistActiveSource("Xtream", "", m.xtreamServer.text, m.xtreamUsername.text, m.xtreamPassword.text, m.xmltvUrl.text)
     showXtreamModeButtons()
     if mode = "movie"
         showChannels(m.xtreamTask.channels, "Xtream movies")

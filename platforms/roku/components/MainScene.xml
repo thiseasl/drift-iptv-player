@@ -71,6 +71,11 @@
             height="58"
             hintText="XMLTV EPG URL (optional)" />
 
+        <Button
+            id="clearSavedSourceButton"
+            translation="[1430,365]"
+            text="Forget saved source" />
+
         <Label
             id="status"
             translation="[80,435]"
