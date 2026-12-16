@@ -2,6 +2,7 @@ import AVKit
 import Foundation
 import SwiftUI
 import Security
+import CryptoKit
 
 private struct TVPlaylistEntry: Identifiable {
     let id: String
@@ -114,7 +115,7 @@ struct TVHomeView: View {
                             Button {
                                 toggleFavorite(entry)
                             } label: {
-                                Image(systemName: favoriteIDs.contains(entry.streamURL.absoluteString) ? "star.fill" : "star")
+                                Image(systemName: favoriteIDs.contains(favoriteKey(for: entry)) ? "star.fill" : "star")
                                     .foregroundStyle(.yellow)
                             }
                         }
@@ -231,8 +232,16 @@ struct TVHomeView: View {
         return String(line[valueStart..<valueEnd])
     }
 
+    /// Hash stream URLs before persisting favourites: provider URLs may contain
+    /// bearer tokens or credentials in their path/query components.
+    private func favoriteKey(for entry: TVPlaylistEntry) -> String {
+        SHA256.hash(data: Data(entry.streamURL.absoluteString.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
     private func toggleFavorite(_ entry: TVPlaylistEntry) {
-        let key = entry.streamURL.absoluteString
+        let key = favoriteKey(for: entry)
         if favoriteIDs.contains(key) {
             favoriteIDs.remove(key)
         } else {
