@@ -15,7 +15,12 @@ sub init()
     m.categoryFilter = m.top.findNode("categoryFilter")
     m.favoritesButton = m.top.findNode("favoritesButton")
     m.toggleFavoriteButton = m.top.findNode("toggleFavoriteButton")
+    m.recentlyWatchedButton = m.top.findNode("recentlyWatchedButton")
     m.favorites = {}
+    m.recentIds = []
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
     m.favoriteSourceKey = ""
     m.showingFavorites = false
     m.favoriteParentChannels = invalid
@@ -26,6 +31,7 @@ sub init()
     m.seriesParentChannels = invalid
     m.seriesParentSourceName = ""
     m.seriesParentWasFavorites = false
+    m.seriesParentWasRecent = false
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
@@ -33,6 +39,7 @@ sub init()
     m.playbackRetryTimer = m.top.findNode("playbackRetryTimer")
     m.playbackRetryCount = 0
     m.currentVideoContent = invalid
+    m.pendingRecentId = ""
     m.showingEpisodes = false
     m.seriesParentContent = invalid
     m.seriesTitle = ""
@@ -52,6 +59,7 @@ sub init()
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
+    m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
     m.video.observeField("state", "onVideoStateChanged")
     m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
 
@@ -146,6 +154,11 @@ sub onConnect()
     m.status.text = "Loading M3U playlist…"
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
+    m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
+    m.recentlyWatchedButton.visible = false
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -154,6 +167,7 @@ sub onConnect()
     m.selectedChannelId = ""
     m.toggleFavoriteButton.visible = false
     m.favoritesButton.visible = false
+    m.recentlyWatchedButton.visible = false
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
@@ -180,6 +194,10 @@ sub onXtreamConnect()
     m.status.text = "Connecting to Xtream and loading live channels…"
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
+    m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.showingRecent = false
+    m.recentParentChannels = invalid
+    m.recentParentSourceName = ""
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -308,7 +326,8 @@ sub renderCatalogue()
         if channel.DoesExist("id") and channel.id <> invalid then channelIdForFilter = channel.id
         isFavoriteForFilter = channelIdForFilter <> "" and m.favorites.DoesExist(channelIdForFilter)
         matchesFavoriteForFilter = not m.showingFavorites or isFavoriteForFilter
-        if matchesSearch and matchesCategory and matchesFavoriteForFilter
+        matchesRecentForFilter = not m.showingRecent or (channelIdForFilter <> "" and m.recentIds.Find(channelIdForFilter) >= 0)
+        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter
             item = content.CreateChild("ContentNode")
             item.title = channelName
             item.description = groupTitle
@@ -336,11 +355,17 @@ sub renderCatalogue()
     end for
 
     m.channelList.content = content
-    m.favoritesButton.visible = not m.showingEpisodes
+    m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent
+    m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites
     if m.showingFavorites
         m.favoritesButton.text = "All Channels"
     else
         m.favoritesButton.text = "Favourites"
+    end if
+    if m.showingRecent
+        m.recentlyWatchedButton.text = "All Channels"
+    else
+        m.recentlyWatchedButton.text = "Recently Watched"
     end if
     updateFavoriteButton()
     if filteredCount = 0
@@ -379,7 +404,75 @@ sub onFavoritesCatalogue()
     end if
     showChannels(favorites, "Favourites")
     m.showingFavorites = true
+    renderCatalogue()
 end sub
+
+sub onRecentlyWatchedCatalogue()
+    if m.showingRecent
+        m.showingRecent = false
+        if m.recentParentChannels <> invalid then m.allChannels = m.recentParentChannels
+        m.catalogueSourceName = m.recentParentSourceName
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        renderCatalogue()
+        return
+    end if
+
+    m.recentParentChannels = m.allChannels
+    m.recentParentSourceName = m.catalogueSourceName
+    recent = []
+    for each recentId in m.recentIds
+        for each channel in m.allChannels
+            if channel.DoesExist("id") and channel.id = recentId
+                recent.Push(channel)
+                exit for
+            end if
+        end for
+    end for
+    if recent.Count() = 0
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        m.status.text = "No recently watched items in the current catalogue."
+        return
+    end if
+    showChannels(recent, "Recently watched")
+    m.showingRecent = true
+    renderCatalogue()
+end sub
+
+sub recordRecentlyWatched(channelId as String)
+    if channelId = "" or m.favoriteSourceKey = "" then return
+    updated = [channelId]
+    for each existingId in m.recentIds
+        if existingId <> channelId and updated.Count() < 50
+            updated.Push(existingId)
+        end if
+    end for
+    m.recentIds = updated
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section <> invalid
+        section.Write("recentIds." + m.favoriteSourceKey, FormatJson(m.recentIds))
+        section.Flush()
+    end if
+end sub
+
+function loadRecentIds(sourceKey as String) as Object
+    result = []
+    if sourceKey = "" then return result
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return result
+    stored = section.Read("recentIds." + sourceKey)
+    if stored = invalid or stored = "" then return result
+    parsed = ParseJson(stored)
+    if parsed <> invalid and type(parsed) = "roArray"
+        for each itemId in parsed
+            if itemId <> invalid and itemId <> "" and result.Count() < 50
+                if result.Find(itemId) < 0 then result.Push(itemId)
+            end if
+        end for
+    end if
+    return result
+end function
 
 sub onToggleFavorite()
     if m.selectedChannelId = ""
@@ -499,7 +592,9 @@ sub onChannelSelected()
         m.seriesParentChannels = m.allChannels
         m.seriesParentSourceName = m.catalogueSourceName
         m.seriesParentWasFavorites = m.showingFavorites
+        m.seriesParentWasRecent = m.showingRecent
         m.showingFavorites = false
+        m.showingRecent = false
         m.seriesTitle = item.title
         m.showingEpisodes = true
         seriesId = ""
@@ -528,6 +623,7 @@ sub onChannelSelected()
         return
     end if
 
+    m.pendingRecentId = m.selectedChannelId
     videoContent = CreateObject("roSGNode", "ContentNode")
     videoContent.url = streamUrl
     videoContent.title = item.title
@@ -603,6 +699,10 @@ sub onEpgError()
 end sub
 
 sub onVideoStateChanged()
+    if m.video.state = "playing" and m.pendingRecentId <> ""
+        recordRecentlyWatched(m.pendingRecentId)
+        m.pendingRecentId = ""
+    end if
     if m.video.state = "error"
         if m.playbackRetryCount < 2 and m.currentVideoContent <> invalid
             m.playbackRetryCount = m.playbackRetryCount + 1
@@ -612,9 +712,11 @@ sub onVideoStateChanged()
             m.playbackRetryTimer.duration = delaySeconds
             m.playbackRetryTimer.control = "start"
         else
+            m.pendingRecentId = ""
             m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
         end if
     else if m.video.state = "finished"
+        m.pendingRecentId = ""
         m.playbackRetryTimer.control = "stop"
         m.video.visible = false
         m.currentVideoContent = invalid
@@ -634,8 +736,18 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.video.control = "stop"
         m.video.visible = false
         m.currentVideoContent = invalid
+        m.pendingRecentId = ""
         m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
+        return true
+    end if
+    if press and key = "back" and m.showingRecent and not m.showingEpisodes
+        m.showingRecent = false
+        if m.recentParentChannels <> invalid then m.allChannels = m.recentParentChannels
+        m.catalogueSourceName = m.recentParentSourceName
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        renderCatalogue()
         return true
     end if
     if press and key = "back" and m.showingFavorites and not m.showingEpisodes
@@ -652,10 +764,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.catalogueSourceName = m.seriesParentSourceName
         m.showingEpisodes = false
         m.showingFavorites = m.seriesParentWasFavorites
+        m.showingRecent = m.seriesParentWasRecent
         m.seriesParentContent = invalid
         m.seriesParentChannels = invalid
         m.seriesParentSourceName = ""
         m.seriesParentWasFavorites = false
+        m.seriesParentWasRecent = false
         showXtreamModeButtons()
         renderCatalogue()
         m.status.text = "Series catalogue. Select a series to view its episodes."

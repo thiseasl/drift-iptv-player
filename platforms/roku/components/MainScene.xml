@@ -90,6 +90,7 @@
         <Button id="seriesCatalogueButton" translation="[520,505]" text="Series" visible="false" />
         <Button id="favoritesButton" translation="[740,505]" text="Favourites" visible="false" />
         <Button id="toggleFavoriteButton" translation="[920,505]" text="Add Favourite" visible="false" />
+        <Button id="recentlyWatchedButton" translation="[1160,505]" text="Recently Watched" visible="false" />
 
         <TextEditBox
             id="catalogueSearch"
