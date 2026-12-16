@@ -28,6 +28,65 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
+const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
+
+async function readBoundedPlaylist(response: Response): Promise<string> {
+  const contentLength = Number(response.headers.get("content-length"));
+  if (Number.isFinite(contentLength) && contentLength > MAX_PLAYLIST_BYTES) {
+    throw new Error("The playlist exceeds the 25 MB import limit.");
+  }
+
+  if (!response.body || typeof response.body.getReader !== "function" || typeof TextDecoder === "undefined") {
+    const text = await response.text();
+    if (new Blob([text]).size > MAX_PLAYLIST_BYTES) {
+      throw new Error("The playlist exceeds the 25 MB import limit.");
+    }
+    return text;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const chunks: string[] = [];
+  let receivedBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      receivedBytes += value.byteLength;
+      if (receivedBytes > MAX_PLAYLIST_BYTES) {
+        await reader.cancel();
+        throw new Error("The playlist exceeds the 25 MB import limit.");
+      }
+      chunks.push(decoder.decode(value, { stream: true }));
+    }
+    chunks.push(decoder.decode());
+    return chunks.join("");
+  } catch (error) {
+    await reader.cancel().catch(() => undefined);
+    throw error;
+  }
+}
+
+async function downloadPlaylist(url: string): Promise<string> {
+  const controller = typeof AbortController === "undefined" ? null : new AbortController();
+  const timeout = controller
+    ? window.setTimeout(() => controller.abort(), PLAYLIST_DOWNLOAD_TIMEOUT_MS)
+    : null;
+  try {
+    const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
+    if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
+    return await readBoundedPlaylist(response);
+  } catch (error) {
+    if (controller?.signal.aborted) {
+      throw new Error("The playlist request timed out after 30 seconds.");
+    }
+    throw error;
+  } finally {
+    if (timeout !== null) window.clearTimeout(timeout);
+  }
+}
+
 interface XtreamLiveCategory {
   category_id: number | string;
   category_name: string;
@@ -203,9 +262,7 @@ async function connectSource(): Promise<void> {
       loadSeriesButton.hidden = true;
       const url = playlistUrlInput.value.trim();
       if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
-      const response = await fetch(url);
-      if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
-      channels = parseM3u(await response.text());
+      channels = parseM3u(await downloadPlaylist(url));
     }
 
     if (channels.length === 0) throw new Error("No channels were found in this source.");
