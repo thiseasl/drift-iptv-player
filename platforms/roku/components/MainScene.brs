@@ -166,6 +166,7 @@ sub onConnect()
     m.selectedChannelId = ""
     m.toggleFavoriteButton.visible = false
     m.favoritesButton.visible = false
+    m.recentlyWatchedButton.visible = false
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
@@ -707,6 +708,7 @@ sub onVideoStateChanged()
             m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
         end if
     else if m.video.state = "finished"
+        m.pendingRecentId = ""
         m.playbackRetryTimer.control = "stop"
         m.video.visible = false
         m.currentVideoContent = invalid
