@@ -1,0 +1,36 @@
+name: Supabase Backend CI
+
+on:
+  pull_request:
+    paths:
+      - "supabase/**"
+      - "docs/entitlement-service-contract.md"
+      - ".github/workflows/supabase-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "docs/entitlement-service-contract.md"
+      - ".github/workflows/supabase-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  edge-functions:
+    name: Format and type-check Edge Functions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Check formatting
+        run: deno fmt --check supabase/functions
+      - name: Type-check functions
+        run: |
+          deno check supabase/functions/device-register/index.ts
+          deno check supabase/functions/device-revoke/index.ts
+          deno check supabase/functions/entitlement-snapshot/index.ts
