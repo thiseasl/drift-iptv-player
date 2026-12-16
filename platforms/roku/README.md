@@ -18,6 +18,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 - On-device catalogue search across item names and category names, plus a category substring filter for Live, Movies and Series.
 - Persistent favourites scoped to each source using SHA-256 source keys, with one-time migration of legacy global favourites.
 - Persistent recently watched history scoped to the active source, ordered by most recently started playback and capped at 50 content IDs; entries are recorded only after the Roku Video node enters its playing state.
+- Source-scoped VOD/episode watch progress, saved from Video node position notifications and restored using Roku ContentNode `playStart`; completed items are removed from Continue Watching.
 - Last successfully loaded M3U/Xtream source and optional XMLTV URL are encrypted before being written to the Roku registry; the user can explicitly forget the saved source. The app restores fields but does not auto-connect.
 - Native SceneGraph Video node playback for HLS, MP4 and DASH URLs.
 - Back key returns from playback to the channel list and cancels any pending retry.
@@ -25,7 +26,7 @@ This is a native Roku SceneGraph / BrightScript client foundation. Roku is a sep
 
 ## Limitations
 
-This remains an early TV foundation. Multi-source management, profiles, resume-from-position watch progress, parental controls, advanced player controls, audio/subtitle selection and broader device-specific format support are not implemented. Encrypted single-source persistence is implemented, but it still requires physical-device validation. Because the encryption key is device-scoped, users must re-enter source details after moving to another Roku device.
+This remains an early TV foundation. Multi-source management, profiles, parental controls, advanced player controls, audio/subtitle selection and broader device-specific format support are not implemented. Encrypted single-source persistence is implemented, but it still requires physical-device validation. Because the encryption key is device-scoped, users must re-enter source details after moving to another Roku device.
 
 Direct MPEG-TS URLs are not treated as HLS automatically. Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
 
