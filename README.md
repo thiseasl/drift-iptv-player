@@ -119,10 +119,11 @@ Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
 A native Roku SceneGraph/BrightScript client supports M3U/Xtream Live,
 Movies and Series catalogues, series episode browsing, XMLTV Now/Next, search
-and category filtering, persistent favourites, bounded playback retries and
-native Video playback. Roku compiler CI passes; saved-source management,
-secure credential handling, watch progress, physical-device QA and certification
-remain.
+and category filtering, persistent favourites and recently watched history,
+encrypted single-source persistence, bounded playback retries and native Video
+playback. Roku compiler CI passes; multi-source management, profiles,
+resume-from-position watch progress, parental controls, advanced player controls,
+audio/subtitle selection, physical-device QA and certification remain.
 
 A separate React Native client targets Fire TV Vega OS (not Android-based Fire TV).
 It supports M3U/Xtream Live, Movies and Series catalogues, category mapping,

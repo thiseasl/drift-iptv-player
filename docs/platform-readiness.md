@@ -1,6 +1,6 @@
 # DRIFT platform readiness
 
-**Review date:** 16 December 2026  
+**Review date:** 17 December 2026  
 **Overall status:** Active development; no platform is release-certified.
 
 ## Current development state
@@ -23,17 +23,17 @@
 - **Merged:** PR #134 adds Xtream Movies and Series browsing, category mapping/filtering, series episodes and native playback URL handling. Android and Vega TypeScript CI passed before merge. Vega SDK packaging, Shaka/MSE adaptive playback and physical-device playback remain outstanding.
 
 ### Browser-based TV, Samsung Tizen and LG webOS
-- Shared TypeScript TV core and browser-runtime TV app provide M3U/Xtream live catalogue foundations, filtering and browser playback.
+- Shared TypeScript TV core and browser-runtime TV app support M3U/Xtream Live, Movies and Series catalogues, XMLTV Now/Next, search/category filtering, source-scoped favourites and recently watched history, and source-scoped Continue Watching/resume for VOD and episodes. Live TV is intentionally excluded from seek/resume progress.
 - **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. PRs #143/#144 add audio/subtitle track selection, subtitle-off handling and Fit/Fill/Auto aspect controls; PR #149 exposes buffering and completion status. Web TV App CI passed for these changes. Physical Tizen validation and signed WGT packaging remain release gates.
 - LG webOS currently uses the browser HTML-video path and Back-key handling; audio/subtitle selection is available when the runtime exposes standard HTML media track APIs. A dedicated webOS lifecycle/media adapter, codec behavior and remote-control behavior still require SDK/emulator and physical-TV validation.
 - Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
 ### Roku
-- BrightScript/SceneGraph client foundation supports M3U and Xtream live TV setup, category mapping, stream URL construction and playlist validation.
-- **Merged:** PR #139 adds Xtream Live/Movies/Series navigation, category mapping, series episode retrieval and native Video playback URL construction. PR #146 adds XMLTV Now/Next; PR #148 adds bounded playback retries; PR #150 adds catalogue search and category filtering; PR #151 adds registry-backed favourites that persist item IDs only. Roku SceneGraph compiler CI passed for these changes. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Saved sources, secure credential storage, watch progress and certification remain outstanding.
+- BrightScript/SceneGraph client supports M3U and Xtream Live/Movies/Series catalogues, series episode retrieval, XMLTV Now/Next, search/category filtering, persistent favourites and recently watched history, encrypted single-source persistence, bounded playback retries and native Video playback.
+- **Merged:** PR #183 adds source-scoped Recently Watched history, recorded only after the Video node enters its playing state. Roku SceneGraph CI passed. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Multi-source management, profiles, resume-from-position progress, parental controls, advanced player controls, audio/subtitle selection and certification remain outstanding.
 
 ### Other targets
-- Apple tvOS now has an initial native SwiftUI/AVPlayer foundation (PR #161), including HTTPS M3U/M3U8 loading, basic EXTINF parsing, channel search/category filtering and player cleanup. It is not feature-complete: Xtream, XMLTV EPG, profiles, favourites, watch progress, audio/subtitle UI, adaptive recovery and offline source persistence remain outstanding.
+- Apple tvOS has a native SwiftUI/AVPlayer foundation (PR #161) with HTTPS M3U/M3U8 loading, basic EXTINF parsing, channel search/category filtering, Keychain-backed playlist URL persistence, favourites, Recently Watched history and Continue Watching/resume positions (PRs #184 and #186). Progress and history are currently device-wide rather than profile-scoped. Xtream, XMLTV EPG, profiles, Kids Mode, audio/subtitle UI, adaptive recovery and provider/device QA remain outstanding.
 - VIDAA, Whale TV, Titan OS and Windows do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
 - Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
 
