@@ -28,6 +28,11 @@ for attempt in {1..60}; do
     break
   fi
   echo "Waiting for Android package manager (attempt $attempt/60)..."
+  # Hosted emulators can briefly lose ADB while system_server is starting.
+  if (( attempt % 10 == 0 )); then
+    adb reconnect offline || true
+    adb wait-for-device || true
+  fi
   sleep 2
 done
 
@@ -38,4 +43,16 @@ if [[ "$package_manager_ready" != "true" ]]; then
   exit 1
 fi
 
-./gradlew connectedMobileDebugAndroidTest
+# Bound instrumentation and retain emulator diagnostics when it fails or times out.
+on_failure() {
+  status=$?
+  if [[ "$status" -ne 0 ]]; then
+    echo "Android instrumentation smoke tests failed (exit $status). Recent emulator log:"
+    timeout 15s adb logcat -d -t 500 || true
+    timeout 15s adb shell dumpsys activity activities || true
+  fi
+  exit "$status"
+}
+trap on_failure ERR
+
+timeout --signal=TERM --kill-after=60s 30m ./gradlew --console=plain --stacktrace connectedMobileDebugAndroidTest
