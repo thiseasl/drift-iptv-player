@@ -704,7 +704,6 @@ sub onVideoStateChanged()
         m.pendingRecentId = ""
     end if
     if m.video.state = "error"
-        m.pendingRecentId = ""
         if m.playbackRetryCount < 2 and m.currentVideoContent <> invalid
             m.playbackRetryCount = m.playbackRetryCount + 1
             delaySeconds = 2.0
@@ -713,6 +712,7 @@ sub onVideoStateChanged()
             m.playbackRetryTimer.duration = delaySeconds
             m.playbackRetryTimer.control = "start"
         else
+            m.pendingRecentId = ""
             m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
         end if
     else if m.video.state = "finished"
