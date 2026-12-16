@@ -1,0 +1,21 @@
+# DRIFT Apple TV (tvOS) foundation
+
+The tvOS target is a separate SwiftUI application and does not reuse the iPhone/iPad navigation layout.
+
+## Included in this foundation
+
+- Native SwiftUI Apple TV app target with Siri Remote focusable controls.
+- HTTPS M3U/M3U8 playlist loading with a 25 MB streaming import ceiling and a bounded request timeout.
+- Basic EXTINF name and group-title parsing, channel search and category matching.
+- Native AVPlayer/VideoPlayer playback for formats supported by the Apple TV OS media stack.
+- Explicit playback cleanup when leaving the player screen.
+
+## Known limitations
+
+This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, XMLTV EPG, profiles, favourites, watch progress, subtitles/audio selection UI, adaptive recovery, offline source persistence, accessibility review and provider/device QA remain. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
+
+The current implementation accepts HTTPS playlist URLs only. HTTP source support requires a reviewed App Transport Security policy rather than a blanket insecure transport exception.
+
+## Build
+
+The DRIFTtvOS XcodeGen scheme builds for a generic tvOS Simulator destination. CI validates compilation; a physical Apple TV, signing profile, App Store metadata and certification/release checks are still required.
