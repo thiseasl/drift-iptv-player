@@ -161,6 +161,37 @@ interface ChannelDao {
 
     // ── Watchlist ("Bewaar voor later", Phase 7) ─────────────────────────
 
+    // ── Recently watched history ────────────────────────────────────────
+
+    @Query(
+        "SELECT c.* FROM channels c " +
+            "JOIN recently_watched r ON r.channelId = c.id " +
+            "WHERE r.profileId = :profileId AND c.type = :type " +
+            "ORDER BY r.watchedAt DESC LIMIT :limit",
+    )
+    fun observeRecentlyWatchedChannels(
+        profileId: String,
+        type: String,
+        limit: Int = 50,
+    ): Flow<List<ChannelEntity>>
+
+    @Query(
+        "INSERT OR REPLACE INTO recently_watched (profileId, channelId, watchedAt) " +
+            "VALUES (:profileId, :channelId, :watchedAt)",
+    )
+    suspend fun recordRecentlyWatched(
+        profileId: String,
+        channelId: String,
+        watchedAt: Long = System.currentTimeMillis(),
+    )
+
+    @Query(
+        "DELETE FROM recently_watched WHERE profileId = :profileId AND channelId NOT IN (" +
+            "SELECT channelId FROM recently_watched WHERE profileId = :profileId " +
+            "ORDER BY watchedAt DESC LIMIT :limit)",
+    )
+    suspend fun trimRecentlyWatched(profileId: String, limit: Int = 50)
+
     @Query("SELECT channelId FROM watchlist WHERE profileId = :profileId")
     fun observeWatchlistIds(profileId: String): Flow<List<String>>
 
