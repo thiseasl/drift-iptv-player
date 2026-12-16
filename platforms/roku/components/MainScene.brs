@@ -362,6 +362,11 @@ sub renderCatalogue()
     else
         m.favoritesButton.text = "Favourites"
     end if
+    if m.showingRecent
+        m.recentlyWatchedButton.text = "All Channels"
+    else
+        m.recentlyWatchedButton.text = "Recently Watched"
+    end if
     updateFavoriteButton()
     if filteredCount = 0
         m.status.text = "No " + m.catalogueSourceName + " entries match these filters."
@@ -734,6 +739,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.pendingRecentId = ""
         m.playbackRetryCount = 0
         m.channelList.SetFocus(true)
+        return true
+    end if
+    if press and key = "back" and m.showingRecent and not m.showingEpisodes
+        m.showingRecent = false
+        if m.recentParentChannels <> invalid then m.allChannels = m.recentParentChannels
+        m.catalogueSourceName = m.recentParentSourceName
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        renderCatalogue()
         return true
     end if
     if press and key = "back" and m.showingFavorites and not m.showingEpisodes
