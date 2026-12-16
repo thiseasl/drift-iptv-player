@@ -14,7 +14,8 @@ sub init()
     m.categoryFilter = m.top.findNode("categoryFilter")
     m.favoritesButton = m.top.findNode("favoritesButton")
     m.toggleFavoriteButton = m.top.findNode("toggleFavoriteButton")
-    m.favorites = loadFavoriteIds()
+    m.favorites = {}
+    m.favoriteSourceKey = ""
     m.showingFavorites = false
     m.favoriteParentChannels = invalid
     m.favoriteParentSourceName = ""
@@ -62,6 +63,8 @@ sub onConnect()
     end if
 
     m.status.text = "Loading M3U playlist…"
+    m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
+    m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -94,6 +97,8 @@ sub onXtreamConnect()
     end if
 
     m.status.text = "Connecting to Xtream and loading live channels…"
+    m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
+    m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
     m.showingFavorites = false
@@ -305,7 +310,7 @@ sub onToggleFavorite()
         m.favorites[m.selectedChannelId] = true
         m.status.text = "Added to favourites."
     end if
-    saveFavoriteIds(m.favorites)
+    saveFavoriteIds(m.favorites, m.favoriteSourceKey)
     updateFavoriteButton()
     if m.showingFavorites then renderCatalogue()
 end sub
@@ -323,11 +328,22 @@ sub updateFavoriteButton()
     end if
 end sub
 
-function loadFavoriteIds() as Object
+function makeFavoriteSourceKey(sourceType as String, identity as String) as String
+    bytes = CreateObject("roByteArray")
+    bytes.FromAsciiString(sourceType + "|" + identity)
+    digest = CreateObject("roEVPDigest")
+    if digest.Setup("sha256") <> 0 then return ""
+    hash = digest.Process(bytes)
+    if hash = invalid or hash = "" then return ""
+    return LCase(hash)
+end function
+
+function loadFavoriteIds(sourceKey as String) as Object
     result = {}
+    if sourceKey = "" then return result
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return result
-    stored = section.Read("favoriteIds")
+    stored = section.Read("favoriteIds." + sourceKey)
     if stored = invalid or stored = "" then return result
     parsed = ParseJson(stored)
     if parsed <> invalid and type(parsed) = "roArray"
@@ -340,11 +356,12 @@ function loadFavoriteIds() as Object
     return result
 end function
 
-sub saveFavoriteIds(favorites as Object)
+sub saveFavoriteIds(favorites as Object, sourceKey as String)
+    if sourceKey = "" then return
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return
     channelIds = favorites.GetFields()
-    section.Write("favoriteIds", FormatJson(channelIds))
+    section.Write("favoriteIds." + sourceKey, FormatJson(channelIds))
     section.Flush()
 end sub
 
