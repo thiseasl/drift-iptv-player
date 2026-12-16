@@ -3,8 +3,8 @@ set -euo pipefail
 
 adb wait-for-device
 
-booted=0
-for attempt in {1..12}; do
+booted=""
+for attempt in {1..180}; do
   booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   if [[ "$booted" == "1" ]]; then
     break
@@ -13,29 +13,29 @@ for attempt in {1..12}; do
 done
 
 if [[ "$booted" != "1" ]]; then
-  echo "Android emulator did not finish booting."
+  echo "Android emulator did not finish booting within 15 minutes."
   exit 1
 fi
 
-for setting in package_verifier_enable verifier_verify_adb_installs package_verifier_user_consent; do
-  value=0
-  if [[ "$setting" == "package_verifier_user_consent" ]]; then
-    value=-1
+# sys.boot_completed can become 1 before system_server has finished
+# publishing all services. Do not mutate global package-verifier settings:
+# those writes are unnecessary for instrumentation installs and have caused
+# transient settings/package service failures on CI emulators.
+package_manager_ready=false
+for attempt in {1..60}; do
+  if adb shell pm path android 2>/dev/null | grep -q '^package:'; then
+    package_manager_ready=true
+    break
   fi
-
-  configured=false
-  for attempt in {1..8}; do
-    if adb shell settings put global "$setting" "$value"; then
-      configured=true
-      break
-    fi
-    sleep 3
-  done
-
-  if [[ "$configured" != "true" ]]; then
-    echo "Could not configure Android setting: $setting"
-    exit 1
-  fi
+  echo "Waiting for Android package manager (attempt $attempt/60)..."
+  sleep 2
 done
+
+if [[ "$package_manager_ready" != "true" ]]; then
+  echo "Android package manager did not become responsive after boot."
+  adb shell getprop sys.boot_completed || true
+  adb shell service list || true
+  exit 1
+fi
 
 ./gradlew connectedMobileDebugAndroidTest
