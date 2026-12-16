@@ -92,6 +92,7 @@ jobs:
           -project iosApp/DRIFT.xcodeproj
           -scheme DRIFT
           -destination 'id=${{ env.DRIFT_SIMULATOR_ID }}'
+          -parallel-testing-enabled NO
           -test-timeouts-enabled YES
           -default-test-execution-time-allowance 120
           -maximum-test-execution-time-allowance 300
