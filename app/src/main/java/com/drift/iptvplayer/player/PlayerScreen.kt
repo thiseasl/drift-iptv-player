@@ -378,8 +378,10 @@ private fun SkipIntroOverlay(
     var positionMs by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) {
         while (true) {
+            // Keep observing after the intro window: if the viewer seeks back into
+            // the first 90 seconds, Skip Intro should become available again. The
+            // surrounding keyed composition cancels this poll when the episode changes.
             positionMs = playerProvider()?.currentPosition ?: 0L
-            if (positionMs >= SKIP_INTRO_WINDOW_MS) break
             kotlinx.coroutines.delay(500L)
         }
     }
