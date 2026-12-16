@@ -21,7 +21,9 @@ import {
   buildXtreamStreamUrl,
   parseM3u,
   parseXtreamSeriesEpisodes,
+  parseXmltvNowNext,
   type PlaylistChannel,
+  type XmltvNowNext,
   type XtreamCredentials,
 } from "@drift/web-tv-core";
 
@@ -100,10 +102,12 @@ type CatalogueMode = "TV" | "MOVIE" | "SERIES";
 export default function App() {
   const [mode, setMode] = useState<SourceMode>("m3u");
   const [playlistUrl, setPlaylistUrl] = useState("");
+  const [xmltvUrl, setXmltvUrl] = useState("");
   const [server, setServer] = useState("");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [channels, setChannels] = useState<PlaylistChannel[]>([]);
+  const [guideByChannel, setGuideByChannel] = useState<Map<string, XmltvNowNext>>(new Map());
   const [credentials, setCredentials] = useState<XtreamCredentials | null>(null);
   const [catalogueMode, setCatalogueMode] = useState<CatalogueMode>("TV");
   const [selectedSeries, setSelectedSeries] = useState<PlaylistChannel | null>(null);
@@ -194,10 +198,33 @@ export default function App() {
     });
   }, [channels, query, selectedCategory]);
 
+  async function loadXmltvGuide(): Promise<void> {
+    const url = xmltvUrl.trim();
+    if (!url) {
+      setGuideByChannel(new Map());
+      return;
+    }
+    const validationError = validateM3uSourceUrl(url);
+    if (validationError) {
+      setError("TV guide URL: " + validationError);
+      return;
+    }
+    try {
+      const xml = await downloadPlaylistText(url);
+      const parsed = parseXmltvNowNext(xml);
+      setGuideByChannel(parsed);
+      if (parsed.size === 0) setError("The XMLTV guide loaded, but no usable programmes were found.");
+    } catch (reason) {
+      setGuideByChannel(new Map());
+      setError(reason instanceof Error ? "TV guide unavailable: " + reason.message : "TV guide unavailable.");
+    }
+  }
+
   async function connectSource() {
     if (loading) return;
     setLoading(true);
     setError("");
+    setGuideByChannel(new Map());
     try {
       if (mode === "m3u") {
         const url = playlistUrl.trim();
@@ -211,6 +238,7 @@ export default function App() {
         setChannels(parsed);
         setCredentials(null);
         setCatalogueMode("TV");
+        await loadXmltvGuide();
       } else {
         const credentials: XtreamCredentials = {
           host: server.trim(),
@@ -245,6 +273,7 @@ export default function App() {
         });
         if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
         setChannels(parsed);
+        await loadXmltvGuide();
       }
       setSelectedSeries(null);
       setSeriesEpisodes([]);
@@ -457,6 +486,16 @@ export default function App() {
               <TextInput value={password} onChangeText={setPassword} placeholder="Password" placeholderTextColor="#8793ad" secureTextEntry style={styles.input} />
             </>
           )}
+          <TextInput
+            value={xmltvUrl}
+            onChangeText={setXmltvUrl}
+            placeholder="Optional XMLTV EPG URL (HTTPS)"
+            placeholderTextColor="#8793ad"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            style={styles.input}
+          />
           <Pressable focusable onPress={() => void connectSource()} disabled={loading} style={styles.primaryButton}>
             {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Connect</Text>}
           </Pressable>
@@ -526,6 +565,12 @@ export default function App() {
                 <View style={styles.channelInfo}>
                   <Text style={styles.channelName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
+                  {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.now && (
+                    <Text style={styles.programmeNow}>Now: {guideByChannel.get(item.epgChannelId)?.now?.title}</Text>
+                  )}
+                  {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.next && (
+                    <Text style={styles.muted}>Next: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
+                  )}
                 </View>
                 <Text style={styles.playLabel}>PLAY</Text>
               </Pressable>
@@ -564,6 +609,7 @@ const styles = StyleSheet.create({
   channelFocused: { borderColor: "#59d5e6", backgroundColor: "#1d2b4d" },
   channelInfo: { flex: 1 },
   channelName: { color: "#ffffff", fontSize: 17, fontWeight: "700" },
+  programmeNow: { color: "#59d5e6", fontSize: 13, marginTop: 4 },
   playLabel: { color: "#59d5e6", fontSize: 13, fontWeight: "900", letterSpacing: 2 },
   playerScreen: { flex: 1 },
   playerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
