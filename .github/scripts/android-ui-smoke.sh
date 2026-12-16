@@ -44,8 +44,8 @@ on_failure() {
   status=$?
   if [[ "$status" -ne 0 ]]; then
     echo "Android instrumentation smoke tests failed (exit $status). Recent emulator log:"
-    adb logcat -d -t 500 || true
-    adb shell dumpsys activity activities || true
+    timeout 15s adb logcat -d -t 500 || true
+    timeout 15s adb shell dumpsys activity activities || true
   fi
   exit "$status"
 }
