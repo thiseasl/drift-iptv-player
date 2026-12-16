@@ -1377,6 +1377,7 @@ private struct SeriesEpisodesSheet: View {
     let watchProgress: [String: PlaybackProgress]
     let resumeEpisodeID: String?
     let onProgress: (PlaybackProgress) -> Void
+    let onRecentWatch: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [XtreamEpisode] = []
     @State private var selectedEpisode: XtreamEpisode?
@@ -1393,6 +1394,7 @@ private struct SeriesEpisodesSheet: View {
                         id: selectedEpisode.id,
                         resumePosition: watchProgress[selectedEpisode.id]?.position ?? 0,
                         onProgress: onProgress,
+                        onStarted: { onRecentWatch(series.id) },
                         seriesID: series.id,
                         seriesTitle: series.name,
                         season: selectedEpisode.season,
@@ -1479,6 +1481,7 @@ private struct PlayerSheet: View {
     let id: String
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
+    let onStarted: () -> Void
     var seriesID: String? = nil
     var seriesTitle: String? = nil
     var season: String? = nil
@@ -1496,6 +1499,7 @@ private struct PlayerSheet: View {
     @State private var lastProgressSaveAt = Date.distantPast
     @State private var duration = 0.0
     @State private var isPlaying = false
+    @State private var hasReportedPlaybackStart = false
     @State private var isSeeking = false
     @State private var playbackRate = 1.0
     @State private var videoGravity = AVLayerVideoGravity.resizeAspect
@@ -1747,6 +1751,10 @@ private struct PlayerSheet: View {
             duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
             if isPlaying {
+                if !hasReportedPlaybackStart {
+                    hasReportedPlaybackStart = true
+                    onStarted()
+                }
                 retryTask?.cancel()
                 retryTask = nil
                 playbackError = nil
