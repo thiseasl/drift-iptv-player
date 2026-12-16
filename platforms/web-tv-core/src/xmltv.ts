@@ -10,11 +10,18 @@ export interface XmltvNowNext {
   readonly next: XmltvProgramme | null;
 }
 
+function decodeCodePoint(value: string, radix: number): string {
+  const codePoint = Number.parseInt(value, radix);
+  if (!Number.isInteger(codePoint) || codePoint < 1 || codePoint > 0x10ffff
+    || (codePoint >= 0xd800 && codePoint <= 0xdfff)) return "";
+  return String.fromCodePoint(codePoint);
+}
+
 function decodeXmlText(value: string): string {
   return value
     .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => String.fromCodePoint(Number.parseInt(code, 16)))
-    .replace(/&#(\d+);/g, (_match, code: string) => String.fromCodePoint(Number.parseInt(code, 10)))
+    .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => decodeCodePoint(code, 16))
+    .replace(/&#(\d+);/g, (_match, code: string) => decodeCodePoint(code, 10))
     .replace(/&amp;/g, "&")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
@@ -51,7 +58,11 @@ export function parseXmltvTimestamp(value: string): number | null {
   if (month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 || second > 59) return null;
 
   const utc = Date.UTC(year, month - 1, day, hour, minute, second);
-  if (!Number.isFinite(utc)) return null;
+  const calendar = new Date(utc);
+  if (!Number.isFinite(utc)
+    || calendar.getUTCFullYear() !== year
+    || calendar.getUTCMonth() !== month - 1
+    || calendar.getUTCDate() !== day) return null;
   if (!withOffset) return utc;
   const offsetHours = Number(match[8]);
   const offsetMinutes = Number(match[9]);
