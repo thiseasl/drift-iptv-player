@@ -42,6 +42,7 @@ struct TVHomeView: View {
     @State private var player: AVPlayer?
     @State private var audioSelectionGroup: AVMediaSelectionGroup?
     @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
+    @State private var mediaSelectionGeneration = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "favoriteStreamURLs") ?? [])
@@ -381,9 +382,11 @@ struct TVHomeView: View {
         let next = AVPlayer(url: entry.streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
+        mediaSelectionGeneration += 1
+        let generation = mediaSelectionGeneration
         audioSelectionGroup = nil
         subtitleSelectionGroup = nil
-        Task { await loadMediaSelectionGroups(for: next.currentItem) }
+        Task { await loadMediaSelectionGroups(for: next.currentItem, generation: generation) }
         let key = favoriteKey(for: entry)
         recordedPlaybackKey = nil
         activePlaybackKey = key
@@ -415,16 +418,25 @@ struct TVHomeView: View {
     }
 
     @MainActor
-    private func loadMediaSelectionGroups(for item: AVPlayerItem?) async {
+    private func loadMediaSelectionGroups(
+        for item: AVPlayerItem?,
+        generation: Int
+    ) async {
         guard let item else { return }
         do {
-            audioSelectionGroup = try await item.asset.loadMediaSelectionGroup(for: .audible)
+            let group = try await item.asset.loadMediaSelectionGroup(for: .audible)
+            guard generation == mediaSelectionGeneration else { return }
+            audioSelectionGroup = group
         } catch {
+            guard generation == mediaSelectionGeneration else { return }
             audioSelectionGroup = nil
         }
         do {
-            subtitleSelectionGroup = try await item.asset.loadMediaSelectionGroup(for: .legible)
+            let group = try await item.asset.loadMediaSelectionGroup(for: .legible)
+            guard generation == mediaSelectionGeneration else { return }
+            subtitleSelectionGroup = group
         } catch {
+            guard generation == mediaSelectionGeneration else { return }
             subtitleSelectionGroup = nil
         }
     }
@@ -440,6 +452,7 @@ struct TVHomeView: View {
     }
 
     private func stopPlayback() {
+        mediaSelectionGeneration += 1
         if let key = activePlaybackKey, let player {
             let position = player.currentTime().seconds
             let duration = player.currentItem?.duration.seconds ?? .nan
