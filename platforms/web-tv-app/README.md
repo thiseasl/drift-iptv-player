@@ -8,6 +8,7 @@ This is the first browser-runtime application foundation for DRIFT. It is intend
 - Xtream Codes live-channel, VOD movie and series catalogue retrieval, including category mapping, movie playback URL construction, season/episode listing and series episode playback URL construction.
 - M3U parsing, Xtream URL construction and category/domain logic imported from `../web-tv-core`.
 - Channel search and category filtering.
+- Source-scoped persistent favourites and recently watched history (IDs only; provider credentials and stream URLs are not written to browser storage).
 - Browser HTML video playback for streams supported by the device media engine.
 - Browser audio and subtitle track selection when the runtime exposes `audioTracks` and `textTracks`; unsupported track APIs are reported as unavailable rather than simulated.
 - Samsung Tizen AVPlay adapter with native TV media API detection, asynchronous preparation, event/error callbacks, and the platform's fixed 1920×1080 display coordinate handling.
@@ -26,7 +27,7 @@ Browser networking is subject to provider CORS policy. Many IPTV providers do no
 
 The HTML video element does not support every IPTV format or codec. The Tizen adapter is not yet validated on physical Samsung hardware. webOS media APIs still need a dedicated adapter and device validation before either platform can be called supported.
 
-Xtream live, movie and series catalogues are implemented, including episode browsing and playback URL construction. EPG, profiles, favourites, watch progress, parental controls, advanced playback controls and secure persistent credential storage are not implemented in this web client yet.
+Xtream live, movie and series catalogues are implemented, including episode browsing and playback URL construction. EPG, profiles, watch progress, parental controls, advanced playback controls and secure persistent credential storage are not implemented in this web client yet. Favourites and recently watched history are persisted locally as source-scoped content IDs only.
 
 ## Build
 
