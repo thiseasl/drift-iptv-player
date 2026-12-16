@@ -734,6 +734,7 @@ private fun RailsView(
             else -> {
                 val leadingTitles = setOf(
                     ChannelsUiState.CONTINUE_WATCHING,
+                    ChannelsUiState.RECENTLY_WATCHED,
                     ChannelsUiState.POPULAR_NOW,
                     ChannelsUiState.MY_LIST,
                     ChannelsUiState.FAVORITES,
@@ -777,8 +778,10 @@ private fun RailsView(
                         nowPlayingByEpgId = state.nowPlayingByEpgId,
                         onPlay = { ch ->
                             if (rail.isDirectPlay) {
-                                // "Verder kijken": skip the detail screen; auto-resume.
+                                // Continue Watching and Recently Watched play directly where possible.
                                 onPlayDirect(ch)
+                            } else if (ch.type == ContentType.SERIES) {
+                                onOpenDetail(ch)
                             } else {
                                 val list = rail.channels.filter { it.streamUrl != null }
                                 onPlay(ch, list)
@@ -814,8 +817,10 @@ private fun RailsView(
                         nowPlayingByEpgId = state.nowPlayingByEpgId,
                         onPlay = { ch ->
                             if (rail.isDirectPlay) {
-                                // "Verder kijken": skip the detail screen; auto-resume.
+                                // Continue Watching and Recently Watched play directly where possible.
                                 onPlayDirect(ch)
+                            } else if (ch.type == ContentType.SERIES) {
+                                onOpenDetail(ch)
                             } else {
                                 val list = rail.channels.filter { it.streamUrl != null }
                                 onPlay(ch, list)
