@@ -96,22 +96,22 @@ Deno.serve(async (request: Request) => {
   return json(200, {
     entitlement: selected
       ? {
-          type: selected.entitlement_type,
-          active: true,
-          source: selected.source_store,
-          productKey: selected.product_key,
-          startsAt: selected.starts_at,
-          expiresAt: selected.expires_at,
-          verifiedAt: selected.verified_at,
+        type: selected.entitlement_type,
+        active: true,
+        source: selected.source_store,
+        productKey: selected.product_key,
+        startsAt: selected.starts_at,
+        expiresAt: selected.expires_at,
+        verifiedAt: selected.verified_at,
         }
       : {
-          type: "FREE",
-          active: false,
-          source: null,
-          productKey: null,
-          startsAt: null,
-          expiresAt: null,
-          verifiedAt: null,
+        type: "FREE",
+        active: false,
+        source: null,
+        productKey: null,
+        startsAt: null,
+        expiresAt: null,
+        verifiedAt: null,
         },
     checkedAt: new Date(now).toISOString(),
   });
