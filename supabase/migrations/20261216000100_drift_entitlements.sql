@@ -56,6 +56,14 @@ create table if not exists public.drift_entitlement_grants (
         or (entitlement_type = 'PREMIUM_YEARLY' and product_key = 'drift_premium_yearly' and source_store <> 'backend')
         or (entitlement_type = 'PREMIUM_LIFETIME' and product_key = 'drift_premium_lifetime' and source_store <> 'backend')
     ),
+    check (
+        (source_store = 'backend' and external_transaction_id is null)
+        or (source_store <> 'backend' and external_transaction_id is not null)
+    ),
+    check (
+        status not in ('active', 'grace_period', 'billing_retry')
+        or verified_at is not null
+    ),
     unique (source_store, external_transaction_id)
 );
 
