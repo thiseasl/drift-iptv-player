@@ -30,6 +30,9 @@ struct TVHomeView: View {
     @State private var errorMessage: String?
     @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "favoriteStreamURLs") ?? [])
     @State private var favoritesOnly = false
+    @State private var recentlyWatchedIDs = UserDefaults.standard.stringArray(forKey: "recentlyWatchedStreamIDs") ?? []
+    @State private var recentlyWatchedOnly = false
+    @State private var playbackTimeObserver: Any?
     @State private var selectedCategory = "All"
 
     private var filteredEntries: [TVPlaylistEntry] {
@@ -39,8 +42,10 @@ struct TVHomeView: View {
                 || entry.name.localizedCaseInsensitiveContains(query)
                 || entry.category.localizedCaseInsensitiveContains(query)
             let matchesCategory = selectedCategory == "All" || entry.category == selectedCategory
-            let matchesFavorites = !favoritesOnly || favoriteIDs.contains(entry.streamURL.absoluteString)
-            return matchesSearch && matchesCategory && matchesFavorites
+            let key = favoriteKey(for: entry)
+            let matchesFavorites = !favoritesOnly || favoriteIDs.contains(key)
+            let matchesRecentlyWatched = !recentlyWatchedOnly || recentlyWatchedIDs.contains(key)
+            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched
         }
     }
 
@@ -85,6 +90,10 @@ struct TVHomeView: View {
                         }
                         Button(favoritesOnly ? "Favourites: On" : "Favourites: Off") {
                             favoritesOnly.toggle()
+                        }
+                        Button(recentlyWatchedOnly ? "Recently Watched: On" : "Recently Watched: Off") {
+                            recentlyWatchedOnly.toggle()
+                            if recentlyWatchedOnly { favoritesOnly = false }
                         }
                         Spacer()
                     }
@@ -256,10 +265,38 @@ struct TVHomeView: View {
         let next = AVPlayer(url: entry.streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
+        let observer = next.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 1, preferredTimescale: 600),
+            queue: .main
+        ) { time in
+            guard time.seconds.isFinite, time.seconds > 0, next.rate > 0 else { return }
+            Task { @MainActor in
+                recordRecentlyWatched(entry)
+                if let token = playbackTimeObserver {
+                    next.removeTimeObserver(token)
+                    playbackTimeObserver = nil
+                }
+            }
+        }
+        playbackTimeObserver = observer
         next.play()
     }
 
+    private func recordRecentlyWatched(_ entry: TVPlaylistEntry) {
+        let key = favoriteKey(for: entry)
+        recentlyWatchedIDs.removeAll { $0 == key }
+        recentlyWatchedIDs.insert(key, at: 0)
+        if recentlyWatchedIDs.count > 50 {
+            recentlyWatchedIDs = Array(recentlyWatchedIDs.prefix(50))
+        }
+        UserDefaults.standard.set(recentlyWatchedIDs, forKey: "recentlyWatchedStreamIDs")
+    }
+
     private func stopPlayback() {
+        if let token = playbackTimeObserver, let player {
+            player.removeTimeObserver(token)
+            playbackTimeObserver = nil
+        }
         player?.pause()
         player?.replaceCurrentItem(with: nil)
         player = nil
