@@ -15,7 +15,8 @@
     "@amazon-devices/react-native-w3cmedia": "~2.3.2",
     "@drift/web-tv-core": "file:../web-tv-core",
     "react": "19.2.0",
-    "react-native": "0.83.0"
+    "react-native": "0.83.0",
+    "@react-native-async-storage/async-storage": "npm:@amazon-devices/react-native-async-storage__async-storage@~2.0.0"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
@@ -29,5 +30,7 @@
     "@types/react": "^19.2.0",
     "typescript": "5.8.3"
   },
-  "engines": { "node": ">=22.14.0" }
+  "engines": {
+    "node": ">=22.14.0"
+  }
 }
