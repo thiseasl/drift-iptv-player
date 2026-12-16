@@ -285,6 +285,12 @@ sub loadXtreamMode(mode as String, seriesId as String)
         m.showingFavorites = false
         m.favoriteParentChannels = invalid
         m.favoriteParentSourceName = ""
+        m.showingRecent = false
+        m.recentParentChannels = invalid
+        m.recentParentSourceName = ""
+        m.showingContinue = false
+        m.continueParentChannels = invalid
+        m.continueParentSourceName = ""
     end if
     m.status.text = "Loading Xtream " + mode + " catalogue…"
     m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
