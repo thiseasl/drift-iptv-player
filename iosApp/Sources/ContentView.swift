@@ -747,6 +747,19 @@ struct ContentView: View {
                 }
             }
             .task {
+                #if DEBUG
+                if ProcessInfo.processInfo.arguments.contains("--ui-testing-seed-playlist"),
+                   savedPlaylists.isEmpty,
+                   let seeded = try? IOSPlaylistStore.save(
+                       name: "UI Test Playlist",
+                       existingID: nil,
+                       sourceType: "M3U",
+                       configuration: IOSPlaylistConfiguration()
+                   ) {
+                    savedPlaylists = IOSPlaylistStore.load()
+                    activePlaylistID = seeded.id
+                }
+                #endif
                 guard channels.isEmpty else { return }
                 if !savedPlaylists.isEmpty {
                     let active = savedPlaylists.first(where: { $0.id == activePlaylistID }) ?? savedPlaylists[0]
