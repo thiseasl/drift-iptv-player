@@ -713,10 +713,11 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerModal.hidden = false;
   togglePlaybackButton.textContent = "Pause";
   try {
-    const resumeSeconds = watchProgress[channel.id] ?? 0;
+    const resumeSeconds = channel.type === "TV" ? 0 : (watchProgress[channel.id] ?? 0);
     await mediaEngine.play(channel.streamUrl, resumeSeconds);
-    activePlayingChannelId = channel.id;
-    progressTimer = window.setInterval(saveCurrentWatchProgress, 10_000);
+    // Live TV is not seekable watch progress; only VOD and episodes enter Continue Watching.
+    activePlayingChannelId = channel.type === "TV" ? "" : channel.id;
+    if (activePlayingChannelId) progressTimer = window.setInterval(saveCurrentWatchProgress, 10_000);
     if (channel.type !== "SERIES" && activeSourceScope) {
       recentIds = [channel.id, ...recentIds.filter((id) => id !== channel.id)].slice(0, 50);
       persistLibraryState();
