@@ -72,6 +72,14 @@ jobs:
       - name: Assemble Android debug APK
         run: ./gradlew --max-workers=1 assembleDebug
 
+      - name: Upload Room schema snapshot
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema-snapshot
+          path: app/schemas/com.drift.iptvplayer.data.db.IptvDatabase/18.json
+          if-no-files-found: error
+
       - name: Run Android mobile UI smoke tests
         uses: reactivecircus/android-emulator-runner@v2
         env:
