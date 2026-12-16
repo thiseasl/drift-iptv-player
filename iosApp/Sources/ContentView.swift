@@ -608,6 +608,44 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
 
+                    if !recentlyWatchedChannels.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("RECENTLY WATCHED")
+                                .font(.caption.weight(.semibold))
+                                .tracking(1.2)
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(recentlyWatchedChannels) { channel in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(channel.name)
+                                                .font(.headline)
+                                                .lineLimit(2)
+                                            Text(channel.groupTitle ?? channel.contentType)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                            Button("Watch") {
+                                                if channel.contentType == "SERIES" {
+                                                    selectedSeries = XtreamSeriesItem(
+                                                        id: channel.id,
+                                                        name: channel.name,
+                                                        groupTitle: channel.groupTitle
+                                                    )
+                                                } else if channel.streamURL != nil {
+                                                    selectedChannel = channel
+                                                }
+                                            }
+                                            .buttonStyle(.bordered)
+                                        }
+                                        .padding(12)
+                                        .frame(width: 210, alignment: .leading)
+                                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if !continueWatchingEpisodes.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("CONTINUE SERIES")
@@ -883,7 +921,8 @@ struct ContentView: View {
                         title: channel.name,
                         id: channel.id,
                         resumePosition: watchProgress[channel.id]?.position ?? 0,
-                        onProgress: recordProgress
+                        onProgress: recordProgress,
+                        onStarted: { recordRecentlyWatched(channel.id) }
                     )
                 }
             }
@@ -893,7 +932,8 @@ struct ContentView: View {
                     service: makeXtreamService(),
                     watchProgress: watchProgress,
                     resumeEpisodeID: resumeEpisodeID,
-                    onProgress: recordProgress
+                    onProgress: recordProgress,
+                    onRecentWatch: recordRecentlyWatched
                 )
             }
         }
