@@ -27,13 +27,20 @@ struct TVHomeView: View {
     @State private var player: AVPlayer?
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "favoriteStreamURLs") ?? [])
+    @State private var favoritesOnly = false
+    @State private var selectedCategory = "All"
 
     private var filteredEntries: [TVPlaylistEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return entries }
-        return entries.filter {
-            $0.name.localizedCaseInsensitiveContains(query)
-                || $0.category.localizedCaseInsensitiveContains(query)
+        return entries.filter { entry in
+            let matchesSearch = query.isEmpty
+                || entry.name.localizedCaseInsensitiveContains(query)
+                || entry.category.localizedCaseInsensitiveContains(query)
+            let matchesCategory = selectedCategory == "All" || entry.category == selectedCategory
+            let matchesFavorites = !favoritesOnly || favoriteIDs.contains(entry.streamURL.absoluteString)
+            return matchesSearch && matchesCategory && matchesFavorites
         }
     }
 
@@ -69,6 +76,17 @@ struct TVHomeView: View {
                 }
                 if !entries.isEmpty {
                     TextField("Search channels and categories", text: $searchText)
+                    HStack(spacing: 18) {
+                        Menu("Category: \\(selectedCategory)") {
+                            Button("All") { selectedCategory = "All" }
+                            ForEach(Array(Set(entries.map(\\.category).filter { !$0.isEmpty })).sorted(), id: \\.self) { category in
+                                Button(category) { selectedCategory = category }
+                            }
+                        }
+                        Toggle("Favourites only", isOn: $favoritesOnly)
+                            .toggleStyle(.button)
+                        Spacer()
+                    }
                     List(filteredEntries) { entry in
                         Button {
                             play(entry)
@@ -86,6 +104,13 @@ struct TVHomeView: View {
                                     }
                                 }
                                 Spacer()
+                                Button {
+                                    toggleFavorite(entry)
+                                } label: {
+                                    Image(systemName: favoriteIDs.contains(entry.streamURL.absoluteString) ? "star.fill" : "star")
+                                        .foregroundStyle(.yellow)
+                                }
+                                .buttonStyle(.plain)
                                 if selectedEntry?.id == entry.id {
                                     Image(systemName: "speaker.wave.2.fill").foregroundStyle(.cyan)
                                 }
@@ -186,7 +211,7 @@ struct TVHomeView: View {
             } else if !line.hasPrefix("#"), let name = pendingName,
                       TVPlaylistStore.isSafeHTTPSURL(line), let url = URL(string: line) {
                 result.append(TVPlaylistEntry(
-                    id: UUID().uuidString,
+                    id: url.absoluteString,
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
                     category: pendingCategory,
                     streamURL: url
@@ -203,6 +228,16 @@ struct TVHomeView: View {
         let valueStart = keyRange.upperBound
         guard let valueEnd = line[valueStart...].firstIndex(of: "\"") else { return nil }
         return String(line[valueStart..<valueEnd])
+    }
+
+    private func toggleFavorite(_ entry: TVPlaylistEntry) {
+        let key = entry.streamURL.absoluteString
+        if favoriteIDs.contains(key) {
+            favoriteIDs.remove(key)
+        } else {
+            favoriteIDs.insert(key)
+        }
+        UserDefaults.standard.set(Array(favoriteIDs).sorted(), forKey: "favoriteStreamURLs")
     }
 
     private func play(_ entry: TVPlaylistEntry) {
