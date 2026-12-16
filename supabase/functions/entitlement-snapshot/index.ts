@@ -1,6 +1,7 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
@@ -21,8 +22,12 @@ function json(status: number, body: unknown): Response {
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") {
+    return json(405, { error: "method_not_allowed" });
+  }
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
@@ -56,26 +61,38 @@ Deno.serve(async (request: Request) => {
       Authorization: `Bearer ${serviceRoleKey}`,
     },
   });
-  if (!grantsResponse.ok) return json(503, { error: "entitlement_lookup_failed" });
+  if (!grantsResponse.ok) {
+    return json(503, { error: "entitlement_lookup_failed" });
+  }
 
   const grants = await grantsResponse.json() as Grant[];
   const now = Date.now();
   const active = grants.filter((grant) => {
     const starts = Date.parse(grant.starts_at);
-    const expires = grant.expires_at === null ? Number.POSITIVE_INFINITY : Date.parse(grant.expires_at);
-    return grant.status === "active"
-      && grant.revoked_at === null
-      && Number.isFinite(starts)
-      && starts <= now
-      && (grant.expires_at === null || (Number.isFinite(expires) && expires > now));
+    const expires = grant.expires_at === null
+      ? Number.POSITIVE_INFINITY
+      : Date.parse(grant.expires_at);
+    return grant.status === "active" &&
+      grant.revoked_at === null &&
+      Number.isFinite(starts) &&
+      starts <= now &&
+      (grant.expires_at === null ||
+        (Number.isFinite(expires) && expires > now));
   });
 
-  const priority = { PREMIUM_LIFETIME: 3, PREMIUM_YEARLY: 2, FREE_TRIAL: 1 } as const;
-  active.sort((a, b) => priority[b.entitlement_type] - priority[a.entitlement_type]);
+  const priority = {
+    PREMIUM_LIFETIME: 3,
+    PREMIUM_YEARLY: 2,
+    FREE_TRIAL: 1,
+  } as const;
+  active.sort((a, b) =>
+    priority[b.entitlement_type] - priority[a.entitlement_type]
+  );
 
   const selected = active[0];
   return json(200, {
-    entitlement: selected ? {
+    entitlement: selected
+      ? {
       type: selected.entitlement_type,
       active: true,
       source: selected.source_store,
@@ -83,7 +100,8 @@ Deno.serve(async (request: Request) => {
       startsAt: selected.starts_at,
       expiresAt: selected.expires_at,
       verifiedAt: selected.verified_at,
-    } : {
+      }
+      : {
       type: "FREE",
       active: false,
       source: null,
