@@ -1,4 +1,4 @@
-import { resolveActiveGrant, type Grant } from "./entitlements.ts";
+import { type Grant, resolveActiveGrant } from "./entitlements.ts";
 
 const NOW = Date.parse("2026-12-17T00:00:00.000Z");
 
