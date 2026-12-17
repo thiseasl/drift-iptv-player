@@ -411,7 +411,12 @@ async function connectSource(): Promise<void> {
       activeCredentials = credentials;
       if (window.chrome?.webview) {
         try {
-          const accountKey = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
+          const previous = JSON.parse(localStorage.getItem("drift:windows:last-xtream-source") || "null") as {
+            host?: string; username?: string; accountKey?: string;
+          } | null;
+          const sameAccount = previous?.host?.toLocaleLowerCase() === credentials.host.toLocaleLowerCase()
+            && previous.username === credentials.username && previous.accountKey;
+          const accountKey = sameAccount ? previous.accountKey! : crypto.randomUUID();
           await requestWindowsCredential("save", { accountKey, username: credentials.username, password: credentials.password });
           localStorage.setItem("drift:windows:last-xtream-source", JSON.stringify({
             host: credentials.host,

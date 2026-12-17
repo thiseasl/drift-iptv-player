@@ -73,7 +73,10 @@ public sealed partial class MainWindow : Window
         string requestId = string.Empty;
         try
         {
-            using var message = JsonDocument.Parse(args.TryGetWebMessageAsString());
+            var messageText = args.TryGetWebMessageAsString();
+            if (string.IsNullOrWhiteSpace(messageText) || messageText.Length > 16_384)
+                return;
+            using var message = JsonDocument.Parse(messageText);
             var root = message.RootElement;
             requestId = root.TryGetProperty("requestId", out var requestIdValue)
                 ? requestIdValue.GetString() ?? string.Empty
