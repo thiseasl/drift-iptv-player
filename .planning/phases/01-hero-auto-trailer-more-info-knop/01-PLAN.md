@@ -21,12 +21,12 @@ Single-PR met 6 file-wijzigingen + 1 nieuwe dep. Geen Room-migratie (UI-only).
 
 **Waarom IFrame ipv NewPipeExtractor:** TOS-clean (gebruikt officiële YouTube IFrame Player JS API in een verborgen WebView), Apache 2.0, single-line dep. WebView is overhead op een STB, maar voor hero-trailers (muted, low priority, on-demand) acceptabel. NewPipeExtractor is TOS-grey en risico voor een open-source project dat publiek staat.
 
-**Verandering:** `app/build.gradle.kts`
+**Verandering:** `platforms/android/build.gradle.kts`
 ```kotlin
 implementation("com.pierfrancescosoffritti.androidyoutubeplayer:core:12.1.2")
 ```
 
-**ProGuard** (alleen als R8/minify aanstaat — check eerst `app/proguard-rules.pro`): geen extra rules nodig per lib README.
+**ProGuard** (alleen als R8/minify aanstaat — check eerst `platforms/android/proguard-rules.pro`): geen extra rules nodig per lib README.
 
 ### Task 2 — `data/tmdb/TmdbHeroPreloader.kt` (nieuw)
 
@@ -223,14 +223,14 @@ onMoreInfo = { ch ->
 
 | File | Type | LOC est. |
 |------|------|----------|
-| `app/build.gradle.kts` | +1 line dep | 1 |
-| `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbHeroPreloader.kt` | NEW | ~40 |
-| `app/src/main/java/com/drift/iptvplayer/IptvApp.kt` | +1 lazy property | 3 |
-| `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` | +1 warm() call | 3 |
-| `app/src/main/java/com/drift/iptvplayer/ui/channels/HeroTrailerPlayer.kt` | NEW | ~55 |
-| `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt` | HeroBanner aanpassing + onMoreInfo param | ~50 |
-| `app/src/main/res/values/strings.xml` | +1 string | 1 |
-| `app/src/main/res/values-nl/strings.xml` | +1 string (als bestaat) | 1 |
+| `platforms/android/build.gradle.kts` | +1 line dep | 1 |
+| `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbHeroPreloader.kt` | NEW | ~40 |
+| `platforms/android/src/main/java/com/drift/iptvplayer/IptvApp.kt` | +1 lazy property | 3 |
+| `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` | +1 warm() call | 3 |
+| `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/HeroTrailerPlayer.kt` | NEW | ~55 |
+| `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt` | HeroBanner aanpassing + onMoreInfo param | ~50 |
+| `platforms/android/src/main/res/values/strings.xml` | +1 string | 1 |
+| `platforms/android/src/main/res/values-nl/strings.xml` | +1 string (als bestaat) | 1 |
 
 ## Risico's
 

@@ -361,7 +361,7 @@ This confirms the configured Android CI job passed for that commit. It does **no
 - Any non-Android platform builds or works.
 - Store certification or billing is complete.
 
-No local macOS/IntelliJ build or physical-device test was performed as part of this repository review.
+No local platforms/macos/IntelliJ build or physical-device test was performed as part of this repository review.
 
 ---
 
@@ -408,7 +408,7 @@ The previous parser used JVM-specific `Integer.toHexString` and Java `Map.merge`
 
 ### Initial native iOS client foundation
 
-The repository now includes an XcodeGen-defined SwiftUI application under `iosApp/`. Its first supported journey is intentionally narrow:
+The repository now includes an XcodeGen-defined SwiftUI application under `platforms/ios/`. Its first supported journey is intentionally narrow:
 - Enter an M3U/M3U8 URL and fetch the playlist with URLSession.
 - Parse it through the shared Kotlin `M3uParser`.
 - Persist the playlist URL in iOS Keychain.
@@ -421,7 +421,7 @@ This is an initial client foundation, not feature parity. Xtream account setup, 
 - Android library target using Google's `com.android.kotlin.multiplatform.library` plugin.
 - iOS device target (`iosArm64`).
 - iOS Apple Silicon simulator target (`iosSimulatorArm64`).
-- Static `DriftShared` framework binaries configured for both Apple targets, ready for Xcode integration; not yet validated by a macOS/Xcode build.
+- Static `DriftShared` framework binaries configured for both Apple targets, ready for Xcode integration; not yet validated by a platforms/macos/Xcode build.
 - JVM target for common-code test execution on Linux CI.
 
 This target list is intentionally limited. It does not imply direct KMP support for Roku, Tizen, webOS, VIDAA, Whale TV, Titan OS, or Fire TV Vega. The JVM target is a host-side test target, not a commitment to a JVM-based client on any additional platform.

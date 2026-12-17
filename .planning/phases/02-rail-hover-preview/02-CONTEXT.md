@@ -42,10 +42,10 @@ Rail-items op home-screen reageren op D-pad focus met expanding popover (artwork
 
 - `.planning/ROADMAP.md` §Phase 2
 - `.planning/REQUIREMENTS.md` §Rails & Discovery (RAIL-01, RAIL-02)
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1920-1964` — focus-scale logica (`FocusableCard`/`PosterCard`/`LogoCard`)
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:633` ev. — rail building
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` — state holder
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt` — cache + lookup
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1920-1964` — focus-scale logica (`FocusableCard`/`PosterCard`/`LogoCard`)
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:633` ev. — rail building
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` — state holder
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt` — cache + lookup
 
 </canonical_refs>
 

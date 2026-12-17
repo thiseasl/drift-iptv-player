@@ -1,7 +1,7 @@
 # DRIFT Android mobile readiness
 
 **Status:** Initial implementation and source-validation UI regressions merged; not release-ready  
-**Reviewed against:** `app/src/main/AndroidManifest.xml` and the current Android TV application structure (16 December 2026)  
+**Reviewed against:** `platforms/android/src/main/AndroidManifest.xml` and the current Android TV application structure (16 December 2026)
 **Purpose:** Define the safe path from the existing TV-only Android app to a coordinated Android phone/tablet client.
 
 ## Evidence in the current manifest

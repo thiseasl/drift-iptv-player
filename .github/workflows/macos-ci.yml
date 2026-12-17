@@ -5,13 +5,13 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "macOS/**"
+      - "platforms/macos/**"
       - "shared-core/**"
       - ".github/workflows/macos-ci.yml"
   push:
     branches: [main]
     paths:
-      - "macOS/**"
+      - "platforms/macos/**"
       - "shared-core/**"
       - ".github/workflows/macos-ci.yml"
 
@@ -37,11 +37,11 @@ jobs:
       - name: Compile Intel and Apple Silicon shared Kotlin targets
         run: ./gradlew :shared-core:compileKotlinMacosX64 :shared-core:compileKotlinMacosArm64
       - name: Generate native macOS Xcode project
-        run: xcodegen generate --spec macOS/project.yml --project macOS
+        run: xcodegen generate --spec platforms/macos/project.yml --project platforms/macos
       - name: Build native macOS app
         run: |
           xcodebuild \
-            -project macOS/DRIFTmacOS.xcodeproj \
+            -project platforms/macos/DRIFTmacOS.xcodeproj \
             -scheme DRIFTmacOS \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
