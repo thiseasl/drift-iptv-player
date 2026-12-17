@@ -44,6 +44,10 @@ targets:
     dependencies:
       - target: DRIFTmacOSCore
       - target: DRIFTmacOS
+    settings:
+      base:
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/DRIFT.app/Contents/MacOS/DRIFT"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   DRIFTmacOS:
     build:
