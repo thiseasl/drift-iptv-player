@@ -1,5 +1,5 @@
 import XCTest
-@testable import DRIFTmacOS
+@testable import DRIFTmacOSCore
 
 final class MacLibraryStoreTests: XCTestCase {
     func testProfileLibraryIsolation() {
