@@ -49,9 +49,9 @@ function typeFor(streamUrl: string): ContentType {
   // must not accidentally turn a live channel into a VOD entry.
   try {
     const pathSegments = new URL(streamUrl).pathname.split("/").filter(Boolean);
-    return pathSegments.some((segment) => segment.toLocaleLowerCase() === "movie")
-      ? "MOVIE"
-      : "TV";
+    if (pathSegments.some((segment) => segment.toLocaleLowerCase() === "movie")) return "MOVIE";
+    if (pathSegments.some((segment) => segment.toLocaleLowerCase() === "series")) return "SERIES";
+    return "TV";
   } catch {
     return "TV";
   }
