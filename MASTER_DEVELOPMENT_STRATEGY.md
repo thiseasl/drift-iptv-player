@@ -14,7 +14,7 @@ Build DRIFT into a premium, reliable, modern IPTV player available across the ma
 
 DRIFT should deliver a consistent product identity, feature set, user experience, account model, and commercial offering. Platform-specific implementation should use each operating system's native capabilities where necessary, while shared product logic and specifications should reduce duplication and keep behaviour consistent.
 
-All target platforms must be considered in product requirements, architecture, planning, and quality assurance from the beginning. Development may proceed in parallel where practical, but the public release strategy is a coordinated multi-platform launch—not an Android-first public launch followed by later platform releases.
+All target platforms must be considered in product requirements, architecture, planning, and quality assurance from the beginning. Development may proceed in parallel where practical, but the public release strategy is a coordinated multi-platform launch—not an Android-first public launch followed by later platform releases. The canonical repository boundaries, dependency direction, shared-core policy and incremental refactoring sequence are defined in [docs/architecture.md](docs/architecture.md); implementation and reviews must follow that contract.
 
 ## 2. Product definition and boundaries
 
