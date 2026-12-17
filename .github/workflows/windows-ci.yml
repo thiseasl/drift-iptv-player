@@ -1,6 +1,7 @@
 name: Windows App CI
 
 on:
+  workflow_dispatch:
   push:
     paths:
       - "platforms/windows/**"
