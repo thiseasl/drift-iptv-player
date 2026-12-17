@@ -23,6 +23,10 @@ import {
   parseM3u,
   parseXtreamSeriesEpisodes,
   parseXmltvNowNext,
+  filterAdultContent,
+  isAdultContent,
+  buildProfileLibraryKey,
+  type ProfileId,
   type PlaylistChannel,
   type XmltvNowNext,
   type XtreamCredentials,
@@ -191,13 +195,17 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [watchProgress, setWatchProgress] = useState<Record<string, number>>({});
+  const [activeProfileId, setActiveProfileId] = useState<ProfileId>("default");
+  const [profileReady, setProfileReady] = useState(false);
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("ALL");
   const playerRef = useRef<VideoPlayer | null>(null);
   const activeSourceScopeRef = useRef("");
+  const activeProfileIdRef = useRef<ProfileId>("default");
   const watchProgressRef = useRef<Record<string, number>>({});
   const activePlaybackIdRef = useRef<string | null>(null);
   const playbackGenerationRef = useRef(0);
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const profileLoadGenerationRef = useRef(0);
 
   const initializePlayer = useCallback(async () => {
     if (playerRef.current) return;
@@ -229,6 +237,14 @@ export default function App() {
 
   useEffect(() => {
     void initializePlayer();
+    void AsyncStorage.getItem("drift:active-profile")
+      .then((value) => {
+        const profile: ProfileId = value === "kids" ? "kids" : "default";
+        activeProfileIdRef.current = profile;
+        setActiveProfileId(profile);
+      })
+      .catch(() => setError("The active profile could not be restored on this device."))
+      .finally(() => setProfileReady(true));
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
         void initializePlayer();
@@ -275,14 +291,27 @@ export default function App() {
     return () => subscription.remove();
   }, [selectedChannel, selectedSeries]);
 
-  const categories = useMemo(
-    () => ["All", ...Array.from(new Set(channels.map((channel) => channel.groupTitle?.trim()).filter((value): value is string => Boolean(value))))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b)),
-    [channels],
-  );
+  const isKidsProfile = activeProfileId === "kids";
+
+  const categories = useMemo(() => {
+    const visible = filterAdultContent(
+      channels,
+      isKidsProfile,
+      (channel) => channel.name,
+      (channel) => channel.groupTitle,
+    );
+    return ["All", ...Array.from(new Set(visible.map((channel) => channel.groupTitle?.trim()).filter((value): value is string => Boolean(value))))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b));
+  }, [channels, isKidsProfile]);
 
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
-    const filtered = channels.filter((channel) => {
+    const allowedChannels = filterAdultContent(
+      channels,
+      isKidsProfile,
+      (channel) => channel.name,
+      (channel) => channel.groupTitle,
+    );
+    const filtered = allowedChannels.filter((channel) => {
       const category = channel.groupTitle?.trim() || "";
       const matchesLibrary = libraryFilter === "ALL" ||
         (libraryFilter === "FAVOURITES" && favoriteIds.includes(channel.id)) ||
@@ -298,7 +327,7 @@ export default function App() {
       filtered.sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id));
     }
     return filtered;
-  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress]);
+  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress, isKidsProfile]);
 
   async function loadXmltvGuide(): Promise<void> {
     const url = xmltvUrl.trim();
@@ -396,19 +425,30 @@ export default function App() {
     }
   }
 
-  async function loadLibraryForSource(scope: string): Promise<void> {
+  async function loadLibraryForSource(scope: string, profileId: ProfileId = activeProfileId): Promise<void> {
+    const generation = ++profileLoadGenerationRef.current;
     try {
-      const [favourites, recent, progress] = await Promise.all([
-        AsyncStorage.getItem(`drift:${scope}:favourites`),
-        AsyncStorage.getItem(`drift:${scope}:recent`),
-        AsyncStorage.getItem(`drift:${scope}:progress`),
+      const [storedFavourites, storedRecent, storedProgress] = await Promise.all([
+        AsyncStorage.getItem(buildProfileLibraryKey("favourites", scope, profileId)),
+        AsyncStorage.getItem(buildProfileLibraryKey("recent", scope, profileId)),
+        AsyncStorage.getItem(buildProfileLibraryKey("progress", scope, profileId)),
       ]);
-      const storedProgress = parseStoredProgress(progress);
+      if (generation !== profileLoadGenerationRef.current) return;
+      const [favourites, recent, progress] = profileId === "default"
+        ? await Promise.all([
+          resolveLegacyLibraryValue("favourites", scope, storedFavourites),
+          resolveLegacyLibraryValue("recent", scope, storedRecent),
+          resolveLegacyLibraryValue("progress", scope, storedProgress),
+        ])
+        : [storedFavourites, storedRecent, storedProgress];
+      if (generation !== profileLoadGenerationRef.current) return;
+      const parsedProgress = parseStoredProgress(progress);
       setFavoriteIds(parseStoredIds(favourites));
       setRecentIds(parseStoredIds(recent));
-      watchProgressRef.current = storedProgress;
-      setWatchProgress(storedProgress);
+      watchProgressRef.current = parsedProgress;
+      setWatchProgress(parsedProgress);
     } catch {
+      if (generation !== profileLoadGenerationRef.current) return;
       setFavoriteIds([]);
       setRecentIds([]);
       watchProgressRef.current = {};
@@ -421,9 +461,55 @@ export default function App() {
     const scope = activeSourceScopeRef.current;
     if (!scope) return;
     try {
-      await AsyncStorage.setItem(`drift:${scope}:${kind}`, JSON.stringify(value));
+      await AsyncStorage.setItem(buildProfileLibraryKey(kind, scope, activeProfileId), JSON.stringify(value));
     } catch {
       setError("DRIFT could not save your library changes on this device.");
+    }
+  }
+
+  async function resolveLegacyLibraryValue(
+    kind: "favourites" | "recent" | "progress",
+    scope: string,
+    current: string | null,
+  ): Promise<string | null> {
+    if (current !== null) return current;
+    try {
+      const legacy = await AsyncStorage.getItem(`drift:${scope}:${kind}`);
+      if (legacy !== null) {
+        await AsyncStorage.setItem(buildProfileLibraryKey(kind, scope, "default"), legacy);
+      }
+      return legacy;
+    } catch {
+      setError("Previous library data could not be migrated on this device.");
+      return current;
+    }
+  }
+
+  async function switchProfile(profileId: ProfileId): Promise<void> {
+    if (profileId === activeProfileId) return;
+    activeProfileIdRef.current = profileId;
+    stopPlayback();
+    setSelectedSeries(null);
+    setSeriesEpisodes([]);
+    setFavoriteIds([]);
+    setRecentIds([]);
+    watchProgressRef.current = {};
+    setWatchProgress({});
+    setActiveProfileId(profileId);
+    setLibraryFilter("ALL");
+    setSelectedCategory("All");
+    setError("");
+    try {
+      await AsyncStorage.setItem("drift:active-profile", profileId);
+      if (activeProfileIdRef.current !== profileId) {
+        await AsyncStorage.setItem("drift:active-profile", activeProfileIdRef.current);
+      }
+    } catch {
+      setError("DRIFT could not save the selected profile on this device.");
+    }
+    const scope = activeSourceScopeRef.current;
+    if (scope && activeProfileIdRef.current === profileId) {
+      await loadLibraryForSource(scope, profileId);
     }
   }
 
@@ -584,6 +670,10 @@ export default function App() {
   }
   async function openSeries(series: PlaylistChannel) {
     if (!credentials) return;
+    if (isKidsProfile && isAdultContent(series.name, series.groupTitle)) {
+      setError("This series is hidden by Kids Mode.");
+      return;
+    }
     setError("");
     setSelectedSeries(series);
     setSeriesEpisodes([]);
@@ -593,8 +683,17 @@ export default function App() {
         buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString(),
         "Episode request",
       );
-      const episodes = parseXtreamSeriesEpisodes(seriesInfo);
-      if (episodes.length === 0) throw new Error("No playable episodes were returned for this series.");
+      const episodes = filterAdultContent(
+        parseXtreamSeriesEpisodes(seriesInfo),
+        isKidsProfile,
+        (episode) => episode.title,
+        () => series.name,
+      );
+      if (episodes.length === 0) {
+        throw new Error(isKidsProfile
+          ? "No episodes are available under Kids Mode."
+          : "No playable episodes were returned for this series.");
+      }
       setSeriesEpisodes(episodes.map((episode) => ({
         id: "xt-episode:" + episode.id,
         name: episode.title,
@@ -609,6 +708,10 @@ export default function App() {
     }
   }
   async function playChannel(channel: PlaylistChannel) {
+    if (isKidsProfile && isAdultContent(channel.name, channel.groupTitle)) {
+      setError("This item is hidden by Kids Mode.");
+      return;
+    }
     if (!playerRef.current || !playerReady) {
       setError("The media player is still initializing. Try again in a moment.");
       return;
@@ -766,8 +869,8 @@ export default function App() {
             keyboardType="url"
             style={styles.input}
           />
-          <Pressable focusable onPress={() => void connectSource()} disabled={loading} style={styles.primaryButton}>
-            {loading ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Connect</Text>}
+          <Pressable focusable onPress={() => void connectSource()} disabled={loading || !profileReady} style={styles.primaryButton}>
+            {loading || !profileReady ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Connect</Text>}
           </Pressable>
           {!!error && <Text style={styles.error}>{error}</Text>}
           <Text style={styles.privacy}>Provider credentials remain in memory for this session and are not persisted by this foundation.</Text>
@@ -795,6 +898,21 @@ export default function App() {
               }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Change source</Text>
             </Pressable>
+          </View>
+          <View style={styles.modeRow}>
+            {([
+              ["default", "Main profile"],
+              ["kids", "Kids Mode"],
+            ] as const).map(([profileId, label]) => (
+              <Pressable
+                key={profileId}
+                focusable
+                onPress={() => void switchProfile(profileId)}
+                style={[styles.modeButton, activeProfileId === profileId && styles.modeActive]}
+              >
+                <Text style={styles.buttonText}>{label}</Text>
+              </Pressable>
+            ))}
           </View>
           <View style={styles.modeRow}>
             {([
