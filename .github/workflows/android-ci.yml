@@ -4,7 +4,7 @@ on:
   push:
     branches: [main, "security/**"]
     paths:
-      - "app/**"
+      - "platforms/android/**"
       - "shared-core/**"
       - "gradle/**"
       - "build.gradle.kts"
@@ -16,7 +16,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - "app/**"
+      - "platforms/android/**"
       - "shared-core/**"
       - "gradle/**"
       - "build.gradle.kts"
@@ -25,6 +25,7 @@ on:
       - "gradlew*"
       - ".github/scripts/**"
       - ".github/workflows/android-ci.yml"
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -77,7 +78,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: room-schema-snapshot
-          path: app/schemas/com.drift.iptvplayer.data.db.IptvDatabase/18.json
+          path: platforms/android/schemas/com.drift.iptvplayer.data.db.IptvDatabase/18.json
           if-no-files-found: error
 
       - name: Run Android mobile UI smoke tests

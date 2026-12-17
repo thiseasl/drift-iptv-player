@@ -58,12 +58,12 @@ episode_art_cache (
 
 - `.planning/ROADMAP.md` §Phase 5
 - `.planning/REQUIREMENTS.md` §Player + Series (PLAY-01, SERIE-01, SERIE-02)
-- `app/src/main/java/com/drift/iptvplayer/player/PlayerActivity.kt` — next-episode overlay
-- `app/src/main/java/com/drift/iptvplayer/player/PlayerScreen.kt`
-- `app/src/main/java/com/drift/iptvplayer/ui/seriesdetail/SeriesDetailScreen.kt` — episode grid
-- `app/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:81` — WatchedEpisodeEntity
-- `app/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt` — migrations
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/player/PlayerActivity.kt` — next-episode overlay
+- `platforms/android/src/main/java/com/drift/iptvplayer/player/PlayerScreen.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/seriesdetail/SeriesDetailScreen.kt` — episode grid
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:81` — WatchedEpisodeEntity
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt` — migrations
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt`
 
 </canonical_refs>
 

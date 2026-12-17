@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-adb wait-for-device
+timeout 120s adb wait-for-device
 
 booted=""
 for attempt in {1..180}; do
-  booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  booted="$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   if [[ "$booted" == "1" ]]; then
     break
   fi
@@ -21,27 +21,37 @@ fi
 # publishing all services. Do not mutate global package-verifier settings:
 # those writes are unnecessary for instrumentation installs and have caused
 # transient settings/package service failures on CI emulators.
-package_manager_ready=false
-for attempt in {1..60}; do
-  if adb shell pm path android 2>/dev/null | grep -q '^package:'; then
-    package_manager_ready=true
-    break
-  fi
-  echo "Waiting for Android package manager (attempt $attempt/60)..."
-  # Hosted emulators can briefly lose ADB while system_server is starting.
-  if (( attempt % 10 == 0 )); then
-    adb reconnect offline || true
-    adb wait-for-device || true
-  fi
-  sleep 2
-done
+wait_for_package_manager() {
+  local stable_checks=0
+  local api_level boot_completed
+  for attempt in {1..30}; do
+    boot_completed="$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+    api_level="$(timeout 5s adb shell getprop ro.build.version.sdk 2>/dev/null | tr -d '\r' || true)"
+    if [[ "$boot_completed" == "1" && "$api_level" == "35" ]] \
+      && timeout 5s adb shell pm path android 2>/dev/null | grep -q '^package:' \
+      && timeout 5s adb shell cmd package list packages --user 0 2>/dev/null | grep -q '^package:'; then
+      stable_checks=$((stable_checks + 1))
+      if (( stable_checks >= 3 )); then
+        return 0
+      fi
+    else
+      stable_checks=0
+    fi
 
-if [[ "$package_manager_ready" != "true" ]]; then
-  echo "Android package manager did not become responsive after boot."
-  adb shell getprop sys.boot_completed || true
-  adb shell service list || true
-  exit 1
-fi
+    echo "Waiting for Android 35 package manager (attempt $attempt/30)..."
+    # Hosted emulators can briefly lose ADB while system_server is starting.
+    if (( attempt % 10 == 0 )); then
+      timeout 10s adb reconnect offline || true
+      timeout 120s adb wait-for-device || true
+    fi
+    sleep 2
+  done
+
+  echo "Android 35 package manager did not become responsive after 30 attempts."
+  timeout 10s adb shell getprop sys.boot_completed || true
+  timeout 10s adb shell service list || true
+  return 1
+}
 
 # Bound instrumentation and retain emulator diagnostics when it fails or times out.
 on_failure() {
@@ -54,5 +64,10 @@ on_failure() {
   exit "$status"
 }
 trap on_failure ERR
+
+# Build the test APK before the final readiness check so the package manager
+# does not have to initialize while instrumentation installation is underway.
+./gradlew --console=plain :app:assembleMobileDebugAndroidTest
+wait_for_package_manager
 
 timeout --signal=TERM --kill-after=60s 30m ./gradlew --console=plain --stacktrace connectedMobileDebugAndroidTest

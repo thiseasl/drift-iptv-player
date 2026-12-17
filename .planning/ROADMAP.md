@@ -31,7 +31,7 @@
 4. Trailer-keys voor zichtbare hero-items (max 5) worden vooraf geladen — geen network-stall op rotation.
 5. App boot zonder TMDB-token werkt identiek (huidige Ken Burns fallback blijft).
 
-**Files:** `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt` (HeroBanner ~1285-1349), `ChannelsViewModel.kt`, mogelijk nieuwe `data/tmdb/TmdbHeroPreloader.kt` of `data/youtube/YouTubeStreamExtractor.kt`.
+**Files:** `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt` (HeroBanner ~1285-1349), `ChannelsViewModel.kt`, mogelijk nieuwe `data/tmdb/TmdbHeroPreloader.kt` of `data/youtube/YouTubeStreamExtractor.kt`.
 
 **Dependencies:** Geen.
 

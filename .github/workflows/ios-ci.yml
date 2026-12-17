@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - "shared-core/**"
-      - "iosApp/**"
+      - "platforms/ios/**"
       - "gradle/**"
       - "settings.gradle.kts"
       - "build.gradle.kts"
@@ -14,7 +14,7 @@ on:
     branches: [main]
     paths:
       - "shared-core/**"
-      - "iosApp/**"
+      - "platforms/ios/**"
       - "gradle/**"
       - "settings.gradle.kts"
       - "build.gradle.kts"
@@ -84,12 +84,12 @@ jobs:
           xcrun simctl list devices available
 
       - name: Generate iOS Xcode project
-        run: xcodegen generate --spec iosApp/project.yml --project iosApp
+        run: xcodegen generate --spec platforms/ios/project.yml --project platforms/ios
 
       - name: Build and run DRIFT iOS Simulator tests
         run: >-
           xcodebuild
-          -project iosApp/DRIFT.xcodeproj
+          -project platforms/ios/DRIFT.xcodeproj
           -scheme DRIFT
           -destination 'id=${{ env.DRIFT_SIMULATOR_ID }}'
           -parallel-testing-enabled NO

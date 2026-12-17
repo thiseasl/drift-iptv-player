@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "drift-iptv-player"
 include(":app", ":shared-core")
+project(":app").projectDir = file("platforms/android")

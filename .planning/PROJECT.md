@@ -54,7 +54,7 @@ Native Android TV IPTV player (Kotlin + Compose for TV + Media3/ExoPlayer) voor 
 
 ## Context
 
-Bestaande codebase (`app/src/main/java/com/drift/iptvplayer/`) is `~6500 regels` Kotlin verdeeld over `ui/channels/` (2113 r), `ui/detail/` (878), `ui/seriesdetail/` (830) en `player/` (1934). Service-locator patroon via `IptvApp`, geen DI framework. Compose for TV op `1.0.0-alpha10` — bekende focus-search crash workaround in MainActivity. Room schema versie 6 (te bekijken). TMDB-integratie via Retrofit + kotlinx.serialization met cache-TTLs. Cleartext HTTP enabled voor IPTV bronnen.
+Bestaande codebase (`platforms/android/src/main/java/com/drift/iptvplayer/`) is `~6500 regels` Kotlin verdeeld over `ui/channels/` (2113 r), `ui/detail/` (878), `ui/seriesdetail/` (830) en `player/` (1934). Service-locator patroon via `IptvApp`, geen DI framework. Compose for TV op `1.0.0-alpha10` — bekende focus-search crash workaround in MainActivity. Room schema versie 6 (te bekijken). TMDB-integratie via Retrofit + kotlinx.serialization met cache-TTLs. Cleartext HTTP enabled voor IPTV bronnen.
 
 Uncommitted WIP op `main`: perf-fix voor "Meer zoals dit"-rail (process-lifetime movie-index, two-pass UI update). Wordt onderdeel van milestone OR aparte fix-PR voor merge.
 

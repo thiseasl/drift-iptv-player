@@ -60,10 +60,10 @@ Twee personalisatie-features:
 
 - `.planning/ROADMAP.md` §Phase 7
 - `.planning/REQUIREMENTS.md` §Personalization (PERS-01, PERS-02)
-- `app/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:51` — FavoriteEntity (template)
-- `app/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:62` — WatchProgressEntity
-- `app/src/main/java/com/drift/iptvplayer/data/db/ChannelDao.kt` — favorites/progress queries
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:158` — matchSimilar()
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:51` — FavoriteEntity (template)
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:62` — WatchProgressEntity
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/ChannelDao.kt` — favorites/progress queries
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:158` — matchSimilar()
 
 </canonical_refs>
 

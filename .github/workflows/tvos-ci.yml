@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "tvOS/**"
-      - "iosApp/project.yml"
+      - "platforms/tvos/**"
+      - "platforms/ios/project.yml"
       - ".github/workflows/tvos-ci.yml"
   push:
     branches: [main]
     paths:
-      - "tvOS/**"
-      - "iosApp/project.yml"
+      - "platforms/tvos/**"
+      - "platforms/ios/project.yml"
       - ".github/workflows/tvos-ci.yml"
 
 permissions:
@@ -27,11 +27,11 @@ jobs:
       - name: Set up XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
-        run: xcodegen generate --spec iosApp/project.yml --project iosApp
+        run: xcodegen generate --spec platforms/ios/project.yml --project platforms/ios
       - name: Build tvOS Simulator app
         run: |
           xcodebuild \
-            -project iosApp/DRIFT.xcodeproj \
+            -project platforms/ios/DRIFT.xcodeproj \
             -scheme DRIFTtvOS \
             -destination 'generic/platform=tvOS Simulator' \
             CODE_SIGNING_ALLOWED=NO \

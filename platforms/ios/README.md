@@ -14,9 +14,9 @@ The project currently targets the Apple Silicon iOS Simulator architecture (`arm
 
 ```sh
 brew install xcodegen
-xcodegen generate --spec iosApp/project.yml --project iosApp
+xcodegen generate --spec platforms/ios/project.yml --project platforms/ios
 xcodebuild \
-  -project iosApp/DRIFT.xcodeproj \
+  -project platforms/ios/DRIFT.xcodeproj \
   -scheme DRIFT \
   -destination 'platform=iOS Simulator,name=iPhone 16' \
   CODE_SIGNING_ALLOWED=NO \

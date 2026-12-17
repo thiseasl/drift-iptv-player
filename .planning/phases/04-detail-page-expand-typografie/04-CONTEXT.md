@@ -40,9 +40,9 @@
 
 - `.planning/ROADMAP.md` §Phase 4
 - `.planning/REQUIREMENTS.md` §Detail-page (DET-01, DET-02, DET-03)
-- `app/src/main/java/com/drift/iptvplayer/ui/detail/MovieDetailScreen.kt:106-280`
-- `app/src/main/java/com/drift/iptvplayer/ui/seriesdetail/SeriesDetailScreen.kt`
-- `app/src/main/java/com/drift/iptvplayer/ui/theme/Type.kt` (assume bestaat — anders aanmaken)
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/detail/MovieDetailScreen.kt:106-280`
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/seriesdetail/SeriesDetailScreen.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/theme/Type.kt` (assume bestaat — anders aanmaken)
 
 </canonical_refs>
 

@@ -63,14 +63,14 @@ Zonder TMDB-token: alleen "Nieuw in je catalogus" actief.
 
 - `.planning/ROADMAP.md` §Phase 6
 - `.planning/REQUIREMENTS.md` §Discovery (DISC-01, DISC-02, DISC-03)
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbPopularRepository.kt` — pattern template
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt`
-- `app/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt`
-- `app/src/main/java/com/drift/iptvplayer/data/db/Entities.kt`
-- `app/src/main/java/com/drift/iptvplayer/data/db/ChannelDao.kt`
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt`
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt`
-- `app/src/main/java/com/drift/iptvplayer/data/settings/SettingsStore.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbPopularRepository.kt` — pattern template
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/Entities.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/ChannelDao.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/settings/SettingsStore.kt`
 
 </canonical_refs>
 

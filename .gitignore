@@ -2,7 +2,7 @@
 *.iml
 .gradle/
 /build/
-/app/build/
+/platforms/android/build/
 /captures/
 .externalNativeBuild/
 .cxx/

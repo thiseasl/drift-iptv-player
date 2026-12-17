@@ -92,8 +92,8 @@ export JAVA_HOME=$(/usr/libexec/java_home -v 21)
 ./gradlew assembleMobileDebug
 # Or build both Android variants:
 ./gradlew assembleDebug
-# TV APK: app/build/outputs/apk/tv/debug/app-tv-debug.apk
-# Mobile APK: app/build/outputs/apk/mobile/debug/app-mobile-debug.apk
+# TV APK: platforms/android/build/outputs/apk/tv/debug/app-tv-debug.apk
+# Mobile APK: platforms/android/build/outputs/apk/mobile/debug/app-mobile-debug.apk
 ```
 
 Run the unit tests:
@@ -113,7 +113,7 @@ code compatible.
 
 The pilot configures Android, JVM, iOS device, and iOS simulator targets.
 The Apple targets expose a static `DriftShared` framework consumed by the
-initial native SwiftUI client under `iosApp/`. The JVM target is used to execute common tests in Linux CI; it is
+initial native SwiftUI client under `platforms/ios/`. The JVM target is used to execute common tests in Linux CI; it is
 not a commitment to a JVM-based client. It does **not** mean that Roku, Tizen, webOS, VIDAA,
 Whale TV, Titan OS, or Fire TV Vega can consume the same module directly.
 
@@ -148,10 +148,11 @@ track, speed, aspect and recovery controls. Profile-scoped Recently Watched is
 being validated in PR #195. The iOS Simulator workflow builds and tests the
 native app; physical-device and provider QA remain.
 
-The separate Apple TV/tvOS client now supports M3U, XMLTV Now/Next, search and
-category filtering, Keychain playlist/guide URL storage, favourites, Recently
-Watched and Continue Watching/resume. Xtream, profiles, Kids Mode, audio/subtitle
-UI and adaptive recovery remain outstanding.
+The separate Apple TV/tvOS client supports M3U and Xtream Live/Movies/Series,
+XMLTV Now/Next, search and category filtering, Keychain-backed provider
+credentials, favourites, Recently Watched, Continue Watching/resume, and native
+audio/subtitle selection. Profiles, Kids Mode and adaptive recovery remain
+outstanding.
 
 The Android TV and mobile clients are separate product flavors. The TV flavor retains its Leanback launcher and landscape behavior; the mobile flavor has a standard phone/tablet launcher and touch-first catalogue. See [Android mobile readiness](docs/android-mobile-readiness.md) for the remaining release gates.
 
@@ -184,7 +185,7 @@ artwork are hidden.
 
    ```sh
    adb connect <tv-ip>:5555
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
+   adb install -r platforms/android/build/outputs/apk/debug/app-debug.apk
    adb shell am start -n com.drift.iptvplayer/.MainActivity
    ```
 
@@ -224,57 +225,30 @@ The Android app intentionally avoids dependency-injection frameworks —
 ## Project structure
 
 ```
-iosApp/
-  project.yml                   XcodeGen project definition
-  Sources/                      Native SwiftUI app, Keychain and AVPlayer UI
-
 platforms/
-  web-tv-core/                  TypeScript parser, category filter and Xtream URL builders
-                               for separate web-runtime TV clients
+  android/                      Android TV + mobile Gradle application module
+  ios/                           SwiftUI iOS/iPadOS app and shared iOS/tvOS XcodeGen project
+  macos/                         Native SwiftUI desktop app and tests
+  tvos/                          Native Apple TV app source
+  roku/                          Roku SceneGraph/BrightScript application
+  vega/                          Fire TV Vega OS React Native application
+  tizen/                         Samsung Tizen metadata and packaging
+  webos/                         LG webOS metadata and packaging
+  windows/                       WinUI 3/WebView2 desktop application
+  web-tv-app/                    Shared browser-runtime TV client
+  web-tv-core/                   Shared TypeScript TV domain and parser library
 
 shared-core/
+  Android/iOS shared Kotlin Multiplatform domain library and tests
   src/commonMain/
-    .../data/Channel.kt          Portable TV / MOVIE / SERIES model
-    .../data/m3u/M3uParser.kt    Platform-neutral M3U / M3U8 parser
-    .../data/xtream/CategoryFilter.kt  Shared Xtream category-prefix rules
-  src/commonTest/
-    .../data/m3u/                Shared parser conformance tests
-    .../data/xtream/             Shared category-filter tests
-
-app/src/main/java/com/drift/iptvplayer/
-  IptvApp.kt                    Application class: service locator, Coil
-                                config, refresh scheduler wiring
-  MainActivity.kt               Android TV Compose root + route host
-  mobile/
-    MobileActivity.kt            Touch-first phone/tablet source + catalogue UI
-  player/
-    PlayerActivity.kt           ExoPlayer + PlayerView, D-pad key handling,
-                                resume persistence
-    PlayerScreen.kt             Compose layer around PlayerView
-  data/
-    xtream/                     Retrofit API + DTOs (live, VOD, series)
-    epg/XmltvParser.kt          Android XMLTV parser for now/next
-    tmdb/                       TMDB API client, matchers, popular repo
-    remote/HttpClient.kt        Android OkHttp + Retrofit setup
-    db/                         Room entities, DAOs, mappers
-    settings/                   Android DataStore + Keystore storage
-    repo/                       PlaylistRepository abstraction,
-                                refresh use case, scheduler and WorkManager
-                                worker
-  ui/
-    theme/                      Compose theme
-    splash/                     Splash screen
-    wizard/                     First-run welcome flow
-    settings/                   Settings screen + VM
-    profiles/                   Profiles screen + VM
-    channels/                   Home screen: rails, search, favourites
-    detail/                      Movie detail screen + VM
-    seriesdetail/               Series detail screen + VM
 ```
 
-Android unit tests live under `app/src/test/`; shared parser tests live under
+Android unit tests live under `platforms/android/src/test/`; shared parser tests live under
 `shared-core/src/commonTest/`. The existing Android parser regression tests
 remain in place to verify that the application consumes the extracted module.
+The Gradle root and shared Kotlin module intentionally stay outside `platforms/`;
+the Android Gradle project is mapped to `platforms/android` while retaining the
+`:app` Gradle project name.
 
 ## Known limitations
 
@@ -290,7 +264,7 @@ remain in place to verify that the application consumes the extracted module.
 - **Cleartext HTTP is enabled app-wide** because some IPTV providers still
   serve plain HTTP. This means credentials and streams sent to an HTTP provider
   can be observed or modified by someone on the network. Prefer HTTPS providers.
-  See [network_security_config.xml](app/src/main/res/xml/network_security_config.xml).
+  See [network_security_config.xml](platforms/android/src/main/res/xml/network_security_config.xml).
 - **Local source credentials and the parental PIN are encrypted at rest** using
   an AES-GCM key held in Android Keystore. This protects local DataStore contents,
   but cannot protect credentials while they are sent to an HTTP provider.

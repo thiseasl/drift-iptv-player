@@ -64,14 +64,14 @@ TV-channels (`ContentType.TV`) hebben geen trailers → blijven zoals nu (Ken Bu
 - `.planning/PROJECT.md` §Constraints — geen DI, service-locator, cleartext HTTP enabled
 
 ### Existing code
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1285-1349` — `HeroCarousel` + dots
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1372` ev. — `HeroBanner` (huidige Play knop + Ken Burns backdrop)
-- `app/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` — `heroes` rail state
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:106` — `trailerYoutubeKey` veld in `MovieDetailsBundle`
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:124-141` — `pickTrailerKey()` selectielogica
-- `app/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt` — TMDB endpoints (movie); needs tv-endpoint uitbreiding
-- `app/src/main/java/com/drift/iptvplayer/IptvApp.kt` — service-locator (waar `TmdbHeroPreloader` aansluit)
-- `app/src/main/java/com/drift/iptvplayer/player/PlayerActivity.kt` — bestaand ExoPlayer-gebruik (referentie voor track-selection / audio-config, NIET hergebruiken voor hero)
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1285-1349` — `HeroCarousel` + dots
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsScreen.kt:1372` ev. — `HeroBanner` (huidige Play knop + Ken Burns backdrop)
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/channels/ChannelsViewModel.kt` — `heroes` rail state
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:106` — `trailerYoutubeKey` veld in `MovieDetailsBundle`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbMovieDetailsRepository.kt:124-141` — `pickTrailerKey()` selectielogica
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/tmdb/TmdbApi.kt` — TMDB endpoints (movie); needs tv-endpoint uitbreiding
+- `platforms/android/src/main/java/com/drift/iptvplayer/IptvApp.kt` — service-locator (waar `TmdbHeroPreloader` aansluit)
+- `platforms/android/src/main/java/com/drift/iptvplayer/player/PlayerActivity.kt` — bestaand ExoPlayer-gebruik (referentie voor track-selection / audio-config, NIET hergebruiken voor hero)
 
 ### Libraries (te onderzoeken in plan-phase)
 - NewPipeExtractor — https://github.com/TeamNewPipe/NewPipeExtractor (extractor-core + extractor-services-youtube)

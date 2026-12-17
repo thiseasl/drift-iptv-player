@@ -41,12 +41,12 @@ Bij cold-start: als >1 profiel én geen recente sessie (<8u), toon `ProfilePicke
 
 - `.planning/ROADMAP.md` §Phase 3
 - `.planning/REQUIREMENTS.md` §Profiles (PROF-01, PROF-02)
-- `app/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:37` — `ProfileEntity`
-- `app/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt` — migrations
-- `app/src/main/java/com/drift/iptvplayer/data/db/ProfileDao.kt`
-- `app/src/main/java/com/drift/iptvplayer/data/settings/SettingsStore.kt:52-57` — activeProfileId
-- `app/src/main/java/com/drift/iptvplayer/ui/profiles/ProfilesScreen.kt`
-- `app/src/main/java/com/drift/iptvplayer/MainActivity.kt` — routing
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/Entities.kt:37` — `ProfileEntity`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/IptvDatabase.kt` — migrations
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/db/ProfileDao.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/data/settings/SettingsStore.kt:52-57` — activeProfileId
+- `platforms/android/src/main/java/com/drift/iptvplayer/ui/profiles/ProfilesScreen.kt`
+- `platforms/android/src/main/java/com/drift/iptvplayer/MainActivity.kt` — routing
 
 </canonical_refs>
 
