@@ -8,46 +8,55 @@
 ### Android TV and Android phones/tablets
 - Native Kotlin/Compose/Media3 app with separate TV and touch-first mobile product flavors.
 - M3U/M3U8 URL and local-file imports, Xtream authentication, saved sources, profile-scoped favourites and Kids Mode, Live/Movies/Series catalogues, search/category filtering, XMLTV Now/Next, Continue Watching, and dedicated mobile playback controls.
-- Android CI exercises shared Kotlin tests, Android unit tests, debug APK assembly and emulator UI smoke tests. Physical phone, tablet and TV validation is still required.
+- Recent merged work includes bounded playlist/XMLTV downloads, bounded playback retry policies, profile switching/creation fixes, series episode progress and Continue Watching, Kids Mode enforcement for already-open content, and profile-scoped recent searches on Android.
+- Android CI exercises shared Kotlin tests, Android unit tests, debug APK assembly and emulator UI smoke tests. PR #176 adds UI regression coverage proving malformed M3U URLs and Xtream server URLs with embedded credentials are rejected before network access. PR #175 restores Skip Intro after seeking backwards. Both were merged on 16 December 2026 after the full Android CI workflow passed. Physical phone, tablet and TV validation is still required.
+- **Merged:** PR #124 integrates the Samsung Tizen AVPlay adapter, browser fallback, remote/media-key lifecycle, AVPlay error cleanup and shared TV-core regressions. Web TV app/core, Vega typecheck and Android CI passed before merge. Audio/subtitle selection, subtitle-off handling, Fit/Fill/Auto aspect controls, and buffering/completion status are implemented; Web TV App CI passed. Physical Tizen device validation and signed WGT packaging remain release gates.
 
 ### iOS and iPadOS
-- Native SwiftUI client with M3U/M3U8 and Xtream sources, Keychain-backed credentials, Live/Movies/Series catalogues, XMLTV Now/Next, profiles, favourites, Kids Mode, watch progress, Continue Watching and AVPlayer controls.
+- Native SwiftUI client with M3U/M3U8 and Xtream sources, Keychain-backed credentials, Live/Movies/Series catalogues, XMLTV Now/Next, profiles, favourites, Kids Mode, watch progress, Continue Watching, and AVPlayer controls.
+- Recent merged work includes bounded playlist/XMLTV downloads, progress persistence on app backgrounding, profile-state isolation, series episode Continue Watching, Kids Mode enforcement against already-open content, and profile-scoped recent searches.
 - XCTest and simulator CI are used for parser, persistence, profile, playback policy and source-setup coverage. Physical iPhone/iPad and representative provider testing remain release gates.
 
 ### macOS (Intel and Apple Silicon)
-- Native SwiftUI desktop foundation with M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout.
-- Xtream Codes, XMLTV EPG, saved sources, profile management/Kids Mode, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
+- A native SwiftUI desktop foundation is merged. It provides M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout. Favourites, recently watched, Continue Watching and playback progress are persisted by the library store; the store supports profile-keyed data, but the UI does not yet expose profile switching.
+- Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
+- This remains an early foundation, not a feature-complete desktop release. Xtream Codes, XMLTV EPG, saved sources, Keychain-backed credentials, profile management/Kids Mode, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
 
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
-- M3U/Xtream Live, Movies and Series, XMLTV Now/Next, profile/source-scoped library and basic direct-stream playback are implemented.
-- Adaptive HLS/DASH, secure credential persistence, protected parental controls, audio/subtitle selection, SDK packaging and physical-device QA remain outstanding.
+- M3U/Xtream Live, Movies and Series catalogues, category/search filtering, episode browsing, XMLTV Now/Next, source/profile-scoped favourites and recently watched history, and source/profile-scoped VOD/episode progress with Continue Watching are implemented. Main and Kids Mode profiles hide provider-labelled adult content in catalogues, episode lists and direct playback; this is not a PIN-protected parental boundary.
+- Native direct-stream playback supports the platform's current URL-mode formats; play/pause, bounded seek controls and elapsed/duration display are implemented. Playback starts are cancelled safely when the player closes or the app is backgrounded.
+- Persistent library data uses the Vega AsyncStorage integration. Provider credentials remain in memory only and are not persisted.
+- **Merged:** PR #134 adds Xtream Movies and Series browsing; PR #194 adds XMLTV Now/Next; PR #196 adds source-scoped favourites, recent history and VOD/episode progress; PR #199 uses the current Vega 0.83 storage API and prevents stale playback starts; PR #200 adds transport controls. Vega TypeScript CI passed for these changes.
+- Remaining implementation includes Shaka/MSE adaptive HLS/DASH, secure source credential persistence, protected parental controls, audio/subtitle selection, richer recovery/diagnostics and accessibility. SDK packaging, physical-device playback and store validation remain outstanding.
 
 ### Browser-based TV, Samsung Tizen and LG webOS
-- Shared TypeScript TV core and browser-runtime TV app support M3U/Xtream catalogues, XMLTV Now/Next, search/category filtering, favourites, recently watched and Continue Watching.
-- Tizen has an AVPlay adapter; webOS uses the browser HTML-video path. Signed WGT/IPK packaging, physical-device QA and certification remain outstanding.
+- Shared TypeScript TV core and browser-runtime TV app support M3U/Xtream Live, Movies and Series catalogues, XMLTV Now/Next, search/category filtering, source/profile-scoped favourites and recently watched history, and source/profile-scoped Continue Watching/resume for VOD and episodes. Live TV is intentionally excluded from seek/resume progress.
+- A browser-runtime profile selector and Kids Mode now separate favourites, recent history and resume state by profile, hiding provider-labelled adult content in catalogues, series episodes and direct playback.
+- Playback start/stop races are guarded so late browser/native play promises cannot restart a closed player; unsupported resume seeking falls back to the beginning instead of failing playback.
+- **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. PRs #143/#144 add audio/subtitle track selection, subtitle-off handling and Fit/Fill/Auto aspect controls; PR #149 exposes buffering and completion status. Web TV App CI passed for these changes. Physical Tizen validation and signed WGT packaging remain release gates.
+- LG webOS currently uses the browser HTML-video path and Back-key handling; audio/subtitle selection is available when the runtime exposes standard HTML media track APIs. A dedicated webOS lifecycle/media adapter, codec behavior and remote-control behavior still require SDK/emulator and physical-TV validation.
+- Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
 ### Hisense VIDAA, Whale TV and Titan OS
-- Added separate hosted-HTML5 deployment targets under `platforms/vidaa`, `platforms/whale` and `platforms/titan`. All three stage the shared browser TV client, which includes M3U/M3U8 and Xtream Live/Movies/Series catalogues, XMLTV Now/Next, search/category filtering, favourites, recent history, Continue Watching, browser playback and standard DOM remote navigation.
-- Build/staging commands: `npm run stage:vidaa`, `npm run stage:whale`, and `npm run stage:titan` from `platforms/web-tv-app`; `npm run stage:tv` stages all five browser TV targets.
-- These are hosted web-app targets, not native clients or signed packages. VIDAA requires partner onboarding for hosted app distribution; Whale TV and Titan OS require their respective partner portal submissions.
-- Vendor-specific media APIs, remote key variants, device lifecycle, model/firmware compatibility, CORS/network behavior, physical-device QA, certification and store release remain open. No vendor-specific API is fabricated where current partner SDK access is required.
+- Added separate hosted-HTML5 deployment targets under `platforms/vidaa`, `platforms/whale` and `platforms/titan`. They stage the shared browser TV client with M3U/M3U8 and Xtream Live/Movies/Series catalogues, XMLTV Now/Next, search/category filtering, favourites, recent history, Continue Watching and browser playback.
+- Run `npm run stage:vidaa`, `npm run stage:whale` or `npm run stage:titan` from `platforms/web-tv-app`; `npm run stage:tv` stages all five HTML5 TV targets.
+- These are hosted web-app deployment foundations, not native binaries or signed packages. VIDAA, Whale TV and Titan OS partner onboarding and hosted-store review remain required.
+- Vendor-specific media APIs, remote key variants, device lifecycle, model/firmware compatibility, CORS/network behavior, physical-device QA and certification remain open. No undocumented vendor APIs are assumed.
 
 ### Roku
-- BrightScript/SceneGraph client supports M3U/Xtream Live/Movies/Series catalogues, XMLTV Now/Next, search/category filtering, persistent favourites/history and native Video playback.
-- Multi-source management, profiles, parental controls, advanced player controls, audio/subtitle selection and certification remain outstanding.
+- BrightScript/SceneGraph client supports M3U and Xtream Live/Movies/Series catalogues, series episode retrieval, XMLTV Now/Next, search/category filtering, persistent favourites and recently watched history, encrypted single-source persistence, bounded playback retries and native Video playback.
+- **Merged:** PR #183 adds source-scoped Recently Watched history; PR #191 adds source-scoped VOD/episode watch progress, ContentNode playStart resume and a Continue Watching filter. Roku SceneGraph CI passed for both. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Multi-source management, profiles, parental controls, advanced player controls, audio/subtitle selection and certification remain outstanding.
 
-### Windows
-- Native WinUI 3/WebView2 desktop shell with staged WebView2 bundle and Windows CI.
-- Store/MSIX signing, credential persistence, physical hardware/codec QA and full desktop UX remain outstanding.
-
-### Apple tvOS
-- Native SwiftUI/AVPlayer client with HTTPS M3U/M3U8, Xtream Live/Movies/Series, XMLTV Now/Next, search/category filters, Keychain-backed sources, favourites, history, Continue Watching and audio/subtitle selection.
-- Profiles, Kids Mode, adaptive recovery and physical-device/provider QA remain outstanding.
+### Other targets
+- Windows has a native WinUI 3/WebView2 desktop shell with a staged WebView2 bundle, cross-architecture build metadata and Windows CI. Store/MSIX signing, credential persistence, physical hardware/codec QA and full desktop UX remain outstanding.
+- Apple tvOS has a native SwiftUI/AVPlayer client with HTTPS M3U/M3U8 loading, Xtream Live/Movies/Series and episode browsing, Keychain-backed source credentials, XMLTV Now/Next, search/category filtering, favourites, Recently Watched, Continue Watching/resume, and native audio/subtitle selection. Xtream EPG uses provider channel identifiers. Progress and history are device-wide rather than profile-scoped; profiles, Kids Mode, adaptive recovery and provider/device QA remain outstanding. A manual tvOS CI dispatch is available for platform-branch validation.
+- VIDAA, Whale TV and Titan OS do not yet have native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
+- Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
 
 ### Commercial entitlement infrastructure
-- Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented.
-- Google Play Billing, Apple StoreKit purchases/restores, Amazon billing, storefront configuration, receipt/token verification, webhook processing, trial eligibility, auth UX, licensing UI and production secret provisioning are not complete. Purchases must remain disabled until these are implemented and tested.
+- Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented. Entitlement resolution handles verified active, grace-period, billing-retry, expiry and revocation states; backend CI passed after the grace-period correction (PR #193).
+- Google Play Billing, Apple StoreKit purchases/restores, Amazon billing, storefront product configuration, receipt/token verification, webhook processing, trial eligibility, auth UX, licensing UI and production secret provisioning are not complete. Purchases must remain disabled until these are implemented and tested.
 
 ## Cross-platform engineering principles
 
@@ -59,6 +68,11 @@
 
 ## Release gates
 
-Before any platform is described as production-ready, complete automated critical-journey tests, physical-device validation, playback lifecycle/recovery checks, accessibility/privacy/security review, signing/packaging, store metadata, certification and submission.
+Before any platform is described as production-ready, complete:
+1. Automated unit, integration and UI tests for critical source setup, catalogue, profile and playback journeys.
+2. Physical-device validation across representative device generations, resolutions and provider stream formats.
+3. Playback lifecycle, recovery, audio/subtitle selection, seeking/resume and long-session checks.
+4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
+5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Current status:** No platform is release-certified.
+**Current merge gates:** Android PRs #175 and #176 and their follow-up CI have passed; PR #212's shared/unit tests and APK build passed, while its emulator UI smoke job is still running. Remaining work is implementation and validation: Android/iOS physical-device QA, macOS Xtream/EPG and profile/player parity, Windows desktop feature parity and secure persistence, Tizen physical-device QA and signed WGT, webOS media/lifecycle adapter and signed IPK, Vega adaptive playback and secure source persistence, Roku multi-source management and resume progress, tvOS profile/player parity, VIDAA/Whale/Titan native client feasibility and implementation, and platform certification. No platform is release-certified.
