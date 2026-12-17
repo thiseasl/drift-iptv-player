@@ -15,6 +15,7 @@ This is a separate native React Native for Vega application for Fire TV devices 
 - Explicit lifecycle deinitialization when the app is backgrounded.
 - Provider credentials are held in memory only; this foundation does not persist them.
 - Source-scoped favourites, recently watched IDs and VOD/episode progress are stored with Amazon Vega AsyncStorage; only non-sensitive catalogue IDs and playback positions are persisted.
+- Main and Kids Mode profiles separately scope favourites, recently watched IDs and resume progress. Kids Mode hides provider-labelled adult content in catalogues, series episodes and direct playback.
 
 ## Known playback limitation
 
@@ -37,7 +38,8 @@ The build produces architecture-specific `.vpkg` packages under `build/`. GitHub
 ## Remaining work
 
 - Integrate Shaka/MSE for HLS/DASH and validate MPEG-TS sequence mode.
-- Add profiles and parental controls; validate persistent storage and resume behavior on physical Vega devices.
+- Protect Kids Mode with an actual parental lock; the current profile selector and content-label filtering are not a secure parental boundary.
+- Validate profile-isolated persistent storage and resume behavior on physical Vega devices.
 - Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.
 - Complete secure source storage, lifecycle/resume tests, accessibility, localization, store assets, Appstore policy review and physical-device QA.
 - Confirm OS 2.0 minimum support against the actual target device matrix.
