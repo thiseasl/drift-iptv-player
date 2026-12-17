@@ -43,6 +43,27 @@ interface XtreamCategory { category_id: number | string; category_name: string; 
 type SourceMode = "m3u" | "xtream";
 const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
 const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
+const PROVIDER_REQUEST_TIMEOUT_MS = 30_000;
+
+/** Bound provider API requests, including response-body parsing, on unreliable TV networks. */
+async function fetchProviderJson<T>(url: string, operation: string): Promise<T> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROVIDER_REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`${operation} failed (HTTP ${response.status}).`);
+    }
+    return await response.json() as T;
+  } catch (reason) {
+    if (reason instanceof Error && reason.name === "AbortError") {
+      throw new Error(`${operation} timed out after 30 seconds. Check the provider URL and network connection.`);
+    }
+    throw reason;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
 
 function downloadPlaylistText(url: string): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -336,9 +357,10 @@ export default function App() {
         sourceIdentity = "xtream:" + credentials.host.toLowerCase() + ":" + credentials.username.toLowerCase();
         setCredentials(credentials);
         setCatalogueMode("TV");
-        const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
-        if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
-        const rows = await response.json() as XtreamLiveStream[];
+        const rows = await fetchProviderJson<XtreamLiveStream[]>(
+          buildXtreamApiUrl(credentials, "get_live_streams").toString(),
+          "Live channel request",
+        );
         const parsed = rows.map((row) => {
           const id = String(row.stream_id);
           return {
@@ -495,13 +517,16 @@ export default function App() {
     try {
       const action = mode === "MOVIE" ? "get_vod_streams" : "get_series";
       const categoryAction = mode === "MOVIE" ? "get_vod_categories" : "get_series_categories";
-      const responses = await Promise.all([
-        fetch(buildXtreamApiUrl(credentials, action).toString()),
-        fetch(buildXtreamApiUrl(credentials, categoryAction).toString()),
+      const [rows, categories] = await Promise.all([
+        fetchProviderJson<Array<XtreamVodStream | XtreamSeriesRow>>(
+          buildXtreamApiUrl(credentials, action).toString(),
+          mode === "MOVIE" ? "Movie catalogue request" : "Series catalogue request",
+        ),
+        fetchProviderJson<XtreamCategory[]>(
+          buildXtreamApiUrl(credentials, categoryAction).toString(),
+          "Category request",
+        ).catch(() => []),
       ]);
-      if (!responses[0].ok) throw new Error("Provider request failed (HTTP " + responses[0].status + ").");
-      const rows = await responses[0].json() as Array<XtreamVodStream | XtreamSeriesRow>;
-      const categories = responses[1].ok ? await responses[1].json() as XtreamCategory[] : [];
       const names = new Map(categories.map((item) => [String(item.category_id), item.category_name]));
       const mapped: PlaylistChannel[] = rows.map((row) => {
         const vod = row as XtreamVodStream;
@@ -536,9 +561,10 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(buildXtreamApiUrl(credentials, "get_live_streams").toString());
-      if (!response.ok) throw new Error("Provider request failed (HTTP " + response.status + ").");
-      const rows = await response.json() as XtreamLiveStream[];
+      const rows = await fetchProviderJson<XtreamLiveStream[]>(
+        buildXtreamApiUrl(credentials, "get_live_streams").toString(),
+        "Live channel request",
+      );
       const live = rows.map((row) => {
         const id = String(row.stream_id);
         return { id: "xt-live:" + id, name: row.name || "Channel " + id, logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
@@ -563,9 +589,11 @@ export default function App() {
     setSeriesEpisodes([]);
     try {
       const id = series.id.replace("xt-series:", "");
-      const response = await fetch(buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString());
-      if (!response.ok) throw new Error("Episode request failed (HTTP " + response.status + ").");
-      const episodes = parseXtreamSeriesEpisodes(await response.json());
+      const seriesInfo = await fetchProviderJson<unknown>(
+        buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString(),
+        "Episode request",
+      );
+      const episodes = parseXtreamSeriesEpisodes(seriesInfo);
       if (episodes.length === 0) throw new Error("No playable episodes were returned for this series.");
       setSeriesEpisodes(episodes.map((episode) => ({
         id: "xt-episode:" + episode.id,
