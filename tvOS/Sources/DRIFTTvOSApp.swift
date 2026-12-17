@@ -9,7 +9,29 @@ private struct TVPlaylistEntry: Identifiable {
     let name: String
     let category: String
     let epgChannelId: String?
-    let streamURL: URL
+    let streamURL: URL?
+    let seriesID: String?
+}
+
+private enum TVSourceMode: String, CaseIterable, Identifiable {
+    case playlist = "M3U"
+    case xtream = "Xtream"
+
+    var id: String { rawValue }
+}
+
+private enum TVXtreamCatalogue: String, CaseIterable, Identifiable {
+    case live = "Live TV"
+    case movies = "Movies"
+    case series = "Series"
+
+    var id: String { rawValue }
+}
+
+private struct TVXtreamCredentials: Codable {
+    let serverAddress: String
+    let username: String
+    let password: String
 }
 
 private struct TVProgramme: Sendable {
@@ -35,8 +57,17 @@ struct DRIFTTvOSApp: App {
 struct TVHomeView: View {
     @State private var playlistURL = TVPlaylistStore.load()
     @State private var xmltvURL = TVPlaylistStore.loadGuideURL()
+    @State private var sourceMode = TVSourceMode.playlist
+    @State private var xtreamServer = TVPlaylistStore.loadXtreamCredentials()?.serverAddress ?? ""
+    @State private var xtreamUsername = TVPlaylistStore.loadXtreamCredentials()?.username ?? ""
+    @State private var xtreamPassword = TVPlaylistStore.loadXtreamCredentials()?.password ?? ""
+    @State private var activeXtreamCredentials: TVXtreamCredentials?
+    @State private var selectedXtreamCatalogue = TVXtreamCatalogue.live
     @State private var searchText = ""
     @State private var entries: [TVPlaylistEntry] = []
+    @State private var seriesEntries: [TVPlaylistEntry] = []
+    @State private var isShowingEpisodes = false
+    @State private var selectedSeriesName = ""
     @State private var guideByChannel: [String: TVProgrammeSchedule] = [:]
     @State private var selectedEntry: TVPlaylistEntry?
     @State private var player: AVPlayer?
@@ -84,29 +115,74 @@ struct TVHomeView: View {
                     }
                     Spacer()
                     if !entries.isEmpty {
-                        Text("\(entries.count) channels")
+                        Text("\(entries.count) items")
                             .font(.headline)
                             .foregroundStyle(.secondary)
                     }
                 }
-                HStack(spacing: 16) {
-                    TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
+                Picker("Provider", selection: $sourceMode) {
+                    ForEach(TVSourceMode.allCases) { mode in
+                        Text(mode.rawValue).tag(mode)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .disabled(isLoading)
+                if sourceMode == .playlist {
+                    HStack(spacing: 16) {
+                        TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        Button {
+                            Task { await loadSelectedSource() }
+                        } label: {
+                            if isLoading { ProgressView() }
+                            else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                        }
+                        .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    TextField("XMLTV EPG URL (optional)", text: $xmltvURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
-                    Button {
-                        Task { await loadPlaylist() }
-                    } label: {
-                        if isLoading { ProgressView() }
-                        else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                } else {
+                    HStack(spacing: 16) {
+                        TextField("HTTPS Xtream server address", text: $xtreamServer)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        TextField("Username", text: $xtreamUsername)
+                            .textInputAutocapitalization(.never)
+                            .autocorrectionDisabled()
+                        SecureField("Password", text: $xtreamPassword)
                     }
-                    .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    HStack(spacing: 16) {
+                        Picker("Catalogue", selection: $selectedXtreamCatalogue) {
+                            ForEach(TVXtreamCatalogue.allCases) { catalogue in
+                                Text(catalogue.rawValue).tag(catalogue)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(isLoading)
+                        Button {
+                            Task { await loadSelectedSource() }
+                        } label: {
+                            if isLoading { ProgressView() }
+                            else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                        }
+                        .disabled(isLoading || xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                            || xtreamPassword.isEmpty)
+                    }
                 }
-                TextField("XMLTV EPG URL (optional)", text: $xmltvURL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
                 if !entries.isEmpty {
-                    TextField("Search channels and categories", text: $searchText)
+                    TextField("Search catalogue and categories", text: $searchText)
                     HStack(spacing: 18) {
+                        if isShowingEpisodes {
+                            Button("Back to Series: \(selectedSeriesName)") {
+                                entries = seriesEntries
+                                isShowingEpisodes = false
+                                selectedCategory = "All"
+                                searchText = ""
+                            }
+                        }
                         Menu("Category: \(selectedCategory)") {
                             Button("All") { selectedCategory = "All" }
                             ForEach(Array(Set(entries.map(\.category).filter { !$0.isEmpty })).sorted(), id: \.self) { category in
@@ -129,7 +205,11 @@ struct TVHomeView: View {
                     List(filteredEntries) { entry in
                         HStack(spacing: 18) {
                             Button {
-                                play(entry)
+                                if let seriesID = entry.seriesID {
+                                    Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
+                                } else {
+                                    play(entry)
+                                }
                             } label: {
                                 HStack(spacing: 18) {
                                     Image(systemName: "play.rectangle.fill")
@@ -174,9 +254,9 @@ struct TVHomeView: View {
                     .listStyle(.plain)
                 } else {
                     ContentUnavailableView(
-                        "Connect your playlist",
+                        "Connect a source",
                         systemImage: "play.rectangle.on.rectangle",
-                        description: Text("DRIFT is a player only. Add an HTTPS M3U playlist you are authorised to use.")
+                        description: Text("DRIFT is a player only. Add an authorised HTTPS M3U playlist or Xtream account.")
                     )
                     .frame(maxHeight: .infinity)
                 }
@@ -228,6 +308,169 @@ struct TVHomeView: View {
                 .padding(28)
                 .background(.black)
             }
+            .onChange(of: sourceMode) {
+                entries = []
+                seriesEntries = []
+                isShowingEpisodes = false
+                guideByChannel = [:]
+                activeXtreamCredentials = nil
+                errorMessage = nil
+            }
+            .onChange(of: selectedXtreamCatalogue) {
+                entries = []
+                seriesEntries = []
+                isShowingEpisodes = false
+                selectedCategory = "All"
+                errorMessage = nil
+            }
+        }
+    }
+
+    @MainActor
+    private func loadSelectedSource() async {
+        switch sourceMode {
+        case .playlist:
+            await loadPlaylist()
+        case .xtream:
+            await loadXtreamCatalogue()
+        }
+    }
+
+    @MainActor
+    private func loadXtreamCatalogue() async {
+        let serverAddress = xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard TVPlaylistStore.isSafeHTTPSURL(serverAddress) else {
+            errorMessage = "Enter a valid HTTPS Xtream server address without embedded credentials or a fragment."
+            return
+        }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            let username = xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sourceScope = TVPlaylistStore.xtreamSourceScope(
+                serverAddress: serverAddress,
+                username: username
+            )
+            let service = try XtreamService(
+                serverAddress: serverAddress,
+                username: username,
+                password: xtreamPassword
+            )
+            let loadedEntries: [TVPlaylistEntry]
+            var loadedGuide: [String: TVProgrammeSchedule] = [:]
+            var guideError: String?
+            switch selectedXtreamCatalogue {
+            case .live:
+                let channels = try await service.loadLiveCatalogue()
+                loadedEntries = channels.map {
+                    TVPlaylistEntry(
+                        id: "xtream:\(sourceScope):live:\($0.id)",
+                        name: $0.name,
+                        category: $0.groupTitle ?? "",
+                        epgChannelId: $0.epgChannelId,
+                        streamURL: $0.streamURL,
+                        seriesID: nil
+                    )
+                }
+                let channelIDs = Set(channels.compactMap(\.epgChannelId))
+                if !channelIDs.isEmpty {
+                    do {
+                        let programmes = try await service.loadXmltv(for: channelIDs)
+                        loadedGuide = TVGuideParser.schedules(from: programmes, now: Date())
+                        if loadedGuide.isEmpty {
+                            guideError = "Live TV loaded, but no matching programmes were found in the XMLTV guide."
+                        }
+                    } catch {
+                        guideError = "Live TV loaded, but the Xtream XMLTV guide could not be loaded: \(error.localizedDescription)"
+                    }
+                }
+            case .movies:
+                loadedEntries = try await service.loadVodCatalogue().map {
+                    TVPlaylistEntry(
+                        id: "xtream:\(sourceScope):movie:\($0.id)",
+                        name: $0.name,
+                        category: $0.groupTitle ?? "",
+                        epgChannelId: nil,
+                        streamURL: $0.streamURL,
+                        seriesID: nil
+                    )
+                }
+            case .series:
+                loadedEntries = try await service.loadSeriesCatalogue().map {
+                    TVPlaylistEntry(
+                        id: "xtream:\(sourceScope):series:\($0.id)",
+                        name: $0.name,
+                        category: $0.groupTitle ?? "",
+                        epgChannelId: nil,
+                        streamURL: nil,
+                        seriesID: $0.id
+                    )
+                }
+            }
+            try TVPlaylistStore.saveXtreamCredentials(
+                TVXtreamCredentials(
+                    serverAddress: serverAddress,
+                    username: username,
+                    password: xtreamPassword
+                )
+            )
+            activeXtreamCredentials = TVXtreamCredentials(
+                serverAddress: serverAddress,
+                username: username,
+                password: xtreamPassword
+            )
+            entries = loadedEntries
+            seriesEntries = []
+            isShowingEpisodes = false
+            guideByChannel = loadedGuide
+            selectedCategory = "All"
+            searchText = ""
+            errorMessage = guideError
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadEpisodes(seriesID: String, seriesName: String) async {
+        guard !isLoading else { return }
+        isLoading = true
+        errorMessage = nil
+        defer { isLoading = false }
+        do {
+            let credentials = activeXtreamCredentials ?? TVXtreamCredentials(
+                serverAddress: xtreamServer,
+                username: xtreamUsername,
+                password: xtreamPassword
+            )
+            let service = try XtreamService(
+                serverAddress: credentials.serverAddress,
+                username: credentials.username,
+                password: credentials.password
+            )
+            let loaded = try await service.loadEpisodes(seriesID: seriesID)
+            let sourceScope = TVPlaylistStore.xtreamSourceScope(
+                serverAddress: credentials.serverAddress,
+                username: credentials.username
+            )
+            seriesEntries = entries
+            entries = loaded.map {
+                TVPlaylistEntry(
+                    id: "xtream:\(sourceScope):series:\(seriesID):episode:\($0.id)",
+                    name: $0.name,
+                    category: "Season \($0.season)",
+                    epgChannelId: nil,
+                    streamURL: $0.streamURL,
+                    seriesID: nil
+                )
+            }
+            isShowingEpisodes = true
+            selectedSeriesName = seriesName
+            selectedCategory = "All"
+            searchText = ""
+        } catch {
+            errorMessage = error.localizedDescription
         }
     }
 
@@ -267,6 +510,7 @@ struct TVHomeView: View {
             entries = parsed
             TVPlaylistStore.save(value)
             guideByChannel = [:]
+            activeXtreamCredentials = nil
             let guideValue = xmltvURL.trimmingCharacters(in: .whitespacesAndNewlines)
             if guideValue.isEmpty {
                 TVPlaylistStore.saveGuideURL("")
@@ -341,7 +585,8 @@ struct TVHomeView: View {
                     name: name.isEmpty ? "Channel \(result.count + 1)" : name,
                     category: pendingCategory,
                     epgChannelId: Self.attribute("tvg-id", in: pendingLine),
-                    streamURL: url
+                    streamURL: url,
+                    seriesID: nil
                 ))
                 pendingName = nil
                 pendingCategory = ""
@@ -358,10 +603,9 @@ struct TVHomeView: View {
         return String(line[valueStart..<valueEnd])
     }
 
-    /// Hash stream URLs before persisting favourites: provider URLs may contain
-    /// bearer tokens or credentials in their path/query components.
+    /// Hash catalogue IDs before persisting them because stream URLs can contain credentials.
     private func favoriteKey(for entry: TVPlaylistEntry) -> String {
-        SHA256.hash(data: Data(entry.streamURL.absoluteString.utf8))
+        SHA256.hash(data: Data(entry.id.utf8))
             .map { String(format: "%02x", $0) }
             .joined()
     }
@@ -377,9 +621,10 @@ struct TVHomeView: View {
     }
 
     private func play(_ entry: TVPlaylistEntry) {
+        guard let streamURL = entry.streamURL else { return }
         stopPlayback()
         selectedEntry = entry
-        let next = AVPlayer(url: entry.streamURL)
+        let next = AVPlayer(url: streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
         mediaSelectionGeneration += 1
@@ -479,11 +724,56 @@ struct TVHomeView: View {
 }
 
 
-/// Stores only the user's playlist URL. Provider credentials are never embedded
-/// in this value; Keychain accessibility is restricted to this Apple TV.
+/// Stores provider addresses and credentials in the device-only Keychain.
 private enum TVPlaylistStore {
     private static let service = "com.drift.iptvplayer.tvOS"
     private static let account = "active-playlist-url"
+    private static let xtreamAccount = "active-xtream-credentials"
+
+    static func xtreamSourceScope(serverAddress: String, username: String) -> String {
+        SHA256.hash(data: Data("\(serverAddress)\n\(username)".utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
+
+    static func loadXtreamCredentials() -> TVXtreamCredentials? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: xtreamAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let credentials = try? JSONDecoder().decode(TVXtreamCredentials.self, from: data),
+              isSafeHTTPSURL(credentials.serverAddress),
+              !credentials.username.isEmpty,
+              !credentials.password.isEmpty else { return nil }
+        return credentials
+    }
+
+    static func saveXtreamCredentials(_ credentials: TVXtreamCredentials) throws {
+        guard isSafeHTTPSURL(credentials.serverAddress),
+              !credentials.username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              !credentials.password.isEmpty else {
+            throw TVCredentialStoreError.invalidCredentials
+        }
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: xtreamAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+        var item = query
+        item[kSecValueData as String] = try JSONEncoder().encode(credentials)
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(item as CFDictionary, nil)
+        guard status == errSecSuccess else {
+            throw TVCredentialStoreError.saveFailed(status)
+        }
+    }
 
     static func isSafeHTTPSURL(_ value: String) -> Bool {
         guard let components = URLComponents(string: value),
@@ -561,6 +851,20 @@ private enum TVPlaylistStore {
     }
 }
 
+private enum TVCredentialStoreError: LocalizedError {
+    case invalidCredentials
+    case saveFailed(OSStatus)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidCredentials:
+            return "Xtream credentials could not be saved because the server or credentials are invalid."
+        case .saveFailed:
+            return "Xtream credentials could not be saved securely to the device Keychain."
+        }
+    }
+}
+
 private enum TVGuideParser {
     static func parse(
         data: Data,
@@ -573,7 +877,14 @@ private enum TVGuideParser {
         xmlParser.shouldResolveExternalEntities = false
         guard xmlParser.parse() else { throw TVGuideError.invalidXML }
 
-        return Dictionary(grouping: delegate.programmes, by: \.channelID).mapValues { programmes in
+        return schedules(from: Dictionary(grouping: delegate.programmes, by: \.channelID), now: now)
+    }
+
+    static func schedules(
+        from programmesByChannel: [String: [EPGProgramme]],
+        now: Date
+    ) -> [String: TVProgrammeSchedule] {
+        programmesByChannel.mapValues { programmes in
             let sorted = programmes.sorted { $0.start < $1.start }
             let currentIndex = sorted.firstIndex { $0.start <= now && now < $0.stop }
             let current = currentIndex.map { sorted[$0] }

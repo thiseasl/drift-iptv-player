@@ -40,6 +40,10 @@ targets:
     sources:
       - path: ../tvOS/Sources
       - path: Sources/XMLTVParser.swift
+      - path: Sources/XtreamService.swift
+      - path: Sources/XMLTVFeedService.swift
+      - path: Sources/BoundedPlaylistDownloader.swift
+      - path: Sources/PlaylistLoadLimits.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.tvos
