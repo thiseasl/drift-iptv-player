@@ -4,7 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit && vite build"
+    "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "stage:tizen": "npm run build && node scripts/stage-platform.mjs tizen",
+    "stage:webos": "npm run build && node scripts/stage-platform.mjs webos",
+    "stage:tv": "npm run build && node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos"
   },
   "devDependencies": {
     "typescript": "5.8.3",

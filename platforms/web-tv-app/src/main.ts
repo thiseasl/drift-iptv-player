@@ -5,6 +5,9 @@ import {
   parseXtreamSeriesEpisodes,
   stableJavaHashHex,
   parseXmltvNowNext,
+  filterAdultContent,
+  isAdultContent,
+  buildProfileLibraryKey,
   type XmltvNowNext,
   type PlaylistChannel,
   type XtreamCredentials,
@@ -170,6 +173,7 @@ const categoryFilter = element<HTMLSelectElement>("category-filter");
 const favoritesFilterButton = element<HTMLButtonElement>("favorites-filter");
 const recentFilterButton = element<HTMLButtonElement>("recent-filter");
 const continueFilterButton = element<HTMLButtonElement>("continue-filter");
+const profileSelect = element<HTMLSelectElement>("profile-select");
 const loadMoviesButton = element<HTMLButtonElement>("load-movies");
 const loadSeriesButton = element<HTMLButtonElement>("load-series");
 const seriesModal = element<HTMLDivElement>("series-modal");
@@ -206,6 +210,7 @@ let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
 let loading = false;
 let activeSourceScope = "";
+let activeProfileId: "default" | "kids" = readActiveProfile();
 let favoriteIds = new Set<string>();
 let recentIds: string[] = [];
 let favoritesOnly = false;
@@ -260,6 +265,19 @@ continueFilterButton.addEventListener("click", () => {
   recentFilterButton.setAttribute("aria-pressed", "false");
   renderCatalogue();
 });
+profileSelect.addEventListener("change", () => {
+  const nextProfile = profileSelect.value === "kids" ? "kids" : "default";
+  if (nextProfile === activeProfileId) return;
+  stopPlayback();
+  seriesModal.hidden = true;
+  activeProfileId = nextProfile;
+  try { localStorage.setItem("drift:active-profile", activeProfileId); } catch { /* Optional browser storage. */ }
+  loadProfileLibrary();
+  categoryFilter.value = "";
+  populateCategories();
+  renderCatalogue();
+});
+profileSelect.value = activeProfileId;
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
@@ -346,9 +364,7 @@ async function connectSource(): Promise<void> {
 
     if (channels.length === 0) throw new Error("No channels were found in this source.");
     activeSourceScope = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
-    favoriteIds = readStoredIds(`drift:favourites:${activeSourceScope}`);
-    recentIds = readStoredRecentIds(`drift:recent:${activeSourceScope}`);
-    watchProgress = readStoredProgress(`drift:progress:${activeSourceScope}`);
+    loadProfileLibrary();
     favoritesOnly = false;
     recentlyWatchedOnly = false;
     continueWatchingOnly = false;
@@ -501,6 +517,11 @@ async function loadXtreamSeries(): Promise<void> {
 
 async function openSeries(series: PlaylistChannel): Promise<void> {
   if (!activeCredentials) return;
+  if (activeProfileId === "kids" && isAdultContent(series.name, series.groupTitle)) {
+    seriesError.textContent = "This series is hidden by Kids Mode.";
+    seriesModal.hidden = false;
+    return;
+  }
   seriesTitle.textContent = series.name;
   seriesEpisodes.replaceChildren();
   seriesError.textContent = "";
@@ -511,8 +532,17 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     }));
     if (!response.ok) throw new Error(`Episode request failed (HTTP ${response.status}).`);
     const payload: unknown = await response.json();
-    const episodes = parseXtreamSeriesEpisodes(payload);
-    if (episodes.length === 0) throw new Error("No episodes were returned for this series.");
+    const episodes = filterAdultContent(
+      parseXtreamSeriesEpisodes(payload),
+      activeProfileId === "kids",
+      (episode) => episode.title,
+      () => series.name,
+    );
+    if (episodes.length === 0) {
+      throw new Error(activeProfileId === "kids"
+        ? "No episodes are available under Kids Mode."
+        : "No episodes were returned for this series.");
+    }
     let renderedSeason: string | null = null;
     for (const episode of episodes) {
       if (episode.season !== renderedSeason) {
@@ -558,6 +588,53 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
   }
 }
 
+function readActiveProfile(): "default" | "kids" {
+  try {
+    return localStorage.getItem("drift:active-profile") === "kids" ? "kids" : "default";
+  } catch {
+    return "default";
+  }
+}
+
+function libraryStorageKey(kind: "favourites" | "recent" | "progress"): string {
+  return buildProfileLibraryKey(kind, activeSourceScope, activeProfileId);
+}
+
+function loadProfileLibrary(): void {
+  if (!activeSourceScope) return;
+  const loadIds = (kind: "favourites" | "recent"): Set<string> => {
+    const key = libraryStorageKey(kind);
+    try {
+      if (localStorage.getItem(key) !== null) return readStoredIds(key);
+      if (activeProfileId === "default") {
+        const legacyKey = `drift:${kind}:${activeSourceScope}`;
+        const legacy = readStoredIds(legacyKey);
+        if (legacy.size) localStorage.setItem(key, JSON.stringify([...legacy]));
+        return legacy;
+      }
+    } catch { /* Optional browser storage. */ }
+    return new Set();
+  };
+  favoriteIds = loadIds("favourites");
+  recentIds = [...loadIds("recent")].slice(0, 50);
+  const progressKey = libraryStorageKey("progress");
+  try {
+    if (localStorage.getItem(progressKey) !== null) {
+      watchProgress = readStoredProgress(progressKey);
+    } else if (activeProfileId === "default") {
+      const legacyKey = `drift:progress:${activeSourceScope}`;
+      watchProgress = readStoredProgress(legacyKey);
+      if (Object.keys(watchProgress).length) {
+        localStorage.setItem(progressKey, JSON.stringify(watchProgress));
+      }
+    } else {
+      watchProgress = {};
+    }
+  } catch {
+    watchProgress = {};
+  }
+}
+
 function readStoredIds(key: string): Set<string> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(key) || "[]");
@@ -565,10 +642,6 @@ function readStoredIds(key: string): Set<string> {
   } catch {
     return new Set();
   }
-}
-
-function readStoredRecentIds(key: string): string[] {
-  return [...readStoredIds(key)].slice(0, 50);
 }
 
 function readStoredProgress(key: string): Record<string, number> {
@@ -583,7 +656,7 @@ function readStoredProgress(key: string): Record<string, number> {
 
 function persistWatchProgress(): void {
   if (!activeSourceScope) return;
-  try { localStorage.setItem(`drift:progress:${activeSourceScope}`, JSON.stringify(watchProgress)); }
+  try { localStorage.setItem(libraryStorageKey("progress"), JSON.stringify(watchProgress)); }
   catch { /* Storage can be disabled or full; playback remains available in this session. */ }
 }
 
@@ -603,8 +676,8 @@ function saveCurrentWatchProgress(): void {
 function persistLibraryState(): void {
   if (!activeSourceScope) return;
   try {
-    localStorage.setItem(`drift:favourites:${activeSourceScope}`, JSON.stringify([...favoriteIds]));
-    localStorage.setItem(`drift:recent:${activeSourceScope}`, JSON.stringify(recentIds.slice(0, 50)));
+    localStorage.setItem(libraryStorageKey("favourites"), JSON.stringify([...favoriteIds]));
+    localStorage.setItem(libraryStorageKey("recent"), JSON.stringify(recentIds.slice(0, 50)));
   } catch {
     // Storage can be disabled or full on TV browsers; current-session state still works.
   }
@@ -627,7 +700,13 @@ function isHttpUrl(value: string): boolean {
 }
 
 function populateCategories(): void {
-  const categories = [...new Set(channels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
+  const visibleChannels = filterAdultContent(
+    channels,
+    activeProfileId === "kids",
+    (channel) => channel.name,
+    (channel) => channel.groupTitle,
+  );
+  const categories = [...new Set(visibleChannels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
   categoryFilter.replaceChildren(new Option("All categories", ""));
   for (const category of categories) categoryFilter.add(new Option(category, category));
 }
@@ -635,7 +714,13 @@ function populateCategories(): void {
 function renderCatalogue(): void {
   const query = searchInput.value.trim().toLocaleLowerCase();
   const category = categoryFilter.value;
-  const filtered = channels.filter((channel) =>
+  const visibleChannels = filterAdultContent(
+    channels,
+    activeProfileId === "kids",
+    (channel) => channel.name,
+    (channel) => channel.groupTitle,
+  );
+  const filtered = visibleChannels.filter((channel) =>
     (!query ||
       channel.name.toLocaleLowerCase().includes(query) ||
       (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) &&
@@ -751,6 +836,10 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
+  if (activeProfileId === "kids" && isAdultContent(channel.name, channel.groupTitle)) {
+    catalogueError.textContent = "This item is hidden by Kids Mode.";
+    return;
+  }
   const generation = ++playbackGeneration;
   saveCurrentWatchProgress();
   if (progressTimer !== null) window.clearInterval(progressTimer);

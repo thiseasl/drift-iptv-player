@@ -5,6 +5,14 @@ import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
 import { parseXmltvNowNext, parseXmltvTimestamp } from "../xmltv.js";
+import {
+  canRetryPlayback,
+  classifyPlaybackError,
+  playbackRetryDelayMs,
+  shouldRetryPlayback,
+} from "../playback-retry.js";
+import { filterAdultContent, isAdultContent } from "../content-policy.js";
+import { buildProfileLibraryKey } from "../profile-library.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -284,4 +292,59 @@ test("M3U parser prevents collisions between duplicate-ID suffixes and explicit 
     "news#3",
   ]);
   assert.equal(new Set(channels.map((channel) => channel.id)).size, channels.length);
+});
+
+test("Playback retry policy retries transient failures only", () => {
+  assert.equal(shouldRetryPlayback(new Error("Network request failed")), true);
+  assert.equal(shouldRetryPlayback(new Error("Request timed out")), true);
+  assert.equal(shouldRetryPlayback(new Error("Failed to fetch")), true);
+  assert.equal(shouldRetryPlayback("The stream timed out"), true);
+  assert.equal(shouldRetryPlayback({ status: 429 }), true);
+  assert.equal(shouldRetryPlayback({ status: 404 }), false);
+  assert.equal(shouldRetryPlayback("Unsupported codec"), false);
+  assert.equal(classifyPlaybackError(new Error("unsupported codec")), "unsupported");
+});
+
+test("Playback retry policy uses bounded exponential backoff", () => {
+  assert.equal(playbackRetryDelayMs(1), 1000);
+  assert.equal(playbackRetryDelayMs(2), 2000);
+  assert.equal(playbackRetryDelayMs(3), 4000);
+  assert.equal(playbackRetryDelayMs(100), 8000);
+  assert.equal(playbackRetryDelayMs(0), 0);
+});
+
+test("Playback retry policy stops after the attempt budget", () => {
+  assert.equal(canRetryPlayback(0), true);
+  assert.equal(canRetryPlayback(2), true);
+  assert.equal(canRetryPlayback(3), false);
+  assert.equal(canRetryPlayback(-1), false);
+  assert.equal(canRetryPlayback(1.5), false);
+});
+
+test("adult content policy matches title and category labels case-insensitively", () => {
+  assert.equal(isAdultContent("Adult Premium", "Entertainment"), true);
+  assert.equal(isAdultContent("Late Night", "XXX"), true);
+  assert.equal(isAdultContent("Erotic Collection", "Movies"), true);
+  assert.equal(isAdultContent("Family Movie", "Drama"), false);
+  assert.equal(isAdultContent(null, null), false);
+});
+
+test("adult content filtering hides provider-labelled adult entries only in kids mode", () => {
+  const entries = [
+    { title: "News", category: "World" },
+    { title: "Late Night", category: "18+ Movies" },
+  ];
+  assert.deepEqual(filterAdultContent(entries, false, (entry) => entry.title, (entry) => entry.category), entries);
+  assert.deepEqual(
+    filterAdultContent(entries, true, (entry) => entry.title, (entry) => entry.category),
+    [entries[0]],
+  );
+});
+
+test("profile library keys isolate collection state by source and profile", () => {
+  const mainKey = buildProfileLibraryKey("favourites", "source-1", "default");
+  assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-1", "kids"));
+  assert.notEqual(mainKey, buildProfileLibraryKey("recent", "source-1", "default"));
+  assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-2", "default"));
+  assert.throws(() => buildProfileLibraryKey("progress", "", "kids"), /source scope/);
 });
