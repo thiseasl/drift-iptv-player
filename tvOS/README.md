@@ -6,9 +6,11 @@ The tvOS target is a separate SwiftUI application and does not reuse the iPhone/
 
 - Native SwiftUI Apple TV app target with Siri Remote focusable controls.
 - HTTPS M3U/M3U8 playlist loading with a 25 MB streaming import ceiling and a bounded request timeout.
+- Xtream Codes over HTTPS with Live TV, Movies, Series, seasons and episodes; Xtream credentials are stored in the device-only Keychain.
 - Basic EXTINF name and group-title parsing, channel search and category filtering.
 - Persistent favourites keyed by a SHA-256 digest of the stream URL, with a favourites-only catalogue filter.
 - Optional XMLTV guide URL stored in Keychain, with bounded HTTPS download, timezone-aware programme parsing and Now/Next display matched by M3U `tvg-id`.
+- Xtream XMLTV Now/Next loading matched by provider EPG channel identifiers.
 - Persistent Recently Watched history keyed by the same non-reversible digest, capped at 50 items and recorded only after AVPlayer begins advancing playback.
 - Persistent Continue Watching positions keyed by a SHA-256 digest, restored when playback starts and cleared when a programme reaches its final minute.
 - Native AVPlayer/VideoPlayer playback for formats supported by the Apple TV OS media stack.
@@ -18,9 +20,9 @@ The tvOS target is a separate SwiftUI application and does not reuse the iPhone/
 
 ## Known limitations
 
-This is an initial tvOS client foundation, not a feature-complete Apple TV release. Xtream Codes, profiles, profile-scoped watch progress, subtitles/audio selection UI, adaptive recovery, accessibility review and provider/device QA remain. Playlist URL persistence is implemented; Xtream credentials are not yet supported by this tvOS client. AVPlayer format support is limited to the formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
+This remains an early tvOS client, not a feature-complete Apple TV release. Profiles, profile-scoped watch progress, adaptive recovery, accessibility review and provider/device QA remain. Xtream source credentials are accepted only from HTTPS servers and are stored in the device-only Keychain. AVPlayer format support is limited to formats Apple TV natively supports; DASH and arbitrary MPEG-TS playback are not promised.
 
-The current implementation accepts HTTPS playlist and stream URLs only. HTTP media URLs are rejected rather than weakening App Transport Security globally. Any future exception must be narrowly scoped, reviewed against Apple's media-streaming exception guidance, and justified during App Store review.
+The current implementation accepts HTTPS M3U, XMLTV and Xtream server URLs only. HTTP provider URLs are rejected rather than weakening App Transport Security globally. Any future exception must be narrowly scoped, reviewed against Apple's media-streaming exception guidance, and justified during App Store review.
 
 ## Build
 
