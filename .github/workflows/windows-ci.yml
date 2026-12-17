@@ -28,6 +28,7 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: "8.0.x"
+      - uses: microsoft/setup-msbuild@v2
       - name: Build web runtime
         working-directory: platforms/web-tv-app
         run: |
@@ -43,4 +44,5 @@ jobs:
       - name: Build WinUI shell
         working-directory: platforms/windows/native
         run: |
-          msbuild DRIFT.Windows.csproj -restore -p:Configuration=Release -p:RuntimeIdentifier=win-x64 -p:Platform=x64
+          dotnet restore DRIFT.Windows.csproj -r win-x64
+          msbuild DRIFT.Windows.csproj -p:Configuration=Release -p:RuntimeIdentifier=win-x64 -p:Platform=x64
