@@ -17,6 +17,11 @@
 - Recent merged work includes bounded playlist/XMLTV downloads, progress persistence on app backgrounding, profile-state isolation, series episode Continue Watching, Kids Mode enforcement against already-open content, and profile-scoped recent searches.
 - XCTest and simulator CI are used for parser, persistence, profile, playback policy and source-setup coverage. Physical iPhone/iPad and representative provider testing remain release gates.
 
+### macOS (Intel and Apple Silicon)
+- A native SwiftUI desktop application foundation is under review in PR #216. It provides M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout.
+- Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
+- This is an early foundation, not a feature-complete desktop release. Xtream Codes, XMLTV EPG, saved sources, Keychain-backed credentials, profiles/Kids Mode, favourites, Continue Watching, watch history, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
+
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
 - M3U/Xtream Live, Movies and Series catalogues, category/search filtering, episode browsing, XMLTV Now/Next, source-scoped favourites and recently watched history, and source-scoped VOD/episode progress with Continue Watching are implemented.
