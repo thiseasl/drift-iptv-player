@@ -43,9 +43,13 @@ test("M3U content classification only matches movie path segments", () => {
     "https://provider.example/live/user/pass/2.ts?category=movie",
     "#EXTINF:-1,Movie in hostname only",
     "https://movie-provider.example/live/user/pass/3.ts",
+    "#EXTINF:-1,Series path",
+    "https://provider.example/SERIES/user/pass/4.mkv",
+    "#EXTINF:-1,Series in query only",
+    "https://provider.example/live/user/pass/5.ts?category=series",
   ].join("\n"));
 
-  assert.deepEqual(channels.map((channel) => channel.type), ["MOVIE", "TV", "TV"]);
+  assert.deepEqual(channels.map((channel) => channel.type), ["MOVIE", "TV", "TV", "SERIES", "TV"]);
 });
 
 test("M3U parser skips orphan rows and creates stable fallback IDs", () => {
