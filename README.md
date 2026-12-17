@@ -7,9 +7,9 @@ series from **M3U** playlists and **Xtream Codes** providers, with a
 remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
 
 The Android TV client is the established Android implementation. A touch-first Android mobile variant now exists with M3U/Xtream setup, local playlist import, live/VOD/series browsing and playback. It remains a foundation rather than a release-ready mobile experience. The
-planned portfolio also includes native iOS/iPadOS and tvOS clients, Android-based
-Fire TV, Fire TV Vega OS, Samsung Tizen, LG webOS, Roku, Hisense VIDAA, Windows
-(Microsoft Store), Whale TV and Titan OS. See the
+planned portfolio also includes native iOS/iPadOS, tvOS and macOS clients (Intel
+and Apple Silicon), Android-based Fire TV, Fire TV Vega OS, Samsung Tizen, LG
+webOS, Roku, Hisense VIDAA, Windows (Microsoft Store), Whale TV and Titan OS. See the
 [platform readiness matrix](docs/platform-readiness.md) for implementation
 status and the remaining device, packaging, certification and store gates.
 The parallel TV delivery sequence and platform-specific completion gates are in the
