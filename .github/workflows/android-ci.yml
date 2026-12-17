@@ -65,10 +65,20 @@ jobs:
         run: ./gradlew :shared-core:jvmTest
 
       - name: Run Android unit tests
-        run: ./gradlew test
+        # Room exports one schema snapshot shared by mobile and TV flavors; serialize KSP
+        # workers so parallel flavor tasks cannot read the snapshot while it is being written.
+        run: ./gradlew --max-workers=1 test
 
       - name: Assemble Android debug APK
-        run: ./gradlew assembleDebug
+        run: ./gradlew --max-workers=1 assembleDebug
+
+      - name: Upload Room schema snapshot
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: room-schema-snapshot
+          path: app/schemas/com.drift.iptvplayer.data.db.IptvDatabase/18.json
+          if-no-files-found: error
 
       - name: Run Android mobile UI smoke tests
         uses: reactivecircus/android-emulator-runner@v2

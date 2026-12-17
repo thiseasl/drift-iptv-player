@@ -204,6 +204,71 @@ interface ChannelDao {
         limit: Int = 20,
     ): List<ChannelEntity>
 
+    @Query(
+        "INSERT OR REPLACE INTO recent_watch (profileId, channelId, watchedAt) " +
+            "VALUES (:profileId, :channelId, :watchedAt)",
+    )
+    suspend fun upsertRecentWatch(profileId: String, channelId: String, watchedAt: Long)
+
+    @Query(
+        "DELETE FROM recent_watch WHERE profileId = :profileId AND channelId NOT IN (" +
+            "SELECT channelId FROM recent_watch WHERE profileId = :profileId " +
+            "ORDER BY watchedAt DESC LIMIT :limit)",
+    )
+    suspend fun trimRecentWatch(profileId: String, limit: Int = 50)
+
+    @Transaction
+    suspend fun recordRecentlyWatched(
+        profileId: String,
+        channelId: String,
+        watchedAt: Long = System.currentTimeMillis(),
+    ) {
+        upsertRecentWatch(profileId, channelId, watchedAt)
+        trimRecentWatch(profileId)
+    }
+
+    @Query(
+        "SELECT c.*, r.watchedAt AS watchedAt FROM recent_watch r " +
+            "INNER JOIN channels c ON c.id = r.channelId " +
+            "WHERE r.profileId = :profileId AND c.type = :type " +
+            "ORDER BY r.watchedAt DESC LIMIT :limit",
+    )
+    fun observeRecentlyWatchedChannels(
+        profileId: String,
+        type: String,
+        limit: Int = 10,
+    ): Flow<List<RecentlyWatchedChannelRow>>
+
+    @Query(
+        "SELECT c.* FROM channels c JOIN (" +
+            "SELECT e.seriesChannelId AS seriesChannelId, MAX(r.watchedAt) AS watchedAt " +
+            "FROM recent_watch r JOIN watched_episodes e " +
+            "ON e.episodeId = r.channelId AND e.profileId = r.profileId " +
+            "WHERE r.profileId = :profileId GROUP BY e.seriesChannelId" +
+            ") recent ON recent.seriesChannelId = c.id " +
+            "ORDER BY recent.watchedAt DESC LIMIT :limit",
+    )
+    fun observeRecentlyWatchedSeries(
+        profileId: String,
+        limit: Int = 10,
+    ): Flow<List<ChannelEntity>>
+
+    @Query(
+        "SELECT e.*, c.groupTitle AS seriesGroupTitle, r.watchedAt AS watchedAt " +
+            "FROM recent_watch r " +
+            "INNER JOIN watched_episodes e ON e.episodeId = r.channelId AND e.profileId = r.profileId " +
+            "LEFT JOIN channels c ON c.id = e.seriesChannelId " +
+            "WHERE r.profileId = :profileId " +
+            "ORDER BY r.watchedAt DESC LIMIT :limit",
+    )
+    fun observeRecentlyWatchedEpisodes(
+        profileId: String,
+        limit: Int = 10,
+    ): Flow<List<RecentlyWatchedEpisodeRow>>
+
+    @Query("DELETE FROM recent_watch WHERE profileId = :profileId")
+    suspend fun clearRecentlyWatched(profileId: String)
+
     @Query("SELECT * FROM watch_progress WHERE profileId = :profileId AND channelId = :id LIMIT 1")
     fun observeProgress(profileId: String, id: String): Flow<WatchProgressEntity?>
 

@@ -171,6 +171,24 @@ private fun MobileHome(
         )
     }.collectAsState(initial = emptyList())
 
+    val recentlyWatchedMovies by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedChannels(
+            profileId = profileId,
+            type = ContentType.MOVIE.name,
+            limit = 10,
+        )
+    }.collectAsState(initial = emptyList())
+    val recentlyWatchedTv by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedChannels(
+            profileId = profileId,
+            type = ContentType.TV.name,
+            limit = 10,
+        )
+    }.collectAsState(initial = emptyList())
+    val recentlyWatchedEpisodes by remember(profileId) {
+        app.database.channelDao().observeRecentlyWatchedEpisodes(profileId, limit = 10)
+    }.collectAsState(initial = emptyList())
+
     // Series episodes live outside the channels table, so use their dedicated progress projection.
     val continueWatchingEpisodes by remember(profileId) {
         app.database.channelDao().observeContinueWatchingEpisodes(
@@ -188,6 +206,19 @@ private fun MobileHome(
                 AdultContent.isAdultContent(it.episode.episodeTitle, it.seriesGroupTitle)
         }
     } else continueWatchingEpisodes
+
+    val visibleRecentlyWatchedMovies = if (kidsMode) {
+        recentlyWatchedMovies.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
+    } else recentlyWatchedMovies
+    val visibleRecentlyWatchedTv = if (kidsMode) {
+        recentlyWatchedTv.filterNot { AdultContent.isAdultContent(it.channel.name, it.channel.groupTitle) }
+    } else recentlyWatchedTv
+    val visibleRecentlyWatchedEpisodes = if (kidsMode) {
+        recentlyWatchedEpisodes.filterNot {
+            AdultContent.isAdultContent(it.episode.seriesName, it.seriesGroupTitle) ||
+                AdultContent.isAdultContent(it.episode.episodeTitle, it.seriesGroupTitle)
+        }
+    } else recentlyWatchedEpisodes
 
     val refreshing by app.refreshUseCase.refreshing.collectAsState()
     val refreshError by app.refreshUseCase.lastError.collectAsState()
@@ -768,6 +799,86 @@ private fun MobileHome(
                     Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
                 }
                 Spacer(Modifier.height(20.dp))
+                val recentChannelRows = when (selectedType) {
+                    ContentType.TV.name -> visibleRecentlyWatchedTv
+                    ContentType.MOVIE.name -> visibleRecentlyWatchedMovies
+                    else -> emptyList()
+                }
+                if (recentChannelRows.isNotEmpty()) {
+                    Text(
+                        "RECENTLY WATCHED",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        recentChannelRows.forEach { recent ->
+                            Card(modifier = Modifier.width(240.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(recent.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        recent.channel.groupTitle ?: "Uncategorised",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                    Button(onClick = { onPlay(recent.channel, 0L) }) {
+                                        Text(if (selectedType == ContentType.TV.name) "Tune in" else "Watch again")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+                if (selectedType == ContentType.SERIES.name && visibleRecentlyWatchedEpisodes.isNotEmpty()) {
+                    Text(
+                        "RECENTLY WATCHED",
+                        color = IptvPalette.TextSecondary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        visibleRecentlyWatchedEpisodes.forEach { recent ->
+                            val stored = recent.episode
+                            Card(modifier = Modifier.width(280.dp)) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Text(stored.seriesName, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                                    Text(
+                                        "S${stored.seasonNumber} · E${stored.episodeNumber} — ${stored.episodeTitle}",
+                                        color = IptvPalette.TextSecondary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        maxLines = 2,
+                                    )
+                                    Button(onClick = {
+                                        scope.launch {
+                                            app.database.channelDao()
+                                                .getChannelById(stored.seriesChannelId)
+                                                ?.let { selectedSeries = it }
+                                        }
+                                    }) {
+                                        Text("Open series")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(16.dp))
+                }
+
                 if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
                     Text(
                         "CONTINUE WATCHING",
