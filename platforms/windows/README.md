@@ -10,15 +10,20 @@ and offline-safe application startup.
 - Shared TypeScript web TV domain and UI.
 - Native WinUI 3/WebView2 project shell under `native/`.
 - Desktop window sizing, keyboard accelerator hooks and WebView2 navigation lifecycle.
+- Windows Credential Manager vault helper for provider usernames/passwords, scoped to the signed-in Windows user.
+- Credential helper validates account keys, uses generic credentials, clears temporary secret buffers and supports save/read/delete.
 - PWA manifest with standalone display mode.
 - Static app-shell service worker that deliberately excludes provider URLs, API responses, playlist data and media streams from caching.
 - Vite static bundle output.
 
+The credential helper is an app-side primitive; the current WebView UI does not yet call it. Source/profile persistence, UI wiring and lifecycle tests remain necessary before claiming end-to-end secure credential handling.
+
 ## Remaining work
 
+- Wire the native credential vault to the source-management UI through a narrowly scoped, origin-validated WebView2 bridge.
+- Persist non-secret source metadata and profile settings without storing provider passwords in browser storage.
 - Add Microsoft Store-compliant raster icon assets, screenshots, package identity and signing.
 - Validate keyboard/controller navigation, window resizing, audio/subtitle support and supported codecs on Windows hardware.
-- Complete Windows credential storage and source persistence using DPAPI/Windows Credential Manager.
 - Complete privacy, Store policy, certification and physical-device QA.
 
 The current web app foundation is not a signed Windows package and is not ready for Microsoft Store submission.
