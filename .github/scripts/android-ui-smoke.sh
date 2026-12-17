@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-adb wait-for-device
+timeout 120s adb wait-for-device
 
 booted=""
 for attempt in {1..180}; do
-  booted="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+  booted="$(timeout 5s adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
   if [[ "$booted" == "1" ]]; then
     break
   fi
@@ -24,8 +24,8 @@ fi
 wait_for_package_manager() {
   local stable_checks=0
   for attempt in {1..60}; do
-    if adb shell pm path android 2>/dev/null | grep -q '^package:' \
-      && adb shell cmd package list packages --user 0 >/dev/null 2>&1; then
+    if timeout 5s adb shell pm path android 2>/dev/null | grep -q '^package:' \
+      && timeout 5s adb shell cmd package list packages --user 0 2>/dev/null | grep -q '^package:'; then
       stable_checks=$((stable_checks + 1))
       if (( stable_checks >= 3 )); then
         return 0
@@ -37,15 +37,15 @@ wait_for_package_manager() {
     echo "Waiting for Android package manager (attempt $attempt/60)..."
     # Hosted emulators can briefly lose ADB while system_server is starting.
     if (( attempt % 10 == 0 )); then
-      adb reconnect offline || true
-      adb wait-for-device || true
+      timeout 10s adb reconnect offline || true
+      timeout 120s adb wait-for-device || true
     fi
     sleep 2
   done
 
   echo "Android package manager did not become responsive."
-  adb shell getprop sys.boot_completed || true
-  adb shell service list || true
+  timeout 10s adb shell getprop sys.boot_completed || true
+  timeout 10s adb shell service list || true
   return 1
 }
 
