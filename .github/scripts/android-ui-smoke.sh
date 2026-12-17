@@ -21,27 +21,35 @@ fi
 # publishing all services. Do not mutate global package-verifier settings:
 # those writes are unnecessary for instrumentation installs and have caused
 # transient settings/package service failures on CI emulators.
-package_manager_ready=false
-for attempt in {1..60}; do
-  if adb shell pm path android 2>/dev/null | grep -q '^package:'; then
-    package_manager_ready=true
-    break
-  fi
-  echo "Waiting for Android package manager (attempt $attempt/60)..."
-  # Hosted emulators can briefly lose ADB while system_server is starting.
-  if (( attempt % 10 == 0 )); then
-    adb reconnect offline || true
-    adb wait-for-device || true
-  fi
-  sleep 2
-done
+wait_for_package_manager() {
+  local stable_checks=0
+  for attempt in {1..60}; do
+    if adb shell pm path android 2>/dev/null | grep -q '^package:' \
+      && adb shell cmd package list packages --user 0 >/dev/null 2>&1; then
+      stable_checks=$((stable_checks + 1))
+      if (( stable_checks >= 3 )); then
+        return 0
+      fi
+    else
+      stable_checks=0
+    fi
 
-if [[ "$package_manager_ready" != "true" ]]; then
-  echo "Android package manager did not become responsive after boot."
+    echo "Waiting for Android package manager (attempt $attempt/60)..."
+    # Hosted emulators can briefly lose ADB while system_server is starting.
+    if (( attempt % 10 == 0 )); then
+      adb reconnect offline || true
+      adb wait-for-device || true
+    fi
+    sleep 2
+  done
+
+  echo "Android package manager did not become responsive."
   adb shell getprop sys.boot_completed || true
   adb shell service list || true
-  exit 1
-fi
+  return 1
+}
+
+wait_for_package_manager
 
 # Bound instrumentation and retain emulator diagnostics when it fails or times out.
 on_failure() {
@@ -54,5 +62,10 @@ on_failure() {
   exit "$status"
 }
 trap on_failure ERR
+
+# Build the test APK before the final readiness check so the package manager
+# does not have to initialize while instrumentation installation is underway.
+./gradlew --console=plain :app:assembleMobileDebugAndroidTest
+wait_for_package_manager
 
 timeout --signal=TERM --kill-after=60s 30m ./gradlew --console=plain --stacktrace connectedMobileDebugAndroidTest
