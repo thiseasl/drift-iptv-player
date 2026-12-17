@@ -9,11 +9,26 @@ settings:
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
 targets:
+  DRIFTmacOSCore:
+    type: framework
+    platform: macOS
+    sources:
+      - path: Sources/MacLibraryStore.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos.core
+        PRODUCT_MODULE_NAME: DRIFTmacOSCore
+        GENERATE_INFOPLIST_FILE: YES
+        CODE_SIGNING_ALLOWED: NO
   DRIFTmacOS:
     type: application
     platform: macOS
     sources:
       - path: Sources
+        excludes:
+          - MacLibraryStore.swift
+    dependencies:
+      - target: DRIFTmacOSCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos
@@ -21,8 +36,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
         CODE_SIGNING_ALLOWED: NO
+  DRIFTmacOSTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: DRIFTmacOSCore
 schemes:
   DRIFTmacOS:
     build:
       targets:
         DRIFTmacOS: all
+    test:
+      targets:
+        - DRIFTmacOSTests
