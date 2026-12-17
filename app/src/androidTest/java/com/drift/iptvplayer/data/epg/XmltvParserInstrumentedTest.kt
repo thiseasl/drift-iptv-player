@@ -31,4 +31,23 @@ class XmltvParserInstrumentedTest {
         assertEquals("valid", parsed.single().channelKey)
         assertEquals("Valid programme", parsed.single().title)
     }
+
+    @Test
+    fun documentTypeEntitiesAreNotExpanded() {
+        val xml = """
+            <!DOCTYPE tv [<!ENTITY payload "expanded">]>
+            <tv>
+              <programme channel="test" start="20260420183000" stop="20260420190000">
+                <title>&payload;</title>
+              </programme>
+            </tv>
+        """.trimIndent()
+
+        val result = runCatching {
+            XmltvParser.parse(ByteArrayInputStream(xml.toByteArray()))
+        }
+
+        // A provider-controlled DTD must never inject expanded entity text into the EPG.
+        assertEquals(false, result.getOrNull()?.any { it.title == "expanded" } ?: false)
+    }
 }

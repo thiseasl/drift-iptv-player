@@ -21,6 +21,8 @@ object XmltvParser {
         val programmes = mutableListOf<ProgrammeEntity>()
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        // XMLTV feeds are untrusted provider input. Never process DTD declarations or entities.
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
         parser.setInput(input, null)
 
         var event = parser.eventType
