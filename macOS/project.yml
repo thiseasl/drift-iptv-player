@@ -18,6 +18,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos
         PRODUCT_NAME: DRIFT
+        PRODUCT_MODULE_NAME: DRIFTmacOS
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
         CODE_SIGNING_ALLOWED: NO
