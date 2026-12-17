@@ -43,5 +43,4 @@ jobs:
       - name: Build WinUI shell
         working-directory: platforms/windows/native
         run: |
-          dotnet restore DRIFT.Windows.csproj -r win-x64
-          dotnet build DRIFT.Windows.csproj -c Release -r win-x64 --no-restore
+          msbuild DRIFT.Windows.csproj -restore -p:Configuration=Release -p:RuntimeIdentifier=win-x64 -p:Platform=x64
