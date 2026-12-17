@@ -260,3 +260,24 @@ test("XMLTV parser skips malformed, empty and non-positive programme ranges", ()
   ].join("");
   assert.equal(parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30)).size, 0);
 });
+
+test("M3U parser prevents collisions between duplicate-ID suffixes and explicit provider IDs", () => {
+  const channels = parseM3u([
+    '#EXTINF:-1 tvg-id="news",First news',
+    "https://provider.example/live/u/p/1.ts",
+    '#EXTINF:-1 tvg-id="news",Second news',
+    "https://provider.example/live/u/p/2.ts",
+    '#EXTINF:-1 tvg-id="news#2",Explicit suffixed ID',
+    "https://provider.example/live/u/p/3.ts",
+    '#EXTINF:-1 tvg-id="news",Third news',
+    "https://provider.example/live/u/p/4.ts",
+  ].join("\\n"));
+
+  assert.deepEqual(channels.map((channel) => channel.id), [
+    "news",
+    "news#2",
+    "news#2#2",
+    "news#3",
+  ]);
+  assert.equal(new Set(channels.map((channel) => channel.id)).size, channels.length);
+});
