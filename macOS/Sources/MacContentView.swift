@@ -85,7 +85,7 @@ struct MacContentView: View {
             }
             .navigationTitle("Player")
         }
-        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.plainText, .m3uPlaylist, .data]) { result in
+        .fileImporter(isPresented: $showImporter, allowedContentTypes: [.plainText, UTType(filenameExtension: "m3u") ?? .plainText, .data]) { result in
             do {
                 let url = try result.get()
                 let accessed = url.startAccessingSecurityScopedResource()
