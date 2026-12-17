@@ -14,8 +14,16 @@ configuration and cross-platform domain libraries remain at the repository root.
 | `vega/` | Fire TV Vega OS |
 | `tizen/` | Samsung Tizen packaging and metadata |
 | `webos/` | LG webOS packaging and metadata |
-| `web-tv-app/` | Browser-runtime TV app shared by compatible platforms |
+| `vidaa/` | Hisense VIDAA hosted HTML5 deployment target |
+| `whale/` | Whale TV hosted HTML5 deployment target |
+| `titan/` | Titan OS hosted HTML5 deployment target |
+| `web-tv-app/` | Shared browser-runtime TV app |
 | `web-tv-core/` | TypeScript provider, playlist, and content primitives |
+
+The hosted VIDAA, Whale TV and Titan OS targets reuse the browser-runtime TV
+client. Their staging folders are deployment bundles, not vendor-signed
+packages. Each vendor's partner onboarding, runtime validation and store review
+remain separate release gates.
 
 `ios/` contains the iOS app and XcodeGen project used to build both iOS and
 tvOS. The tvOS-specific Swift sources are kept separately in `tvos/`; XcodeGen

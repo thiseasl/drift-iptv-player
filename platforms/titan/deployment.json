@@ -1,0 +1,9 @@
+{
+  "platform": "titan",
+  "application": "DRIFT IPTV Player",
+  "delivery": "hosted-html5",
+  "entry": "index.html",
+  "hosting": "https",
+  "manifest": null,
+  "notes": "Deployment descriptor for DRIFT staging only; submit the hosted test URL through the Titan OS Partner Portal."
+}

@@ -7,7 +7,10 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "stage:tizen": "npm run build && node scripts/stage-platform.mjs tizen",
     "stage:webos": "npm run build && node scripts/stage-platform.mjs webos",
-    "stage:tv": "npm run build && node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos"
+    "stage:vidaa": "npm run build && node scripts/stage-platform.mjs vidaa",
+    "stage:whale": "npm run build && node scripts/stage-platform.mjs whale",
+    "stage:titan": "npm run build && node scripts/stage-platform.mjs titan",
+    "stage:tv": "npm run build && node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos && node scripts/stage-platform.mjs vidaa && node scripts/stage-platform.mjs whale && node scripts/stage-platform.mjs titan"
   },
   "devDependencies": {
     "typescript": "5.8.3",

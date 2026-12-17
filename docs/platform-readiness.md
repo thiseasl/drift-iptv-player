@@ -38,6 +38,12 @@
 - LG webOS currently uses the browser HTML-video path and Back-key handling; audio/subtitle selection is available when the runtime exposes standard HTML media track APIs. A dedicated webOS lifecycle/media adapter, codec behavior and remote-control behavior still require SDK/emulator and physical-TV validation.
 - Tizen WGT and webOS IPK packaging, signing and store certification are not complete.
 
+### Hisense VIDAA, Whale TV and Titan OS
+- Added separate hosted-HTML5 deployment targets under `platforms/vidaa`, `platforms/whale` and `platforms/titan`. They stage the shared browser TV client with M3U/M3U8 and Xtream Live/Movies/Series catalogues, XMLTV Now/Next, search/category filtering, favourites, recent history, Continue Watching and browser playback.
+- Run `npm run stage:vidaa`, `npm run stage:whale` or `npm run stage:titan` from `platforms/web-tv-app`; `npm run stage:tv` stages all five HTML5 TV targets.
+- These are hosted web-app deployment foundations, not native binaries or signed packages. VIDAA, Whale TV and Titan OS partner onboarding and hosted-store review remain required.
+- Vendor-specific media APIs, remote key variants, device lifecycle, model/firmware compatibility, CORS/network behavior, physical-device QA and certification remain open. No undocumented vendor APIs are assumed.
+
 ### Roku
 - BrightScript/SceneGraph client supports M3U and Xtream Live/Movies/Series catalogues, series episode retrieval, XMLTV Now/Next, search/category filtering, persistent favourites and recently watched history, encrypted single-source persistence, bounded playback retries and native Video playback.
 - **Merged:** PR #183 adds source-scoped Recently Watched history; PR #191 adds source-scoped VOD/episode watch progress, ContentNode playStart resume and a Continue Watching filter. Roku SceneGraph CI passed for both. Physical feed-size, timezone, remote/focus and playback behavior still require Roku device testing. Multi-source management, profiles, parental controls, advanced player controls, audio/subtitle selection and certification remain outstanding.

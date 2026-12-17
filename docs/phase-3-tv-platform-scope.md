@@ -1,7 +1,7 @@
 # DRIFT Phase 3 — Complete TV platform scope
 
 **Status:** Approved product scope; implementation and release validation are in progress.
-**Scope:** Eight TV platform families. A platform is not complete merely because its code compiles or its package stages.
+**Scope:** Ten TV platform families. A platform is not complete merely because its code compiles or its package stages.
 
 ## Target platforms
 
@@ -14,9 +14,12 @@
 | LG webOS | TypeScript TV client with webOS media adapter | Browser TV client and webOS metadata/browser playback path | Dedicated media/lifecycle adapter, runtime-specific track support, Back/focus behavior, signed IPK, physical-device QA and certification |
 | Apple TV (tvOS) | Native SwiftUI/tvOS client with AVPlayer and Siri Remote UX | M3U catalogue, XMLTV Now/Next, search/category filters, Keychain playlist/guide URL persistence, favourites, Recently Watched and device-wide Continue Watching/resume; tvOS App CI passes | Xtream, profiles/profile-scoped progress, Kids Mode, audio/subtitle controls, adaptive recovery, physical-device QA and App Store readiness |
 | Roku TV | Native SceneGraph/BrightScript client | M3U/Xtream Live/Movies/Series, XMLTV Now/Next, search/category filters, encrypted single-source persistence, favourites, Recently Watched, VOD/episode Continue Watching/resume and bounded retries; Roku compiler CI passes | Multi-source management, profiles, parental controls, advanced player controls, audio/subtitle selection, physical-device QA and certification |
-| Hisense VIDAA | VIDAA SDK/runtime-specific client | No complete native client confirmed | SDK feasibility, app shell, secure sources, live/VOD/series, media/input adapters, automated tests, device QA and store review |
+| Hisense VIDAA | Hosted HTML5 client | Shared browser TV client with VIDAA deployment staging | VIDAA partner access, model/firmware validation, media/remote behavior and hosted-store approval |
 
 Panasonic Smart TVs are an additional discovery target, not a substitute for one of the eight platforms above. Panasonic model generations use different TV operating-system families and distribution paths; support must be scoped per OS and SDK rather than advertised as one universal Panasonic app.
+
+| Whale TV | Hosted HTML5 client | Shared browser TV client with Whale deployment staging | Partner portal submission, model/OS remote/media validation and store QA |
+| Titan OS | Hosted HTML5 client | Shared browser TV client with Titan deployment staging | Partner portal/SDK integration, model/OS remote/media validation and store QA |
 
 ## Shared acceptance contract
 

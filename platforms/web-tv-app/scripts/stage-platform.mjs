@@ -3,20 +3,28 @@ import { resolve } from "node:path";
 import { access, readFile } from "node:fs/promises";
 
 const platform = process.argv[2];
-if (platform !== "tizen" && platform !== "webos") {
-  throw new Error("Usage: node scripts/stage-platform.mjs <tizen|webos>");
+const packagedPlatforms = new Set(["tizen", "webos"]);
+const hostedPlatforms = new Set(["vidaa", "whale", "titan"]);
+if (!packagedPlatforms.has(platform) && !hostedPlatforms.has(platform)) {
+  throw new Error("Usage: node scripts/stage-platform.mjs <tizen|webos|vidaa|whale|titan>");
 }
 
 const appRoot = process.cwd();
 const repoRoot = resolve(appRoot, "../..");
 const packageRoot = resolve(repoRoot, "platforms", platform, "package");
-const manifestName = platform === "tizen" ? "config.xml" : "appinfo.json";
-const manifestPath = resolve(repoRoot, "platforms", platform, manifestName);
 
 await rm(packageRoot, { recursive: true, force: true });
 await mkdir(packageRoot, { recursive: true });
 await cp(resolve(appRoot, "dist"), packageRoot, { recursive: true });
-await cp(manifestPath, resolve(packageRoot, manifestName));
+
+if (packagedPlatforms.has(platform)) {
+  const manifestName = platform === "tizen" ? "config.xml" : "appinfo.json";
+  const manifestPath = resolve(repoRoot, "platforms", platform, manifestName);
+  await cp(manifestPath, resolve(packageRoot, manifestName));
+} else {
+  const deploymentPath = resolve(repoRoot, "platforms", platform, "deployment.json");
+  await cp(deploymentPath, resolve(packageRoot, "deployment.json"));
+}
 
 const indexPath = resolve(packageRoot, "index.html");
 await access(indexPath);

@@ -1,6 +1,6 @@
 name: Web TV App CI
 
-# Build and type-check the browser-runtime client for TV platforms.
+# Build and stage the shared browser-runtime client for all HTML5 TV targets.
 
 on:
   pull_request:
@@ -8,12 +8,22 @@ on:
     paths:
       - "platforms/web-tv-app/**"
       - "platforms/web-tv-core/**"
+      - "platforms/tizen/**"
+      - "platforms/webos/**"
+      - "platforms/vidaa/**"
+      - "platforms/whale/**"
+      - "platforms/titan/**"
       - ".github/workflows/web-tv-app-ci.yml"
   push:
     branches: [main]
     paths:
       - "platforms/web-tv-app/**"
       - "platforms/web-tv-core/**"
+      - "platforms/tizen/**"
+      - "platforms/webos/**"
+      - "platforms/vidaa/**"
+      - "platforms/whale/**"
+      - "platforms/titan/**"
       - ".github/workflows/web-tv-app-ci.yml"
   workflow_dispatch:
 
@@ -22,7 +32,7 @@ permissions:
 
 jobs:
   web-tv-app:
-    name: Type-check and build web TV client
+    name: Type-check, build and stage browser TV targets
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -35,6 +45,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: platforms/web-tv-app/package-lock.json
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
@@ -42,5 +54,11 @@ jobs:
       - name: Build static web client
         run: npm run build
 
-      - name: Stage Tizen and webOS application folders
-        run: node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos
+      - name: Stage Tizen, webOS, VIDAA, Whale TV and Titan OS targets
+        run: npm run stage:tv
+
+      - name: Verify all staged entry points
+        run: |
+          for platform in tizen webos vidaa whale titan; do
+            test -s "../$platform/package/index.html"
+          done

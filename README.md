@@ -234,6 +234,9 @@ platforms/
   vega/                          Fire TV Vega OS React Native application
   tizen/                         Samsung Tizen metadata and packaging
   webos/                         LG webOS metadata and packaging
+  vidaa/                         Hisense VIDAA hosted HTML5 deployment target
+  whale/                         Whale TV hosted HTML5 deployment target
+  titan/                         Titan OS hosted HTML5 deployment target
   windows/                       WinUI 3/WebView2 desktop application
   web-tv-app/                    Shared browser-runtime TV client
   web-tv-core/                   Shared TypeScript TV domain and parser library
@@ -275,6 +278,14 @@ the Android Gradle project is mapped to `platforms/android` while retaining the
   releases may stay without artwork.
 - **No DRM, no catch-up, no PVR, no Chromecast.** These are deliberately out
   of scope.
+
+## Browser TV hosted-target staging
+
+From `platforms/web-tv-app`, run `npm ci` followed by `npm run stage:tv` to build
+and stage Tizen, webOS, VIDAA, Whale TV and Titan OS. The VIDAA/Whale/Titan output
+folders are hosted HTML5 deployment bundles, not signed vendor packages. See each
+platform README and `docs/platform-readiness.md` for partner and device-validation
+gates.
 
 ## Contributing
 
