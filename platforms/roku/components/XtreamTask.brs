@@ -231,6 +231,7 @@ end sub
 
 function fetchUrl(url as String, description as String) as Dynamic
     transfer = CreateObject("roUrlTransfer")
+    transfer.SetConnectionTimeout(15)
     transfer.SetUrl(url)
     transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     transfer.InitClientCertificates()
