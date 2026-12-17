@@ -49,9 +49,9 @@ function typeFor(streamUrl: string): ContentType {
   // must not accidentally turn a live channel into a VOD entry.
   try {
     const pathSegments = new URL(streamUrl).pathname.split("/").filter(Boolean);
-    return pathSegments.some((segment) => segment.toLocaleLowerCase() === "movie")
-      ? "MOVIE"
-      : "TV";
+    if (pathSegments.some((segment) => segment.toLocaleLowerCase() === "movie")) return "MOVIE";
+    if (pathSegments.some((segment) => segment.toLocaleLowerCase() === "series")) return "SERIES";
+    return "TV";
   } catch {
     return "TV";
   }
@@ -73,6 +73,7 @@ export function stableJavaHashHex(value: string): string {
 export function parseM3u(content: string): PlaylistChannel[] {
   const channels: PlaylistChannel[] = [];
   const usedIds = new Map<string, number>();
+  const allocatedIds = new Set<string>();
   let pending: PendingEntry | null = null;
   let groupFromExtGrp: string | null = null;
 
@@ -95,9 +96,17 @@ export function parseM3u(content: string): PlaylistChannel[] {
 
     const group = pending.group ?? groupFromExtGrp;
     const baseId = pending.tvgId ?? `${pending.name.toLowerCase()}#${stableJavaHashHex(line)}`;
-    const seen = (usedIds.get(baseId) ?? 0) + 1;
+    let seen = (usedIds.get(baseId) ?? 0) + 1;
+    let id = seen === 1 ? baseId : `${baseId}#${seen}`;
+    // Explicit provider IDs can collide with suffixes allocated for duplicate IDs
+    // (for example, "news#2" after two entries with tvg-id="news"). Keep every
+    // generated ID globally unique, matching the Kotlin shared parser.
+    while (allocatedIds.has(id)) {
+      seen += 1;
+      id = `${baseId}#${seen}`;
+    }
+    allocatedIds.add(id);
     usedIds.set(baseId, seen);
-    const id = seen === 1 ? baseId : `${baseId}#${seen}`;
 
     channels.push({
       id,

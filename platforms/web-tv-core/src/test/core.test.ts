@@ -43,9 +43,13 @@ test("M3U content classification only matches movie path segments", () => {
     "https://provider.example/live/user/pass/2.ts?category=movie",
     "#EXTINF:-1,Movie in hostname only",
     "https://movie-provider.example/live/user/pass/3.ts",
+    "#EXTINF:-1,Series path",
+    "https://provider.example/SERIES/user/pass/4.mkv",
+    "#EXTINF:-1,Series in query only",
+    "https://provider.example/live/user/pass/5.ts?category=series",
   ].join("\n"));
 
-  assert.deepEqual(channels.map((channel) => channel.type), ["MOVIE", "TV", "TV"]);
+  assert.deepEqual(channels.map((channel) => channel.type), ["MOVIE", "TV", "TV", "SERIES", "TV"]);
 });
 
 test("M3U parser skips orphan rows and creates stable fallback IDs", () => {
@@ -259,4 +263,25 @@ test("XMLTV parser skips malformed, empty and non-positive programme ranges", ()
     '<programme start="20261217200000 +0000" stop="20261217210000 +0000" channel="missing-title"></programme>',
   ].join("");
   assert.equal(parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30)).size, 0);
+});
+
+test("M3U parser prevents collisions between duplicate-ID suffixes and explicit provider IDs", () => {
+  const channels = parseM3u([
+    '#EXTINF:-1 tvg-id="news",First news',
+    "https://provider.example/live/u/p/1.ts",
+    '#EXTINF:-1 tvg-id="news",Second news',
+    "https://provider.example/live/u/p/2.ts",
+    '#EXTINF:-1 tvg-id="news#2",Explicit suffixed ID',
+    "https://provider.example/live/u/p/3.ts",
+    '#EXTINF:-1 tvg-id="news",Third news',
+    "https://provider.example/live/u/p/4.ts",
+  ].join("\n"));
+
+  assert.deepEqual(channels.map((channel) => channel.id), [
+    "news",
+    "news#2",
+    "news#2#2",
+    "news#3",
+  ]);
+  assert.equal(new Set(channels.map((channel) => channel.id)).size, channels.length);
 });
