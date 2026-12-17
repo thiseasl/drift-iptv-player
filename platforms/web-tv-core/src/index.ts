@@ -4,3 +4,4 @@ export * from "./category-filter.js";
 export * from "./xtream-urls.js";
 export * from "./xtream-series.js";
 export * from "./xmltv.js";
+export * from "./playback-retry.js";

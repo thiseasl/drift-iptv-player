@@ -5,6 +5,12 @@ import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
 import { parseXmltvNowNext, parseXmltvTimestamp } from "../xmltv.js";
+import {
+  canRetryPlayback,
+  classifyPlaybackError,
+  playbackRetryDelayMs,
+  shouldRetryPlayback,
+} from "../playback-retry.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -284,4 +290,31 @@ test("M3U parser prevents collisions between duplicate-ID suffixes and explicit 
     "news#3",
   ]);
   assert.equal(new Set(channels.map((channel) => channel.id)).size, channels.length);
+});
+
+test("Playback retry policy retries transient failures only", () => {
+  assert.equal(shouldRetryPlayback(new Error("Network request failed")), true);
+  assert.equal(shouldRetryPlayback(new Error("Request timed out")), true);
+  assert.equal(shouldRetryPlayback(new Error("Failed to fetch")), true);
+  assert.equal(shouldRetryPlayback("The stream timed out"), true);
+  assert.equal(shouldRetryPlayback({ status: 429 }), true);
+  assert.equal(shouldRetryPlayback({ status: 404 }), false);
+  assert.equal(shouldRetryPlayback("Unsupported codec"), false);
+  assert.equal(classifyPlaybackError(new Error("unsupported codec")), "unsupported");
+});
+
+test("Playback retry policy uses bounded exponential backoff", () => {
+  assert.equal(playbackRetryDelayMs(1), 1000);
+  assert.equal(playbackRetryDelayMs(2), 2000);
+  assert.equal(playbackRetryDelayMs(3), 4000);
+  assert.equal(playbackRetryDelayMs(100), 8000);
+  assert.equal(playbackRetryDelayMs(0), 0);
+});
+
+test("Playback retry policy stops after the attempt budget", () => {
+  assert.equal(canRetryPlayback(0), true);
+  assert.equal(canRetryPlayback(2), true);
+  assert.equal(canRetryPlayback(3), false);
+  assert.equal(canRetryPlayback(-1), false);
+  assert.equal(canRetryPlayback(1.5), false);
 });
