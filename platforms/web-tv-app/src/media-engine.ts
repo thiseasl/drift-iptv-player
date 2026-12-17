@@ -121,7 +121,14 @@ class BrowserMediaEngine implements MediaEngine {
       });
     }
     if (generation !== this.playbackGeneration) return;
-    await this.video.play();
+    try {
+      await this.video.play();
+    } catch (error) {
+      // Changing streams can abort an earlier play() promise. That cancellation belongs
+      // to the stale session and must not surface as an error for the newly selected item.
+      if (generation !== this.playbackGeneration) return;
+      throw error;
+    }
   }
 
   pause(): void {
