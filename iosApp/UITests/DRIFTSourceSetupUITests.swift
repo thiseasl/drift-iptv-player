@@ -1,7 +1,10 @@
 import XCTest
 
 final class DRIFTSourceSetupUITests: XCTestCase {
-    override var executionTimeAllowance: TimeInterval { 180 }
+    override func setUp() {
+        super.setUp()
+        executionTimeAllowance = 180
+    }
 
     func testHomeAndXtreamSourceFieldsAreAccessible() {
         let app = XCUIApplication()
