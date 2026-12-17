@@ -89,9 +89,11 @@ class BrowserMediaEngine implements MediaEngine {
     this.video.src = url;
     if (startAtSeconds > 0) {
       await new Promise<void>((resolve, reject) => {
+        let timeoutId: number | undefined;
         const cleanup = () => {
           this.video.removeEventListener("loadedmetadata", onLoaded);
           this.video.removeEventListener("error", onError);
+          if (timeoutId !== undefined) window.clearTimeout(timeoutId);
           this.cancelResumeWait = null;
         };
         const onLoaded = () => {
@@ -118,6 +120,12 @@ class BrowserMediaEngine implements MediaEngine {
         };
         this.video.addEventListener("loadedmetadata", onLoaded, { once: true });
         this.video.addEventListener("error", onError, { once: true });
+        timeoutId = window.setTimeout(() => {
+          cleanup();
+          // Resume is best-effort: if metadata never arrives, start at the beginning
+          // rather than leaving the playback request pending forever.
+          resolve();
+        }, 15_000);
       });
     }
     if (generation !== this.playbackGeneration) return;
