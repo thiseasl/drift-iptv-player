@@ -32,6 +32,7 @@
 
 ### Browser-based TV, Samsung Tizen and LG webOS
 - Shared TypeScript TV core and browser-runtime TV app support M3U/Xtream Live, Movies and Series catalogues, XMLTV Now/Next, search/category filtering, source-scoped favourites and recently watched history, and source-scoped Continue Watching/resume for VOD and episodes. Live TV is intentionally excluded from seek/resume progress.
+- A browser-runtime profile selector and Kids Mode now separate favourites, recent history and resume state by profile, hiding provider-labelled adult content in catalogues, series episodes and direct playback.
 - Playback start/stop races are guarded so late browser/native play promises cannot restart a closed player; unsupported resume seeking falls back to the beginning instead of failing playback.
 - **Merged Tizen work:** PR #124 wires Samsung AVPlay with browser fallback, surfaces AVPlay errors, adds TV remote/media-key behavior and expands shared M3U/Xtream regressions. PRs #143/#144 add audio/subtitle track selection, subtitle-off handling and Fit/Fill/Auto aspect controls; PR #149 exposes buffering and completion status. Web TV App CI passed for these changes. Physical Tizen validation and signed WGT packaging remain release gates.
 - LG webOS currently uses the browser HTML-video path and Back-key handling; audio/subtitle selection is available when the runtime exposes standard HTML media track APIs. A dedicated webOS lifecycle/media adapter, codec behavior and remote-control behavior still require SDK/emulator and physical-TV validation.

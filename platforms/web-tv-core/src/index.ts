@@ -4,3 +4,5 @@ export * from "./category-filter.js";
 export * from "./xtream-urls.js";
 export * from "./xtream-series.js";
 export * from "./xmltv.js";
+export * from "./content-policy.js";
+export * from "./profile-library.js";
