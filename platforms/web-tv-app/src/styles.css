@@ -89,6 +89,7 @@ input:focus, select:focus, button:focus-visible {
 .player-status { min-height: 18px; color: #9da8c6; font-size: 13px; }
 .catalogue-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 260px); gap: 12px; margin: 24px 0 12px; }
+.profile-control { align-self: center; margin: 0; }
 .channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .channel-card {
   display: flex;
