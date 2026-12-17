@@ -38,7 +38,7 @@ internal static class WindowsCredentialVault
                 TargetName = target,
                 Comment = "DRIFT IPTV provider credentials",
                 CredentialBlobSize = (uint)secret.Length,
-                CredentialBlob = Marshal.AllocHGlobal(secret.Length),
+                CredentialBlob = Marshal.AllocHGlobal(Math.Max(1, secret.Length)),
                 Persist = PersistLocalMachine,
                 UserName = username
             };
@@ -80,7 +80,7 @@ internal static class WindowsCredentialVault
             if (credential.CredentialBlobSize > 5 * 512 || credential.CredentialBlobSize % 2 != 0)
                 throw new InvalidOperationException("The stored provider credential has an invalid size.");
 
-            var secret = new byte[credential.CredentialBlobSize];
+            var secret = new byte[checked((int)credential.CredentialBlobSize)];
             try
             {
                 if (secret.Length > 0) Marshal.Copy(credential.CredentialBlob, secret, 0, secret.Length);
@@ -109,7 +109,7 @@ internal static class WindowsCredentialVault
     private static string TargetName(string accountKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountKey);
-        if (accountKey.Length > 200 || accountKey.IndexOfAny(['\\', '/', '\\0']) >= 0)
+        if (accountKey.Length > 200 || accountKey.IndexOfAny(['\\', '/', '\0']) >= 0)
             throw new ArgumentException("Credential account keys must be short identifiers without path separators.", nameof(accountKey));
         return TargetPrefix + accountKey;
     }
@@ -124,8 +124,8 @@ internal static class WindowsCredentialVault
     {
         public uint Flags;
         public uint Type;
-        public IntPtr TargetName;
-        public IntPtr Comment;
+        [MarshalAs(UnmanagedType.LPWStr)] public string TargetName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string? Comment;
         public System.Runtime.InteropServices.ComTypes.FILETIME LastWritten;
         public uint CredentialBlobSize;
         public IntPtr CredentialBlob;
@@ -133,7 +133,7 @@ internal static class WindowsCredentialVault
         public uint AttributeCount;
         public IntPtr Attributes;
         public IntPtr TargetAlias;
-        public string? UserName;
+        [MarshalAs(UnmanagedType.LPWStr)] public string? UserName;
     }
 
     [DllImport("advapi32.dll", EntryPoint = "CredWriteW", CharSet = CharSet.Unicode, SetLastError = true)]
