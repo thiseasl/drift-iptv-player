@@ -43,6 +43,7 @@ targets:
       - path: Tests
     dependencies:
       - target: DRIFTmacOSCore
+      - target: DRIFTmacOS
 schemes:
   DRIFTmacOS:
     build:
