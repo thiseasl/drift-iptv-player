@@ -11,6 +11,8 @@ import {
   playbackRetryDelayMs,
   shouldRetryPlayback,
 } from "../playback-retry.js";
+import { filterAdultContent, isAdultContent } from "../content-policy.js";
+import { buildProfileLibraryKey } from "../profile-library.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -317,4 +319,32 @@ test("Playback retry policy stops after the attempt budget", () => {
   assert.equal(canRetryPlayback(3), false);
   assert.equal(canRetryPlayback(-1), false);
   assert.equal(canRetryPlayback(1.5), false);
+});
+
+test("adult content policy matches title and category labels case-insensitively", () => {
+  assert.equal(isAdultContent("Adult Premium", "Entertainment"), true);
+  assert.equal(isAdultContent("Late Night", "XXX"), true);
+  assert.equal(isAdultContent("Erotic Collection", "Movies"), true);
+  assert.equal(isAdultContent("Family Movie", "Drama"), false);
+  assert.equal(isAdultContent(null, null), false);
+});
+
+test("adult content filtering hides provider-labelled adult entries only in kids mode", () => {
+  const entries = [
+    { title: "News", category: "World" },
+    { title: "Late Night", category: "18+ Movies" },
+  ];
+  assert.deepEqual(filterAdultContent(entries, false, (entry) => entry.title, (entry) => entry.category), entries);
+  assert.deepEqual(
+    filterAdultContent(entries, true, (entry) => entry.title, (entry) => entry.category),
+    [entries[0]],
+  );
+});
+
+test("profile library keys isolate collection state by source and profile", () => {
+  const mainKey = buildProfileLibraryKey("favourites", "source-1", "default");
+  assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-1", "kids"));
+  assert.notEqual(mainKey, buildProfileLibraryKey("recent", "source-1", "default"));
+  assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-2", "default"));
+  assert.throws(() => buildProfileLibraryKey("progress", "", "kids"), /source scope/);
 });
