@@ -126,6 +126,7 @@ struct TVHomeView: View {
                     }
                 }
                 .pickerStyle(.segmented)
+                .disabled(isLoading)
                 if sourceMode == .playlist {
                     HStack(spacing: 16) {
                         TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
@@ -159,6 +160,7 @@ struct TVHomeView: View {
                             }
                         }
                         .pickerStyle(.segmented)
+                        .disabled(isLoading)
                         Button {
                             Task { await loadSelectedSource() }
                         } label: {
@@ -446,7 +448,7 @@ struct TVHomeView: View {
             seriesEntries = entries
             entries = loaded.map {
                 TVPlaylistEntry(
-                    id: "xtream:\(credentials.serverAddress):episode:\($0.id)",
+                    id: "xtream:\(credentials.serverAddress):series:\(seriesID):episode:\($0.id)",
                     name: $0.name,
                     category: "Season \($0.season)",
                     epgChannelId: nil,
