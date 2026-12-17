@@ -5,5 +5,9 @@
   "type": "web",
   "main": "index.html",
   "title": "DRIFT IPTV Player",
-  "resolution": "1920x1080"
+  "resolution": "1920x1080",
+  "splashBackground": "#050716",
+  "bgColor": "#050716",
+  "disableBackHistoryAPI": true,
+  "checkUpdateOnLaunch": false
 }
