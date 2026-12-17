@@ -18,9 +18,9 @@
 - XCTest and simulator CI are used for parser, persistence, profile, playback policy and source-setup coverage. Physical iPhone/iPad and representative provider testing remain release gates.
 
 ### macOS (Intel and Apple Silicon)
-- A native SwiftUI desktop application foundation is under review in PR #216. It provides M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout.
+- A native SwiftUI desktop foundation is merged. It provides M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout. Favourites, recently watched, Continue Watching and playback progress are persisted by the library store; the store supports profile-keyed data, but the UI does not yet expose profile switching.
 - Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
-- This is an early foundation, not a feature-complete desktop release. Xtream Codes, XMLTV EPG, saved sources, Keychain-backed credentials, profiles/Kids Mode, favourites, Continue Watching, watch history, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
+- This remains an early foundation, not a feature-complete desktop release. Xtream Codes, XMLTV EPG, saved sources, Keychain-backed credentials, profile management/Kids Mode, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
 
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
@@ -45,7 +45,7 @@
 ### Other targets
 - Windows has a native WinUI 3/WebView2 desktop shell with a staged WebView2 bundle, cross-architecture build metadata and Windows CI. Store/MSIX signing, credential persistence, physical hardware/codec QA and full desktop UX remain outstanding.
 - Apple tvOS has a native SwiftUI/AVPlayer client with HTTPS M3U/M3U8 loading, Xtream Live/Movies/Series and episode browsing, Keychain-backed source credentials, XMLTV Now/Next, search/category filtering, favourites, Recently Watched, Continue Watching/resume, and native audio/subtitle selection. Xtream EPG uses provider channel identifiers. Progress and history are device-wide rather than profile-scoped; profiles, Kids Mode, adaptive recovery and provider/device QA remain outstanding. A manual tvOS CI dispatch is available for platform-branch validation.
-- VIDAA, Whale TV, Titan OS and Windows do not yet have complete native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
+- VIDAA, Whale TV and Titan OS do not yet have native clients. Each requires platform-specific SDK access, implementation, device validation and distribution review.
 - Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
 
 ### Commercial entitlement infrastructure
@@ -69,4 +69,4 @@ Before any platform is described as production-ready, complete:
 4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
 5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Current merge gates:** Android PRs #175 and #176 and their follow-up CI have passed. Remaining work is implementation and validation: Android/iOS physical-device QA, Tizen physical-device QA and signed WGT, webOS media/lifecycle adapter and signed IPK, Vega adaptive playback and secure source persistence, Roku multi-source management and resume progress, tvOS profile/player parity, VIDAA/Whale/Titan native client feasibility and implementation, and platform certification. No platform is release-certified.
+**Current merge gates:** Android PRs #175 and #176 and their follow-up CI have passed; PR #212's shared/unit tests and APK build passed, while its emulator UI smoke job is still running. Remaining work is implementation and validation: Android/iOS physical-device QA, macOS Xtream/EPG and profile/player parity, Windows desktop feature parity and secure persistence, Tizen physical-device QA and signed WGT, webOS media/lifecycle adapter and signed IPK, Vega adaptive playback and secure source persistence, Roku multi-source management and resume progress, tvOS profile/player parity, VIDAA/Whale/Titan native client feasibility and implementation, and platform certification. No platform is release-certified.
