@@ -44,7 +44,7 @@ function parseM3u(content as String) as Object
         line = trimWhitespace(rawLine)
         if line <> ""
         if LCase(Left(line, 7)) = "#extinf"
-            comma = Instr(1, line, ",")
+            comma = findNameSeparator(line)
             if comma > 0
                 header = Left(line, comma - 1)
                 name = trimWhitespace(Mid(line, comma + 1))
@@ -86,6 +86,7 @@ function parseM3u(content as String) as Object
                 logoUrl: pending.logoUrl
                 groupTitle: groupTitle
                 tvgId: pending.tvgId
+                contentType: contentTypeForUrl(line)
             })
 
             pending = invalid
@@ -95,6 +96,34 @@ function parseM3u(content as String) as Object
     end for
 
     return result
+end function
+
+
+' Finds the first comma outside quoted EXTINF attributes. group-title values may
+' legally contain commas, so a plain Instr() would truncate the channel name.
+function findNameSeparator(line as String) as Integer
+    inQuotes = false
+    quote = Chr(34)
+    for index = 1 to Len(line)
+        character = Mid(line, index, 1)
+        if character = quote
+            inQuotes = not inQuotes
+        else if character = "," and not inQuotes
+            return index
+        end if
+    end for
+    return 0
+end function
+
+function contentTypeForUrl(url as String) as String
+    path = LCase(url)
+    queryIndex = Instr(1, path, "?")
+    if queryIndex > 0 then path = Left(path, queryIndex - 1)
+    fragmentIndex = Instr(1, path, "#")
+    if fragmentIndex > 0 then path = Left(path, fragmentIndex - 1)
+    if Instr(1, path, "/movie/") > 0 then return "MOVIE"
+    if Instr(1, path, "/series/") > 0 then return "SERIES"
+    return "TV"
 end function
 
 function extractAttribute(line as String, key as String) as String
