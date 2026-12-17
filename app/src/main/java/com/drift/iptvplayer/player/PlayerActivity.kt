@@ -846,6 +846,10 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun retryCurrent(resetRetryBudget: Boolean) {
+        // A user-triggered retry must supersede any delayed automatic retry. Otherwise
+        // the scheduled job can fire after this prepare() and restart the same stream twice.
+        autoRetryJob?.cancel()
+        autoRetryJob = null
         if (resetRetryBudget) {
             autoRetryCount = 0
             autoRetryResetJob?.cancel()
