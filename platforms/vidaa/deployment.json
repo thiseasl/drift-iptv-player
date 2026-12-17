@@ -1,0 +1,9 @@
+{
+  "platform": "vidaa",
+  "application": "DRIFT IPTV Player",
+  "delivery": "hosted-html5",
+  "entry": "index.html",
+  "hosting": "https",
+  "manifest": null,
+  "notes": "Deployment descriptor for DRIFT staging only; VIDAA partner onboarding supplies the approved listing metadata."
+}

@@ -1,0 +1,9 @@
+{
+  "platform": "whale",
+  "application": "DRIFT IPTV Player",
+  "delivery": "hosted-html5",
+  "entry": "index.html",
+  "hosting": "https",
+  "manifest": null,
+  "notes": "Deployment descriptor for DRIFT staging only; publish the hosted URL through the Whale TV Developer Portal."
+}
