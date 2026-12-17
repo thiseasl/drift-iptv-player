@@ -347,9 +347,14 @@ struct TVHomeView: View {
         errorMessage = nil
         defer { isLoading = false }
         do {
+            let username = xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+            let sourceScope = TVPlaylistStore.xtreamSourceScope(
+                serverAddress: serverAddress,
+                username: username
+            )
             let service = try XtreamService(
                 serverAddress: serverAddress,
-                username: xtreamUsername,
+                username: username,
                 password: xtreamPassword
             )
             let loadedEntries: [TVPlaylistEntry]
@@ -360,7 +365,7 @@ struct TVHomeView: View {
                 let channels = try await service.loadLiveCatalogue()
                 loadedEntries = channels.map {
                     TVPlaylistEntry(
-                        id: "xtream:\(serverAddress):live:\($0.id)",
+                        id: "xtream:\(sourceScope):live:\($0.id)",
                         name: $0.name,
                         category: $0.groupTitle ?? "",
                         epgChannelId: $0.epgChannelId,
@@ -383,7 +388,7 @@ struct TVHomeView: View {
             case .movies:
                 loadedEntries = try await service.loadVodCatalogue().map {
                     TVPlaylistEntry(
-                        id: "xtream:\(serverAddress):movie:\($0.id)",
+                        id: "xtream:\(sourceScope):movie:\($0.id)",
                         name: $0.name,
                         category: $0.groupTitle ?? "",
                         epgChannelId: nil,
@@ -394,7 +399,7 @@ struct TVHomeView: View {
             case .series:
                 loadedEntries = try await service.loadSeriesCatalogue().map {
                     TVPlaylistEntry(
-                        id: "xtream:\(serverAddress):series:\($0.id)",
+                        id: "xtream:\(sourceScope):series:\($0.id)",
                         name: $0.name,
                         category: $0.groupTitle ?? "",
                         epgChannelId: nil,
@@ -406,13 +411,13 @@ struct TVHomeView: View {
             try TVPlaylistStore.saveXtreamCredentials(
                 TVXtreamCredentials(
                     serverAddress: serverAddress,
-                    username: xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines),
+                    username: username,
                     password: xtreamPassword
                 )
             )
             activeXtreamCredentials = TVXtreamCredentials(
                 serverAddress: serverAddress,
-                username: xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines),
+                username: username,
                 password: xtreamPassword
             )
             entries = loadedEntries
@@ -445,10 +450,14 @@ struct TVHomeView: View {
                 password: credentials.password
             )
             let loaded = try await service.loadEpisodes(seriesID: seriesID)
+            let sourceScope = TVPlaylistStore.xtreamSourceScope(
+                serverAddress: credentials.serverAddress,
+                username: credentials.username
+            )
             seriesEntries = entries
             entries = loaded.map {
                 TVPlaylistEntry(
-                    id: "xtream:\(credentials.serverAddress):series:\(seriesID):episode:\($0.id)",
+                    id: "xtream:\(sourceScope):series:\(seriesID):episode:\($0.id)",
                     name: $0.name,
                     category: "Season \($0.season)",
                     epgChannelId: nil,
@@ -720,6 +729,12 @@ private enum TVPlaylistStore {
     private static let service = "com.drift.iptvplayer.tvOS"
     private static let account = "active-playlist-url"
     private static let xtreamAccount = "active-xtream-credentials"
+
+    static func xtreamSourceScope(serverAddress: String, username: String) -> String {
+        SHA256.hash(data: Data("\(serverAddress)\n\(username)".utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+    }
 
     static func loadXtreamCredentials() -> TVXtreamCredentials? {
         let query: [String: Any] = [
