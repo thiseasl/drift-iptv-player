@@ -1,6 +1,6 @@
 # Native macOS Client
 
-DRIFT for macOS is a native SwiftUI desktop application using AVKit/AVPlayer. The initial client foundation supports remote M3U URL loading, local M3U file import, channel search, a channel sidebar and native video playback.
+DRIFT for macOS is a native SwiftUI desktop application using AVKit/AVPlayer. It supports remote M3U URL loading, local M3U file import, channel search, category and library filtering, profile-scoped favourites/recent history/Continue Watching, native resume and native video playback.
 
 ## Build
 
