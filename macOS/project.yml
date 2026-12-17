@@ -1,0 +1,28 @@
+name: DRIFTmacOS
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  bundleIdPrefix: com.drift.iptvplayer
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+targets:
+  DRIFTmacOS:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos
+        PRODUCT_NAME: DRIFT
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  DRIFTmacOS:
+    build:
+      targets:
+        DRIFTmacOS: all
