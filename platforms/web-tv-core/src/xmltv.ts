@@ -18,22 +18,19 @@ function decodeCodePoint(value: string, radix: number): string {
 }
 
 function decodeXmlText(value: string): string {
-  const cdataSections: string[] = [];
-  const withoutCdata = value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_match, content: string) => {
-    const index = cdataSections.push(content) - 1;
-    return `__DRIFT_CDATA_SECTION_${index}__`;
-  });
-  const decoded = withoutCdata
-    .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => decodeCodePoint(code, 16))
-    .replace(/&#(\d+);/g, (_match, code: string) => decodeCodePoint(code, 10))
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'");
-  return decoded.replace(/__DRIFT_CDATA_SECTION_(\d+)__/g, (_match, index: string) =>
-    cdataSections[Number(index)] ?? "",
-  ).trim();
+  return value.split(/(<!\[CDATA\[[\s\S]*?\]\]>)/g).map((part) => {
+    if (part.startsWith("<![CDATA[") && part.endsWith("]]>")) {
+      return part.slice(9, -3);
+    }
+    return part
+      .replace(/&#x([0-9a-f]+);/gi, (_match, code: string) => decodeCodePoint(code, 16))
+      .replace(/&#(\d+);/g, (_match, code: string) => decodeCodePoint(code, 10))
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/&apos;/g, "'");
+  }).join("").trim();
 }
 
 function attributes(tag: string): Map<string, string> {
