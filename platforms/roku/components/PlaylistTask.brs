@@ -4,6 +4,7 @@ end function
 
 sub loadPlaylist()
     transfer = CreateObject("roUrlTransfer")
+    transfer.SetConnectionTimeout(15)
     transfer.SetUrl(m.top.url)
     transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
     transfer.InitClientCertificates()
