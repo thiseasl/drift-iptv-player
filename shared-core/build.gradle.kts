@@ -17,6 +17,14 @@ kotlin {
 
     // Apple device and Apple Silicon simulator targets for the native iOS/iPadOS client.
     // Export a stable framework name so Xcode can link the shared domain/parser module.
+    // Native desktop targets support both Intel and Apple Silicon Macs.
+    listOf(macosX64(), macosArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "DriftShared"
+            isStatic = true
+        }
+    }
+
     listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
         target.binaries.framework {
             baseName = "DriftShared"

@@ -1,0 +1,47 @@
+name: macOS App CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "macOS/**"
+      - "shared-core/**"
+      - ".github/workflows/macos-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "macOS/**"
+      - "shared-core/**"
+      - ".github/workflows/macos-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    name: Build native macOS app and shared targets
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Compile Intel and Apple Silicon shared Kotlin targets
+        run: ./gradlew :shared-core:compileKotlinMacosX64 :shared-core:compileKotlinMacosArm64
+      - name: Generate native macOS Xcode project
+        run: xcodegen generate --spec macOS/project.yml --project macOS
+      - name: Build native macOS app
+        run: |
+          xcodebuild \
+            -project macOS/DRIFTmacOS.xcodeproj \
+            -scheme DRIFTmacOS \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            build

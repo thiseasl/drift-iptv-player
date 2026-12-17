@@ -30,7 +30,7 @@ The product must remain useful without any optional metadata provider. Third-par
 
 ## 3. Target platforms
 
-The repository now contains implementation foundations across several mobile and TV targets. Use `docs/platform-readiness.md`, `docs/android-mobile-readiness.md`, and `docs/phase-3-tv-platform-scope.md` as the detailed evidence sources. A code foundation or successful CI run is not proof of physical-device compatibility, certification, or store availability.
+The repository now contains implementation foundations across mobile, TV and desktop targets, including the newly initiated native macOS client. Use `docs/platform-readiness.md`, `docs/android-mobile-readiness.md`, and `docs/phase-3-tv-platform-scope.md` as the detailed evidence sources. A code foundation or successful CI run is not proof of physical-device compatibility, certification, or store availability.
 
 | Platform | Current implementation status | Remaining release gates |
 |---|---|---|
@@ -44,6 +44,7 @@ The repository now contains implementation foundations across several mobile and
 | Roku | Native BrightScript/SceneGraph client with M3U/Xtream Live/Movies/Series, XMLTV Now/Next, search/categories, source-scoped registry-backed favourites (SHA-256 source keys with one-time legacy migration) and bounded playback retries. Roku compiler CI has passed. | Saved-source management, secure credential strategy, watch progress, physical-device/feed-size/timezone QA and Roku certification. |
 | Apple TV (tvOS) | No complete tvOS client yet; the native iOS SwiftUI client and Apple shared-core framework provide a starting point. | Build a dedicated tvOS target, Siri Remote UX, TV layouts, persistence/playback parity, simulator/device tests and App Store readiness. |
 | Hisense VIDAA | No complete native client confirmed. | Confirm SDK/partner access, implement the client and platform adapters, then test, package and certify. |
+| macOS | Native desktop client foundation is being added with SwiftUI, AVKit and shared Kotlin targets for Intel and Apple Silicon. | Complete playlist/source management, Xtream, XMLTV, profiles, watch progress, desktop playback controls, keyboard/remote UX, Intel/Apple Silicon CI and physical-device QA, signing/notarization and distribution. |
 | Windows | No complete Windows client or distribution package confirmed. | Select a supported Windows stack and playback approach, implement the client, test and package for Microsoft Store. |
 | Whale TV and Titan OS | No complete native clients confirmed. | Validate vendor SDKs, partner access, media/input capabilities, implementation scope and distribution requirements before committing release dates. |
 
