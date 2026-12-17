@@ -32,6 +32,7 @@ struct ContentView: View {
     @State private var channels: [PlaylistChannel] = []
     @State private var searchText = ""
     @State private var recentSearches = IOSRecentSearchStore.load(profileID: IOSProfileStore.loadActiveProfileID())
+    @State private var recentWatchEntries = IOSRecentWatchStore.load(profileID: IOSProfileStore.loadActiveProfileID())
     @State private var selectedGroup = "All"
     @State private var catalogueMode = "Live"
     @State private var selectedPlaylistType = "All"
@@ -78,6 +79,7 @@ struct ContentView: View {
         favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: profileID)
         watchProgress = WatchProgressStore.load(profileID: profileID)
         recentSearches = IOSRecentSearchStore.load(profileID: profileID)
+        recentWatchEntries = IOSRecentWatchStore.load(profileID: profileID)
         searchText = ""
         favoritesOnly = false
         selectedGroup = "All"
@@ -178,6 +180,29 @@ struct ContentView: View {
     private func recordProgress(_ progress: PlaybackProgress) {
         watchProgress[progress.id] = progress
         WatchProgressStore.save(watchProgress, profileID: activeProfileID)
+    }
+
+    private func recordRecentlyWatched(_ channelID: String) {
+        recentWatchEntries = IOSRecentWatchStore.record(
+            channelID: channelID,
+            playlistID: activePlaylistID ?? "default",
+            profileID: activeProfileID
+        )
+    }
+
+    private var recentlyWatchedChannels: [PlaylistChannel] {
+        var channelsByKey: [String: PlaylistChannel] = [:]
+        for channel in channels {
+            let key = IOSRecentWatchStore.itemKey(
+                channelID: channel.id,
+                playlistID: activePlaylistID ?? "default"
+            )
+            channelsByKey[key] = channel
+        }
+        return recentWatchEntries.compactMap { channelsByKey[$0.id] }
+            .filter { !isKidsProfile || !isAdultContent($0) }
+            .prefix(10)
+            .map { $0 }
     }
 
     @MainActor
@@ -583,6 +608,44 @@ struct ContentView: View {
                             .foregroundStyle(.secondary)
                     }
 
+                    if !recentlyWatchedChannels.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("RECENTLY WATCHED")
+                                .font(.caption.weight(.semibold))
+                                .tracking(1.2)
+                                .foregroundStyle(.secondary)
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 12) {
+                                    ForEach(recentlyWatchedChannels) { channel in
+                                        VStack(alignment: .leading, spacing: 8) {
+                                            Text(channel.name)
+                                                .font(.headline)
+                                                .lineLimit(2)
+                                            Text(channel.groupTitle ?? channel.contentType)
+                                                .font(.caption)
+                                                .foregroundStyle(.secondary)
+                                            Button("Watch") {
+                                                if channel.contentType == "SERIES" {
+                                                    selectedSeries = XtreamSeriesItem(
+                                                        id: channel.id,
+                                                        name: channel.name,
+                                                        groupTitle: channel.groupTitle
+                                                    )
+                                                } else if channel.streamURL != nil {
+                                                    selectedChannel = channel
+                                                }
+                                            }
+                                            .buttonStyle(.bordered)
+                                        }
+                                        .padding(12)
+                                        .frame(width: 210, alignment: .leading)
+                                        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if !continueWatchingEpisodes.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
                             Text("CONTINUE SERIES")
@@ -802,6 +865,7 @@ struct ContentView: View {
                 favoriteIDs = IOSProfileStore.loadFavoriteIDs(profileID: newProfileID)
                 watchProgress = WatchProgressStore.load(profileID: newProfileID)
                 recentSearches = IOSRecentSearchStore.load(profileID: newProfileID)
+                recentWatchEntries = IOSRecentWatchStore.load(profileID: newProfileID)
                 searchText = ""
                 selectedGroup = "All"
                 favoritesOnly = false
@@ -857,7 +921,8 @@ struct ContentView: View {
                         title: channel.name,
                         id: channel.id,
                         resumePosition: watchProgress[channel.id]?.position ?? 0,
-                        onProgress: recordProgress
+                        onProgress: recordProgress,
+                        onStarted: { recordRecentlyWatched(channel.id) }
                     )
                 }
             }
@@ -867,7 +932,8 @@ struct ContentView: View {
                     service: makeXtreamService(),
                     watchProgress: watchProgress,
                     resumeEpisodeID: resumeEpisodeID,
-                    onProgress: recordProgress
+                    onProgress: recordProgress,
+                    onRecentWatch: recordRecentlyWatched
                 )
             }
         }
@@ -1107,6 +1173,7 @@ struct ContentView: View {
         IOSProfileStore.saveProfiles(profiles)
         IOSProfileStore.deleteProfileData(profileID: deletedID)
         WatchProgressStore.delete(profileID: deletedID)
+        IOSRecentWatchStore.delete(profileID: deletedID)
         kidsProfileIDs = IOSProfileStore.loadKidsProfileIDs()
         activateProfile(IOSProfileStore.defaultProfile.id)
     }
@@ -1310,6 +1377,7 @@ private struct SeriesEpisodesSheet: View {
     let watchProgress: [String: PlaybackProgress]
     let resumeEpisodeID: String?
     let onProgress: (PlaybackProgress) -> Void
+    let onRecentWatch: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [XtreamEpisode] = []
     @State private var selectedEpisode: XtreamEpisode?
@@ -1326,6 +1394,7 @@ private struct SeriesEpisodesSheet: View {
                         id: selectedEpisode.id,
                         resumePosition: watchProgress[selectedEpisode.id]?.position ?? 0,
                         onProgress: onProgress,
+                        onStarted: { onRecentWatch(series.id) },
                         seriesID: series.id,
                         seriesTitle: series.name,
                         season: selectedEpisode.season,
@@ -1412,6 +1481,7 @@ private struct PlayerSheet: View {
     let id: String
     let resumePosition: Double
     let onProgress: (PlaybackProgress) -> Void
+    let onStarted: () -> Void
     var seriesID: String? = nil
     var seriesTitle: String? = nil
     var season: String? = nil
@@ -1429,6 +1499,7 @@ private struct PlayerSheet: View {
     @State private var lastProgressSaveAt = Date.distantPast
     @State private var duration = 0.0
     @State private var isPlaying = false
+    @State private var hasReportedPlaybackStart = false
     @State private var isSeeking = false
     @State private var playbackRate = 1.0
     @State private var videoGravity = AVLayerVideoGravity.resizeAspect
@@ -1680,6 +1751,10 @@ private struct PlayerSheet: View {
             duration = itemDuration.isFinite && itemDuration > 0 ? itemDuration : 0
             isPlaying = instance.timeControlStatus == .playing
             if isPlaying {
+                if !hasReportedPlaybackStart {
+                    hasReportedPlaybackStart = true
+                    onStarted()
+                }
                 retryTask?.cancel()
                 retryTask = nil
                 playbackError = nil
