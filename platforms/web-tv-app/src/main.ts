@@ -23,6 +23,13 @@ declare global {
         registerKey?: (key: string) => void;
       };
     };
+    chrome?: {
+      webview?: {
+        postMessage: (message: string) => void;
+        addEventListener: (type: "message", listener: (event: MessageEvent) => void) => void;
+        removeEventListener: (type: "message", listener: (event: MessageEvent) => void) => void;
+      };
+    };
   }
 }
 
@@ -278,6 +285,57 @@ profileSelect.addEventListener("change", () => {
   renderCatalogue();
 });
 profileSelect.value = activeProfileId;
+
+/** Windows WebView2 credential operations are deliberately allow-listed and request-scoped. */
+async function requestWindowsCredential(
+  operation: "save" | "read" | "delete",
+  values: { accountKey: string; username?: string; password?: string },
+): Promise<{ username?: string; password?: string }> {
+  const bridge = window.chrome?.webview;
+  if (!bridge) throw new Error("Native credential storage is unavailable.");
+  const requestId = `drift-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+  return await new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      bridge.removeEventListener("message", onMessage);
+      reject(new Error("Windows credential storage timed out."));
+    }, 5000);
+    const onMessage = (event: MessageEvent) => {
+      let response: unknown;
+      try { response = typeof event.data === "string" ? JSON.parse(event.data) : event.data; }
+      catch { return; }
+      if (!response || typeof response !== "object" || !("requestId" in response)
+        || response.requestId !== requestId) return;
+      window.clearTimeout(timeout);
+      bridge.removeEventListener("message", onMessage);
+      const result = response as { ok?: boolean; username?: string; password?: string };
+      if (!result.ok) reject(new Error("Windows Credential Manager rejected the request."));
+      else resolve({ username: result.username, password: result.password });
+    };
+    bridge.addEventListener("message", onMessage);
+    bridge.postMessage(JSON.stringify({ requestId, operation, ...values }));
+  });
+}
+
+async function restoreWindowsXtreamCredentials(): Promise<void> {
+  const bridge = window.chrome?.webview;
+  if (!bridge) return;
+  try {
+    const raw = localStorage.getItem("drift:windows:last-xtream-source");
+    if (!raw) return;
+    const saved = JSON.parse(raw) as { host?: string; username?: string; accountKey?: string };
+    if (!saved.host || !saved.username || !saved.accountKey) return;
+    const result = await requestWindowsCredential("read", { accountKey: saved.accountKey });
+    if (!result.password) return;
+    sourceMode.value = "xtream";
+    sourceMode.dispatchEvent(new Event("change"));
+    serverInput.value = saved.host;
+    usernameInput.value = saved.username;
+    passwordInput.value = result.password;
+  } catch {
+    // The source form remains usable; users can re-enter credentials if the vault is unavailable.
+  }
+}
+void restoreWindowsXtreamCredentials();
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
@@ -351,6 +409,19 @@ async function connectSource(): Promise<void> {
         };
       });
       activeCredentials = credentials;
+      if (window.chrome?.webview) {
+        try {
+          const accountKey = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
+          await requestWindowsCredential("save", { accountKey, username: credentials.username, password: credentials.password });
+          localStorage.setItem("drift:windows:last-xtream-source", JSON.stringify({
+            host: credentials.host,
+            username: credentials.username,
+            accountKey,
+          }));
+        } catch {
+          catalogueError.textContent = "Connected, but Windows could not save credentials to Credential Manager. Re-enter them next time.";
+        }
+      }
       loadMoviesButton.hidden = false;
       loadSeriesButton.hidden = false;
     } else {
