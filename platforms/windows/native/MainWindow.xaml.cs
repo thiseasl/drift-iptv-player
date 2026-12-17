@@ -13,7 +13,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 720));
+        AppWindow.Resize(new global::Windows.Graphics.SizeInt32(1280, 720));
         Closed += (_, _) => DisposeWebView();
         InitializeAsync();
     }
