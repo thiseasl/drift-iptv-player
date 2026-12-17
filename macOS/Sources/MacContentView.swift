@@ -18,13 +18,25 @@ struct MacContentView: View {
     @State private var isLoading = false
     @State private var player = AVPlayer()
     @State private var showImporter = false
+    @State private var activeProfileID = "default"
+    @State private var favouritesOnly = false
+    @State private var continueOnly = false
+    @State private var progressTimer: Timer?
+    @State private var libraryRevision = 0
+    private let library = MacLibraryStore()
 
     private var filteredChannels: [MacChannel] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return channels }
+        let favourites = library.favouriteIDs(profileID: activeProfileID)
+        let progress = library.watchProgress(profileID: activeProfileID)
         return channels.filter {
-            $0.name.localizedCaseInsensitiveContains(query) ||
-            $0.group.localizedCaseInsensitiveContains(query)
+            let matchesSearch = query.isEmpty
+                || $0.name.localizedCaseInsensitiveContains(query)
+                || $0.group.localizedCaseInsensitiveContains(query)
+            let matchesFavourite = !favouritesOnly || favourites.contains($0.id)
+            let matchesContinue = !continueOnly
+                || progress[$0.id]?.isResumeCandidate == true
+            return matchesSearch && matchesFavourite && matchesContinue
         }
     }
 
@@ -41,13 +53,36 @@ struct MacContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 TextField("Search channels", text: $searchText)
                     .textFieldStyle(.roundedBorder)
+                HStack(spacing: 8) {
+                    Button(favouritesOnly ? "Favourites: On" : "Favourites: Off") {
+                        favouritesOnly.toggle()
+                        if favouritesOnly { continueOnly = false }
+                    }
+                    Button(continueOnly ? "Continue: On" : "Continue: Off") {
+                        continueOnly.toggle()
+                        if continueOnly { favouritesOnly = false }
+                    }
+                }
+                .buttonStyle(.bordered)
                 if isLoading { ProgressView().controlSize(.small) }
                 List(filteredChannels, selection: $selectedChannelID) { channel in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(channel.name).lineLimit(1)
-                        if !channel.group.isEmpty {
-                            Text(channel.group).font(.caption).foregroundStyle(.secondary)
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(channel.name).lineLimit(1)
+                            if !channel.group.isEmpty {
+                                Text(channel.group).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        Spacer()
+                        Button {
+                            let key = library.favouriteIDs(profileID: activeProfileID)
+                            library.setFavourite(!key.contains(channel.id), id: channel.id, profileID: activeProfileID)
+                            libraryRevision &+= 1
+                        } label: {
+                            Image(systemName: library.favouriteIDs(profileID: activeProfileID).contains(channel.id)
+                                ? "star.fill" : "star")
+                        }
+                        .buttonStyle(.borderless)
                     }
                     .tag(channel.id)
                     .contentShape(Rectangle())
@@ -104,7 +139,12 @@ struct MacContentView: View {
         } message: {
             Text(errorMessage ?? "Unknown error")
         }
-        .onDisappear { player.pause() }
+        .onDisappear {
+            saveProgress()
+            progressTimer?.invalidate()
+            progressTimer = nil
+            player.pause()
+        }
     }
 
     @MainActor
@@ -164,9 +204,34 @@ struct MacContentView: View {
     }
 
     private func play(_ channel: MacChannel) {
+        saveProgress()
         selectedChannelID = channel.id
-        player.replaceCurrentItem(with: AVPlayerItem(url: channel.url))
+        library.recordRecentlyWatched(id: channel.id, profileID: activeProfileID)
+        let item = AVPlayerItem(url: channel.url)
+        player.replaceCurrentItem(with: item)
         player.play()
+        if let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
+           progress.isResumeCandidate {
+            item.seek(to: CMTime(seconds: progress.seconds, preferredTimescale: 600)) { _ in }
+        }
+        progressTimer?.invalidate()
+        progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
+            saveProgress()
+        }
+    }
+
+    private func saveProgress() {
+        guard let channel = channels.first(where: { $0.id == selectedChannelID }) else { return }
+        let seconds = player.currentTime().seconds
+        let duration = player.currentItem?.duration.seconds ?? 0
+        if seconds.isFinite, duration.isFinite, seconds >= 0, duration >= 15, seconds <= duration {
+            library.saveWatchProgress(
+                id: channel.id,
+                seconds: seconds,
+                duration: duration,
+                profileID: activeProfileID)
+            libraryRevision &+= 1
+        }
     }
 }
 

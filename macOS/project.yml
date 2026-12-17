@@ -21,8 +21,18 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
         CODE_SIGNING_ALLOWED: NO
+  DRIFTmacOSTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: DRIFTmacOS
 schemes:
   DRIFTmacOS:
     build:
       targets:
         DRIFTmacOS: all
+    test:
+      targets:
+        - DRIFTmacOSTests

@@ -44,4 +44,4 @@ jobs:
             -scheme DRIFTmacOS \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
-            build
+            test
