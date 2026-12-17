@@ -11,6 +11,11 @@
 # Local machine-specific config — contains SDK path and secrets (TMDB token).
 # Never commit.
 local.properties
+platforms/windows/native/bin/
+platforms/windows/native/obj/
+platforms/windows/native/Web/
+platforms/web-tv-app/dist/
+platforms/web-tv-app/node_modules/
 
 # IDE
 /.idea/

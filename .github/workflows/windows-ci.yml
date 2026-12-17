@@ -1,0 +1,48 @@
+name: Windows App CI
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "platforms/windows/**"
+      - "platforms/web-tv-app/**"
+      - "platforms/web-tv-core/**"
+      - ".github/workflows/windows-ci.yml"
+  pull_request:
+    paths:
+      - "platforms/windows/**"
+      - "platforms/web-tv-app/**"
+      - "platforms/web-tv-core/**"
+      - ".github/workflows/windows-ci.yml"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: platforms/web-tv-app/package-lock.json
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build web runtime
+        working-directory: platforms/web-tv-app
+        run: |
+          npm ci
+          npm run build
+      - name: Stage web runtime
+        shell: pwsh
+        run: |
+          $webOutput = "platforms/windows/native/Web"
+          Remove-Item $webOutput -Recurse -Force -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $webOutput | Out-Null
+          Copy-Item "platforms/web-tv-app/dist/*" $webOutput -Recurse -Force
+      - name: Build WinUI shell
+        working-directory: platforms/windows/native
+        run: |
+          dotnet restore DRIFT.Windows.csproj -r win-x64
+          msbuild DRIFT.Windows.csproj -p:Configuration=Release -p:RuntimeIdentifier=win-x64 -p:Platform=x64
