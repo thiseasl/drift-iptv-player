@@ -275,7 +275,7 @@ test("M3U parser prevents collisions between duplicate-ID suffixes and explicit 
     "https://provider.example/live/u/p/3.ts",
     '#EXTINF:-1 tvg-id="news",Third news',
     "https://provider.example/live/u/p/4.ts",
-  ].join("\\n"));
+  ].join("\n"));
 
   assert.deepEqual(channels.map((channel) => channel.id), [
     "news",
