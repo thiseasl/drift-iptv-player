@@ -95,9 +95,9 @@ struct MacContentView: View {
                             Text(channel.name).lineLimit(1)
                             if !channel.group.isEmpty {
                                 Text(channel.group).font(.caption).foregroundStyle(.secondary)
+                            }
                             if let summary = epgSummary(for: channel), !summary.isEmpty {
                                 Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
-                            }
                             }
                         }
                         Spacer()
