@@ -32,6 +32,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Set up Java for Amazon Shaka build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Install Vega React Native dependencies
         run: npm install --no-audit --no-fund
       - name: Type-check client and shared core
