@@ -10,7 +10,8 @@
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor",
     "test:licensing": "node --experimental-strip-types --test src/licensing-http.test.mjs",
-    "test:request-generation": "node --experimental-strip-types --test src/request-generation.test.mjs"
+    "test:request-generation": "node --experimental-strip-types --test src/request-generation.test.mjs",
+    "test:playlist-limits": "node --experimental-strip-types --test src/playlist-limits.test.mjs"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",
