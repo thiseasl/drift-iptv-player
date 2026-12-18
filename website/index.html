@@ -20,7 +20,7 @@
     <section class="panel" id="activation-panel">
       <div id="device-entry">
         <h2>Connect your device</h2>
-        <p>Enter the DRIFT Device ID displayed in your app under Settings → Device / Activation.</p>
+        <p>Enter the DRIFT Device ID displayed in your app under Settings → Device / Activation. You can also use this page to manage an existing yearly subscription.</p>
         <form id="device-form">
           <label for="device-id">DRIFT Device ID</label>
           <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34" required>
@@ -43,8 +43,12 @@
             <button data-product="drift_premium_lifetime">Choose lifetime</button>
           </article>
         </div>
-        <button id="manage-subscription-plans" class="secondary" type="button" hidden>Manage yearly subscription</button>
       </div>
+      <div id="checkout-disabled" hidden>
+        <h2>Website purchases are not enabled</h2>
+        <p>New website purchases are temporarily unavailable for this DRIFT distribution. Your free trial and existing licences continue to work.</p>
+      </div>
+      <button id="manage-subscription-plans" class="secondary" type="button" hidden>Manage yearly subscription</button>
       <div id="success" hidden>
         <h2>Payment submitted</h2>
         <p id="activation-status">We are waiting for secure payment confirmation. Keep DRIFT open and refresh your licence in the app.</p>
