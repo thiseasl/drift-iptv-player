@@ -106,6 +106,8 @@ sub runTask()
             result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
         else if entitlementResponse.entitlement = invalid then
             result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
+        else if entitlementResponse.entitlement.active = true and entitlementResponse.entitlement.type = "FREE_TRIAL" then
+            result.status = "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
         else if entitlementResponse.entitlement.active = true then
             result.status = "DRIFT Premium active — " + entitlementResponse.entitlement.type + "."
         else
