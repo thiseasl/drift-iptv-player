@@ -49,7 +49,9 @@ Deno.serve(async (request: Request) => {
   });
   if (!response.ok) return json(503, { error: "pairing_lookup_failed" });
   const sessions = await response.json() as Array<{
-    device_id: string; expires_at: string; redeemed_at: string | null;
+    device_id: string;
+    expires_at: string;
+    redeemed_at: string | null;
   }>;
   const session = sessions[0];
   if (!session) {
@@ -68,7 +70,7 @@ Deno.serve(async (request: Request) => {
   if (!deviceResponse.ok) {
     return json(503, { error: "device_lookup_failed" });
   }
-  const devices = await deviceResponse.json() as Array<{ revoked_at: string | null }>;
+  const devices = await deviceResponse.json() as Array<\n    { revoked_at: string | null }\n  >;
   if (!devices[0] || devices[0].revoked_at) {
     return json(200, { active: false, expiresAt: null });
   }
