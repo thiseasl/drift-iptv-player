@@ -1,5 +1,5 @@
 import XCTest
-@testable import DRIFT
+@testable import DRIFTmacOSCore
 
 final class MacXtreamServiceTests: XCTestCase {
     func testRejectsCredentialsEmbeddedInServerURL() {
