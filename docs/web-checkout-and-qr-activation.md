@@ -18,13 +18,15 @@ The app must show the exact configured website host beside the QR code and provi
 
 A hardware MAC address is not a portable or dependable identifier for DRIFT. Modern operating systems restrict access to Wi-Fi/Ethernet MAC addresses; some expose randomized network addresses; devices can have separate Wi-Fi and Ethernet MACs; and some TV platforms do not expose a MAC address to third-party apps at all. MAC addresses can also change when network hardware or settings change and are sensitive persistent identifiers.
 
-**Use a DRIFT-generated device activation ID instead.** On first launch, generate a cryptographically random app-installation identifier and register it with the backend. The backend should issue a short human-readable activation code (for example, grouped characters) for the website. Display it in Settings → Device / Activation and on the Premium screen, with a Copy action where supported. The website should accept this activation code or use the QR pairing flow to link the purchase to that registered device. The backend, not the client, maps the code to the internal device record.
+**Use a DRIFT-generated, installation-bound device activation ID on platforms where a stable hardware MAC cannot be read.** On first launch, generate a cryptographically random identifier, persist it in platform-protected app storage, and register it with the backend. Display the resulting device ID in Settings → Device / Activation and on the Premium screen, with a Copy action where supported. The website or QR pairing flow binds the purchase permanently to that device record. The backend, not the client, maps the ID to the internal device record. Where a platform legitimately exposes a stable hardware identifier through an approved API and applicable platform/privacy rules permit its use, the implementation may use it; otherwise use the persistent DRIFT-generated ID. Never claim that a software-generated ID is a hardware MAC address.
 
 Requirements:
 - Never derive the activation ID from a MAC address, serial number, advertising ID, IMEI or other hardware identifier.
 - Do not display or transmit a MAC address as the primary activation identifier.
-- Make the activation code short-lived or require authenticated account linking; expire and rotate pairing codes, not the underlying registered device record.
-- Allow users to revoke/replace a device through account management and enforce a published device limit.
+- The displayed device ID is the permanent licence-binding identifier. A separate QR/pairing token may be short-lived and rotated, but doing so must never change the device ID or licence binding.
+- A paid licence is permanently bound to the first device record activated with it. It is non-transferable and cannot be moved, reset, replaced, or reissued for another device, including after a TV/phone/computer replacement, app uninstall, factory reset, or loss of local app data.
+- Do not provide customer-facing device replacement, licence transfer, or device reset controls. Support must not silently transfer an activated licence to another device.
+- A customer buying another device must purchase another licence for that device. Enforce this rule server-side, not only in the UI.
 - If a platform exposes a MAC address through an approved API, it may be shown only as optional diagnostic information where lawful and disclosed; it must not be required for activation or used as the licence key.
 - Explain to customers: “Enter this DRIFT Device ID on the website” rather than “Enter your TV MAC address.”
 
@@ -49,7 +51,7 @@ Prices above retain the approved commercial baseline. The website must display t
 3. The app renders a QR code for that exact URL, plus the DRIFT Device ID / activation code and a selectable URL fallback. On TV devices, both QR and code must be readable from normal viewing distance. The customer may enter the displayed code on the website if scanning is unavailable.
 4. The customer scans the QR using a phone, opens the official website, reviews the two plans and completes checkout there.
 5. The website/payment provider processes payment. The backend verifies the payment server-to-server and records an immutable purchase event. A browser redirect or client-side success message alone must never grant Premium.
-6. The customer links/signs into their DRIFT account or confirms the pairing session. The backend binds the verified purchase to that account and returns the effective entitlement.
+6. The customer confirms the pairing session. The backend atomically and permanently binds the verified purchase to the exact registered device record that initiated the session. A purchase already bound to another device must be rejected; it must never be reassigned.
 7. The app polls or refreshes the entitlement, shows confirmation, and unlocks Premium only after server verification. Expired pairing sessions can be regenerated.
 8. The app supports an explicit **I already purchased — refresh licence** action for returning customers.
 
@@ -68,7 +70,7 @@ Prices above retain the approved commercial baseline. The website must display t
 ## App UI requirements across platforms
 
 - Add a **Premium / Subscription** screen reachable from Settings and from any locked Premium feature.
-- Display the customer-facing explanation above, plan names and prices, QR code, website domain, DRIFT Device ID / activation code, manual URL fallback, expiry/countdown and refresh action.
+- Display the customer-facing explanation above, plan names and prices, QR code, website domain, permanent DRIFT Device ID, manual URL fallback, pairing expiry/countdown and entitlement refresh action.
 - On phones/tablets, also provide **Open website**; on TVs, use QR + clearly labelled DRIFT Device ID / activation code and remote-friendly focus. Do not label this value as a MAC address.
 - Provide states for loading QR, ready to scan, waiting for payment, activation confirmed, expired pairing code, no network, payment not yet verified, and support needed.
 - Never ask users to enter card details in the app.
@@ -88,5 +90,5 @@ Prices above retain the approved commercial baseline. The website must display t
 - Implement account identity, registered device ID, activation-code and pairing-session create/status/redeem endpoints.
 - Implement hosted checkout, payment webhook verification and entitlement reconciliation.
 - Implement platform UI and QR generation/scan activation tests.
-- Test success, pending payment, failed payment, duplicate webhook, refund, yearly renewal/cancellation, lifetime purchase, expired QR, replayed token, offline refresh, reinstall and device replacement.
+- Test success, pending payment, failed payment, duplicate webhook, refund, yearly renewal/cancellation, lifetime purchase, expired QR, replayed token, offline refresh, and attempts to reuse one purchase on a second device or transfer it after reinstall/reset. Confirm those transfer attempts are rejected.
 - Keep production purchase/activation entry points disabled until the website, backend verification, legal pages and end-to-end tests are deployed.
