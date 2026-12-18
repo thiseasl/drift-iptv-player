@@ -149,6 +149,12 @@ begin
     updated_at = now()
   where drift_entitlement_grants.device_id = excluded.device_id;
 
+  if new_status in ('active', 'billing_retry') and purchase_row.pairing_session_id is not null then
+    update public.drift_pairing_sessions
+    set redeemed_at = coalesce(redeemed_at, now())
+    where id = purchase_row.pairing_session_id;
+  end if;
+
   return jsonb_build_object(
     'purchaseId', purchase_row.id,
     'deviceId', purchase_row.device_id,
