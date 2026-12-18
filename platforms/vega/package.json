@@ -9,7 +9,8 @@
     "prebuild:app": "npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor",
-    "test:licensing": "node --experimental-strip-types --test src/licensing-http.test.mjs"
+    "test:licensing": "node --experimental-strip-types --test src/licensing-http.test.mjs",
+    "test:request-generation": "node --experimental-strip-types --test src/request-generation.test.mjs"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",
