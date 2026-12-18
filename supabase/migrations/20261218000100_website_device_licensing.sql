@@ -3,31 +3,32 @@
 
 create extension if not exists pgcrypto;
 
-alter table public.drift_devices
-  add column if not exists activation_code text;
-
-update public.drift_devices
-set activation_code = (
+create or replace function public.generate_drift_activation_code()
+returns text
+language sql
+volatile
+set search_path = public, pg_temp
+as $$
   select 'DRFT-' || upper(
     substr(hex_code, 1, 4) || '-' || substr(hex_code, 5, 4) || '-' ||
     substr(hex_code, 9, 4) || '-' || substr(hex_code, 13, 4) || '-' ||
     substr(hex_code, 17, 4) || '-' || substr(hex_code, 21, 4)
   )
-  from (select encode(gen_random_bytes(12), 'hex') as hex_code) generated
-)
+  from (select encode(gen_random_bytes(12), 'hex') as hex_code) generated;
+$$;
+
+revoke all on function public.generate_drift_activation_code() from public, anon, authenticated;
+grant execute on function public.generate_drift_activation_code() to service_role;
+
+alter table public.drift_devices
+  add column if not exists activation_code text;
+
+update public.drift_devices
+set activation_code = public.generate_drift_activation_code()
 where activation_code is null;
 
 alter table public.drift_devices
-  alter column activation_code set default (
-    'DRFT-' || upper(
-      substr(encode(gen_random_bytes(12), 'hex'), 1, 4) || '-' ||
-      substr(encode(gen_random_bytes(12), 'hex'), 5, 4) || '-' ||
-      substr(encode(gen_random_bytes(12), 'hex'), 9, 4) || '-' ||
-      substr(encode(gen_random_bytes(12), 'hex'), 13, 4) || '-' ||
-      substr(encode(gen_random_bytes(12), 'hex'), 17, 4) || '-' ||
-      substr(encode(gen_random_bytes(12), 'hex'), 21, 4)
-    )
-  );
+  alter column activation_code set default public.generate_drift_activation_code();
 
 alter table public.drift_devices
   alter column activation_code set not null;
