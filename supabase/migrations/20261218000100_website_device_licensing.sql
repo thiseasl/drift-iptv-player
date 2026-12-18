@@ -136,7 +136,7 @@ for each row execute function public.prevent_drift_purchase_rebinding();
 create or replace function public.validate_drift_grant_device_owner()
 returns trigger
 language plpgsql
-as $
+as $function$
 declare
   registered_user uuid;
   device_revoked_at timestamptz;
@@ -158,7 +158,7 @@ begin
   end if;
   return new;
 end;
-$;
+$function$;
 
 drop trigger if exists drift_grant_device_owner on public.drift_entitlement_grants;
 create trigger drift_grant_device_owner
