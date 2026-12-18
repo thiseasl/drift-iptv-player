@@ -126,7 +126,7 @@ final class IOSLicensingService: ObservableObject {
             return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
         }
         if entitlement["active"] as? Bool == true {
-            return "DRIFT Premium active — \\(entitlement["type"] as? String ?? "Premium")."
+            return "DRIFT Premium active — \(entitlement["type"] as? String ?? "Premium")."
         }
         return "This device is currently on the free player tier."
     }
