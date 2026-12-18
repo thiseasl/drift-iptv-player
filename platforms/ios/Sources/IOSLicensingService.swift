@@ -7,6 +7,14 @@ import UIKit
 
 @MainActor
 final class IOSLicensingService: ObservableObject {
+    private static let licensingSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 20
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
     @Published private(set) var deviceCode = "Not registered"
     @Published private(set) var status = "Connect to register this installation."
     @Published private(set) var activationURL: URL?
@@ -132,20 +140,28 @@ final class IOSLicensingService: ObservableObject {
     }
 
     private func authSession() async throws -> String {
-        if let stored = KeychainStore.load(account: "drift-auth-session"),
-           let data = stored.data(using: .utf8),
-           let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let refreshToken = saved["refresh_token"] as? String {
-            do {
-                let refreshed = try await post(
-                    "/auth/v1/token?grant_type=refresh_token",
-                    body: ["refresh_token": refreshToken],
-                    isAuthRoute: true
-                )
-                return try persistSession(refreshed)
-            } catch {
-                KeychainStore.delete(account: "drift-auth-session")
+        let stored: String?
+        do {
+            stored = try KeychainStore.loadResult(account: "drift-auth-session")
+        } catch {
+            throw LicensingError.secureStorageUnavailable
+        }
+        if let stored {
+            guard let data = stored.data(using: .utf8),
+                  let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let refreshToken = saved["refresh_token"] as? String,
+                  !refreshToken.isEmpty else {
+                throw LicensingError.savedSessionUnreadable
             }
+            // Keep the existing anonymous identity if refresh fails. Creating a new
+            // anonymous user here would create a different device record and orphan a
+            // paid licence permanently bound to the original record.
+            let refreshed = try await post(
+                "/auth/v1/token?grant_type=refresh_token",
+                body: ["refresh_token": refreshToken],
+                isAuthRoute: true
+            )
+            return try persistSession(refreshed)
         }
         let created = try await post(
             "/auth/v1/signup",
@@ -178,13 +194,14 @@ final class IOSLicensingService: ObservableObject {
         let url = URL(string: "\(baseURL)/\(isAuthRoute ? "" : "functions/v1/")\(route)")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.timeoutInterval = 15
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let accessToken {
             request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.licensingSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw LicensingError.invalidResponse
         }
@@ -213,6 +230,7 @@ final class IOSLicensingService: ObservableObject {
 private enum LicensingError: LocalizedError {
     case invalidResponse
     case secureStorageUnavailable
+    case savedSessionUnreadable
     case server(String)
 
     var errorDescription: String? {
@@ -220,7 +238,9 @@ private enum LicensingError: LocalizedError {
         case .invalidResponse:
             return "The DRIFT licensing service returned an invalid response."
         case .secureStorageUnavailable:
-            return "DRIFT could not securely store this device identity or sign-in session."
+            return "DRIFT could not access its secure licensing storage. Unlock the device and try again; do not reinstall the app."
+        case .savedSessionUnreadable:
+            return "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence."
         case .server(let message):
             return message
         }
