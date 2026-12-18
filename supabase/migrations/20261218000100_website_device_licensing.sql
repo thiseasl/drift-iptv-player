@@ -114,6 +114,7 @@ begin
   if old.device_id <> new.device_id
      or old.product_key <> new.product_key
      or old.provider_checkout_id <> new.provider_checkout_id
+     or old.pairing_session_id is distinct from new.pairing_session_id
      or (old.provider_payment_id is not null and old.provider_payment_id <> new.provider_payment_id) then
     raise exception 'drift_purchase_device_binding_is_immutable'
       using errcode = '23514';
