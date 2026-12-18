@@ -9,6 +9,7 @@ This folder contains the static website activation and hosted-checkout hand-off 
 3. Configure the host to serve `index.html` for the `/activate` and `/success` routes (SPA fallback/rewrite). Preserve query strings.
 4. Copy `config.js.example` to `config.js` and replace the Supabase project URL and public anon key. The anon key is public; never put the service-role key or Stripe secret in this file.
 5. Publish reviewed Terms, Privacy and Refund pages and a real customer support contact before enabling payments.
+6. Review each app store's current rules for website QR purchase links and digital-software feature unlocks. Disable the flow in any storefront build that does not permit it; the website-only model does not itself guarantee store approval.
 
 ## Supabase Edge Function secrets
 
