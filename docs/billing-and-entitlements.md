@@ -52,7 +52,7 @@ Do not store payment card details in DRIFT or its backend. Use a compliant hoste
 
 ## 5. Existing backend baseline and production gates
 
-Supabase remains the implementation baseline for accounts/devices/entitlement snapshots. The initial schema and authenticated device registration/revocation and entitlement snapshot functions exist; production project configuration, identity UX, pairing endpoints, payment-provider integration and operational secrets remain deployment work.
+Supabase remains the implementation baseline for accounts/devices/entitlement snapshots. Device registration, one-time seven-day trial issuance, device-scoped entitlement snapshots, QR/manual pairing, Stripe checkout and signed webhook integration are implemented in the branch; production project configuration, secrets and end-to-end deployment remain outstanding.
 
 Do not enable production activation until:
 - The production website domain and Supabase environment are configured.
