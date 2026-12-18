@@ -13,6 +13,7 @@ import {
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
 import { createMediaEngine } from "./media-engine.js";
+import { DriftLicensingClient } from "../../web-tv-core/src/licensing.js";
 import "./styles.css";
 
 declare global {
@@ -1000,4 +1001,111 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("beforeunload", () => {
   mediaEngine.stop();
   activeCredentials = null;
+});
+
+type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
+declare global {
+  interface Window { DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig; }
+}
+
+const premiumButton = document.getElementById("premium-button") as HTMLButtonElement | null;
+const premiumPanel = document.getElementById("premium-panel") as HTMLElement | null;
+const premiumClose = document.getElementById("premium-close") as HTMLButtonElement | null;
+const premiumDevice = document.getElementById("premium-device") as HTMLParagraphElement | null;
+const premiumStatus = document.getElementById("premium-status") as HTMLParagraphElement | null;
+const premiumCopy = document.getElementById("copy-device-id") as HTMLButtonElement | null;
+const premiumRefresh = document.getElementById("refresh-licence") as HTMLButtonElement | null;
+const premiumPair = document.getElementById("create-pairing") as HTMLButtonElement | null;
+const premiumLink = document.getElementById("premium-activation-link") as HTMLAnchorElement | null;
+const licensingConfig = window.DRIFT_RUNTIME_CONFIG;
+const licensingPlatform = /Tizen/i.test(navigator.userAgent)
+  ? "tizen"
+  : /webOS|web0s/i.test(navigator.userAgent)
+  ? "webos"
+  : /VIDAA/i.test(navigator.userAgent)
+  ? "vidaa"
+  : /Whale/i.test(navigator.userAgent)
+  ? "whale"
+  : /Titan/i.test(navigator.userAgent)
+  ? "titan"
+  : "web_tv";
+const licensingClient = licensingConfig?.supabaseUrl && licensingConfig.supabaseAnonKey
+  ? new DriftLicensingClient({
+    supabaseUrl: licensingConfig.supabaseUrl,
+    anonKey: licensingConfig.supabaseAnonKey,
+    platform: licensingPlatform,
+    deviceName: navigator.userAgent.slice(0, 100),
+  }, window.localStorage)
+  : null;
+let registeredDriftDeviceId = "";
+
+function setPremiumStatus(message: string): void {
+  if (premiumStatus) premiumStatus.textContent = message;
+}
+
+async function initializePremiumPanel(): Promise<void> {
+  if (!premiumDevice || !licensingClient) {
+    setPremiumStatus("DRIFT activation is not configured for this build yet.");
+    return;
+  }
+  setPremiumStatus("Registering this DRIFT installation securely…");
+  try {
+    const device = await licensingClient.initialize();
+    registeredDriftDeviceId = device.deviceId;
+    premiumDevice.textContent = device.deviceId;
+    if (premiumCopy) premiumCopy.disabled = false;
+    if (premiumRefresh) premiumRefresh.disabled = false;
+    if (premiumPair) premiumPair.disabled = false;
+    await refreshPremiumEntitlement();
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Device registration failed.");
+  }
+}
+
+async function refreshPremiumEntitlement(): Promise<void> {
+  if (!licensingClient) return;
+  if (premiumRefresh) premiumRefresh.disabled = true;
+  try {
+    const entitlement = await licensingClient.refreshEntitlement();
+    setPremiumStatus(entitlement.active
+      ? `DRIFT Premium active — ${entitlement.type}.`
+      : "This device is currently on the free player tier.");
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Licence refresh failed.");
+  } finally {
+    if (premiumRefresh) premiumRefresh.disabled = false;
+  }
+}
+
+premiumButton?.addEventListener("click", () => {
+  if (premiumPanel) premiumPanel.hidden = false;
+  void initializePremiumPanel();
+});
+premiumClose?.addEventListener("click", () => {
+  if (premiumPanel) premiumPanel.hidden = true;
+});
+premiumCopy?.addEventListener("click", async () => {
+  if (!registeredDriftDeviceId) return;
+  try {
+    await navigator.clipboard.writeText(registeredDriftDeviceId);
+    setPremiumStatus("DRIFT Device ID copied.");
+  } catch {
+    setPremiumStatus(`Your DRIFT Device ID is ${registeredDriftDeviceId}`);
+  }
+});
+premiumRefresh?.addEventListener("click", () => void refreshPremiumEntitlement());
+premiumPair?.addEventListener("click", async () => {
+  if (!licensingClient || !premiumLink) return;
+  premiumPair.disabled = true;
+  setPremiumStatus("Creating a secure, ten-minute activation link…");
+  try {
+    const pairing = await licensingClient.createPairing();
+    premiumLink.href = pairing.activationUrl;
+    premiumLink.hidden = false;
+    setPremiumStatus("Scan or open this activation link on your phone. The website will offer yearly or lifetime checkout.");
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
+  } finally {
+    premiumPair.disabled = false;
+  }
 });
