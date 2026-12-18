@@ -224,6 +224,7 @@ private enum LicensingError: LocalizedError {
 }
 
 struct IOSPremiumActivationView: View {
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var licensing = IOSLicensingService()
     @State private var copied = false
 
@@ -286,8 +287,7 @@ struct IOSPremiumActivationView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { }
-                        .disabled(true)
+                    Button("Done") { dismiss() }
                 }
             }
             .task { await licensing.register() }
