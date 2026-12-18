@@ -39,6 +39,18 @@ Deno.serve(async (request: Request) => {
   if (!session) return json(404, { error: "pairing_session_not_found" });
   if (Date.parse(session.expires_at) <= Date.now()) return json(410, { error: "pairing_session_expired" });
 
+  const deviceUrl = new URL("/rest/v1/drift_devices", supabaseUrl);
+  deviceUrl.searchParams.set("select", "revoked_at");
+  deviceUrl.searchParams.set("id", `eq.${session.device_id}`);
+  const deviceResponse = await fetch(deviceUrl, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  if (!deviceResponse.ok) return json(503, { error: "device_lookup_failed" });
+  const devices = await deviceResponse.json() as Array<{ revoked_at: string | null }>;
+  if (!devices[0] || devices[0].revoked_at) {
+    return json(200, { active: false, expiresAt: null });
+  }
+
   const grantsUrl = new URL("/rest/v1/drift_entitlement_grants", supabaseUrl);
   grantsUrl.searchParams.set("select", "entitlement_type,status,expires_at,revoked_at");
   grantsUrl.searchParams.set("device_id", `eq.${session.device_id}`);
