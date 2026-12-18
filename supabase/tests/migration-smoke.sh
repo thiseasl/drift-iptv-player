@@ -19,9 +19,9 @@ GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
 SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
-# Reapplying the original schema must be safe.
+# The baseline migration remains idempotent.
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
-# Apply permanent website licence/device identity rules.
+# Apply website checkout and permanent device binding.
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_website_device_licensing.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
@@ -52,85 +52,53 @@ INSERT INTO public.drift_entitlement_grants (
   );
 SQL
 
-# Device IDs are generated once; paid grants cannot be rebound and revoked
-# registrations cannot be reactivated.
+# Assert activation IDs are present, unique, and in the customer-facing format.
 psql -v ON_ERROR_STOP=1 <<'SQL'
-DO $
+DO $$
 DECLARE
   first_device uuid;
   second_device uuid;
   first_code text;
+  second_code text;
+  rejected boolean := false;
 BEGIN
   SELECT id, activation_code INTO first_device, first_code
   FROM public.drift_devices
   WHERE user_id = '11111111-1111-4111-8111-111111111111';
-  SELECT id INTO second_device
+  SELECT id, activation_code INTO second_device, second_code
   FROM public.drift_devices
   WHERE user_id = '22222222-2222-4222-8222-222222222222';
 
-  IF first_code IS NULL OR first_code !~ '^DRFT-[A-F0-9]{12}
-psql -v ON_ERROR_STOP=1 <<'SQL'
-BEGIN;
-SET LOCAL ROLE authenticated;
-SELECT set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-DO $$
-BEGIN
-  IF (SELECT count(*) FROM public.drift_devices) <> 1 THEN
-    RAISE EXCEPTION 'RLS did not isolate device rows by user';
-  END IF;
-  IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 1 THEN
-    RAISE EXCEPTION 'RLS did not isolate entitlement rows by user';
-  END IF;
-END
-$$;
-ROLLBACK;
-SQL
-
-# Client roles must not read purchase tokens or provider-event records.
-if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_purchase_transactions;" >/dev/null 2>&1; then
-  echo "Authenticated role unexpectedly read purchase transaction data."
-  exit 1
-fi
-if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_entitlement_events;" >/dev/null 2>&1; then
-  echo "Authenticated role unexpectedly read provider event data."
-  exit 1
-fi
-
-# The service role can access both users' rows for trusted server processing.
-psql -v ON_ERROR_STOP=1 <<'SQL'
-BEGIN;
-SET LOCAL ROLE service_role;
-DO $$
-BEGIN
-  IF (SELECT count(*) FROM public.drift_devices) <> 2 THEN
-    RAISE EXCEPTION 'Service role should bypass device RLS';
-  END IF;
-END
-$$;
-ROLLBACK;
-SQL
- THEN
+  IF first_code IS NULL OR first_code !~ '^DRFT-[A-F0-9]{12}$' THEN
     RAISE EXCEPTION 'Missing DRIFT activation code';
+  END IF;
+  IF second_code IS NULL OR second_code = first_code THEN
+    RAISE EXCEPTION 'Activation codes must be unique';
   END IF;
 
   BEGIN
     UPDATE public.drift_entitlement_grants
     SET device_id = second_device
     WHERE user_id = '11111111-1111-4111-8111-111111111111';
-    RAISE EXCEPTION 'Entitlement device rebinding unexpectedly succeeded';
   EXCEPTION WHEN check_violation THEN
-    NULL;
+    rejected := true;
   END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Entitlement device rebinding unexpectedly succeeded';
+  END IF;
 
+  rejected := false;
   BEGIN
     UPDATE public.drift_devices SET revoked_at = now() WHERE id = first_device;
     UPDATE public.drift_devices SET revoked_at = null WHERE id = first_device;
-    RAISE EXCEPTION 'Device reactivation unexpectedly succeeded';
   EXCEPTION WHEN check_violation THEN
-    NULL;
+    rejected := true;
   END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Device reactivation unexpectedly succeeded';
+  END IF;
 END
-$;
+$$;
 SQL
 
 # An authenticated user can read only their own devices and entitlement grants.
@@ -158,6 +126,14 @@ if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drif
 fi
 if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_entitlement_events;" >/dev/null 2>&1; then
   echo "Authenticated role unexpectedly read provider event data."
+  exit 1
+fi
+if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_website_purchases;" >/dev/null 2>&1; then
+  echo "Authenticated role unexpectedly read website purchase data."
+  exit 1
+fi
+if psql -v ON_ERROR_STOP=1 -c "SET ROLE authenticated; SELECT * FROM public.drift_pairing_sessions;" >/dev/null 2>&1; then
+  echo "Authenticated role unexpectedly read pairing tokens."
   exit 1
 fi
 
