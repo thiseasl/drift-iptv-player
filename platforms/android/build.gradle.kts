@@ -20,7 +20,7 @@ val localProps: Properties = Properties().apply {
 val tmdbBearerToken: String = localProps.getProperty("TMDB_BEARER_TOKEN", "")
 val driftSupabaseUrl: String = localProps.getProperty("DRIFT_SUPABASE_URL", "")
 val driftSupabaseAnonKey: String = localProps.getProperty("DRIFT_SUPABASE_ANON_KEY", "")
-fun String.asBuildConfigString(): String = "\\\"${replace("\\\\", "\\\\\\\\").replace("\\\"", "\\\\\\"")}\\\""
+fun String.asBuildConfigString(): String = "\"\${replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
     namespace = "com.drift.iptvplayer"
