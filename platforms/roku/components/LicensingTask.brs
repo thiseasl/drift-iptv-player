@@ -37,7 +37,9 @@ sub run()
     end if
 
     session = loadDriftSession(section)
-    if session = invalid or session.access_token = invalid or session.refresh_token = invalid then
+    if session = invalid then
+        session = createDriftSession(baseUrl, anonKey)
+    else if session.access_token = invalid or session.refresh_token = invalid then
         session = createDriftSession(baseUrl, anonKey)
     else
         refreshed = refreshDriftSession(baseUrl, anonKey, session.refresh_token)
@@ -48,7 +50,13 @@ sub run()
         end if
     end if
 
-    if session = invalid or session.access_token = invalid or session.access_token = "" then
+    if session = invalid then
+        result.error = "DRIFT sign-in failed. Check the network connection and Supabase Auth configuration."
+        m.top.result = result
+        m.top.done = true
+        return
+    end if
+    if session.access_token = invalid or session.access_token = "" then
         result.error = "DRIFT sign-in failed. Check the network connection and Supabase Auth configuration."
         m.top.result = result
         m.top.done = true
@@ -68,7 +76,13 @@ sub run()
             deviceName: deviceInfo.GetModelDisplayName()
         }
     )
-    if deviceResponse = invalid or deviceResponse.device = invalid then
+    if deviceResponse = invalid then
+        result.error = getDriftError(deviceResponse, "DRIFT device registration failed.")
+        m.top.result = result
+        m.top.done = true
+        return
+    end if
+    if deviceResponse.device = invalid then
         result.error = getDriftError(deviceResponse, "DRIFT device registration failed.")
         m.top.result = result
         m.top.done = true
@@ -87,7 +101,9 @@ sub run()
             session.access_token,
             { deviceId: device.id }
         )
-        if pairingResponse = invalid or pairingResponse.activationUrl = invalid then
+        if pairingResponse = invalid then
+            result.error = getDriftError(pairingResponse, "Could not create the activation QR code.")
+        else if pairingResponse.activationUrl = invalid then
             result.error = getDriftError(pairingResponse, "Could not create the activation QR code.")
         else
             result.activationUrl = pairingResponse.activationUrl
@@ -101,7 +117,9 @@ sub run()
             session.access_token,
             { deviceId: device.id }
         )
-        if entitlementResponse = invalid or entitlementResponse.entitlement = invalid then
+        if entitlementResponse = invalid then
+            result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
+        else if entitlementResponse.entitlement = invalid then
             result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
         else if entitlementResponse.entitlement.active = true then
             result.status = "DRIFT Premium active — " + entitlementResponse.entitlement.type + "."
