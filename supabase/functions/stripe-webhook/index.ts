@@ -103,7 +103,10 @@ Deno.serve(async (request: Request) => {
     subscriptionId = typeof object.subscription === "string"
       ? object.subscription
       : null;
-    purchaseStatus = "paid";
+    purchaseStatus = eventType === "checkout.session.async_payment_succeeded" ||
+        object.payment_status === "paid"
+      ? "paid"
+      : null;
     if (subscriptionId) {
       const subResponse = await fetch(
         `https://api.stripe.com/v1/subscriptions/${subscriptionId}`,
