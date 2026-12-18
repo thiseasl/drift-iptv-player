@@ -93,6 +93,19 @@ Deno.serve(async (request: Request) => {
       ? new Date(object.current_period_end * 1000).toISOString() : null;
     customerId = typeof object.customer === "string" ? object.customer : null;
     purchaseStatus = "paid";
+  } else if (eventType === "invoice.paid" || eventType === "invoice.payment_failed") {
+    subscriptionId = typeof object.subscription === "string" ? object.subscription : null;
+    customerId = typeof object.customer === "string" ? object.customer : null;
+    if (!subscriptionId) return json(200, { received: true, ignored: true });
+    const subResponse = await fetch(`https://api.stripe.com/v1/subscriptions/${subscriptionId}`, {
+      headers: { Authorization: `Bearer ${stripeSecret}` },
+    });
+    if (!subResponse.ok) return json(502, { error: "subscription_verification_failed" });
+    const sub = await subResponse.json() as { status?: string; current_period_end?: number };
+    subscriptionStatus = eventType === "invoice.payment_failed" ? "past_due" : (sub.status ?? "active");
+    periodEnd = typeof sub.current_period_end === "number"
+      ? new Date(sub.current_period_end * 1000).toISOString() : null;
+    purchaseStatus = "paid";
   } else if (eventType === "charge.refunded") {
     paymentId = typeof object.payment_intent === "string" ? object.payment_intent : null;
     purchaseStatus = "refunded";
