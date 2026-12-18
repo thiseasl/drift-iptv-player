@@ -238,7 +238,7 @@ struct IOSPremiumActivationView: View {
                 VStack(spacing: 18) {
                     Text("DRIFT Premium")
                         .font(.largeTitle.bold())
-                    Text("Premium unlocks the DRIFT player software only. It does not include playlists, channels or streaming content.")
+                    Text("Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Text("DRIFT Device ID")
