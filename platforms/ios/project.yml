@@ -46,11 +46,14 @@ targets:
       - path: Sources/XMLTVFeedService.swift
       - path: Sources/BoundedPlaylistDownloader.swift
       - path: Sources/PlaylistLoadLimits.swift
+      - path: ../shared-apple/Sources/AppleLicensingService.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.tvos
         PRODUCT_NAME: DRIFT
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
+        INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "3"
         GENERATE_INFOPLIST_FILE: YES
