@@ -61,6 +61,21 @@ object HttpClient {
         okHttp.newBuilder().cache(null).build()
     }
 
+    /**
+     * Short-lived client for account, device-registration and entitlement requests.
+     * Licensing calls must fail promptly rather than leave activation screens spinning
+     * behind the longer IPTV metadata timeout.
+     */
+    val licensing: OkHttpClient by lazy {
+        okHttp.newBuilder()
+            .cache(null)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun buildUncached(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
