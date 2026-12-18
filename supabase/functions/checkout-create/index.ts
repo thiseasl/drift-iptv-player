@@ -104,6 +104,29 @@ Deno.serve(async (request: Request) => {
   const priceId = productKey === "drift_premium_yearly"
     ? yearlyPrice
     : lifetimePrice;
+  const expectedAmount = productKey === "drift_premium_yearly" ? 999 : 2499;
+  const priceResponse = await fetch(
+    `https://api.stripe.com/v1/prices/${priceId}`,
+    { headers: { Authorization: `Bearer ${stripeSecret}` } },
+  );
+  if (!priceResponse.ok) {
+    return json(503, { error: "stripe_price_verification_failed" });
+  }
+  const configuredPrice = await priceResponse.json() as {
+    active?: boolean;
+    currency?: string;
+    unit_amount?: number;
+    recurring?: { interval?: string } | null;
+  };
+  const expectedInterval = productKey === "drift_premium_yearly" ? "year" : null;
+  if (
+    configuredPrice.active !== true ||
+    configuredPrice.currency !== "eur" ||
+    configuredPrice.unit_amount !== expectedAmount ||
+    (configuredPrice.recurring?.interval ?? null) !== expectedInterval
+  ) {
+    return json(503, { error: "stripe_price_configuration_mismatch" });
+  }
   const mode = productKey === "drift_premium_yearly"
     ? "subscription"
     : "payment";
@@ -111,6 +134,10 @@ Deno.serve(async (request: Request) => {
   form.set("mode", mode);
   form.set("line_items[0][price]", priceId);
   form.set("line_items[0][quantity]", "1");
+  form.set("billing_address_collection", "required");
+  form.set("automatic_tax[enabled]", "true");
+  form.set("tax_id_collection[enabled]", "true");
+  if (mode === "payment") form.set("customer_creation", "always");
   form.set(
     "success_url",
     new URL(
