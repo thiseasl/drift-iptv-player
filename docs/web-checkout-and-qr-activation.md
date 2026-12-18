@@ -98,7 +98,7 @@ Prices above retain the approved commercial baseline. The website must display t
 
 The current implementation branch includes:
 
-- Supabase schema and migrations for permanent DRIFT Device IDs, per-device website purchases, pairing sessions, terminal refund/dispute state, Stripe event ordering, full platform registry and rate-limited manual activation-code lookups.
+- Supabase schema and migrations for permanent DRIFT Device IDs, one-time seven-day trial grants, per-device website purchases, pairing sessions, terminal refund/dispute state, Stripe event ordering, full platform registry and rate-limited manual activation-code lookups.
 - Authenticated device registration and device-scoped entitlement snapshots.
 - Ten-minute QR pairing sessions, manual Device ID activation, pairing inspection/status, Stripe-hosted checkout, signed webhook verification, refund/dispute reconciliation and hosted yearly subscription management.
 - Server-side Stripe price validation for EUR 9.99/year recurring and EUR 24.99 one-time lifetime, plus automatic tax and tax-ID collection.
@@ -116,7 +116,7 @@ The current implementation branch includes:
 
 ### Still required before public sales
 
-Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
+Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The seven-day trial is issued on first successful device registration and does not auto-renew. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
 
 ### App-store distribution policy gate
 
