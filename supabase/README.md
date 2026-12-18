@@ -41,7 +41,7 @@ The repository now includes the website activation page, Stripe-hosted checkout,
 
 Website checkout is implemented but remains unavailable until production secrets and the official HTTPS domain are configured. The seven-day free trial is issued once per device record by the trusted backend; it does not collect payment details and does not automatically convert to a paid subscription. Because DRIFT does not use hardware MAC addresses, reinstall/data-reset resistance depends on each platform's persistent installation storage. Do not claim hardware-level device attestation. Production purchase buttons must remain disabled until the domain, legal pages, Stripe test-mode webhook paths and physical-device acceptance tests pass.
 
-The displayed DRIFT Device ID is a generated MAC-style identifier, not a literal hardware MAC address. A real MAC is not available consistently to third-party apps across phones, computers and Smart TVs. Each registered installation receives a persistent identifier; paid entitlements are permanently bound to that device record. Reinstall, factory reset, lost identity, or a new physical device does not transfer a licence. The backend refuses activation on a different device.
+The displayed DRIFT Device ID is a DRIFT-generated 96-bit random identifier formatted in grouped hexadecimal characters; it is not a hardware MAC address. A real MAC is not available consistently to third-party apps across phones, computers and Smart TVs. Each registered installation receives a persistent identifier; paid entitlements are permanently bound to that device record. Reinstall, factory reset, lost identity, or a new physical device does not transfer a licence. The backend refuses activation on a different device.
 
 ## Product keys
 
