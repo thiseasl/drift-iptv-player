@@ -14,6 +14,20 @@
 
 The app must show the exact configured website host beside the QR code and provide a selectable/copyable URL fallback. Never render a QR code for an unset, malformed, non-HTTPS, or untrusted host.
 
+## Device identifier: do not use a hardware MAC address as the licence key
+
+A hardware MAC address is not a portable or dependable identifier for DRIFT. Modern operating systems restrict access to Wi-Fi/Ethernet MAC addresses; some expose randomized network addresses; devices can have separate Wi-Fi and Ethernet MACs; and some TV platforms do not expose a MAC address to third-party apps at all. MAC addresses can also change when network hardware or settings change and are sensitive persistent identifiers.
+
+**Use a DRIFT-generated device activation ID instead.** On first launch, generate a cryptographically random app-installation identifier and register it with the backend. The backend should issue a short human-readable activation code (for example, grouped characters) for the website. Display it in Settings → Device / Activation and on the Premium screen, with a Copy action where supported. The website should accept this activation code or use the QR pairing flow to link the purchase to that registered device. The backend, not the client, maps the code to the internal device record.
+
+Requirements:
+- Never derive the activation ID from a MAC address, serial number, advertising ID, IMEI or other hardware identifier.
+- Do not display or transmit a MAC address as the primary activation identifier.
+- Make the activation code short-lived or require authenticated account linking; expire and rotate pairing codes, not the underlying registered device record.
+- Allow users to revoke/replace a device through account management and enforce a published device limit.
+- If a platform exposes a MAC address through an approved API, it may be shown only as optional diagnostic information where lawful and disclosed; it must not be required for activation or used as the licence key.
+- Explain to customers: “Enter this DRIFT Device ID on the website” rather than “Enter your TV MAC address.”
+
 ## What customers should see before scanning
 
 1. Product name: DRIFT IPTV Player / DRIFT Premium.
@@ -30,9 +44,9 @@ Prices above retain the approved commercial baseline. The website must display t
 
 ## QR and activation flow
 
-1. The app obtains a short-lived purchase/activation session from the DRIFT backend, scoped to the current signed-in account or a one-time pairing session.
+1. The app registers with the DRIFT backend using a random installation ID and obtains a registered device record plus a short-lived activation code. It then requests a purchase/activation session scoped to that device record.
 2. The backend returns an HTTPS website URL and a short expiry. The URL contains an opaque, single-use, non-secret pairing token; never include IPTV credentials, provider URLs, payment details, access tokens, or personal data in the QR.
-3. The app renders a QR code for that exact URL, plus a selectable URL and a manual pairing code fallback. On TV devices, the code must be readable from normal viewing distance.
+3. The app renders a QR code for that exact URL, plus the DRIFT Device ID / activation code and a selectable URL fallback. On TV devices, both QR and code must be readable from normal viewing distance. The customer may enter the displayed code on the website if scanning is unavailable.
 4. The customer scans the QR using a phone, opens the official website, reviews the two plans and completes checkout there.
 5. The website/payment provider processes payment. The backend verifies the payment server-to-server and records an immutable purchase event. A browser redirect or client-side success message alone must never grant Premium.
 6. The customer links/signs into their DRIFT account or confirms the pairing session. The backend binds the verified purchase to that account and returns the effective entitlement.
@@ -54,8 +68,8 @@ Prices above retain the approved commercial baseline. The website must display t
 ## App UI requirements across platforms
 
 - Add a **Premium / Subscription** screen reachable from Settings and from any locked Premium feature.
-- Display the customer-facing explanation above, plan names and prices, QR code, website domain, manual URL/pairing fallback, expiry/countdown and refresh action.
-- On phones/tablets, also provide **Open website**; on TVs, use QR + manual pairing code and remote-friendly focus.
+- Display the customer-facing explanation above, plan names and prices, QR code, website domain, DRIFT Device ID / activation code, manual URL fallback, expiry/countdown and refresh action.
+- On phones/tablets, also provide **Open website**; on TVs, use QR + clearly labelled DRIFT Device ID / activation code and remote-friendly focus. Do not label this value as a MAC address.
 - Provide states for loading QR, ready to scan, waiting for payment, activation confirmed, expired pairing code, no network, payment not yet verified, and support needed.
 - Never ask users to enter card details in the app.
 - If the website URL or backend pairing service is not configured, show a clear unavailable message; never display a fake QR.
@@ -71,7 +85,7 @@ Prices above retain the approved commercial baseline. The website must display t
 ## Release gates
 
 - Confirm and configure the production website domain and backend environment.
-- Implement account identity, pairing-session create/status/redeem endpoints.
+- Implement account identity, registered device ID, activation-code and pairing-session create/status/redeem endpoints.
 - Implement hosted checkout, payment webhook verification and entitlement reconciliation.
 - Implement platform UI and QR generation/scan activation tests.
 - Test success, pending payment, failed payment, duplicate webhook, refund, yearly renewal/cancellation, lifetime purchase, expired QR, replayed token, offline refresh, reinstall and device replacement.
