@@ -76,7 +76,7 @@ Deno.serve(async (request: Request) => {
   form.set("mode", mode);
   form.set("line_items[0][price]", priceId);
   form.set("line_items[0][quantity]", "1");
-  form.set("success_url", new URL("/success?session_id={CHECKOUT_SESSION_ID}", website.origin).toString());
+  form.set("success_url", new URL(`/success?token=${encodeURIComponent(token)}&session_id={CHECKOUT_SESSION_ID}`, website.origin).toString());
   form.set("cancel_url", new URL(`/activate?token=${encodeURIComponent(token)}&cancelled=1`, website.origin).toString());
   form.set("client_reference_id", session.id);
   form.set("metadata[drift_pairing_session_id]", session.id);
