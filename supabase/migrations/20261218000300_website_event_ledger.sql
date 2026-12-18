@@ -45,6 +45,23 @@ begin
     raise exception 'website_purchase_not_found';
   end if;
 
+  -- Refunds and disputes are terminal; delayed checkout or subscription events
+  -- must never reactivate a refunded/disputed device licence.
+  if purchase_row.status in ('refunded', 'disputed') then
+    return jsonb_build_object(
+      'purchaseId', purchase_row.id,
+      'deviceId', purchase_row.device_id,
+      'status', purchase_row.status
+    );
+  end if;
+  if purchase_row.status = 'paid' and p_purchase_status = 'failed' then
+    return jsonb_build_object(
+      'purchaseId', purchase_row.id,
+      'deviceId', purchase_row.device_id,
+      'status', purchase_row.status
+    );
+  end if;
+
   select user_id into account_id
   from public.drift_devices
   where id = purchase_row.device_id and revoked_at is null;
@@ -54,7 +71,7 @@ begin
 
   update public.drift_website_purchases
   set status = p_purchase_status,
-      provider_payment_id = coalesce(p_payment_id, provider_payment_id),
+      provider_payment_id = coalesce(provider_payment_id, p_payment_id),
       provider_customer_id = coalesce(p_customer_id, provider_customer_id),
       provider_subscription_id = coalesce(p_subscription_id, provider_subscription_id),
       subscription_status = coalesce(p_subscription_status, subscription_status),
