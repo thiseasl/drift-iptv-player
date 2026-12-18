@@ -108,6 +108,54 @@ Deno.serve(async (request: Request) => {
   if (website.protocol !== "https:" || website.username || website.password) {
     return json(503, { error: "website_url_invalid" });
   }
+  if (productKey === "drift_premium_yearly") {
+    const existingSubscriptionUrl = new URL(
+      "/rest/v1/drift_website_purchases",
+      supabaseUrl,
+    );
+    existingSubscriptionUrl.searchParams.set(
+      "select",
+      "id,subscription_status",
+    );
+    existingSubscriptionUrl.searchParams.set("device_id", `eq.${device.id}`);
+    existingSubscriptionUrl.searchParams.set(
+      "product_key",
+      "eq.drift_premium_yearly",
+    );
+    existingSubscriptionUrl.searchParams.set("provider", "eq.stripe");
+    existingSubscriptionUrl.searchParams.set(
+      "provider_subscription_id",
+      "not.is.null",
+    );
+    existingSubscriptionUrl.searchParams.set(
+      "subscription_status",
+      "in.(active,past_due,unpaid,trialing,incomplete)",
+    );
+    existingSubscriptionUrl.searchParams.set("limit", "1");
+    const existingSubscriptionResponse = await fetch(
+      existingSubscriptionUrl,
+      {
+        headers: {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        },
+      },
+    );
+    if (!existingSubscriptionResponse.ok) {
+      return json(503, { error: "subscription_lookup_failed" });
+    }
+    const existingSubscriptions = await existingSubscriptionResponse.json() as Array<{
+      id: string;
+      subscription_status: string | null;
+    }>;
+    if (existingSubscriptions.length > 0) {
+      return json(409, {
+        error: "yearly_subscription_already_exists",
+        message: "A yearly DRIFT Premium subscription is already linked to this device. Use Manage yearly subscription to update or cancel it.",
+      });
+    }
+  }
+
   const priceId = productKey === "drift_premium_yearly"
     ? yearlyPrice
     : lifetimePrice;
