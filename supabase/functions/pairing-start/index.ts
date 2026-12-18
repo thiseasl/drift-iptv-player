@@ -125,7 +125,8 @@ Deno.serve(async (request: Request) => {
         device_id: device.id,
         expires_at: expiresAt,
       }),
-  });
+    },
+  );
   if (!insert.ok) return json(503, { error: "pairing_session_create_failed" });
 
   const website = new URL(websiteUrl);
