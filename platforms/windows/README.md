@@ -16,7 +16,7 @@ and offline-safe application startup.
 - Static app-shell service worker that deliberately excludes provider URLs, API responses, playlist data and media streams from caching.
 - Vite static bundle output.
 
-The credential helper is an app-side primitive; the current WebView UI does not yet call it. Source/profile persistence, UI wiring and lifecycle tests remain necessary before claiming end-to-end secure credential handling.
+The WebView source setup now calls the native vault through a narrow bridge that accepts only save/read/delete operations from the trusted `https://drift.local` origin. Provider passwords are stored in Windows Credential Manager; the browser persists only the non-secret host, username and opaque account key needed to restore the connection form. If the native vault is unavailable, the source form remains usable for the current session but does not silently persist the password.
 
 ## Remaining work
 
