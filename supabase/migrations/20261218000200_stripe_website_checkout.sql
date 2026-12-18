@@ -4,7 +4,8 @@ alter table public.drift_website_purchases
   add column if not exists provider_subscription_id text,
   add column if not exists subscription_status text,
   add column if not exists current_period_end timestamptz,
-  add column if not exists provider_event_created_at timestamptz;
+  add column if not exists provider_event_created_at timestamptz,
+  add column if not exists pairing_session_id uuid references public.drift_pairing_sessions(id) on delete restrict;
 
 alter table public.drift_website_purchases
   drop constraint if exists drift_website_purchases_status_check;
