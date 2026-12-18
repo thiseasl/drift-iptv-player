@@ -21,3 +21,6 @@ verify_jwt = false
 
 [functions.pairing-status]
 verify_jwt = false
+
+[functions.pairing-inspect]
+verify_jwt = false
