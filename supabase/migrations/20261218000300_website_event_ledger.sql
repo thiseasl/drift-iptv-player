@@ -159,4 +159,4 @@ end;
 $$;
 
 revoke all on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text,timestamptz) from public, anon, authenticated;
-grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) to service_role;
+grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text,timestamptz) to service_role;
