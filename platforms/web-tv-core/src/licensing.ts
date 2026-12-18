@@ -21,9 +21,9 @@ interface AuthSession {
   expires_at?: number;
 }
 
-interface Storage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
+export interface DriftLicensingStorage {
+  getItem(key: string): string | null | Promise<string | null>;
+  setItem(key: string, value: string): void | Promise<void>;
 }
 
 export interface DriftDevice {
@@ -52,7 +52,7 @@ export class DriftLicensingClient {
 
   constructor(
     private readonly config: DriftLicensingConfig,
-    private readonly storage: Storage,
+    private readonly storage: DriftLicensingStorage,
   ) {
     this.baseUrl = config.supabaseUrl.replace(/\/$/, "");
   }
@@ -74,7 +74,7 @@ export class DriftLicensingClient {
       throw new Error(data.msg || data.message || "DRIFT account session could not be created.");
     }
     const session = data as AuthSession;
-    this.storage.setItem("drift.auth.session.v1", JSON.stringify(session));
+    await this.storage.setItem("drift.auth.session.v1", JSON.stringify(session));
     return session;
   }
 
@@ -82,7 +82,7 @@ export class DriftLicensingClient {
     if (this.session && (!this.session.expires_at || this.session.expires_at * 1000 > Date.now() + 60_000)) {
       return this.session;
     }
-    const stored = this.storage.getItem("drift.auth.session.v1");
+    const stored = await this.storage.getItem("drift.auth.session.v1");
     if (stored) {
       try {
         const previous = JSON.parse(stored) as AuthSession;
@@ -94,7 +94,7 @@ export class DriftLicensingClient {
             );
             return this.session;
           } catch {
-            this.storage.setItem("drift.auth.session.v1", "");
+            await this.storage.setItem("drift.auth.session.v1", "");
           }
         }
       } catch {
@@ -123,24 +123,24 @@ export class DriftLicensingClient {
     return data;
   }
 
-  private installationId(): string {
+  private async installationId(): Promise<string> {
     const key = "drift.installation.id.v1";
-    const existing = this.storage.getItem(key);
+    const existing = await this.storage.getItem(key);
     if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
     const value = crypto.randomUUID();
-    this.storage.setItem(key, value);
+    await this.storage.setItem(key, value);
     return value;
   }
 
   async initialize(): Promise<DriftDevice> {
     if (this.device) return this.device;
     const result = await this.call<{ device: DriftDevice }>("device-register", {
-      installationId: this.installationId(),
+      installationId: await this.installationId(),
       platform: this.config.platform,
       deviceName: this.config.deviceName ?? "DRIFT",
     });
     this.device = result.device;
-    this.storage.setItem("drift.device.record.v1", JSON.stringify(result.device));
+    await this.storage.setItem("drift.device.record.v1", JSON.stringify(result.device));
     return result.device;
   }
 
