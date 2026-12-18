@@ -1095,7 +1095,9 @@ async function refreshPremiumEntitlement(): Promise<void> {
   if (premiumRefresh) premiumRefresh.disabled = true;
   try {
     const entitlement = await licensingClient.refreshEntitlement();
-    setPremiumStatus(entitlement.active
+    setPremiumStatus(entitlement.active && entitlement.type === "FREE_TRIAL"
+      ? "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+      : entitlement.active
       ? `DRIFT Premium active — ${entitlement.type}.`
       : "This device is currently on the free player tier.");
   } catch (reason) {
