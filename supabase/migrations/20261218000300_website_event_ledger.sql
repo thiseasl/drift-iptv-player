@@ -13,7 +13,8 @@ create or replace function public.apply_drift_website_purchase_event(
   p_subscription_id text,
   p_subscription_status text,
   p_period_end timestamptz,
-  p_purchase_status text
+  p_purchase_status text,
+  p_event_created_at timestamptz
 )
 returns jsonb
 language plpgsql
@@ -43,6 +44,16 @@ begin
 
   if not found then
     raise exception 'website_purchase_not_found';
+  end if;
+
+  if p_event_created_at is not null
+     and purchase_row.provider_event_created_at is not null
+     and p_event_created_at < purchase_row.provider_event_created_at then
+    return jsonb_build_object(
+      'purchaseId', purchase_row.id,
+      'deviceId', purchase_row.device_id,
+      'status', 'stale_event_ignored'
+    );
   end if;
 
   -- Refunds and disputes are terminal; delayed checkout or subscription events
@@ -76,6 +87,7 @@ begin
       provider_subscription_id = coalesce(p_subscription_id, provider_subscription_id),
       subscription_status = coalesce(p_subscription_status, subscription_status),
       current_period_end = coalesce(p_period_end, current_period_end),
+      provider_event_created_at = coalesce(p_event_created_at, provider_event_created_at),
       purchased_at = case when p_purchase_status = 'paid' then coalesce(purchased_at, now()) else purchased_at end,
       updated_at = now()
   where id = purchase_row.id;
@@ -146,5 +158,5 @@ begin
 end;
 $$;
 
-revoke all on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) from public, anon, authenticated;
+revoke all on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text,timestamptz) from public, anon, authenticated;
 grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) to service_role;
