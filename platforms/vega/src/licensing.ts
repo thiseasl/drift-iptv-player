@@ -1,5 +1,6 @@
 import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
+import { postJson } from "./licensing-http";
 
 type Session = {
   access_token: string;
@@ -46,14 +47,14 @@ export class VegaLicensingClient {
   }
 
   private async auth(path: string, payload: unknown): Promise<Session> {
-    const response = await fetch(`${this.baseUrl}/auth/v1/${path}`, {
-      method: "POST",
-      headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json() as Partial<Session> & { msg?: string; message?: string };
-    if (!response.ok || !data.access_token || !data.refresh_token) {
-      throw new Error(data.msg || data.message || "DRIFT sign-in failed.");
+    const data = await postJson<Partial<Session>>(
+      `${this.baseUrl}/auth/v1/${path}`,
+      payload,
+      { apikey: ANON_KEY, "Content-Type": "application/json" },
+      "DRIFT sign-in",
+    );
+    if (!data.access_token || !data.refresh_token) {
+      throw new Error("DRIFT sign-in returned an incomplete session.");
     }
     const session = data as Session;
     await AsyncStorage.setItem("drift:licensing:session:v1", JSON.stringify(session));
@@ -66,39 +67,39 @@ export class VegaLicensingClient {
       return this.session;
     }
     const saved = await AsyncStorage.getItem("drift:licensing:session:v1");
-    if (saved) {
+    if (saved !== null) {
+      let previous: Session;
       try {
-        const previous = JSON.parse(saved) as Session;
-        if (previous.refresh_token) {
-          try {
-            return await this.auth("token?grant_type=refresh_token", {
-              refresh_token: previous.refresh_token,
-            });
-          } catch {
-            await AsyncStorage.removeItem("drift:licensing:session:v1");
-          }
-        }
+        previous = JSON.parse(saved) as Session;
       } catch {
-        await AsyncStorage.removeItem("drift:licensing:session:v1");
+        // Never silently create a new anonymous identity: the existing backend
+        // device and any paid licence are bound to the identity represented here.
+        throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
       }
+      if (!previous.refresh_token) {
+        throw new Error("The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+      }
+      // A transient timeout or rejected refresh must not discard the only durable
+      // anonymous identity. Creating a replacement account would orphan a paid licence.
+      return this.auth("token?grant_type=refresh_token", {
+        refresh_token: previous.refresh_token,
+      });
     }
     return this.auth("signup", { data: { app: "DRIFT" } });
   }
 
   private async call<T>(name: string, payload: unknown): Promise<T> {
     const session = await this.getSession();
-    const response = await fetch(`${this.baseUrl}/functions/v1/${name}`, {
-      method: "POST",
-      headers: {
+    return postJson<T>(
+      `${this.baseUrl}/functions/v1/${name}`,
+      payload,
+      {
         apikey: ANON_KEY,
         Authorization: `Bearer ${session.access_token}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
-    });
-    const data = await response.json() as T & { error?: string };
-    if (!response.ok) throw new Error(data.error || `DRIFT ${name} failed.`);
-    return data;
+      `DRIFT ${name}`,
+    );
   }
 
   async register(): Promise<VegaDevice> {
