@@ -59,6 +59,7 @@
 
 ### Commercial entitlement infrastructure
 - Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented. Entitlement resolution handles verified active, grace-period, billing-retry, expiry and revocation states; backend CI passed after the grace-period correction (PR #193).
+- **Merged:** PR #236 gives website activation, checkout, pairing-status and billing-portal calls 15-second request/body timeouts, with regression tests for network stalls and invalid/server-error responses.
 - Google Play Billing, Apple StoreKit purchases/restores, Amazon billing, storefront product configuration, receipt/token verification, webhook processing, trial eligibility, auth UX, licensing UI and production secret provisioning are not complete. Purchases must remain disabled until these are implemented and tested.
 
 ## Cross-platform engineering principles
