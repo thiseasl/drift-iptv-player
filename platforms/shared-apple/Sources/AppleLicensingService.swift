@@ -50,7 +50,7 @@ final class AppleLicensingService: ObservableObject {
                 body: [
                     "installationId": installationID,
                     "platform": platform,
-                    "deviceName": Host.current().localizedName ?? "DRIFT"
+                    "deviceName": "DRIFT " + platform
                 ],
                 accessToken: session
             )
