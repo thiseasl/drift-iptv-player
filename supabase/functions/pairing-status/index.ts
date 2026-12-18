@@ -70,7 +70,9 @@ Deno.serve(async (request: Request) => {
   if (!deviceResponse.ok) {
     return json(503, { error: "device_lookup_failed" });
   }
-  const devices = await deviceResponse.json() as Array<\n    { revoked_at: string | null }\n  >;
+  const devices = await deviceResponse.json() as Array<
+    { revoked_at: string | null }
+  >;
   if (!devices[0] || devices[0].revoked_at) {
     return json(200, { active: false, expiresAt: null });
   }
