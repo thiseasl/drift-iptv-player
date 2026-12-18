@@ -58,6 +58,7 @@ struct ContentView: View {
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var resumeEpisodeID: String?
     @State private var isLoading = false
+    @State private var showPremiumActivation = false
     @State private var errorMessage: String?
 
     private var activeProfileName: String {
@@ -414,6 +415,15 @@ struct ContentView: View {
                     }
                     .accessibilityLabel("Active profile: \(activeProfileName)")
                     .accessibilityIdentifier("profile.menu")
+
+                    Button {
+                        showPremiumActivation = true
+                    } label: {
+                        Label("Premium", systemImage: "qrcode")
+                            .font(.subheadline.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("premium.open")
                 }
 
                 Picker("Source type", selection: $sourceType) {
@@ -935,6 +945,9 @@ struct ContentView: View {
                     onProgress: recordProgress,
                     onRecentWatch: recordRecentlyWatched
                 )
+            }
+            .sheet(isPresented: $showPremiumActivation) {
+                IOSPremiumActivationView()
             }
         }
     }

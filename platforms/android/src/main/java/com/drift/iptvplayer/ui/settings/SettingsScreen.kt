@@ -1,6 +1,14 @@
 package com.drift.iptvplayer.ui.settings
 
 import androidx.activity.compose.BackHandler
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import android.net.Uri
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +42,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +51,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import com.drift.iptvplayer.IptvApp
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.qrcode.QRCodeWriter
 import androidx.tv.material3.Button
 import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
@@ -97,6 +115,10 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.weight(1f))
                 Button(onClick = onBack) { Text(stringResource(R.string.detail_back)) }
+            }
+
+            SettingsSection(title = "DRIFT Premium") {
+                DriftPremiumSection()
             }
 
             SettingsSection(title = stringResource(R.string.settings_section_source)) {
@@ -682,4 +704,130 @@ private fun languageLabel(code: String): String = when (code) {
     "off" -> stringResource(R.string.settings_lang_off)
     else -> java.util.Locale(code).getDisplayLanguage(java.util.Locale.ENGLISH)
         .replaceFirstChar { it.uppercase() }
+}
+
+@Composable
+private fun DriftPremiumSection() {
+    val context = LocalContext.current
+    val client = remember { IptvApp.get().driftLicensing }
+    val scope = rememberCoroutineScope()
+    var deviceCode by remember { mutableStateOf("Registering device…") }
+    var status by remember { mutableStateOf("Connecting to DRIFT licensing…") }
+    var activationUrl by remember { mutableStateOf<String?>(null) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    fun renderQr(value: String): Bitmap {
+        val matrix = QRCodeWriter().encode(value, BarcodeFormat.QR_CODE, 420, 420)
+        return Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
+            for (x in 0 until matrix.width) {
+                for (y in 0 until matrix.height) {
+                    setPixel(x, y, if (matrix[x, y]) AndroidColor.BLACK else AndroidColor.WHITE)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (!client.isConfigured()) {
+            deviceCode = "Not configured"
+            status = "Add DRIFT_SUPABASE_URL and DRIFT_SUPABASE_ANON_KEY to local.properties and enable anonymous Supabase sign-in."
+        } else {
+            runCatching {
+                withContext(Dispatchers.IO) { client.registerDevice() }
+            }.onSuccess { device ->
+                deviceCode = device.activationCode
+                status = runCatching {
+                    withContext(Dispatchers.IO) { client.entitlementSummary() }
+                }.getOrElse { it.message ?: "Licence status unavailable." }
+            }.onFailure {
+                deviceCode = "Registration unavailable"
+                status = it.message ?: "DRIFT device registration failed."
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(
+            "Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.",
+            style = MaterialTheme.typography.bodySmall,
+            color = IptvPalette.TextSecondary,
+        )
+        Text(
+            "DRIFT Device ID: $deviceCode",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = IptvPalette.AccentSoft,
+        )
+        Text(
+            "This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.",
+            style = MaterialTheme.typography.bodySmall,
+            color = IptvPalette.TextSecondary,
+        )
+        Text(
+            "One purchase is permanently bound to this installation. It cannot be transferred to a replacement device.",
+            style = MaterialTheme.typography.bodySmall,
+            color = IptvPalette.TextSecondary,
+        )
+        Text(status, style = MaterialTheme.typography.bodySmall, color = IptvPalette.TextPrimary)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("DRIFT Device ID", deviceCode))
+                    status = "DRIFT Device ID copied."
+                },
+                enabled = deviceCode.startsWith("DRFT-"),
+            ) { Text("Copy ID") }
+            Button(
+                onClick = {
+                    if (busy) return@Button
+                    busy = true
+                    scope.launch {
+                        try {
+                            val pairing = withContext(Dispatchers.IO) { client.createPairingLink() }
+                            activationUrl = pairing.activationUrl
+                            qrBitmap = withContext(Dispatchers.Default) { renderQr(pairing.activationUrl) }
+                            status = "Scan the QR code with your phone. The activation link expires in ten minutes."
+                        } catch (error: Exception) {
+                            status = error.message ?: "Could not create activation QR."
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+                enabled = !busy && deviceCode.startsWith("DRFT-"),
+            ) { Text(if (busy) "Creating…" else "Show activation QR") }
+            Button(
+                onClick = {
+                    scope.launch {
+                        status = runCatching {
+                            withContext(Dispatchers.IO) { client.entitlementSummary() }
+                        }.getOrElse { it.message ?: "Licence refresh failed." }
+                    }
+                },
+                enabled = deviceCode.startsWith("DRFT-") && !busy,
+            ) { Text("Refresh licence") }
+        }
+
+        qrBitmap?.let { bitmap ->
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "DRIFT website activation QR code",
+                modifier = Modifier.size(220.dp),
+            )
+        }
+        activationUrl?.let { url ->
+            Button(onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }.onFailure { status = "Open this activation link on your phone: $url" }
+            }) { Text("Open activation website") }
+            Text(
+                url,
+                style = MaterialTheme.typography.bodySmall,
+                color = IptvPalette.TextSecondary,
+            )
+        }
+    }
 }

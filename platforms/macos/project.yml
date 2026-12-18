@@ -14,6 +14,7 @@ targets:
     platform: macOS
     sources:
       - path: Sources/MacLibraryStore.swift
+      - path: Sources/MacXtreamService.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos.core
@@ -27,6 +28,8 @@ targets:
       - path: Sources
         excludes:
           - MacLibraryStore.swift
+          - MacXtreamService.swift
+      - path: ../shared-apple/Sources/AppleLicensingService.swift
     dependencies:
       - target: DRIFTmacOSCore
     settings:
@@ -35,6 +38,8 @@ targets:
         PRODUCT_NAME: DRIFT
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
+        INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"
         CODE_SIGNING_ALLOWED: NO
   DRIFTmacOSTests:
     type: bundle.unit-test

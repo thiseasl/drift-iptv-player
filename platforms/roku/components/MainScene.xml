@@ -134,6 +134,72 @@
 
         <Timer id="playbackRetryTimer" duration="2.0" repeat="false" />
 
+        <Button
+            id="premiumButton"
+            translation="[1430,45]"
+            text="Premium / Device" />
+
+        <Group
+            id="premiumPanel"
+            translation="[610,145]"
+            visible="false">
+            <Rectangle
+                width="700"
+                height="790"
+                color="0x111A2BFF" />
+            <Label
+                id="premiumTitle"
+                translation="[35,25]"
+                width="620"
+                height="65"
+                text="DRIFT Premium"
+                color="0xFFFFFFFF"
+                font="font:LargeBoldSystemFont" />
+            <Label
+                id="premiumDeviceId"
+                translation="[35,100]"
+                width="630"
+                height="55"
+                text="DRIFT Device ID: Registering…"
+                color="0x59D5E6FF"
+                font="font:MediumBoldSystemFont" />
+            <Label
+                id="premiumStatus"
+                translation="[35,155]"
+                width="630"
+                height="70"
+                text="Premium unlocks the player software only. No channels or content are included."
+                color="0xB9C4DEFF"
+                font="font:MediumSystemFont" />
+            <QRCode
+                id="premiumQr"
+                translation="[185,245]"
+                width="330"
+                height="330"
+                pixel="5"
+                visible="false" />
+            <Label
+                id="premiumActivationUrl"
+                translation="[35,590]"
+                width="630"
+                height="65"
+                text=""
+                color="0xFFFFFFFF"
+                font="font:SmallSystemFont" />
+            <Button
+                id="premiumCreateQrButton"
+                translation="[35,675]"
+                text="Show activation QR" />
+            <Button
+                id="premiumRefreshButton"
+                translation="[270,675]"
+                text="Refresh licence" />
+            <Button
+                id="premiumCloseButton"
+                translation="[505,675]"
+                text="Close" />
+        </Group>
+
         <Video
             id="video"
             translation="[0,0]"

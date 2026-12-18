@@ -6,3 +6,24 @@ verify_jwt = true
 
 [functions.entitlement-snapshot]
 verify_jwt = true
+
+[functions.pairing-create]
+verify_jwt = true
+
+[functions.checkout-create]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false
+
+[functions.pairing-start]
+verify_jwt = false
+
+[functions.pairing-status]
+verify_jwt = false
+
+[functions.pairing-inspect]
+verify_jwt = false
+
+[functions.billing-portal]
+verify_jwt = false

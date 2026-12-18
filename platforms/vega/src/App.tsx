@@ -5,6 +5,7 @@ import {
   AppState,
   BackHandler,
   FlatList,
+  Linking,
   Pressable,
   SafeAreaView,
   StyleSheet,
@@ -17,6 +18,8 @@ import {
   VideoPlayer,
 } from "@amazon-devices/react-native-w3cmedia";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
+import { VegaLicensingClient } from "./licensing";
+import { createQrMatrix } from "../../shared-js/qr-matrix";
 import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
@@ -198,6 +201,13 @@ export default function App() {
   const [activeProfileId, setActiveProfileId] = useState<ProfileId>("default");
   const [profileReady, setProfileReady] = useState(false);
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("ALL");
+  const [premiumVisible, setPremiumVisible] = useState(false);
+  const [premiumDeviceCode, setPremiumDeviceCode] = useState("Not registered");
+  const [premiumStatus, setPremiumStatus] = useState("Open to register this installation.");
+  const [premiumUrl, setPremiumUrl] = useState("");
+  const [premiumQrMatrix, setPremiumQrMatrix] = useState<boolean[][]>([]);
+  const [premiumBusy, setPremiumBusy] = useState(false);
+  const licensingClient = useMemo(() => new VegaLicensingClient(), []);
   const playerRef = useRef<VideoPlayer | null>(null);
   const activeSourceScopeRef = useRef("");
   const activeProfileIdRef = useRef<ProfileId>("default");
@@ -769,12 +779,108 @@ export default function App() {
     }
   }
 
+  const openPremiumPanel = useCallback(async () => {
+    setPremiumVisible(true);
+    setPremiumBusy(true);
+    if (!licensingClient.isConfigured) {
+      setPremiumStatus("DRIFT licensing is not configured in this Vega build.");
+      setPremiumBusy(false);
+      return;
+    }
+    try {
+      const device = await licensingClient.register();
+      setPremiumDeviceCode(device.deviceId);
+      setPremiumStatus(await licensingClient.refreshEntitlement());
+    } catch (reason) {
+      setPremiumStatus(reason instanceof Error ? reason.message : "Device registration failed.");
+    } finally {
+      setPremiumBusy(false);
+    }
+  }, [licensingClient]);
+
+  const createPremiumActivation = useCallback(async () => {
+    setPremiumBusy(true);
+    try {
+      const pairing = await licensingClient.createPairing();
+      setPremiumUrl(pairing.activationUrl);
+      setPremiumQrMatrix(createQrMatrix(pairing.activationUrl));
+      setPremiumStatus("Scan this QR code with your phone. The pairing link expires in ten minutes.");
+    } catch (reason) {
+      setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
+    } finally {
+      setPremiumBusy(false);
+    }
+  }, [licensingClient]);
+
+  const refreshPremium = useCallback(async () => {
+    setPremiumBusy(true);
+    try {
+      setPremiumStatus(await licensingClient.refreshEntitlement());
+    } catch (reason) {
+      setPremiumStatus(reason instanceof Error ? reason.message : "Licence refresh failed.");
+    } finally {
+      setPremiumBusy(false);
+    }
+  }, [licensingClient]);
+
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.brand}>DRIFT</Text>
         <Text style={styles.subtitle}>IPTV PLAYER</Text>
+        <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.secondaryButton}>
+          <Text style={styles.buttonText}>Premium / Device</Text>
+        </Pressable>
       </View>
+
+      {premiumVisible && (
+        <View style={styles.premiumPanel}>
+          <View style={styles.catalogueHeader}>
+            <Text style={styles.title}>DRIFT Premium</Text>
+            <Pressable focusable onPress={() => setPremiumVisible(false)} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Close</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.muted}>Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</Text>
+          <Text style={styles.muted}>Premium unlocks the DRIFT player software only. It does not include playlists, channels or streaming content.</Text>
+          <Text style={styles.deviceCode}>DRIFT Device ID: {premiumDeviceCode}</Text>
+          <Text style={styles.muted}>This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.</Text>
+          <Text style={styles.muted}>Each licence is permanently bound to this installation and cannot be transferred.</Text>
+          <Text style={styles.muted}>{premiumStatus}</Text>
+          <View style={styles.modeRow}>
+            <Pressable focusable disabled={premiumBusy || !premiumDeviceCode.startsWith("DRFT-")} onPress={() => void createPremiumActivation()} style={styles.primaryButton}>
+              <Text style={styles.buttonText}>{premiumBusy ? "Please wait…" : "Create activation link"}</Text>
+            </Pressable>
+            <Pressable focusable disabled={premiumBusy || !premiumDeviceCode.startsWith("DRFT-")} onPress={() => void refreshPremium()} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Refresh licence</Text>
+            </Pressable>
+          </View>
+          {!!premiumQrMatrix.length && (
+            <View style={styles.premiumQrWrap}>
+              {premiumQrMatrix.map((line, rowIndex) => (
+                <View key={rowIndex} style={styles.premiumQrRow}>
+                  {line.map((dark, columnIndex) => (
+                    <View
+                      key={columnIndex}
+                      style={{
+                        width: 4,
+                        height: 4,
+                        backgroundColor: dark ? "#000000" : "#ffffff",
+                      }}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          )}
+          {!!premiumUrl && (
+            <Pressable focusable onPress={() => void Linking.openURL(premiumUrl)} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Open activation website</Text>
+            </Pressable>
+          )}
+          <Text style={styles.privacy}>Vega secure-storage integration for the anonymous auth refresh token and local QR rendering still require physical-device validation.</Text>
+        </View>
+      )}
 
       {selectedSeries ? (
         <View style={styles.catalogue}>
@@ -1005,6 +1111,10 @@ const styles = StyleSheet.create({
   brand: { color: "#f5f7ff", fontSize: 34, fontWeight: "900", letterSpacing: 8 },
   subtitle: { color: "#59d5e6", fontSize: 13, fontWeight: "800", letterSpacing: 3 },
   setup: { width: "72%", alignSelf: "center", marginTop: 36, padding: 34, backgroundColor: "#11172d", borderRadius: 20 },
+  premiumPanel: { padding: 22, marginBottom: 18, backgroundColor: "#11172d", borderRadius: 16, borderWidth: 1, borderColor: "#384666" },
+  deviceCode: { color: "#59d5e6", fontSize: 20, fontWeight: "900", marginTop: 12, marginBottom: 8 },
+  premiumQrWrap: { alignSelf: "center", backgroundColor: "#ffffff", padding: 16, marginVertical: 12 },
+  premiumQrRow: { flexDirection: "row" },
   eyebrow: { color: "#59d5e6", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   title: { color: "#f5f7ff", fontSize: 30, fontWeight: "800", marginTop: 8, marginBottom: 10 },
   muted: { color: "#9da8c6", fontSize: 15, marginTop: 4 },

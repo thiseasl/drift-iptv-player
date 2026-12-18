@@ -1,82 +1,73 @@
-# DRIFT pricing, billing and entitlement specification
+# DRIFT pricing, website checkout and entitlements
 
-**Status:** Approved commercial pricing; Supabase entitlement/device foundation implemented; production billing remains disabled.
-**Applies to:** All DRIFT client platforms and storefronts.
+**Commercial decision:** Customers purchase DRIFT Premium on the official DRIFT website. There are no in-app purchases, native store billing flows, or payment collection inside any DRIFT client.
 
-## 1. Canonical launch pricing
+## 1. Product and approved prices
 
-These are the approved DRIFT prices. The €24.99 lifetime price is the approved standard launch price.
+DRIFT is a media-player application only. A Premium licence unlocks the DRIFT software and supported Premium app features. It does **not** provide IPTV playlists, channels, provider credentials, films, series, streams, or any media subscription. Customers supply their own sources and are responsible for having the rights to access them.
 
-| Offer | Customer price | Billing | Access |
+| Offer | Approved price | Payment | Entitlement |
 |---|---:|---|---|
-| Free trial | €0.00 for 7 days | No charge during the eligible trial period | Full Premium access during the trial |
-| Yearly Premium | €9.99 | Recurring annual subscription | Premium while the subscription is active |
-| Lifetime Premium | €24.99 | One-time purchase | Lifetime DRIFT Premium entitlement |
+| Free trial | €0.00 for 7 days | No charge; issued once by the backend on first device registration | Full Premium access until the recorded trial expiry |
+| Yearly Premium | €9.99/year | Recurring annual payment on the DRIFT website | Active while the verified yearly plan is paid and entitled |
+| Lifetime Premium | €24.99 | One-time payment on the DRIFT website | Non-expiring DRIFT Premium entitlement |
 
-The standard lifetime price is €24.99. Do not introduce a separate launch promotion unless the product owner explicitly approves a future pricing change.
+The prices are the approved EUR baseline. The website must display the actual localized payable amount, taxes and renewal terms before payment. Do not invent promotional pricing. The previously approved seven-day free trial remains part of the offer. It is not a paid checkout and does not automatically convert into a subscription; after the trial expires, the customer can choose yearly or lifetime on the official website.
 
-## 2. Product boundaries
+## 2. Checkout channel
 
-DRIFT is a media-player application only. A Premium purchase unlocks DRIFT software features; it does not provide IPTV playlists, channels, provider credentials, films, series, or any media subscription. Users supply sources they are authorised to access.
+- The app presents a Premium screen with the player-only disclaimer, plan summary, QR code and official website domain.
+- The QR opens an HTTPS page on the configured DRIFT website.
+- The customer chooses yearly or lifetime and completes payment on that website using its hosted checkout provider.
+- The app never asks for card/payment details and does not invoke StoreKit, Google Play Billing, Amazon IAP or any native in-app purchase API.
+- Phone/tablet clients may offer an **Open website** action in addition to the QR. TV clients must support QR and a manual pairing code/URL fallback.
+- The app offers **I already purchased — refresh licence** to re-check a verified entitlement.
 
-A lifetime purchase is a one-time DRIFT app entitlement, not a promise that every third-party service, platform, or operating system will be supported forever. Store-specific terms and the DRIFT EULA must explain the scope clearly.
+See [website checkout and QR activation](web-checkout-and-qr-activation.md) for the full UX, backend contract, security requirements and release gates.
 
 ## 3. Entitlement model
 
-Use a platform-neutral entitlement contract so each native client can consume the same product rules:
+The backend is authoritative. A client-side boolean, local clock, editable preference, QR scan, browser redirect, payment screenshot or client callback cannot grant Premium.
 
-- `FREE_TRIAL`: active only until the recorded trial expiry.
-- `PREMIUM_YEARLY`: active while the verified subscription is entitled; expires after cancellation/period end or billing failure according to storefront state.
-- `PREMIUM_LIFETIME`: non-expiring one-time entitlement.
+Supported entitlement types:
+- `FREE_TRIAL`: full Premium access for seven days from first successful device registration, issued once per registered device by the backend. It does not collect payment details or automatically renew.
+- `PREMIUM_YEARLY`: active only while the payment provider confirms the annual subscription is entitled; handle renewal, cancellation at period end, payment failure, grace period, refund and revocation.
+- `PREMIUM_LIFETIME`: non-expiring one-time DRIFT Premium entitlement, subject to verified refund/revocation state.
 - `FREE`: no active trial or paid entitlement.
 
-Entitlement state must be derived from verified purchase/receipt data, not from a client-side boolean, local clock, editable preference, or untrusted callback. Keep purchase state separate from IPTV provider credentials and playlist data.
+Keep DRIFT purchase state separate from IPTV provider credentials and playlist data. Each paid entitlement is permanently bound to the first device record activated with it and is non-transferable. The free trial is separately limited to one grant per device record; reinstall/data-reset resistance depends on the platform's persistent installation storage and is not hardware-MAC attested. A new TV, phone, computer, reinstall, factory reset, or lost device identity does not qualify for licence migration; the customer must purchase a new licence for a new device. Enforce this on the backend. The normalized entitlement should include type, active state, start time, nullable expiry, payment source, verification state and last verification time.
 
-The contract should expose at least: entitlement type, active flag, start time, expiry time (nullable for lifetime), source storefront, verification state, and last verification time. Clients must handle pending, cancelled-but-still-active, expired, refunded, revoked, grace-period, billing-retry, and temporarily-offline states.
+## 4. Website and backend responsibilities
 
-## 4. Trial behavior
+1. Configure and verify the official HTTPS website domain.
+2. Provide pricing, hosted checkout, account sign-in/linking, purchase history, yearly cancellation/renewal management, Terms/EULA, Privacy Policy, Refund Policy and support.
+3. Issue one backend-controlled seven-day free trial on first registration; prevent duplicate trial grants for the same device record.
+4. Create short-lived, single-use QR pairing sessions. QR payloads may contain only an opaque pairing token and the official HTTPS URL; never IPTV credentials, payment data, personal data or reusable access tokens.
+5. Verify payment provider webhooks server-to-server with signature validation and idempotency.
+6. Bind verified purchases to the customer's DRIFT account and issue normalized entitlements.
+7. Reconcile renewal, cancellation, expiry, refund, dispute and revocation events.
+8. Provide authenticated device registration and entitlement snapshot APIs. Permanently bind each purchase to one device record; reject attempts to reuse or transfer it to another device. Do not expose customer-facing device replacement or licence-transfer operations.
 
-- Trial duration is seven days and grants the full Premium feature set.
-- Do not charge during the trial itself.
-- Trial eligibility and whether a payment method is required are controlled by each storefront's supported offer rules.
-- Clearly disclose any automatic conversion to a paid annual subscription before a user accepts a store-managed trial that converts to paid billing.
-- Show the trial end date and renewal price where required by store policy.
-- Prevent repeated local reinstalls or profile resets from granting additional trials. Trial eligibility must be tied to a trusted store/account identity or a backend-controlled account policy.
-- If a storefront cannot offer the intended seven-day trial in a compliant way, document the platform-specific behavior; never simulate a store subscription or bypass its purchase rules.
+Do not store payment card details in DRIFT or its backend. Use a compliant hosted checkout provider. Do not trust browser return URLs or client-supplied payment status.
 
-## 5. Store and cross-platform rules
+## 5. Existing backend baseline and production gates
 
-Apple, Google Play, Amazon and any other storefront each have their own product identifiers, billing APIs, trial eligibility, tax display, refund, restore and policy requirements. Configure products separately in each store and use the store's required purchase flow for digital features.
+Supabase remains the implementation baseline for accounts/devices/entitlement snapshots. Device registration, one-time seven-day trial issuance, device-scoped entitlement snapshots, QR/manual pairing, Stripe checkout and signed webhook integration are implemented in the branch; production project configuration, secrets and end-to-end deployment remain outstanding.
 
-Do not assume that a purchase in one storefront automatically unlocks a build distributed by another storefront. Cross-store recognition requires a deliberate account-linking design, server-side receipt verification, privacy disclosures, fraud controls and confirmation that each applicable store permits the flow. Until that is implemented and tested, describe purchases as applying to the relevant storefront/platform purchase channel.
+Do not enable production activation until:
+- The production website domain and Supabase environment are configured.
+- Account identity, QR pairing create/status/redeem endpoints are implemented.
+- Hosted checkout and signed payment webhooks are implemented and tested.
+- Verified purchases are mapped to entitlements server-side.
+- Yearly renewal/cancellation and lifetime purchase/refund paths are covered.
+- Clients across platforms display the same player-only explanation and refresh verified entitlements.
+- Legal, privacy, refund, support and tax disclosures are published.
+- End-to-end tests cover successful, pending, failed, duplicate, refunded, expired, replayed and offline cases.
 
-Required implementation gates before enabling purchases:
-1. Supabase is the selected backend implementation baseline. Its initial PostgreSQL schema and authenticated device registration/revocation and entitlement-snapshot functions are implemented. Provision and secure the production project, define operational ownership, region, backups and secrets before production use.
-2. Define Supabase Auth sign-in/recovery UX, device limits and cross-platform recognition rules.
-3. Create and verify each storefront's product IDs and price tiers.
-4. Implement native purchase, acknowledgement/finish-transaction, restore, pending and error handling.
-5. Verify receipts/tokens server-side and securely persist entitlement events.
-6. Implement trial eligibility, cancellation, renewal, refunds, revocation and subscription grace/retry behavior.
-7. Add privacy policy, terms/EULA, refund/support instructions and store disclosures.
-8. Test sandbox purchases, renewals, refunds, revocations, reinstall, device migration and offline startup on every platform.
-9. Keep production purchase entry points disabled until all required gates pass.
-
-## 6. Naming and configuration
-
-Use these stable internal offer keys in shared specifications and analytics:
+## 6. Internal offer keys
 
 - `drift_trial_7d`
 - `drift_premium_yearly`
 - `drift_premium_lifetime`
 
-These are internal keys, not promised storefront product IDs. Store-specific SKU/product identifiers must be created and recorded separately after the production project and storefront configuration are ready. Never hard-code a store's localized price string: use the storefront's localized product display price at checkout, while keeping the approved EUR launch prices as the commercial baseline.
-
-## 7. Acceptance criteria
-
-- Source code, UI, documentation and store listings consistently present €24.99 as the standard lifetime price.
-- Standard lifetime is €24.99; no separate launch promotion is currently approved.
-- Annual Premium is €9.99/year.
-- Trial is seven days at €0.00 with full Premium access, subject to storefront offer eligibility.
-- Lifetime and annual entitlements cannot be forged by editing local app data.
-- Restore and receipt verification work before production purchases are enabled.
-- Store-specific limitations and cross-store behavior are accurately disclosed.
+These are internal keys, not payment-provider product IDs. Provider identifiers and webhook secrets must be configured server-side and must never be embedded in client applications.

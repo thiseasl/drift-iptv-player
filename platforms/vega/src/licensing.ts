@@ -1,0 +1,139 @@
+import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
+import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
+
+type Session = {
+  access_token: string;
+  refresh_token: string;
+  expires_at?: number;
+};
+
+export type VegaDevice = {
+  id: string;
+  deviceId: string;
+};
+
+export type VegaPairing = {
+  activationUrl: string;
+  expiresAt: string;
+};
+
+const BASE_URL = DRIFT_SUPABASE_URL;
+const ANON_KEY = DRIFT_SUPABASE_ANON_KEY;
+
+function createInstallationUuid(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
+    const random = Math.floor(Math.random() * 16);
+    const value = char === "x" ? random : (random & 0x3) | 0x8;
+    return value.toString(16);
+  });
+}
+
+/**
+ * Vega device activation client.
+ * AsyncStorage is app-private but is not a hardware-backed secure vault. Do not treat
+ * the stored refresh token as production-grade secret storage until a Vega secure-store
+ * adapter is integrated and validated on physical Fire TV Vega hardware.
+ */
+export class VegaLicensingClient {
+  private session: Session | null = null;
+  private device: VegaDevice | null = null;
+  private readonly baseUrl = BASE_URL.replace(/\/$/, "");
+
+  get isConfigured(): boolean {
+    return this.baseUrl.startsWith("https://") &&
+      !this.baseUrl.includes("YOUR_PROJECT_REF") &&
+      ANON_KEY.length > 0;
+  }
+
+  private async auth(path: string, payload: unknown): Promise<Session> {
+    const response = await fetch(`${this.baseUrl}/auth/v1/${path}`, {
+      method: "POST",
+      headers: { apikey: ANON_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json() as Partial<Session> & { msg?: string; message?: string };
+    if (!response.ok || !data.access_token || !data.refresh_token) {
+      throw new Error(data.msg || data.message || "DRIFT sign-in failed.");
+    }
+    const session = data as Session;
+    await AsyncStorage.setItem("drift:licensing:session:v1", JSON.stringify(session));
+    this.session = session;
+    return session;
+  }
+
+  private async getSession(): Promise<Session> {
+    if (this.session && (!this.session.expires_at || this.session.expires_at * 1000 > Date.now() + 60_000)) {
+      return this.session;
+    }
+    const saved = await AsyncStorage.getItem("drift:licensing:session:v1");
+    if (saved) {
+      try {
+        const previous = JSON.parse(saved) as Session;
+        if (previous.refresh_token) {
+          try {
+            return await this.auth("token?grant_type=refresh_token", {
+              refresh_token: previous.refresh_token,
+            });
+          } catch {
+            await AsyncStorage.removeItem("drift:licensing:session:v1");
+          }
+        }
+      } catch {
+        await AsyncStorage.removeItem("drift:licensing:session:v1");
+      }
+    }
+    return this.auth("signup", { data: { app: "DRIFT" } });
+  }
+
+  private async call<T>(name: string, payload: unknown): Promise<T> {
+    const session = await this.getSession();
+    const response = await fetch(`${this.baseUrl}/functions/v1/${name}`, {
+      method: "POST",
+      headers: {
+        apikey: ANON_KEY,
+        Authorization: `Bearer ${session.access_token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json() as T & { error?: string };
+    if (!response.ok) throw new Error(data.error || `DRIFT ${name} failed.`);
+    return data;
+  }
+
+  async register(): Promise<VegaDevice> {
+    if (!this.isConfigured) throw new Error("DRIFT licensing is not configured in this Vega build.");
+    if (this.device) return this.device;
+    let installationId = await AsyncStorage.getItem("drift:licensing:installation-id");
+    if (!installationId) {
+      installationId = createInstallationUuid();
+      await AsyncStorage.setItem("drift:licensing:installation-id", installationId);
+    }
+    const result = await this.call<{ device: VegaDevice }>("device-register", {
+      installationId,
+      platform: "fire_tv_vega",
+      deviceName: "Amazon Fire TV Vega",
+    });
+    this.device = result.device;
+    return result.device;
+  }
+
+  async createPairing(): Promise<VegaPairing> {
+    const device = await this.register();
+    return this.call<VegaPairing>("pairing-create", { deviceId: device.id });
+  }
+
+  async refreshEntitlement(): Promise<string> {
+    const device = await this.register();
+    const result = await this.call<{ entitlement: { active: boolean; type: string } }>(
+      "entitlement-snapshot",
+      { deviceId: device.id },
+    );
+    if (result.entitlement.active && result.entitlement.type === "FREE_TRIAL") {
+      return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial.";
+    }
+    return result.entitlement.active
+      ? `DRIFT Premium active — ${result.entitlement.type}.`
+      : "This device is currently on the free player tier.";
+  }
+}

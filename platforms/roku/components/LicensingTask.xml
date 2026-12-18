@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LicensingTask" extends="Task">
+    <script type="text/brightscript" uri="LicensingTask.brs" />
+    <interface>
+        <field id="action" type="string" />
+        <field id="supabaseUrl" type="string" />
+        <field id="anonKey" type="string" />
+        <field id="done" type="boolean" value="false" alwaysNotify="true" />
+        <field id="result" type="assocarray" />
+    </interface>
+</component>
