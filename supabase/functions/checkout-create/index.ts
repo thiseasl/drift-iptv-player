@@ -146,10 +146,11 @@ Deno.serve(async (request: Request) => {
     if (!existingSubscriptionResponse.ok) {
       return json(503, { error: "subscription_lookup_failed" });
     }
-    const existingSubscriptions = await existingSubscriptionResponse.json() as Array<{
-      id: string;
-      subscription_status: string | null;
-    }>;
+    const existingSubscriptions = await existingSubscriptionResponse
+      .json() as Array<{
+        id: string;
+        subscription_status: string | null;
+      }>;
     if (existingSubscriptions.length > 0) {
       return json(409, {
         error: "yearly_subscription_already_exists",
