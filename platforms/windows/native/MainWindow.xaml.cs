@@ -26,6 +26,7 @@ public sealed partial class MainWindow : Window
             if (isClosing) return;
 
             WebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+            WebView.CoreWebView2.AddHostObjectToScript("driftSecureStorage", new DriftSecureStorageBridge());
             WebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             WebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             WebView.CoreWebView2.Settings.IsZoomControlEnabled = true;
