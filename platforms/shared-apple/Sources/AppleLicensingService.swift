@@ -294,7 +294,9 @@ struct ApplePremiumActivationView: View {
                     Text("DRIFT Device ID").font(.headline)
                     Text(licensing.deviceCode)
                         .font(.system(.title2, design: .monospaced).bold())
+                        #if !os(tvOS)
                         .textSelection(.enabled)
+                        #endif
                     if let image = licensing.qrImage {
                         Image(decorative: image, scale: 1)
                             .interpolation(.none)
