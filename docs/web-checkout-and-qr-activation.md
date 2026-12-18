@@ -117,3 +117,7 @@ The current implementation branch includes:
 ### Still required before public sales
 
 Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
+
+### App-store distribution policy gate
+
+The website-only checkout model is a product requirement, not proof that every app store permits external purchase links for digital software features. Before submitting iOS/iPadOS, tvOS, Google Play/Android TV, Amazon Appstore/Fire TV or other store builds, review the then-current storefront rules for external purchase steering, alternative billing, QR codes and feature unlocks. Keep website checkout disabled in any storefront build that does not permit the proposed flow; do not silently add native billing.
