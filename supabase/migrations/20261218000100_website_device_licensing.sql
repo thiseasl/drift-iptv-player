@@ -41,8 +41,10 @@ alter table public.drift_entitlement_grants
   drop constraint if exists drift_entitlement_grants_source_store_check;
 alter table public.drift_entitlement_grants
   add constraint drift_entitlement_grants_source_store_check
-  check (source_store in ('backend', 'website'));
+  check (source_store in ('backend', 'apple', 'google_play', 'amazon', 'website'));
 
+alter table public.drift_entitlement_grants
+  drop constraint if exists drift_entitlement_grants_check1;
 alter table public.drift_entitlement_grants
   drop constraint if exists drift_entitlement_grants_check2;
 alter table public.drift_entitlement_grants
@@ -55,9 +57,11 @@ alter table public.drift_entitlement_grants
 alter table public.drift_entitlement_grants
   add constraint drift_entitlement_grants_product_source_check
   check (
-    (entitlement_type = 'PREMIUM_YEARLY' and product_key = 'drift_premium_yearly' and source_store = 'website')
+    (entitlement_type = 'FREE_TRIAL' and product_key = 'drift_trial_7d' and source_store = 'backend')
     or
-    (entitlement_type = 'PREMIUM_LIFETIME' and product_key = 'drift_premium_lifetime' and source_store = 'website')
+    (entitlement_type = 'PREMIUM_YEARLY' and product_key = 'drift_premium_yearly' and source_store in ('apple', 'google_play', 'amazon', 'website'))
+    or
+    (entitlement_type = 'PREMIUM_LIFETIME' and product_key = 'drift_premium_lifetime' and source_store in ('apple', 'google_play', 'amazon', 'website'))
   );
 
 alter table public.drift_entitlement_grants
