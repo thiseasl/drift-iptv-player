@@ -19,8 +19,10 @@ GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
 SQL
 
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
-# Reapplying the schema must be safe: indexes, tables and policies are idempotent.
+# Reapplying the original schema must be safe.
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
+# Apply permanent website licence/device identity rules.
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_website_device_licensing.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
@@ -33,16 +35,18 @@ VALUES
   ('22222222-2222-4222-8222-222222222222', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'android');
 
 INSERT INTO public.drift_entitlement_grants (
-  user_id, entitlement_type, status, source_store, product_key,
+  user_id, device_id, entitlement_type, status, source_store, product_key,
   starts_at, expires_at, verified_at, external_transaction_id
 ) VALUES
   (
     '11111111-1111-4111-8111-111111111111',
+    (SELECT id FROM public.drift_devices WHERE user_id = '11111111-1111-4111-8111-111111111111'),
     'PREMIUM_YEARLY', 'active', 'apple', 'drift_premium_yearly',
     now(), now() + interval '1 year', now(), 'ios-test-transaction'
   ),
   (
     '22222222-2222-4222-8222-222222222222',
+    (SELECT id FROM public.drift_devices WHERE user_id = '22222222-2222-4222-8222-222222222222'),
     'PREMIUM_LIFETIME', 'active', 'google_play', 'drift_premium_lifetime',
     now(), null, now(), 'android-test-transaction'
   );
