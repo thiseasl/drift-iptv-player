@@ -8,10 +8,16 @@ private struct MacChannel: Identifiable {
     let name: String
     let group: String
     let url: URL
+    let epgChannelID: String?
 }
 
 struct MacContentView: View {
     @State private var playlistAddress = ""
+    @State private var sourceMode = "M3U"
+    @State private var xtreamServer = ""
+    @State private var xtreamUsername = ""
+    @State private var xtreamPassword = ""
+    @State private var epgByChannel: [String: [MacEPGProgramme]] = [:]
     @State private var channels: [MacChannel] = []
     @State private var selectedChannelID: String?
     @State private var searchText = ""
@@ -45,6 +51,12 @@ struct MacContentView: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 12) {
+                Picker("Source", selection: $sourceMode) {
+                    Text("M3U").tag("M3U")
+                    Text("Xtream").tag("Xtream")
+                }
+                .pickerStyle(.segmented)
+                if sourceMode == "M3U" {
                 HStack {
                     TextField("M3U playlist URL", text: $playlistAddress)
                         .textFieldStyle(.roundedBorder)
@@ -53,6 +65,17 @@ struct MacContentView: View {
                 }
                 Button("Import M3U File…") { showImporter = true }
                     .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    TextField("Xtream server URL", text: $xtreamServer)
+                        .textFieldStyle(.roundedBorder)
+                    TextField("Username", text: $xtreamUsername)
+                        .textFieldStyle(.roundedBorder)
+                    SecureField("Password", text: $xtreamPassword)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Connect Xtream") { Task { await loadXtream() } }
+                        .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
                 TextField("Search channels", text: $searchText)
                     .textFieldStyle(.roundedBorder)
                 HStack(spacing: 8) {
@@ -73,6 +96,9 @@ struct MacContentView: View {
                             Text(channel.name).lineLimit(1)
                             if !channel.group.isEmpty {
                                 Text(channel.group).font(.caption).foregroundStyle(.secondary)
+                            }
+                            if let summary = epgSummary(for: channel), !summary.isEmpty {
+                                Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
                             }
                         }
                         Spacer()
@@ -122,6 +148,14 @@ struct MacContentView: View {
             }
             .navigationTitle("Player")
         }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button("Premium") { showPremiumActivation = true }
+            }
+        }
+        .sheet(isPresented: $showPremiumActivation) {
+            ApplePremiumActivationView(platform: "macos")
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.plainText, UTType(filenameExtension: "m3u") ?? .plainText, .data]) { result in
             do {
                 let url = try result.get()
@@ -146,14 +180,6 @@ struct MacContentView: View {
             progressTimer?.invalidate()
             progressTimer = nil
             player.pause()
-        }
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button("Premium") { showPremiumActivation = true }
-            }
-        }
-        .sheet(isPresented: $showPremiumActivation) {
-            ApplePremiumActivationView(platform: "macos")
         }
     }
 
@@ -180,6 +206,36 @@ struct MacContentView: View {
     }
 
     @MainActor
+    private func loadXtream() async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+            let live = try await service.loadLiveCatalogue()
+            channels = live.map {
+                MacChannel(id: "xtream-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL, epgChannelID: $0.epgChannelID)
+            }
+            selectedChannelID = nil
+            epgByChannel = [:]
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            let ids = Set(live.compactMap(\.epgChannelID))
+            if !ids.isEmpty {
+                do { epgByChannel = try await service.loadXMLTV(channelIDs: ids) }
+                catch { errorMessage = "Channels loaded, but the XMLTV guide could not be loaded: \(error.localizedDescription)" }
+            }
+        } catch { errorMessage = error.localizedDescription }
+    }
+
+    private func epgSummary(for channel: MacChannel) -> String? {
+        guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
+        let now = Date()
+        if let current = programmes.first(where: { $0.start <= now && $0.stop > now }) { return "Now: \(current.title)" }
+        if let next = programmes.first(where: { $0.start > now }) { return "Next: \(next.title)" }
+        return nil
+    }
+
+    @MainActor
     private func installPlaylist(_ text: String) throws {
         let lines = text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n")
         guard lines.first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })?
@@ -202,7 +258,7 @@ struct MacContentView: View {
                     pendingGroup = ""
                 }
             } else if !line.hasPrefix("#"), let name = pendingName, let url = URL(string: line) {
-                parsed.append(MacChannel(id: "\(parsed.count)-\(line)", name: name, group: pendingGroup, url: url))
+                parsed.append(MacChannel(id: "\(parsed.count)-\(line)", name: name, group: pendingGroup, url: url, epgChannelID: nil))
                 pendingName = nil
             }
         }
