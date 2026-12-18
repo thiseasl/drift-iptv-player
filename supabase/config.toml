@@ -6,3 +6,6 @@ verify_jwt = true
 
 [functions.entitlement-snapshot]
 verify_jwt = true
+
+[functions.pairing-create]
+verify_jwt = true
