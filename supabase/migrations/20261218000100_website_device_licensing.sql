@@ -118,9 +118,13 @@ begin
     raise exception 'drift_purchase_device_binding_is_immutable'
       using errcode = '23514';
   end if;
-  if old.status in ('paid', 'refunded', 'disputed')
-     and new.status = 'pending' then
-    raise exception 'drift_purchase_status_cannot_be_rewound'
+  if old.status in ('refunded', 'disputed')
+     and new.status <> old.status then
+    raise exception 'drift_purchase_terminal_status_cannot_be_reversed'
+      using errcode = '23514';
+  end if;
+  if old.status = 'paid' and new.status in ('pending', 'failed') then
+    raise exception 'drift_purchase_paid_status_cannot_be_reversed'
       using errcode = '23514';
   end if;
   return new;
