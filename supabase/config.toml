@@ -15,3 +15,9 @@ verify_jwt = false
 
 [functions.stripe-webhook]
 verify_jwt = false
+
+[functions.pairing-start]
+verify_jwt = false
+
+[functions.pairing-status]
+verify_jwt = false
