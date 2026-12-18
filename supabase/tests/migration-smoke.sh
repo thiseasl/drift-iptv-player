@@ -105,6 +105,27 @@ END
 $$;
 SQL
 
+# Manual Device ID lookup is rate limited by a server-side IP hash.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $
+DECLARE
+  attempt integer;
+  allowed boolean;
+BEGIN
+  FOR attempt IN 1..20 LOOP
+    SELECT public.allow_drift_pairing_attempt(repeat('a', 64)) INTO allowed;
+    IF NOT allowed THEN
+      RAISE EXCEPTION 'Activation rate limit triggered before the configured threshold';
+    END IF;
+  END LOOP;
+  SELECT public.allow_drift_pairing_attempt(repeat('a', 64)) INTO allowed;
+  IF allowed THEN
+    RAISE EXCEPTION 'Activation rate limit did not reject the next request';
+  END IF;
+END
+$;
+SQL
+
 # An authenticated user can read only their own devices and entitlement grants.
 psql -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
