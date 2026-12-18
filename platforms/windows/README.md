@@ -16,11 +16,11 @@ and offline-safe application startup.
 - Static app-shell service worker that deliberately excludes provider URLs, API responses, playlist data and media streams from caching.
 - Vite static bundle output.
 
-The credential helper is an app-side primitive; the current WebView UI does not yet call it. Source/profile persistence, UI wiring and lifecycle tests remain necessary before claiming end-to-end secure credential handling.
+The WebView2 shell now exposes a narrowly scoped `driftSecureStorage` host object for the local `https://drift.local` app origin. The shared licensing client uses it to keep the anonymous auth refresh session and generated installation ID in Windows Credential Manager rather than browser localStorage. The existing provider-credential UI is still not wired to the vault; this bridge currently serves DRIFT licensing storage only.
 
 ## Remaining work
 
-- Wire the native credential vault to the source-management UI through a narrowly scoped, origin-validated WebView2 bridge.
+- Wire the native credential vault to the source-management UI and add bridge lifecycle/security tests.
 - Persist non-secret source metadata and profile settings without storing provider passwords in browser storage.
 - Add Microsoft Store-compliant raster icon assets, screenshots, package identity and signing.
 - Validate keyboard/controller navigation, window resizing, audio/subtitle support and supported codecs on Windows hardware.
