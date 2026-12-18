@@ -158,6 +158,118 @@ END;
 $$;
 SQL
 
+# A verified website payment creates a Premium grant on exactly the paired device.
+# A later refund/dispute revokes that grant; stale paid events cannot reactivate it.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $
+DECLARE
+  target_device uuid;
+  pairing_id uuid;
+  purchase_id uuid;
+  grant_status text;
+  grant_revoked_at timestamptz;
+  pairing_redeemed_at timestamptz;
+  result jsonb;
+BEGIN
+  SELECT id INTO target_device
+  FROM public.drift_devices
+  WHERE user_id = '11111111-1111-4111-8111-111111111111';
+
+  INSERT INTO public.drift_pairing_sessions (
+    token_hash, device_id, expires_at
+  ) VALUES (
+    repeat('b', 64), target_device, now() + interval '10 minutes'
+  ) RETURNING id INTO pairing_id;
+
+  INSERT INTO public.drift_website_purchases (
+    provider, provider_checkout_id, device_id, pairing_session_id,
+    product_key, status
+  ) VALUES (
+    'stripe', 'cs_test_verified_website_payment', target_device, pairing_id,
+    'drift_premium_yearly', 'pending'
+  ) RETURNING id INTO purchase_id;
+
+  result := public.apply_drift_website_purchase_event(
+    'cs_test_verified_website_payment',
+    'pi_test_verified_website_payment',
+    'cus_test_verified_website_payment',
+    'sub_test_verified_website_payment',
+    'active',
+    now() + interval '1 year',
+    'paid',
+    now()
+  );
+
+  IF result->>'status' <> 'active' THEN
+    RAISE EXCEPTION 'Verified payment did not activate the entitlement';
+  END IF;
+
+  SELECT status, revoked_at
+    INTO grant_status, grant_revoked_at
+    FROM public.drift_entitlement_grants
+    WHERE device_id = target_device
+      AND source_store = 'website'
+      AND external_transaction_id = 'stripe-subscription:sub_test_verified_website_payment';
+
+  IF grant_status <> 'active' OR grant_revoked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'Website Premium grant is not active on the paired device';
+  END IF;
+
+  SELECT redeemed_at INTO pairing_redeemed_at
+  FROM public.drift_pairing_sessions WHERE id = pairing_id;
+  IF pairing_redeemed_at IS NULL THEN
+    RAISE EXCEPTION 'Successful payment did not redeem its pairing session';
+  END IF;
+
+  result := public.apply_drift_website_purchase_event(
+    'cs_test_verified_website_payment',
+    'pi_test_verified_website_payment',
+    'cus_test_verified_website_payment',
+    'sub_test_verified_website_payment',
+    'active',
+    now() + interval '1 year',
+    'disputed',
+    now() + interval '1 minute'
+  );
+
+  SELECT status, revoked_at
+    INTO grant_status, grant_revoked_at
+    FROM public.drift_entitlement_grants
+    WHERE device_id = target_device
+      AND source_store = 'website'
+      AND external_transaction_id = 'stripe-subscription:sub_test_verified_website_payment';
+
+  IF grant_status <> 'revoked' OR grant_revoked_at IS NULL THEN
+    RAISE EXCEPTION 'Disputed website payment did not revoke Premium';
+  END IF;
+
+  result := public.apply_drift_website_purchase_event(
+    'cs_test_verified_website_payment',
+    'pi_test_verified_website_payment',
+    'cus_test_verified_website_payment',
+    'sub_test_verified_website_payment',
+    'active',
+    now() + interval '1 year',
+    'paid',
+    now()
+  );
+
+  IF result->>'status' <> 'stale_event_ignored' THEN
+    RAISE EXCEPTION 'A stale payment event was not ignored';
+  END IF;
+
+  SELECT status INTO grant_status
+  FROM public.drift_entitlement_grants
+  WHERE device_id = target_device
+    AND source_store = 'website'
+    AND external_transaction_id = 'stripe-subscription:sub_test_verified_website_payment';
+  IF grant_status <> 'revoked' THEN
+    RAISE EXCEPTION 'A stale paid event reactivated a disputed licence';
+  END IF;
+END;
+$;
+SQL
+
 # An authenticated user can read only their own devices and entitlement grants.
 psql -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
