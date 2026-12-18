@@ -11,7 +11,7 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 - PostgreSQL migration for device registrations, verified entitlement grants, purchase transactions and an idempotent store-event ledger.
 - RLS lets authenticated users read only their own device and entitlement metadata.
 - No client writes to entitlements, purchase transactions or provider events.
-- An authenticated `device-register` Edge Function that resolves the caller from Supabase Auth, upserts only that caller's installation record, and returns a stable `DRFT-...` activation code.
+- An authenticated `device-register` Edge Function that resolves the caller from Supabase Auth, upserts only that caller's installation record, and returns a stable `DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX` activation code generated from 96 random bits.
 - A website purchase ledger and short-lived QR pairing-session table, both inaccessible to client roles.
 - Database guards that make purchase-to-device and entitlement-to-device bindings immutable and prevent reactivation of a revoked device.
 - Entitlement snapshots scoped to the exact authenticated device, not merely the customer account.
