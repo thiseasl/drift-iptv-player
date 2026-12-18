@@ -63,7 +63,7 @@ class DriftLicensingClient(context: Context) {
             builder.header("Authorization", "Bearer $accessToken")
         }
 
-        HttpClient.okHttp.newCall(builder.build()).execute().use { response ->
+        HttpClient.licensing.newCall(builder.build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             val result = runCatching { JSONObject(body) }.getOrElse { JSONObject() }
             if (!response.isSuccessful) {
