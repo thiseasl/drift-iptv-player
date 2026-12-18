@@ -23,7 +23,7 @@ The approved eight-platform TV scope and acceptance criteria are in the
 
 ## Pricing
 
-DRIFT Premium is purchased only on the official DRIFT website: €9.99/year or €24.99 lifetime. Apps display a QR code that opens website checkout; no payment is taken in the app and no native in-app purchase flow is used. A Premium licence unlocks the player software only — it does not include channels, playlists or streaming content. See [website checkout and QR activation](docs/web-checkout-and-qr-activation.md) and [billing and entitlement rules](docs/billing-and-entitlements.md).
+New device registrations receive a seven-day free DRIFT Premium trial. After the trial, Premium is purchased only on the official DRIFT website: €9.99/year or €24.99 lifetime. Apps display a QR code that opens website checkout; no payment is taken in the app and no native in-app purchase flow is used. A Premium licence unlocks the player software only — it does not include channels, playlists or streaming content. See [website checkout and QR activation](docs/web-checkout-and-qr-activation.md) and [billing and entitlement rules](docs/billing-and-entitlements.md).
 
 This project includes code distributed under the Apache License 2.0. See
 [LICENSE](LICENSE) for the applicable license and retained notices.
