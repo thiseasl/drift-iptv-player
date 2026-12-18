@@ -45,7 +45,8 @@ Deno.serve(async (request: Request) => {
   }
   if (
     typeof attemptId !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+      .test(attemptId)
   ) {
     return json(400, { error: "invalid_checkout_attempt" });
   }
@@ -152,7 +153,7 @@ Deno.serve(async (request: Request) => {
     if (existingSubscriptions.length > 0) {
       return json(409, {
         error: "yearly_subscription_already_exists",
-        message: "A yearly DRIFT Premium subscription is already linked to this device. Use Manage yearly subscription to update or cancel it.",
+        message:\n          "A yearly DRIFT Premium subscription is already linked to this device. Use Manage yearly subscription to update or cancel it.",
       });
     }
   }
