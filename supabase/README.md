@@ -22,16 +22,17 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 
 1. Create a Supabase project and install the Supabase CLI.
 2. Link the project and apply migrations with `supabase db push`.
-3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for Edge Functions.
+3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and the verified first-party `DRIFT_WEBSITE_URL` for Edge Functions.
 4. Apply all migrations, including `20261218000100_website_device_licensing.sql`.
-5. Deploy `device-register` and `entitlement-snapshot`.
-6. Call `device-register` with an authenticated Supabase access token; retain the returned DRIFT Device ID. Call `entitlement-snapshot` with the registered database device UUID as `deviceId`.
+5. Deploy `device-register`, `pairing-create` and `entitlement-snapshot`.
+6. Call `device-register` with an authenticated Supabase access token; retain the returned `device.id` for API calls and display `device.deviceId` to the customer.
+7. Call `pairing-create` with `{ "deviceId": "<device.id>" }` to create a ten-minute HTTPS activation URL for the QR code. The function refuses to run without a valid HTTPS `DRIFT_WEBSITE_URL`.
 
 Do not put the service-role key in any client app, repository secret exposed to build output, or public configuration.
 
 ## Still required before production sales
 
-The migration establishes permanent device binding and the data model, but it does not yet include a live payment provider, signed checkout webhook, website checkout pages, or pairing-session Edge Functions. Do not mark purchases paid from client callbacks. Implement and test those server-side integrations before enabling sales.
+The migration and `pairing-create` function establish permanent device binding and short-lived QR session creation. The live payment-provider checkout, signed payment webhook, website activation page, pairing redemption/status endpoints, and purchase-to-entitlement grant transaction are not yet implemented. Do not mark purchases paid from client callbacks. Implement and test those server-side integrations before enabling sales.
 
 ## Deliberately not enabled yet
 
