@@ -1030,6 +1030,8 @@ const licensingPlatform = /Tizen/i.test(navigator.userAgent)
   ? "whale"
   : /Titan/i.test(navigator.userAgent)
   ? "titan"
+  : /Windows/i.test(navigator.userAgent)
+  ? "windows"
   : "web_tv";
 const licensingClient = licensingConfig?.supabaseUrl && licensingConfig.supabaseAnonKey
   ? new DriftLicensingClient({
