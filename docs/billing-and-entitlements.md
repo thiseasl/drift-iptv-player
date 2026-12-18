@@ -33,7 +33,7 @@ Supported entitlement types:
 - `PREMIUM_LIFETIME`: non-expiring one-time DRIFT Premium entitlement, subject to verified refund/revocation state.
 - `FREE`: no active paid entitlement.
 
-Keep DRIFT purchase state separate from IPTV provider credentials and playlist data. The normalized entitlement should include type, active state, start time, nullable expiry, payment source, verification state and last verification time.
+Keep DRIFT purchase state separate from IPTV provider credentials and playlist data. Each paid entitlement is permanently bound to the first device record activated with it and is non-transferable. A new TV, phone, computer, reinstall, factory reset, or lost device identity does not qualify for licence migration; the customer must purchase a new licence for a new device. Enforce this on the backend. The normalized entitlement should include type, active state, start time, nullable expiry, payment source, verification state and last verification time.
 
 ## 4. Website and backend responsibilities
 
@@ -43,7 +43,7 @@ Keep DRIFT purchase state separate from IPTV provider credentials and playlist d
 4. Verify payment provider webhooks server-to-server with signature validation and idempotency.
 5. Bind verified purchases to the customer's DRIFT account and issue normalized entitlements.
 6. Reconcile renewal, cancellation, expiry, refund, dispute and revocation events.
-7. Provide authenticated device registration/revocation and entitlement snapshot APIs.
+7. Provide authenticated device registration and entitlement snapshot APIs. Permanently bind each purchase to one device record; reject attempts to reuse or transfer it to another device. Do not expose customer-facing device replacement or licence-transfer operations.
 
 Do not store payment card details in DRIFT or its backend. Use a compliant hosted checkout provider. Do not trust browser return URLs or client-supplied payment status.
 
