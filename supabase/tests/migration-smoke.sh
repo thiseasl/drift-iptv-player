@@ -27,6 +27,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000200_stripe_website_che
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000300_website_event_ledger.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000400_drift_platform_registry.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000500_pairing_rate_limits.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000600_drift_device_free_trial.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
@@ -156,6 +157,44 @@ BEGIN
   END IF;
 END;
 $$;
+SQL
+
+# First registration grants one seven-day free trial per registered device.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $trial$
+DECLARE
+  target_device uuid;
+  first_trial public.drift_entitlement_grants;
+  second_trial public.drift_entitlement_grants;
+BEGIN
+  SELECT id INTO target_device
+  FROM public.drift_devices
+  WHERE user_id = '22222222-2222-4222-8222-222222222222';
+
+  first_trial := public.grant_drift_device_trial(target_device);
+  second_trial := public.grant_drift_device_trial(target_device);
+
+  IF first_trial.id IS NULL OR first_trial.id <> second_trial.id THEN
+    RAISE EXCEPTION 'Device trial was not issued idempotently';
+  END IF;
+  IF first_trial.entitlement_type <> 'FREE_TRIAL'
+     OR first_trial.product_key <> 'drift_trial_7d'
+     OR first_trial.source_store <> 'backend'
+     OR first_trial.status <> 'active' THEN
+    RAISE EXCEPTION 'Device trial has incorrect entitlement metadata';
+  END IF;
+  IF first_trial.expires_at <= now() + interval '6 days'
+     OR first_trial.expires_at > now() + interval '7 days' THEN
+    RAISE EXCEPTION 'Device trial does not expire after seven days';
+  END IF;
+  IF (
+    SELECT count(*) FROM public.drift_entitlement_grants
+    WHERE device_id = target_device AND entitlement_type = 'FREE_TRIAL'
+  ) <> 1 THEN
+    RAISE EXCEPTION 'Device received more than one free trial';
+  END IF;
+END;
+$trial$;
 SQL
 
 # A verified website payment creates a Premium grant on exactly the paired device.
