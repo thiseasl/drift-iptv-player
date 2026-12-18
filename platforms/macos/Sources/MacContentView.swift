@@ -19,6 +19,7 @@ struct MacContentView: View {
     @State private var isLoading = false
     @State private var player = AVPlayer()
     @State private var showImporter = false
+    @State private var showPremiumActivation = false
     @State private var activeProfileID = "default"
     @State private var favouritesOnly = false
     @State private var continueOnly = false
@@ -145,6 +146,14 @@ struct MacContentView: View {
             progressTimer?.invalidate()
             progressTimer = nil
             player.pause()
+        }
+        .toolbar {
+            ToolbarItem(placement: .automatic) {
+                Button("Premium") { showPremiumActivation = true }
+            }
+        }
+        .sheet(isPresented: $showPremiumActivation) {
+            ApplePremiumActivationView(platform: "macos")
         }
     }
 
