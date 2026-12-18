@@ -7,18 +7,8 @@ const corsHeaders = {
 };
 
 const platforms = new Set([
-  "android",
-  "android_tv",
-  "fire_tv_android",
-  "fire_tv_vega",
-  "ios",
-  "ipados",
-  "tvos",
-  "tizen",
-  "webos",
-  "roku",
-  "vidaa",
-  "windows",
+  "android", "android_tv", "fire_tv_android", "fire_tv_vega",
+  "ios", "ipados", "tvos", "tizen", "webos", "roku", "vidaa", "windows",
 ]);
 
 function json(status: number, body: unknown): Response {
@@ -29,9 +19,7 @@ Deno.serve(async (request: Request) => {
   if (request.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
-  if (request.method !== "POST") {
-    return json(405, { error: "method_not_allowed" });
-  }
+  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
 
   const authorization = request.headers.get("Authorization");
   if (!authorization?.startsWith("Bearer ")) {
@@ -65,25 +53,35 @@ Deno.serve(async (request: Request) => {
   const appVersion = input.appVersion;
   if (
     typeof installationId !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-      .test(installationId)
-  ) {
-    return json(400, { error: "invalid_installation_id" });
-  }
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(installationId)
+  ) return json(400, { error: "invalid_installation_id" });
   if (typeof platform !== "string" || !platforms.has(platform)) {
     return json(400, { error: "unsupported_platform" });
   }
-  if (
-    deviceName !== undefined &&
-    (typeof deviceName !== "string" || deviceName.length > 120)
-  ) {
+  if (deviceName !== undefined && (typeof deviceName !== "string" || deviceName.length > 120)) {
     return json(400, { error: "invalid_device_name" });
   }
-  if (
-    appVersion !== undefined &&
-    (typeof appVersion !== "string" || appVersion.length > 40)
-  ) {
+  if (appVersion !== undefined && (typeof appVersion !== "string" || appVersion.length > 40)) {
     return json(400, { error: "invalid_app_version" });
+  }
+
+  // Read first so a previously revoked registration cannot be reactivated by
+  // the upsert's merge semantics.
+  const lookup = new URL("/rest/v1/drift_devices", supabaseUrl);
+  lookup.searchParams.set("select", "id,platform,device_name,last_seen_at,activation_code,revoked_at");
+  lookup.searchParams.set("user_id", `eq.${user.id}`);
+  lookup.searchParams.set("installation_id", `eq.${installationId}`);
+  const existingResponse = await fetch(lookup, {
+    headers: { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` },
+  });
+  if (!existingResponse.ok) return json(503, { error: "device_lookup_failed" });
+  const existing = await existingResponse.json() as Array<{
+    id: string; platform: string; device_name: string | null;
+    last_seen_at: string; activation_code: string; revoked_at: string | null;
+  }>;
+
+  if (existing[0]?.revoked_at) {
+    return json(409, { error: "device_registration_permanently_revoked" });
   }
 
   const endpoint = new URL("/rest/v1/drift_devices", supabaseUrl);
@@ -103,27 +101,25 @@ Deno.serve(async (request: Request) => {
       device_name: deviceName ?? null,
       app_version: appVersion ?? null,
       last_seen_at: new Date().toISOString(),
-      revoked_at: null,
     }),
   });
   if (!response.ok) return json(503, { error: "device_registration_failed" });
 
-  const rows = await response.json() as Array<
-    {
-      id: string;
-      platform: string;
-      device_name: string | null;
-      last_seen_at: string;
-    }
-  >;
+  const rows = await response.json() as Array<{
+    id: string; platform: string; device_name: string | null;
+    last_seen_at: string; activation_code: string;
+  }>;
   const device = rows[0];
   if (!device) return json(503, { error: "device_registration_failed" });
+
   return json(200, {
     device: {
       id: device.id,
+      deviceId: device.activation_code,
       platform: device.platform,
       deviceName: device.device_name,
       lastSeenAt: device.last_seen_at,
     },
+    licencePolicy: "permanent_single_device_non_transferable",
   });
 });
