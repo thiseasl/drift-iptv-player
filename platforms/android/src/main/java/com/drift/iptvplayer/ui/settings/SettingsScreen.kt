@@ -749,7 +749,7 @@ private fun DriftPremiumSection() {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Unlock DRIFT Premium on the official website. A licence unlocks the player software only; it does not include playlists, channels or streaming content.",
+            "Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.",
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
         )
