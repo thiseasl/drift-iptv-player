@@ -159,3 +159,5 @@ video { width: 100%; height: 100%; min-height: 0; background: #000; object-fit: 
   letter-spacing: .12em;
   text-transform: uppercase;
 }
+
+.topbar-actions{display:flex;align-items:center;gap:14px}.premium-panel{margin:18px 0 28px}.premium-panel[hidden]{display:none}.device-id{display:inline-block;padding:10px 14px;border:1px solid var(--line,#334);border-radius:10px;font:700 20px ui-monospace,monospace;letter-spacing:.08em}.premium-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}.activation-link{display:inline-block;color:var(--accent,#66cfff);margin:8px 0;font-weight:700}.premium-panel .player-header{display:flex;align-items:center;justify-content:space-between}
