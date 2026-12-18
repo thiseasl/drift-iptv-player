@@ -116,14 +116,15 @@ Deno.serve(async (request: Request) => {
     active?: boolean;
     currency?: string;
     unit_amount?: number;
-    recurring?: { interval?: string } | null;
+    recurring?: { interval?: string; interval_count?: number } | null;
   };
   const expectedInterval = productKey === "drift_premium_yearly" ? "year" : null;
   if (
     configuredPrice.active !== true ||
     configuredPrice.currency !== "eur" ||
     configuredPrice.unit_amount !== expectedAmount ||
-    (configuredPrice.recurring?.interval ?? null) !== expectedInterval
+    (configuredPrice.recurring?.interval ?? null) !== expectedInterval ||
+    (productKey === "drift_premium_yearly" && configuredPrice.recurring?.interval_count !== 1)
   ) {
     return json(503, { error: "stripe_price_configuration_mismatch" });
   }
