@@ -14,9 +14,13 @@ import {
   View,
 } from "react-native";
 import {
+  KeplerCaptionsView,
+  KeplerVideoSurfaceView,
   KeplerVideoView,
   VideoPlayer,
 } from "@amazon-devices/react-native-w3cmedia";
+import { ShakaPlayer, type ShakaPlayerSettings } from "./shakaplayer/ShakaPlayer";
+import { getAdaptiveStreamType, type AdaptiveStreamType } from "./adaptive-playback";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
 import { RequestGeneration } from "./request-generation";
@@ -140,6 +144,13 @@ function formatPlaybackTime(seconds: number): string {
     : `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
 }
 type LibraryFilter = "ALL" | "FAVOURITES" | "RECENT" | "CONTINUE";
+type PendingAdaptivePlayback = {
+  channel: PlaylistChannel;
+  generation: number;
+  resumeSeconds: number;
+  type: AdaptiveStreamType;
+  started: boolean;
+};
 
 function makeSourceScope(identity: string): string {
   let first = 0x811c9dc5;
@@ -210,6 +221,11 @@ export default function App() {
   const [premiumBusy, setPremiumBusy] = useState(false);
   const licensingClient = useMemo(() => new VegaLicensingClient(), []);
   const playerRef = useRef<VideoPlayer | null>(null);
+  const shakaPlayerRef = useRef<ShakaPlayer | null>(null);
+  const adaptiveDestroyPromiseRef = useRef<Promise<void>>(Promise.resolve());
+  const pendingAdaptivePlaybackRef = useRef<PendingAdaptivePlayback | null>(null);
+  const surfaceViewHandleRef = useRef<string | null>(null);
+  const captionViewHandleRef = useRef<string | null>(null);
   const activeSourceScopeRef = useRef("");
   const activeProfileIdRef = useRef<ProfileId>("default");
   const watchProgressRef = useRef<Record<string, number>>({});
@@ -225,6 +241,7 @@ export default function App() {
     try {
       await player.initialize();
       playerRef.current = player;
+      Object.assign(globalThis as any, { gmedia: player });
       setPlayerReady(true);
     } catch (reason) {
       await player.deinitialize().catch(() => undefined);
@@ -234,8 +251,13 @@ export default function App() {
 
   const deinitializePlayer = useCallback(async () => {
     playbackGenerationRef.current += 1;
+    pendingAdaptivePlaybackRef.current = null;
+    await destroyAdaptivePlayer();
     const player = playerRef.current;
     playerRef.current = null;
+    surfaceViewHandleRef.current = null;
+    captionViewHandleRef.current = null;
+    Object.assign(globalThis as any, { gmedia: null });
     setPlayerReady(false);
     if (player) {
       try {
@@ -567,16 +589,129 @@ export default function App() {
     progressTimerRef.current = null;
   }
 
+  function destroyAdaptivePlayer(): Promise<void> {
+    const active = shakaPlayerRef.current;
+    shakaPlayerRef.current = null;
+    if (active) {
+      adaptiveDestroyPromiseRef.current = Promise.resolve(active.destroy())
+        .then(() => undefined)
+        .catch(() => undefined);
+    }
+    return adaptiveDestroyPromiseRef.current;
+  }
+
+  async function startPendingAdaptivePlayback(): Promise<void> {
+    const pending = pendingAdaptivePlaybackRef.current;
+    const video = playerRef.current;
+    const surfaceHandle = surfaceViewHandleRef.current;
+    const captionHandle = captionViewHandleRef.current;
+    if (!pending || pending.started || !video || !surfaceHandle || !captionHandle) return;
+
+    pending.started = true;
+    try {
+      await adaptiveDestroyPromiseRef.current;
+      if (pending.generation !== playbackGenerationRef.current ||
+          pendingAdaptivePlaybackRef.current !== pending) return;
+
+      video.setSurfaceHandle(surfaceHandle);
+      video.setCaptionViewHandle(captionHandle);
+      Object.assign(globalThis as any, { gmedia: video });
+
+      const settings: ShakaPlayerSettings = {
+        secure: false,
+        abrEnabled: true,
+        abrMaxWidth: 3840,
+        abrMaxHeight: 2160,
+        startPosition: pending.resumeSeconds,
+      };
+      const adaptivePlayer = new ShakaPlayer(video, settings);
+      shakaPlayerRef.current = adaptivePlayer;
+      const content = {
+        secure: "false",
+        uri: pending.channel.streamUrl,
+        drm_scheme: "",
+        drm_license_uri: "",
+        type: pending.type,
+        container: pending.type === "HLS" ? "MPEG2TS" : "MP4",
+        start_position: pending.resumeSeconds,
+      };
+
+      // Amazon's Vega sample enables sequence mode for HLS MPEG-TS playlists.
+      // The Shaka wrapper creates its internal player synchronously before its
+      // first await, so configure it immediately after starting the load.
+      const loading = (adaptivePlayer as any).load(content, true) as Promise<void>;
+      if (pending.type === "HLS") {
+        (adaptivePlayer as any).player?.configure("manifest.hls.sequenceMode", true);
+      }
+      await loading;
+
+      if (pending.generation !== playbackGenerationRef.current ||
+          pendingAdaptivePlaybackRef.current !== pending) {
+        await destroyAdaptivePlayer();
+        return;
+      }
+
+      await video.play();
+      if (pending.generation !== playbackGenerationRef.current ||
+          pendingAdaptivePlaybackRef.current !== pending) return;
+
+      pendingAdaptivePlaybackRef.current = null;
+      setIsPaused(false);
+      setPlaybackPosition(Number.isFinite(video.currentTime) ? video.currentTime : 0);
+      setPlaybackDuration(Number.isFinite(video.duration) ? video.duration : 0);
+      recordRecentlyWatched(pending.channel.id);
+      activePlaybackIdRef.current = pending.channel.type === "TV" ? null : pending.channel.id;
+      if (activePlaybackIdRef.current) {
+        progressTimerRef.current = setInterval(saveCurrentWatchProgress, 10_000);
+      }
+    } catch (reason) {
+      if (pending.generation === playbackGenerationRef.current) {
+        pendingAdaptivePlaybackRef.current = null;
+        setError(reason instanceof Error
+          ? `Adaptive playback failed: ${reason.message}`
+          : "Adaptive playback failed on this Vega device.");
+      }
+      await destroyAdaptivePlayer();
+    }
+  }
+
+  function onSurfaceViewCreated(handle: string): void {
+    surfaceViewHandleRef.current = handle;
+    playerRef.current?.setSurfaceHandle(handle);
+    void startPendingAdaptivePlayback();
+  }
+
+  function onSurfaceViewDestroyed(handle: string): void {
+    if (surfaceViewHandleRef.current === handle) {
+      surfaceViewHandleRef.current = null;
+      captionViewHandleRef.current = null;
+    }
+    playerRef.current?.clearSurfaceHandle(handle);
+    void destroyAdaptivePlayer();
+  }
+
+  function onCaptionViewCreated(handle: string): void {
+    captionViewHandleRef.current = handle;
+    playerRef.current?.setCaptionViewHandle(handle);
+    void startPendingAdaptivePlayback();
+  }
+
   function stopPlayback(): void {
     playbackGenerationRef.current += 1;
+    pendingAdaptivePlaybackRef.current = null;
     saveCurrentWatchProgress();
     clearProgressTimer();
     activePlaybackIdRef.current = null;
-    try {
-      playerRef.current?.pause();
-      if (playerRef.current) playerRef.current.src = "";
-    } catch {
-      // Ignore a stop request while the media player is releasing resources.
+    const adaptive = shakaPlayerRef.current;
+    if (adaptive) {
+      void destroyAdaptivePlayer();
+    } else {
+      try {
+        playerRef.current?.pause();
+        if (playerRef.current) playerRef.current.src = "";
+      } catch {
+        // Ignore a stop request while the media player is releasing resources.
+      }
     }
     setSelectedChannel(null);
     setIsPaused(true);
@@ -739,16 +874,23 @@ export default function App() {
     }
     stopPlayback();
     const generation = ++playbackGenerationRef.current;
-    const url = channel.streamUrl.toLowerCase();
-    if (url.includes(".m3u8") || url.includes(".mpd")) {
-      setError("HLS/DASH adaptive playback needs the Vega Shaka/MSE adapter. This initial build supports direct URL-mode streams such as MPEG-TS, MP4 and MKV.");
-      return;
-    }
+    const adaptiveType = getAdaptiveStreamType(channel.streamUrl);
+    const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
     setError("");
     setSelectedChannel(channel);
+    if (adaptiveType) {
+      pendingAdaptivePlaybackRef.current = {
+        channel,
+        generation,
+        resumeSeconds: resumeSeconds > 30 ? resumeSeconds : 0,
+        type: adaptiveType,
+        started: false,
+      };
+      void startPendingAdaptivePlayback();
+      return;
+    }
     try {
       const player = playerRef.current;
-      const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
       player.src = channel.streamUrl;
       if (resumeSeconds > 30) {
         await new Promise<void>((resolve) => {
@@ -932,7 +1074,22 @@ export default function App() {
               <Text style={styles.buttonText}>Back to channels</Text>
             </Pressable>
           </View>
-          <KeplerVideoView style={styles.video} videoPlayer={playerRef.current as VideoPlayer} />
+          {getAdaptiveStreamType(selectedChannel.streamUrl) ? (
+            <View style={styles.video}>
+              <KeplerVideoSurfaceView
+                style={styles.video}
+                onSurfaceViewCreated={onSurfaceViewCreated}
+                onSurfaceViewDestroyed={onSurfaceViewDestroyed}
+              />
+              <KeplerCaptionsView
+                show={true}
+                onCaptionViewCreated={onCaptionViewCreated}
+                style={styles.captionView}
+              />
+            </View>
+          ) : (
+            <KeplerVideoView style={styles.video} videoPlayer={playerRef.current as VideoPlayer} />
+          )}
           <View style={styles.transportRow}>
             <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(-10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
               <Text style={styles.buttonText}>−10s</Text>
@@ -1158,6 +1315,15 @@ const styles = StyleSheet.create({
   playerScreen: { flex: 1 },
   playerHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 16 },
   video: { flex: 1, backgroundColor: "#000000" },
+  captionView: {
+    width: "100%",
+    height: "100%",
+    position: "absolute",
+    top: 0,
+    left: 0,
+    backgroundColor: "transparent",
+    zIndex: 2,
+  },
   transportRow: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 14, paddingVertical: 16 },
   transportButton: { minWidth: 86, minHeight: 48, borderRadius: 10, backgroundColor: "#202b49", alignItems: "center", justifyContent: "center" },
   transportDisabled: { opacity: 0.4 },
