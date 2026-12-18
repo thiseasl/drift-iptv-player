@@ -1,6 +1,6 @@
 # DRIFT platform readiness
 
-**Review date:** 17 December 2026  
+**Review date:** 19 December 2026  
 **Overall status:** Active development; no platform is release-certified.
 
 ## Current development state
@@ -79,6 +79,8 @@ Before any platform is described as production-ready, complete:
 4. Accessibility, localization, privacy disclosures, permissions and secure-storage review.
 5. Platform-specific signing, packaging, store metadata, certification and submission.
 
-**Latest verified backend change (19 December 2026):** PR #233 is merged. The Supabase billing-event migration now preserves a yearly Premium entitlement through the already-paid `current_period_end` when a Stripe subscription is cancelled, and expires it only after that period ends. The post-merge Supabase Backend CI run is still in progress; its database/RLS, formatting, Edge Function type-check and entitlement-resolution steps have not yet reported a final result.
+**Latest verified backend changes (19 December 2026):** PR #233 is merged. The Supabase billing-event migration preserves a yearly Premium entitlement through the already-paid `current_period_end` when a Stripe subscription is cancelled, and expires it only after that period ends. PR #238 is also merged and pins Supabase Backend CI to Deno v2.9.9. Both the PR validation and post-merge Supabase Backend CI passed database/RLS migration smoke tests, formatting, Edge Function type-check and entitlement-resolution tests.
+
+**Mobile licensing hardening in review:** PR #235 adds bounded Android/iOS licensing requests, preserves the existing anonymous device identity when refresh fails, and distinguishes missing iOS Keychain entries from Keychain access errors. iOS Simulator build and XCTest passed; Android shared/unit tests and debug APK assembly passed. The Android emulator UI smoke test was cancelled and has been queued for rerun; do not merge until it passes. Physical-device network interruption and Keychain availability tests remain release gates.
 
 Remaining work is implementation and validation: Android/iOS physical-device QA, mobile UI/accessibility and provider playback coverage, Android-based Fire TV compatibility, macOS Xtream/EPG and profile/player parity, Windows desktop feature parity and secure persistence, Tizen physical-device QA and signed WGT, webOS media/lifecycle adapter and signed IPK, Vega adaptive playback and secure source credential persistence, Roku multi-source management and player controls, tvOS profile/player parity, VIDAA/Whale/Titan native client feasibility and implementation, commercial end-to-end testing and production configuration, and platform certification. No platform is release-certified.
