@@ -126,6 +126,38 @@ END
 $;
 SQL
 
+# Paid purchases may progress to refund/dispute, but terminal states cannot reactivate.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $
+DECLARE
+  purchase_id uuid;
+  rejected boolean := false;
+BEGIN
+  INSERT INTO public.drift_website_purchases (
+    provider, provider_checkout_id, device_id, product_key, status
+  ) VALUES (
+    'stripe',
+    'cs_test_drift_licence_binding',
+    (SELECT id FROM public.drift_devices WHERE user_id = '11111111-1111-4111-8111-111111111111'),
+    'drift_premium_yearly',
+    'pending'
+  ) RETURNING id INTO purchase_id;
+
+  UPDATE public.drift_website_purchases SET status = 'paid' WHERE id = purchase_id;
+  UPDATE public.drift_website_purchases SET status = 'refunded' WHERE id = purchase_id;
+
+  BEGIN
+    UPDATE public.drift_website_purchases SET status = 'paid' WHERE id = purchase_id;
+  EXCEPTION WHEN check_violation THEN
+    rejected := true;
+  END;
+  IF NOT rejected THEN
+    RAISE EXCEPTION 'Refunded purchase was unexpectedly reactivated';
+  END IF;
+END
+$;
+SQL
+
 # An authenticated user can read only their own devices and entitlement grants.
 psql -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
