@@ -25,6 +25,14 @@ declare global {
         registerKey?: (key: string) => void;
       };
     };
+    chrome?: {
+      webview?: {
+        hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
+        postMessage?: (message: string) => void;
+        addEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
+        removeEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
+      };
+    };
   }
 }
 
