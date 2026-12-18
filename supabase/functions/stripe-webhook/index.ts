@@ -143,7 +143,9 @@ Deno.serve(async (request: Request) => {
       ? object.subscription
       : null;
     customerId = typeof object.customer === "string" ? object.customer : null;
-    paymentId = typeof object.payment_intent === "string" ? object.payment_intent : null;
+    paymentId = typeof object.payment_intent === "string"
+      ? object.payment_intent
+      : null;
     if (!subscriptionId) return json(200, { received: true, ignored: true });
     const subResponse = await fetch(
       `https://api.stripe.com/v1/subscriptions/${subscriptionId}`,
@@ -171,7 +173,9 @@ Deno.serve(async (request: Request) => {
     paymentId = typeof object.payment_intent === "string"
       ? object.payment_intent
       : null;
-    const invoiceId = typeof object.invoice === "string" ? object.invoice : null;
+    const invoiceId = typeof object.invoice === "string"
+      ? object.invoice
+      : null;
     if (invoiceId) {
       const invoiceResponse = await fetch(
         `https://api.stripe.com/v1/invoices/${invoiceId}`,
@@ -267,7 +271,9 @@ Deno.serve(async (request: Request) => {
 
   const mark = await fetch(
     new URL(
-      `/rest/v1/drift_entitlement_events?source_store=eq.website&external_event_id=eq.${encodeURIComponent(eventId)}`,
+      `/rest/v1/drift_entitlement_events?source_store=eq.website&external_event_id=eq.${
+        encodeURIComponent(eventId)
+      }`,
       supabaseUrl,
     ),
     {
