@@ -69,12 +69,28 @@
       const result = await callFunction("pairing-status", { token: pairingToken });
       if (result.active) {
         status.textContent = "Premium is active on your DRIFT device. Return to the app and refresh your licence.";
+        document.getElementById("manage-subscription").hidden = false;
         if (pollHandle) clearInterval(pollHandle);
       }
     } catch (_) {
       // A temporary network error does not imply a failed purchase.
     }
   }
+
+  document.getElementById("manage-subscription").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const result = await callFunction("billing-portal", { token: pairingToken });
+      if (!result.portalUrl || !result.portalUrl.startsWith("https://billing.stripe.com/")) {
+        throw new Error("The subscription management URL was not valid.");
+      }
+      location.assign(result.portalUrl);
+    } catch (reason) {
+      showError(reason instanceof Error ? reason.message : "Subscription management is unavailable.");
+      button.disabled = false;
+    }
+  });
 
   deviceForm.addEventListener("submit", async event => {
     event.preventDefault();
