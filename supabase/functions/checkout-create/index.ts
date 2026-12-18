@@ -153,7 +153,8 @@ Deno.serve(async (request: Request) => {
     if (existingSubscriptions.length > 0) {
       return json(409, {
         error: "yearly_subscription_already_exists",
-        message:\n          "A yearly DRIFT Premium subscription is already linked to this device. Use Manage yearly subscription to update or cancel it.",
+        message:
+          "A yearly DRIFT Premium subscription is already linked to this device. Use Manage yearly subscription to update or cancel it.",
       });
     }
   }
