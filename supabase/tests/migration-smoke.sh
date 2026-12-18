@@ -161,7 +161,7 @@ SQL
 # A verified website payment creates a Premium grant on exactly the paired device.
 # A later refund/dispute revokes that grant; stale paid events cannot reactivate it.
 psql -v ON_ERROR_STOP=1 <<'SQL'
-DO $
+DO $drift$
 DECLARE
   target_device uuid;
   pairing_id uuid;
@@ -267,7 +267,7 @@ BEGIN
     RAISE EXCEPTION 'A stale paid event reactivated a disputed licence';
   END IF;
 END;
-$;
+$drift$;
 SQL
 
 # An authenticated user can read only their own devices and entitlement grants.
