@@ -26,6 +26,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_website_device_lic
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000200_stripe_website_checkout.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000300_website_event_ledger.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000400_drift_platform_registry.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000500_pairing_rate_limits.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
