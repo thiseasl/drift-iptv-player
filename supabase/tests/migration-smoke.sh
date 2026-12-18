@@ -123,7 +123,7 @@ BEGIN
     RAISE EXCEPTION 'Activation rate limit did not reject the next request';
   END IF;
 END
-$;
+$$;
 SQL
 
 # Paid purchases may progress to refund/dispute, but terminal states cannot reactivate.
@@ -155,7 +155,7 @@ BEGIN
     RAISE EXCEPTION 'Refunded purchase was unexpectedly reactivated';
   END IF;
 END
-$;
+$$;
 SQL
 
 # An authenticated user can read only their own devices and entitlement grants.
