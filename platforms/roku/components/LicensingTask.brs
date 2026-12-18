@@ -1,8 +1,8 @@
 sub init()
-    m.top.functionName = "run"
+    m.top.functionName = "runTask"
 end sub
 
-sub run()
+sub runTask()
     result = {
         deviceId: ""
         databaseDeviceId: ""
@@ -65,17 +65,12 @@ sub run()
     saveDriftSession(section, session)
 
     deviceInfo = CreateObject("roDeviceInfo")
-    deviceResponse = postDriftJson(
-        baseUrl,
-        "/functions/v1/device-register",
-        anonKey,
-        session.access_token,
-        {
-            installationId: installationId
-            platform: "roku"
-            deviceName: deviceInfo.GetModelDisplayName()
-        }
-    )
+    devicePayload = {
+        installationId: installationId
+        platform: "roku"
+        deviceName: deviceInfo.GetModelDisplayName()
+    }
+    deviceResponse = postDriftJson(baseUrl, "/functions/v1/device-register", anonKey, session.access_token, devicePayload)
     if deviceResponse = invalid then
         result.error = getDriftError(deviceResponse, "DRIFT device registration failed.")
         m.top.result = result
@@ -94,13 +89,8 @@ sub run()
     result.databaseDeviceId = device.id
 
     if m.top.action = "pairing" then
-        pairingResponse = postDriftJson(
-            baseUrl,
-            "/functions/v1/pairing-create",
-            anonKey,
-            session.access_token,
-            { deviceId: device.id }
-        )
+        pairingPayload = { deviceId: device.id }
+        pairingResponse = postDriftJson(baseUrl, "/functions/v1/pairing-create", anonKey, session.access_token, pairingPayload)
         if pairingResponse = invalid then
             result.error = getDriftError(pairingResponse, "Could not create the activation QR code.")
         else if pairingResponse.activationUrl = invalid then
@@ -110,13 +100,8 @@ sub run()
             result.status = "Scan the QR code with your phone. The pairing link expires in ten minutes."
         end if
     else if m.top.action = "refresh" then
-        entitlementResponse = postDriftJson(
-            baseUrl,
-            "/functions/v1/entitlement-snapshot",
-            anonKey,
-            session.access_token,
-            { deviceId: device.id }
-        )
+        entitlementPayload = { deviceId: device.id }
+        entitlementResponse = postDriftJson(baseUrl, "/functions/v1/entitlement-snapshot", anonKey, session.access_token, entitlementPayload)
         if entitlementResponse = invalid then
             result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
         else if entitlementResponse.entitlement = invalid then
@@ -135,23 +120,13 @@ sub run()
 end sub
 
 function createDriftSession(baseUrl as String, anonKey as String) as Dynamic
-    return postDriftJson(
-        baseUrl,
-        "/auth/v1/signup",
-        anonKey,
-        "",
-        { data: { app: "DRIFT" } }
-    )
+    payload = { data: { app: "DRIFT" } }
+    return postDriftJson(baseUrl, "/auth/v1/signup", anonKey, "", payload)
 end function
 
 function refreshDriftSession(baseUrl as String, anonKey as String, refreshToken as String) as Dynamic
-    return postDriftJson(
-        baseUrl,
-        "/auth/v1/token?grant_type=refresh_token",
-        anonKey,
-        "",
-        { refresh_token: refreshToken }
-    )
+    payload = { refresh_token: refreshToken }
+    return postDriftJson(baseUrl, "/auth/v1/token?grant_type=refresh_token", anonKey, "", payload)
 end function
 
 function loadDriftSession(section as Object) as Dynamic
