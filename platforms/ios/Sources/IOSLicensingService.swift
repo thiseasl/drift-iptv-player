@@ -243,6 +243,10 @@ struct IOSPremiumActivationView: View {
                         .font(.system(.title2, design: .monospaced).bold())
                         .textSelection(.enabled)
                         .accessibilityIdentifier("premium.device-id")
+                    Text("This is a DRIFT-generated device identifier, not your Wi-Fi or Ethernet MAC address.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     Button("Copy Device ID") {
                         UIPasteboard.general.string = licensing.deviceCode
                         copied = true
