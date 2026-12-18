@@ -129,6 +129,9 @@ export class VegaLicensingClient {
       "entitlement-snapshot",
       { deviceId: device.id },
     );
+    if (result.entitlement.active && result.entitlement.type === "FREE_TRIAL") {
+      return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial.";
+    }
     return result.entitlement.active
       ? `DRIFT Premium active — ${result.entitlement.type}.`
       : "This device is currently on the free player tier.";
