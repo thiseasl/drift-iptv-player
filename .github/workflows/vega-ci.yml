@@ -40,3 +40,5 @@ jobs:
         run: npm run test:validation
       - name: Test licensing HTTP timeouts and failures
         run: npm run test:licensing
+      - name: Test stale async request guards
+        run: npm run test:request-generation
