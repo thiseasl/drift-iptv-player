@@ -5,7 +5,7 @@ import { postJson } from "./licensing-http.ts";
 const headers = { apikey: "public-test-key", "Content-Type": "application/json" };
 
 test("POSTs JSON and parses a successful response", async () => {
-  let request: RequestInit | undefined;
+  let request;
   const result = await postJson<{ access_token: string }>(
     "https://drift.example/auth",
     { grant_type: "anonymous" },
@@ -21,7 +21,7 @@ test("POSTs JSON and parses a successful response", async () => {
   assert.deepEqual(result, { access_token: "test-token" });
   assert.equal(request?.method, "POST");
   assert.equal(request?.body, JSON.stringify({ grant_type: "anonymous" }));
-  assert.equal((request?.headers as Record<string, string>).apikey, "public-test-key");
+  assert.equal(request?.headers?.apikey, "public-test-key");
 });
 
 test("surfaces a safe server error message", async () => {
