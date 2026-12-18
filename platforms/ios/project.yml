@@ -21,6 +21,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.ios
         PRODUCT_NAME: DRIFT
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
+        INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         'EXCLUDED_ARCHS[sdk=iphonesimulator*]': x86_64
