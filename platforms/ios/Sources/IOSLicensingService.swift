@@ -7,6 +7,14 @@ import UIKit
 
 @MainActor
 final class IOSLicensingService: ObservableObject {
+    private static let licensingSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 20
+        configuration.waitsForConnectivity = false
+        return URLSession(configuration: configuration)
+    }()
+
     @Published private(set) var deviceCode = "Not registered"
     @Published private(set) var status = "Connect to register this installation."
     @Published private(set) var activationURL: URL?
@@ -193,7 +201,7 @@ final class IOSLicensingService: ObservableObject {
             request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         }
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await Self.licensingSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw LicensingError.invalidResponse
         }
