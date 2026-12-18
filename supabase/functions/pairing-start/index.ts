@@ -24,6 +24,16 @@ Deno.serve(async (request: Request) => {
     return json(503, { error: "activation_service_not_configured" });
   }
 
+  let website: URL;
+  try {
+    website = new URL(websiteUrl);
+  } catch {
+    return json(503, { error: "website_url_invalid" });
+  }
+  if (website.protocol !== "https:" || website.username || website.password) {
+    return json(503, { error: "website_url_invalid" });
+  }
+
   let input: Record<string, unknown>;
   try {
     input = await request.json() as Record<string, unknown>;
@@ -129,10 +139,6 @@ Deno.serve(async (request: Request) => {
   );
   if (!insert.ok) return json(503, { error: "pairing_session_create_failed" });
 
-  const website = new URL(websiteUrl);
-  if (website.protocol !== "https:" || website.username || website.password) {
-    return json(503, { error: "website_url_invalid" });
-  }
   const activationUrl = new URL("/activate", website.origin);
   activationUrl.searchParams.set("token", token);
   return json(200, {
