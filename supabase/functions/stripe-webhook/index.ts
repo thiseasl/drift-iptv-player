@@ -254,6 +254,9 @@ Deno.serve(async (request: Request) => {
           p_subscription_status: subscriptionStatus,
           p_period_end: periodEnd,
           p_purchase_status: purchaseStatus,
+          p_event_created_at: typeof event.created === "number"
+            ? new Date(event.created * 1000).toISOString()
+            : null,
         }),
       },
     );
