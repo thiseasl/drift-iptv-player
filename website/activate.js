@@ -47,6 +47,7 @@
     if (!pairingToken) return;
     const result = await callFunction("pairing-inspect", { token: pairingToken });
     setDevice(result.deviceId);
+    document.getElementById("manage-subscription-plans").hidden = !result.hasYearlyPurchase;
   }
   async function beginCheckout(productKey, button) {
     clearError();
@@ -76,6 +77,22 @@
       // A temporary network error does not imply a failed purchase.
     }
   }
+
+
+  document.getElementById("manage-subscription-plans").addEventListener("click", async event => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      const result = await callFunction("billing-portal", { token: pairingToken });
+      if (!result.portalUrl || !result.portalUrl.startsWith("https://billing.stripe.com/")) {
+        throw new Error("The subscription management URL was not valid.");
+      }
+      location.assign(result.portalUrl);
+    } catch (reason) {
+      showError(reason instanceof Error ? reason.message : "Subscription management is unavailable.");
+      button.disabled = false;
+    }
+  });
 
   document.getElementById("manage-subscription").addEventListener("click", async event => {
     const button = event.currentTarget;
