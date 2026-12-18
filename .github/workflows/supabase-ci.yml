@@ -55,6 +55,12 @@ jobs:
         run: |
           deno check supabase/functions/device-register/index.ts
           deno check supabase/functions/pairing-create/index.ts
+          deno check supabase/functions/pairing-start/index.ts
+          deno check supabase/functions/pairing-inspect/index.ts
+          deno check supabase/functions/pairing-status/index.ts
+          deno check supabase/functions/checkout-create/index.ts
+          deno check supabase/functions/stripe-webhook/index.ts
+          deno check supabase/functions/billing-portal/index.ts
           deno check supabase/functions/device-revoke/index.ts
           deno check supabase/functions/entitlement-snapshot/index.ts
           deno check supabase/functions/_shared/entitlements.ts
