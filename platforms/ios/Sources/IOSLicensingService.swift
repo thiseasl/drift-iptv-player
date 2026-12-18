@@ -132,7 +132,13 @@ final class IOSLicensingService: ObservableObject {
     }
 
     private func authSession() async throws -> String {
-        if let stored = KeychainStore.load(account: "drift-auth-session") {
+        let stored: String?
+        do {
+            stored = try KeychainStore.loadResult(account: "drift-auth-session")
+        } catch {
+            throw LicensingError.secureStorageUnavailable
+        }
+        if let stored {
             guard let data = stored.data(using: .utf8),
                   let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let refreshToken = saved["refresh_token"] as? String,
@@ -224,7 +230,7 @@ private enum LicensingError: LocalizedError {
         case .invalidResponse:
             return "The DRIFT licensing service returned an invalid response."
         case .secureStorageUnavailable:
-            return "DRIFT could not securely store this device identity or sign-in session."
+            return "DRIFT could not access its secure licensing storage. Unlock the device and try again; do not reinstall the app."
         case .savedSessionUnreadable:
             return "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence."
         case .server(let message):
