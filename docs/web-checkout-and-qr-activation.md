@@ -1,0 +1,78 @@
+# DRIFT website checkout and QR activation
+
+**Decision:** DRIFT subscriptions are purchased on the official DRIFT website. The apps do not sell subscriptions, collect payment details, launch native in-app purchase flows, or invoke Apple/Google/Amazon billing. The QR code is the purchase hand-off from the app to the website.
+
+## Customer-facing explanation
+
+> **Unlock DRIFT Premium**
+>
+> DRIFT is a media player. A Premium licence unlocks the DRIFT player experience and supported Premium app features only.
+>
+> **It does not include TV channels, IPTV playlists, provider credentials, movies, series, or any streaming subscription.** You must add your own content source and have the rights to access it.
+>
+> Choose a yearly subscription or a one-time lifetime licence on our official website. Scan the QR code with your phone to view the plans and complete your purchase securely.
+
+The app must show the exact configured website host beside the QR code and provide a selectable/copyable URL fallback. Never render a QR code for an unset, malformed, non-HTTPS, or untrusted host.
+
+## What customers should see before scanning
+
+1. Product name: DRIFT IPTV Player / DRIFT Premium.
+2. A plain-language statement that the purchase is for the player software licence only.
+3. A prominent statement that channels, playlists, provider credentials and content are not included.
+4. Two plan choices on the website:
+   - Yearly Premium: €9.99 per year, recurring; disclose renewal, cancellation and tax terms before payment.
+   - Lifetime Premium: €24.99, one-time payment; no recurring subscription charge.
+5. The official website domain, HTTPS security, support contact, Terms/EULA, Privacy Policy and refund/cancellation information.
+6. A short activation explanation: after payment, the customer signs in or links the purchase to their DRIFT account/device; the app refreshes the verified licence.
+7. A note that availability and supported features can vary by platform/version.
+
+Prices above retain the approved commercial baseline. The website must display the actual payable localized amount and applicable taxes before checkout; do not hard-code a localized price in the app.
+
+## QR and activation flow
+
+1. The app obtains a short-lived purchase/activation session from the DRIFT backend, scoped to the current signed-in account or a one-time pairing session.
+2. The backend returns an HTTPS website URL and a short expiry. The URL contains an opaque, single-use, non-secret pairing token; never include IPTV credentials, provider URLs, payment details, access tokens, or personal data in the QR.
+3. The app renders a QR code for that exact URL, plus a selectable URL and a manual pairing code fallback. On TV devices, the code must be readable from normal viewing distance.
+4. The customer scans the QR using a phone, opens the official website, reviews the two plans and completes checkout there.
+5. The website/payment provider processes payment. The backend verifies the payment server-to-server and records an immutable purchase event. A browser redirect or client-side success message alone must never grant Premium.
+6. The customer links/signs into their DRIFT account or confirms the pairing session. The backend binds the verified purchase to that account and returns the effective entitlement.
+7. The app polls or refreshes the entitlement, shows confirmation, and unlocks Premium only after server verification. Expired pairing sessions can be regenerated.
+8. The app supports an explicit **I already purchased — refresh licence** action for returning customers.
+
+## Security and backend requirements
+
+- Use HTTPS only and a configured first-party website origin. Do not invent a production domain or use a placeholder in release builds.
+- Pairing tokens must be random, short-lived, single-use, rate-limited, stored hashed server-side, and bound to the initiating account/device session.
+- Do not treat QR scanning, a website return URL, a local preference, a receipt screenshot, or a client callback as proof of payment.
+- Verify payment provider webhooks/signatures server-side, enforce idempotency, and process refunds, disputes, cancellations, renewals and expiry.
+- Store no card data in DRIFT. Use a PCI-compliant hosted checkout provider; the website owns payment collection.
+- Yearly entitlements expire or renew according to verified payment-provider state. Lifetime entitlements have no expiry unless refunded/revoked under published terms.
+- Keep provider credentials and IPTV source data separate from DRIFT account and purchase records.
+- Cache verified entitlements only as an offline convenience; enforce a bounded offline grace policy and refresh when online.
+- Do not add Apple StoreKit, Google Play Billing, Amazon IAP or other in-app purchase SDKs or purchase buttons to this flow.
+
+## App UI requirements across platforms
+
+- Add a **Premium / Subscription** screen reachable from Settings and from any locked Premium feature.
+- Display the customer-facing explanation above, plan names and prices, QR code, website domain, manual URL/pairing fallback, expiry/countdown and refresh action.
+- On phones/tablets, also provide **Open website**; on TVs, use QR + manual pairing code and remote-friendly focus.
+- Provide states for loading QR, ready to scan, waiting for payment, activation confirmed, expired pairing code, no network, payment not yet verified, and support needed.
+- Never ask users to enter card details in the app.
+- If the website URL or backend pairing service is not configured, show a clear unavailable message; never display a fake QR.
+
+## Required website pages and checkout content
+
+- Pricing page with yearly and lifetime comparison.
+- Checkout and payment confirmation pages.
+- Account sign-in/linking and device activation.
+- Purchase history and yearly cancellation/renewal management.
+- Terms/EULA, Privacy Policy, Refund Policy, contact/support and a clear no-channels/no-content disclaimer.
+
+## Release gates
+
+- Confirm and configure the production website domain and backend environment.
+- Implement account identity, pairing-session create/status/redeem endpoints.
+- Implement hosted checkout, payment webhook verification and entitlement reconciliation.
+- Implement platform UI and QR generation/scan activation tests.
+- Test success, pending payment, failed payment, duplicate webhook, refund, yearly renewal/cancellation, lifetime purchase, expired QR, replayed token, offline refresh, reinstall and device replacement.
+- Keep production purchase/activation entry points disabled until the website, backend verification, legal pages and end-to-end tests are deployed.
