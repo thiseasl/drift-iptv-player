@@ -14,6 +14,7 @@ import {
 } from "../../web-tv-core/src/index.js";
 import { createMediaEngine } from "./media-engine.js";
 import { DriftLicensingClient } from "../../web-tv-core/src/licensing.js";
+import { createQrMatrix } from "../../shared-js/qr-matrix.js";
 import "./styles.css";
 
 declare global {
@@ -1017,6 +1018,7 @@ const premiumCopy = document.getElementById("copy-device-id") as HTMLButtonEleme
 const premiumRefresh = document.getElementById("refresh-licence") as HTMLButtonElement | null;
 const premiumPair = document.getElementById("create-pairing") as HTMLButtonElement | null;
 const premiumLink = document.getElementById("premium-activation-link") as HTMLAnchorElement | null;
+const premiumQr = document.getElementById("premium-qr") as HTMLCanvasElement | null;
 const licensingConfig = window.DRIFT_RUNTIME_CONFIG;
 const licensingPlatform = /Tizen/i.test(navigator.userAgent)
   ? "tizen"
@@ -1102,7 +1104,24 @@ premiumPair?.addEventListener("click", async () => {
     const pairing = await licensingClient.createPairing();
     premiumLink.href = pairing.activationUrl;
     premiumLink.hidden = false;
-    setPremiumStatus("Scan or open this activation link on your phone. The website will offer yearly or lifetime checkout.");
+    if (premiumQr) {
+      const matrix = createQrMatrix(pairing.activationUrl);
+      const quietZone = 4;
+      const size = matrix.length + quietZone * 2;
+      premiumQr.width = size;
+      premiumQr.height = size;
+      const context = premiumQr.getContext("2d");
+      if (context) {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, size, size);
+        context.fillStyle = "#000000";
+        matrix.forEach((line, row) => line.forEach((dark, column) => {
+          if (dark) context.fillRect(column + quietZone, row + quietZone, 1, 1);
+        }));
+        premiumQr.hidden = false;
+      }
+    }
+    setPremiumStatus("Scan this QR code with your phone. The website will offer yearly or lifetime checkout.");
   } catch (reason) {
     setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
   } finally {
