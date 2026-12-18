@@ -61,6 +61,20 @@ object HttpClient {
         okHttp.newBuilder().cache(null).build()
     }
 
+    /**
+     * Dedicated account/device/licensing client. These requests must fail promptly
+     * rather than inherit the longer IPTV metadata timeout.
+     */
+    val licensing: OkHttpClient by lazy {
+        okHttp.newBuilder()
+            .cache(null)
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
+            .callTimeout(15, TimeUnit.SECONDS)
+            .build()
+    }
+
     private fun buildUncached(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(120, TimeUnit.SECONDS)
