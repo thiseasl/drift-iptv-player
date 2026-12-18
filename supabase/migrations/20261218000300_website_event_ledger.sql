@@ -77,7 +77,8 @@ begin
 
   new_status := case
     when p_purchase_status = 'paid' and p_subscription_status in ('past_due', 'unpaid') then 'billing_retry'
-    when p_purchase_status = 'paid' and p_subscription_status in ('canceled', 'incomplete_expired') then 'expired'
+    when p_purchase_status = 'paid' and p_subscription_status in ('canceled', 'incomplete_expired', 'paused') then 'expired'
+    when p_purchase_status = 'paid' and p_subscription_status = 'incomplete' then 'pending'
     when p_purchase_status = 'paid' then 'active'
     when p_purchase_status in ('refunded', 'disputed', 'failed') then 'revoked'
     else 'pending'
