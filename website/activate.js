@@ -42,6 +42,7 @@
     if (!pairingToken) throw new Error("The activation service did not return a pairing token.");
     history.replaceState({}, "", "/activate?token=" + encodeURIComponent(pairingToken));
     setDevice(result.deviceId);
+    await loadPairing();
   }
   async function loadPairing() {
     if (!pairingToken) return;
