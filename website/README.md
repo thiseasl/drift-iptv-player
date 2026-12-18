@@ -34,7 +34,7 @@ Create two Stripe Prices in EUR:
 
 The checkout function verifies the active price, amount, currency and recurrence before creating a session. Automatic tax and tax-ID collection are requested in Checkout; configure Stripe Tax and tax registrations for the countries where DRIFT will sell.
 
-Configure a Stripe webhook to the deployed `stripe-webhook` Edge Function. Subscribe to:
+Configure the Stripe Billing Portal and allow customers to cancel yearly subscriptions. Set the portal's return URL to the verified DRIFT website. Configure a Stripe webhook to the deployed `stripe-webhook` Edge Function. Subscribe to:
 
 - `checkout.session.completed`
 - `checkout.session.async_payment_succeeded`
