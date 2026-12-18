@@ -53,9 +53,25 @@ Deno.serve(async (request: Request) => {
   }>;
   const device = devices[0];
   if (!device || device.revoked_at) return json(410, { error: "device_unavailable" });
+  const purchaseUrl = new URL("/rest/v1/drift_website_purchases", supabaseUrl);
+  purchaseUrl.searchParams.set("select", "product_key,status");
+  purchaseUrl.searchParams.set("device_id", `eq.${session.device_id}`);
+  purchaseUrl.searchParams.set("status", "eq.paid");
+  const purchaseResponse = await fetch(purchaseUrl, {
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  });
+  if (!purchaseResponse.ok) return json(503, { error: "purchase_lookup_failed" });
+  const purchases = await purchaseResponse.json() as Array<{
+    product_key: string; status: string;
+  }>;
+  const hasYearlyPurchase = purchases.some(p => p.product_key === "drift_premium_yearly");
+  const hasLifetimePurchase = purchases.some(p => p.product_key === "drift_premium_lifetime");
+
   return json(200, {
     deviceId: device.activation_code,
     platform: device.platform,
+    hasYearlyPurchase,
+    hasLifetimePurchase,
     expiresAt: session.expires_at,
     purchaseOptions: [
       { key: "drift_premium_yearly", displayPrice: "€9.99/year" },
