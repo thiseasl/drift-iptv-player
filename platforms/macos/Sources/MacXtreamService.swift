@@ -13,21 +13,21 @@ enum MacXtreamError: LocalizedError {
     }
 }
 
-struct MacXtreamChannel: Identifiable {
-    let id: String
-    let name: String
-    let group: String
-    let epgChannelID: String?
-    let streamURL: URL
+public struct MacXtreamChannel: Identifiable {
+    public let id: String
+    public let name: String
+    public let group: String
+    public let epgChannelID: String?
+    public let streamURL: URL
 }
 
-struct MacXtreamService {
-    let server: URL
-    let username: String
-    let password: String
+public struct MacXtreamService {
+    private let server: URL
+    private let username: String
+    private let password: String
     private let session: URLSession
 
-    init(serverAddress: String, username: String, password: String, session: URLSession? = nil) throws {
+    public init(serverAddress: String, username: String, password: String, session: URLSession? = nil) throws {
         let trimmed = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = URL(string: trimmed),
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
@@ -50,7 +50,7 @@ struct MacXtreamService {
         }
     }
 
-    func loadLiveCatalogue() async throws -> [MacXtreamChannel] {
+    public func loadLiveCatalogue() async throws -> [MacXtreamChannel] {
         let account = try await request(action: nil)
         guard let root = try JSONSerialization.jsonObject(with: account) as? [String: Any],
               let userInfo = root["user_info"] as? [String: Any],
@@ -77,7 +77,7 @@ struct MacXtreamService {
         return channels
     }
 
-    func loadXMLTV(channelIDs: Set<String>) async throws -> [String: [MacEPGProgramme]] {
+    public func loadXMLTV(channelIDs: Set<String>) async throws -> [String: [MacEPGProgramme]] {
         guard !channelIDs.isEmpty else { return [:] }
         var components = URLComponents(url: server.appendingPathComponent("xmltv.php"), resolvingAgainstBaseURL: false)
         components?.queryItems = [URLQueryItem(name: "username", value: username), URLQueryItem(name: "password", value: password)]
@@ -124,12 +124,12 @@ struct MacXtreamService {
     }
 }
 
-struct MacEPGProgramme: Identifiable {
-    let channelID: String
-    let start: Date
-    let stop: Date
-    let title: String
-    var id: String { "\(channelID):\(Int(start.timeIntervalSince1970))" }
+public struct MacEPGProgramme: Identifiable {
+    public let channelID: String
+    public let start: Date
+    public let stop: Date
+    public let title: String
+    public var id: String { "\(channelID):\(Int(start.timeIntervalSince1970))" }
 }
 
 private final class MacXMLTVParser: NSObject, XMLParserDelegate {
