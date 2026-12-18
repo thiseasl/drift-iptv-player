@@ -63,6 +63,14 @@ begin
       updated_at = now()
   where id = purchase_row.id;
 
+  if p_purchase_status = 'failed' then
+    return jsonb_build_object(
+      'purchaseId', purchase_row.id,
+      'deviceId', purchase_row.device_id,
+      'status', 'failed'
+    );
+  end if;
+
   entitlement_key := purchase_row.product_key;
   entitlement_kind := case
     when entitlement_key = 'drift_premium_yearly' then 'PREMIUM_YEARLY'
