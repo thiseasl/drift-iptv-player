@@ -25,6 +25,7 @@ on:
       - "platforms/vidaa/**"
       - "platforms/whale/**"
       - "platforms/titan/**"
+      - "website/**"
       - ".github/workflows/web-tv-app-ci.yml"
   workflow_dispatch:
 
@@ -72,7 +73,7 @@ jobs:
           node - <<'NODE'
           const fs = require("node:fs");
           const html = fs.readFileSync("../../website/index.html", "utf8");
-          const ids = [...html.matchAll(/\\bid="([^"]+)"/g)].map((match) => match[1]);
+          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
           if (new Set(ids).size !== ids.length) {
             throw new Error("The DRIFT website contains duplicate element IDs.");
           }
