@@ -49,6 +49,14 @@
     const result = await callFunction("pairing-inspect", { token: pairingToken });
     setDevice(result.deviceId);
     document.getElementById("manage-subscription-plans").hidden = !result.hasYearlyPurchase;
+    document.querySelector('[data-product="drift_premium_yearly"]').hidden = Boolean(result.hasYearlyPurchase);
+    if (result.hasLifetimePurchase) {
+      plans.hidden = true;
+      success.hidden = false;
+      success.querySelector("h2").textContent = "Lifetime Premium already active";
+      status.textContent = "This DRIFT device already has a lifetime Premium licence. No further purchase is needed.";
+      document.getElementById("manage-subscription").hidden = true;
+    }
   }
   function createCheckoutAttemptId() {
     if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
