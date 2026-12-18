@@ -2,6 +2,8 @@
   const config = window.DRIFT_CONFIG || {};
   const root = String(config.supabaseUrl || "").replace(/\/$/, "");
   const anonKey = config.supabaseAnonKey || "";
+  const websiteCheckoutEnabled = config.websiteCheckoutEnabled === true;
+  const checkoutDisabled = document.getElementById("checkout-disabled");
   const deviceForm = document.getElementById("device-form");
   const deviceEntry = document.getElementById("device-entry");
   const plans = document.getElementById("plans");
@@ -34,7 +36,8 @@
   function setDevice(deviceId) {
     deviceLabel.textContent = deviceId;
     deviceEntry.hidden = true;
-    plans.hidden = false;
+    plans.hidden = !websiteCheckoutEnabled;
+    checkoutDisabled.hidden = websiteCheckoutEnabled;
   }
   async function startByDeviceId(deviceId) {
     const result = await callFunction("pairing-start", { deviceId });
