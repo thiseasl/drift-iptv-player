@@ -13,7 +13,7 @@ import {
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
 import { createMediaEngine } from "./media-engine.js";
-import { DriftLicensingClient } from "../../web-tv-core/src/licensing.js";
+import { DriftLicensingClient, type DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
 import { createQrMatrix } from "../../shared-js/qr-matrix.js";
 import "./styles.css";
 
@@ -1005,8 +1005,20 @@ window.addEventListener("beforeunload", () => {
 });
 
 type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
+type DriftWindowsSecureStorage = {
+  Read(key: string): Promise<string | null>;
+  Save(key: string, value: string): Promise<void>;
+  Delete(key: string): Promise<void>;
+};
 declare global {
-  interface Window { DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig; }
+  interface Window {
+    DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig;
+    chrome?: {
+      webview?: {
+        hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
+      };
+    };
+  }
 }
 
 const premiumButton = document.getElementById("premium-button") as HTMLButtonElement | null;
@@ -1033,13 +1045,25 @@ const licensingPlatform = /Tizen/i.test(navigator.userAgent)
   : /Windows/i.test(navigator.userAgent)
   ? "windows"
   : "web_tv";
+const windowsSecureStorage = window.chrome?.webview?.hostObjects?.driftSecureStorage;
+const licensingStorage: DriftLicensingStorage = /Windows/i.test(navigator.userAgent)
+  ? windowsSecureStorage
+    ? {
+      getItem: (key) => windowsSecureStorage.Read(key),
+      setItem: (key, value) => windowsSecureStorage.Save(key, value),
+    }
+    : {
+      getItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
+      setItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
+    }
+  : window.localStorage;
 const licensingClient = licensingConfig?.supabaseUrl && licensingConfig.supabaseAnonKey
   ? new DriftLicensingClient({
     supabaseUrl: licensingConfig.supabaseUrl,
     anonKey: licensingConfig.supabaseAnonKey,
     platform: licensingPlatform,
     deviceName: navigator.userAgent.slice(0, 100),
-  }, window.localStorage)
+  }, licensingStorage)
   : null;
 let registeredDriftDeviceId = "";
 
