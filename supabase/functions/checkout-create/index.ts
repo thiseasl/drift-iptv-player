@@ -24,7 +24,8 @@ Deno.serve(async (request: Request) => {
   const yearlyPrice = Deno.env.get("STRIPE_PRICE_YEARLY");
   const lifetimePrice = Deno.env.get("STRIPE_PRICE_LIFETIME");
   const websiteUrl = Deno.env.get("DRIFT_WEBSITE_URL");
-  const websiteCheckoutEnabled = Deno.env.get("DRIFT_WEBSITE_CHECKOUT_ENABLED") === "true";
+  const websiteCheckoutEnabled =
+    Deno.env.get("DRIFT_WEBSITE_CHECKOUT_ENABLED") === "true";
   if (!websiteCheckoutEnabled) {
     return json(503, { error: "website_checkout_disabled" });
   }
