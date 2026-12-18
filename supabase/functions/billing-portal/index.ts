@@ -65,6 +65,7 @@ Deno.serve(async (request: Request) => {
   purchaseUrl.searchParams.set("device_id", `eq.${session.device_id}`);
   purchaseUrl.searchParams.set("status", "eq.paid");
   purchaseUrl.searchParams.set("product_key", "eq.drift_premium_yearly");
+  purchaseUrl.searchParams.set("device_id", `eq.${session.device_id}`);
   purchaseUrl.searchParams.set("provider", "eq.stripe");
   purchaseUrl.searchParams.set("provider_customer_id", "not.is.null");
   purchaseUrl.searchParams.set("order", "created_at.desc");
