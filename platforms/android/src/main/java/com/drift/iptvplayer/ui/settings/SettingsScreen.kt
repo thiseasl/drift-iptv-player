@@ -759,6 +759,11 @@ private fun DriftPremiumSection() {
             color = IptvPalette.AccentSoft,
         )
         Text(
+            "This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.",
+            style = MaterialTheme.typography.bodySmall,
+            color = IptvPalette.TextSecondary,
+        )
+        Text(
             "One purchase is permanently bound to this installation. It cannot be transferred to a replacement device.",
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
