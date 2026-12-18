@@ -101,7 +101,7 @@ BEGIN
   IF NOT rejected THEN
     RAISE EXCEPTION 'Device reactivation unexpectedly succeeded';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -122,7 +122,7 @@ BEGIN
   IF allowed THEN
     RAISE EXCEPTION 'Activation rate limit did not reject the next request';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -154,7 +154,7 @@ BEGIN
   IF NOT rejected THEN
     RAISE EXCEPTION 'Refunded purchase was unexpectedly reactivated';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -171,7 +171,7 @@ BEGIN
   IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 1 THEN
     RAISE EXCEPTION 'RLS did not isolate entitlement rows by user';
   END IF;
-END
+END;
 $$;
 ROLLBACK;
 SQL
@@ -203,7 +203,7 @@ BEGIN
   IF (SELECT count(*) FROM public.drift_devices) <> 2 THEN
     RAISE EXCEPTION 'Service role should bypass device RLS';
   END IF;
-END
+END;
 $$;
 ROLLBACK;
 SQL
@@ -235,7 +235,7 @@ SQL
   IF NOT rejected THEN
     RAISE EXCEPTION 'Device reactivation unexpectedly succeeded';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -256,7 +256,7 @@ BEGIN
   IF allowed THEN
     RAISE EXCEPTION 'Activation rate limit did not reject the next request';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -288,7 +288,7 @@ BEGIN
   IF NOT rejected THEN
     RAISE EXCEPTION 'Refunded purchase was unexpectedly reactivated';
   END IF;
-END
+END;
 $$;
 SQL
 
@@ -305,7 +305,7 @@ BEGIN
   IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 1 THEN
     RAISE EXCEPTION 'RLS did not isolate entitlement rows by user';
   END IF;
-END
+END;
 $$;
 ROLLBACK;
 SQL
@@ -337,7 +337,7 @@ BEGIN
   IF (SELECT count(*) FROM public.drift_devices) <> 2 THEN
     RAISE EXCEPTION 'Service role should bypass device RLS';
   END IF;
-END
+END;
 $$;
 ROLLBACK;
 SQL
