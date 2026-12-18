@@ -1,5 +1,3 @@
-import type { HTMLMediaElement } from "@amazon-devices/react-native-w3cmedia";
-
 declare global {
   interface TextTrackInfo {
     id: string;
@@ -7,10 +5,7 @@ declare global {
     language: string;
     label: string;
     mode: string;
-    playerTrackData: {
-      type: "native" | "shaka";
-      track: any;
-    };
+    playerTrackData: any;
   }
 }
 
@@ -20,9 +15,9 @@ declare global {
  * but does not include it in the source archive.
  */
 export class PlayerBase {
-  protected mediaElement: HTMLMediaElement | null;
+  protected mediaElement: any;
 
-  constructor(mediaElement: HTMLMediaElement | null) {
+  constructor(mediaElement: any | null) {
     this.mediaElement = mediaElement;
   }
 
