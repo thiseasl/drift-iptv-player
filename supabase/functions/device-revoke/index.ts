@@ -20,12 +20,15 @@ Deno.serve(async (request: Request) => {
       headers: corsHeaders,
     });
   }
-  return new Response(JSON.stringify({
-    error: "device_replacement_not_supported",
-    message:
-      "DRIFT licences are permanently bound to the activated device and cannot be transferred or replaced.",
-  }), {
-    status: 410,
-    headers: corsHeaders,
-  });
+  return new Response(
+    JSON.stringify({
+      error: "device_replacement_not_supported",
+      message:
+        "DRIFT licences are permanently bound to the activated device and cannot be transferred or replaced.",
+    }),
+    {
+      status: 410,
+      headers: corsHeaders,
+    },
+  );
 });
