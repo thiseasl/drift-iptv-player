@@ -118,11 +118,12 @@ final class AppleLicensingService: ObservableObject {
         guard let entitlement = response["entitlement"] as? [String: Any] else {
             throw AppleLicensingError.invalidResponse
         }
-        if entitlement["active"] as? Bool == true {
-        if entitlement["active"] as? Bool == true && entitlement["type"] as? String == "FREE_TRIAL" {
+        if entitlement["active"] as? Bool == true,
+           entitlement["type"] as? String == "FREE_TRIAL" {
             return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
         }
-            return "DRIFT Premium active — \(entitlement["type"] as? String ?? "Premium")."
+        if entitlement["active"] as? Bool == true {
+            return "DRIFT Premium active — \\(entitlement["type"] as? String ?? "Premium")."
         }
         return "This device is currently on the free player tier."
     }
