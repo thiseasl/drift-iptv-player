@@ -54,6 +54,7 @@
     document.getElementById("manage-subscription-plans").hidden = !result.hasYearlyPurchase;
     document.querySelector('[data-product="drift_premium_yearly"]').hidden = Boolean(result.hasYearlyPurchase);
     if (result.hasLifetimePurchase) {
+      checkoutDisabled.hidden = true;
       plans.hidden = true;
       success.hidden = false;
       success.querySelector("h2").textContent = "Lifetime Premium already active";
