@@ -19,6 +19,7 @@ import {
 } from "@amazon-devices/react-native-w3cmedia";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
+import { createQrMatrix } from "../../shared-js/qr-matrix";
 import {
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
@@ -204,6 +205,7 @@ export default function App() {
   const [premiumDeviceCode, setPremiumDeviceCode] = useState("Not registered");
   const [premiumStatus, setPremiumStatus] = useState("Open to register this installation.");
   const [premiumUrl, setPremiumUrl] = useState("");
+  const [premiumQrMatrix, setPremiumQrMatrix] = useState<boolean[][]>([]);
   const [premiumBusy, setPremiumBusy] = useState(false);
   const licensingClient = useMemo(() => new VegaLicensingClient(), []);
   const playerRef = useRef<VideoPlayer | null>(null);
@@ -801,7 +803,8 @@ export default function App() {
     try {
       const pairing = await licensingClient.createPairing();
       setPremiumUrl(pairing.activationUrl);
-      setPremiumStatus("Enter the DRIFT Device ID on the official website or open the activation link on your phone. The link expires in ten minutes.");
+      setPremiumQrMatrix(createQrMatrix(pairing.activationUrl));
+      setPremiumStatus("Scan this QR code with your phone. The pairing link expires in ten minutes.");
     } catch (reason) {
       setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
     } finally {
@@ -850,6 +853,24 @@ export default function App() {
               <Text style={styles.buttonText}>Refresh licence</Text>
             </Pressable>
           </View>
+          {!!premiumQrMatrix.length && (
+            <View style={styles.premiumQrWrap}>
+              {premiumQrMatrix.map((line, rowIndex) => (
+                <View key={rowIndex} style={styles.premiumQrRow}>
+                  {line.map((dark, columnIndex) => (
+                    <View
+                      key={columnIndex}
+                      style={{
+                        width: 4,
+                        height: 4,
+                        backgroundColor: dark ? "#000000" : "#ffffff",
+                      }}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+          )}
           {!!premiumUrl && (
             <Pressable focusable onPress={() => void Linking.openURL(premiumUrl)} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Open activation website</Text>
@@ -1090,6 +1111,8 @@ const styles = StyleSheet.create({
   setup: { width: "72%", alignSelf: "center", marginTop: 36, padding: 34, backgroundColor: "#11172d", borderRadius: 20 },
   premiumPanel: { padding: 22, marginBottom: 18, backgroundColor: "#11172d", borderRadius: 16, borderWidth: 1, borderColor: "#384666" },
   deviceCode: { color: "#59d5e6", fontSize: 20, fontWeight: "900", marginTop: 12, marginBottom: 8 },
+  premiumQrWrap: { alignSelf: "center", backgroundColor: "#ffffff", padding: 16, marginVertical: 12 },
+  premiumQrRow: { flexDirection: "row" },
   eyebrow: { color: "#59d5e6", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   title: { color: "#f5f7ff", fontSize: 30, fontWeight: "800", marginTop: 8, marginBottom: 10 },
   muted: { color: "#9da8c6", fontSize: 15, marginTop: 4 },
