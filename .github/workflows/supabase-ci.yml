@@ -54,6 +54,7 @@ jobs:
       - name: Type-check functions
         run: |
           deno check supabase/functions/device-register/index.ts
+          deno check supabase/functions/pairing-create/index.ts
           deno check supabase/functions/device-revoke/index.ts
           deno check supabase/functions/entitlement-snapshot/index.ts
           deno check supabase/functions/_shared/entitlements.ts
