@@ -52,7 +52,7 @@ Deno.serve(async (request: Request) => {
 
   const activationCode = input.deviceId;
   if (typeof activationCode !== "string" ||
-      !/^DRFT-[A-F0-9]{12}$/i.test(activationCode.trim())) {
+      !/^DRFT-[A-F0-9]{4}(?:-[A-F0-9]{4}){5}$/i.test(activationCode.trim())) {
     return json(400, { error: "invalid_device_id" });
   }
 
