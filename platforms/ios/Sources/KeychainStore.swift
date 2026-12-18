@@ -50,6 +50,13 @@ enum KeychainStore {
     }
 
     static func load(account: String) -> String? {
+        try? loadResult(account: account)
+    }
+
+    /// Distinguishes a missing item from a Keychain access failure. Licensing must
+    /// never interpret a locked/unavailable Keychain as a first launch and create a
+    /// replacement anonymous identity.
+    static func loadResult(account: String) throws -> String? {
         if let inMemoryValues {
             return inMemoryValues[account]
         }
@@ -62,11 +69,18 @@ enum KeychainStore {
         ]
 
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else {
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound {
             return nil
         }
-        return String(data: data, encoding: .utf8)
+        guard status == errSecSuccess else {
+            throw KeychainStoreError.status(status)
+        }
+        guard let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            throw KeychainStoreError.invalidData
+        }
+        return value
     }
 
     @discardableResult
@@ -83,4 +97,10 @@ enum KeychainStore {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
+}
+
+
+enum KeychainStoreError: Error {
+    case status(OSStatus)
+    case invalidData
 }
