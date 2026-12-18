@@ -890,6 +890,8 @@ export default function App() {
       return;
     }
     try {
+      await adaptiveDestroyPromiseRef.current;
+      if (generation !== playbackGenerationRef.current) return;
       const player = playerRef.current;
       player.src = channel.streamUrl;
       if (resumeSeconds > 30) {
