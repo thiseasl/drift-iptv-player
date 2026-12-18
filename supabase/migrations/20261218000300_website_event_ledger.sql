@@ -1,0 +1,124 @@
+-- Allow the Stripe webhook event ledger to record website events.
+alter table public.drift_entitlement_events
+  drop constraint if exists drift_entitlement_events_source_store_check;
+alter table public.drift_entitlement_events
+  add constraint drift_entitlement_events_source_store_check
+  check (source_store in ('apple', 'google_play', 'amazon', 'backend', 'website'));
+
+-- Include payment-intent matching for refunds and recurring invoice events.
+create or replace function public.apply_drift_website_purchase_event(
+  p_checkout_id text,
+  p_payment_id text,
+  p_customer_id text,
+  p_subscription_id text,
+  p_subscription_status text,
+  p_period_end timestamptz,
+  p_purchase_status text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  purchase_row public.drift_website_purchases%rowtype;
+  account_id uuid;
+  entitlement_key text;
+  entitlement_kind text;
+  transaction_key text;
+  new_status text;
+begin
+  if p_purchase_status not in ('paid', 'failed', 'refunded', 'disputed') then
+    raise exception 'invalid_purchase_status';
+  end if;
+
+  select * into purchase_row
+  from public.drift_website_purchases
+  where (p_checkout_id is not null and provider_checkout_id = p_checkout_id)
+     or (p_subscription_id is not null and provider_subscription_id = p_subscription_id)
+     or (p_payment_id is not null and provider_payment_id = p_payment_id)
+  order by created_at desc
+  limit 1
+  for update;
+
+  if not found then
+    raise exception 'website_purchase_not_found';
+  end if;
+
+  select user_id into account_id
+  from public.drift_devices
+  where id = purchase_row.device_id and revoked_at is null;
+  if account_id is null then
+    raise exception 'purchase_device_unavailable';
+  end if;
+
+  update public.drift_website_purchases
+  set status = p_purchase_status,
+      provider_payment_id = coalesce(p_payment_id, provider_payment_id),
+      provider_customer_id = coalesce(p_customer_id, provider_customer_id),
+      provider_subscription_id = coalesce(p_subscription_id, provider_subscription_id),
+      subscription_status = coalesce(p_subscription_status, subscription_status),
+      current_period_end = coalesce(p_period_end, current_period_end),
+      purchased_at = case when p_purchase_status = 'paid' then coalesce(purchased_at, now()) else purchased_at end,
+      updated_at = now()
+  where id = purchase_row.id;
+
+  entitlement_key := purchase_row.product_key;
+  entitlement_kind := case
+    when entitlement_key = 'drift_premium_yearly' then 'PREMIUM_YEARLY'
+    else 'PREMIUM_LIFETIME'
+  end;
+  transaction_key := case
+    when entitlement_kind = 'PREMIUM_YEARLY' then
+      'stripe-subscription:' || coalesce(p_subscription_id, purchase_row.provider_subscription_id, purchase_row.provider_checkout_id)
+    else
+      'stripe-payment:' || coalesce(p_payment_id, purchase_row.provider_payment_id, purchase_row.provider_checkout_id)
+  end;
+
+  new_status := case
+    when p_purchase_status = 'paid' and p_subscription_status in ('past_due', 'unpaid') then 'billing_retry'
+    when p_purchase_status = 'paid' and p_subscription_status in ('canceled', 'incomplete_expired') then 'expired'
+    when p_purchase_status = 'paid' then 'active'
+    when p_purchase_status in ('refunded', 'disputed', 'failed') then 'revoked'
+    else 'pending'
+  end;
+
+  insert into public.drift_entitlement_grants (
+    user_id, device_id, entitlement_type, status, source_store, product_key,
+    starts_at, expires_at, verified_at, revoked_at, external_transaction_id
+  ) values (
+    account_id,
+    purchase_row.device_id,
+    entitlement_kind,
+    new_status,
+    'website',
+    entitlement_key,
+    coalesce(purchase_row.purchased_at, now()),
+    case
+      when entitlement_kind = 'PREMIUM_LIFETIME' then null
+      else coalesce(p_period_end, purchase_row.current_period_end, now())
+    end,
+    now(),
+    case when new_status = 'revoked' then now() else null end,
+    transaction_key
+  )
+  on conflict (source_store, external_transaction_id)
+  do update set
+    status = excluded.status,
+    expires_at = excluded.expires_at,
+    verified_at = now(),
+    revoked_at = excluded.revoked_at,
+    updated_at = now()
+  where drift_entitlement_grants.device_id = excluded.device_id;
+
+  return jsonb_build_object(
+    'purchaseId', purchase_row.id,
+    'deviceId', purchase_row.device_id,
+    'entitlementType', entitlement_kind,
+    'status', new_status
+  );
+end;
+$$;
+
+revoke all on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) from public, anon, authenticated;
+grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) to service_role;
