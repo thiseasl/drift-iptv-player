@@ -112,7 +112,7 @@ The current implementation branch includes:
 - Windows: WebView2 uses a narrow native bridge to Windows Credential Manager.
 - Roku: random installation UUID from the Roku device-info API; auth session encrypted with the device-scoped Roku crypto API; QR generated locally with the vendored MIT component.
 - Browser TV: local QR generation; browser auth session uses origin-scoped localStorage.
-- Vega: local QR generation and activation UI are present, but the anonymous refresh token currently uses unencrypted app-private AsyncStorage. This is a production release blocker until a supported secure-storage mechanism is available and validated on physical Vega devices.
+- Vega: local QR generation and activation UI are present. PR #234 adds bounded licensing requests and preserves the existing anonymous device identity if session refresh fails. The anonymous refresh token still uses unencrypted app-private AsyncStorage. This is a production release blocker until a supported secure-storage mechanism is available and validated on physical Vega devices.
 
 ### Still required before public sales
 
