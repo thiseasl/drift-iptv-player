@@ -11,6 +11,7 @@ create index if not exists drift_pairing_attempts_ip_time_idx
 alter table public.drift_pairing_attempts enable row level security;
 revoke all on public.drift_pairing_attempts from anon, authenticated;
 grant all on public.drift_pairing_attempts to service_role;
+grant usage, select on sequence public.drift_pairing_attempts_id_seq to service_role;
 
 create or replace function public.allow_drift_pairing_attempt(p_ip_hash text)
 returns boolean
