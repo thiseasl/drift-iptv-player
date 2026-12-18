@@ -1,6 +1,7 @@
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers":
+    "authorization, apikey, content-type, x-client-info",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Content-Type": "application/json",
 };
@@ -10,33 +11,52 @@ function json(status: number, body: unknown): Response {
 }
 
 Deno.serve(async (request: Request) => {
-  if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (request.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (request.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+  if (request.method !== "POST") {
+    return json(405, { error: "method_not_allowed" });
+  }
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) return json(503, { error: "activation_service_not_configured" });
+  if (!supabaseUrl || !serviceKey) {
+    return json(503, { error: "activation_service_not_configured" });
+  }
 
   let input: Record<string, unknown>;
-  try { input = await request.json() as Record<string, unknown>; }
-  catch { return json(400, { error: "invalid_json" }); }
+  try {
+    input = await request.json() as Record<string, unknown>;
+  } catch {
+    return json(400, { error: "invalid_json" });
+  }
   const token = input.token;
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
     return json(400, { error: "invalid_pairing_token" });
   }
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token),
+  );
+  const tokenHash = Array.from(
+    new Uint8Array(digest),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
   const pairingUrl = new URL("/rest/v1/drift_pairing_sessions", supabaseUrl);
   pairingUrl.searchParams.set("select", "device_id,expires_at,redeemed_at");
   pairingUrl.searchParams.set("token_hash", `eq.${tokenHash}`);
   const pairingResponse = await fetch(pairingUrl, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
   });
-  if (!pairingResponse.ok) return json(503, { error: "pairing_lookup_failed" });
+  if (!pairingResponse.ok) {
+    return json(503, { error: "pairing_lookup_failed" });
+  }
   const sessions = await pairingResponse.json() as Array<{
     device_id: string; expires_at: string; redeemed_at: string | null;
   }>;
   const session = sessions[0];
-  if (!session) return json(404, { error: "pairing_session_not_found" });
+  if (!session) {
+    return json(404, { error: "pairing_session_not_found" });
+  }
   if (session.redeemed_at || Date.parse(session.expires_at) <= Date.now()) {
     return json(410, { error: "pairing_session_expired" });
   }
@@ -47,7 +67,9 @@ Deno.serve(async (request: Request) => {
   const deviceResponse = await fetch(deviceUrl, {
     headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
   });
-  if (!deviceResponse.ok) return json(503, { error: "device_lookup_failed" });
+  if (!deviceResponse.ok) {
+    return json(503, { error: "device_lookup_failed" });
+  }
   const devices = await deviceResponse.json() as Array<{
     activation_code: string; platform: string; revoked_at: string | null;
   }>;
