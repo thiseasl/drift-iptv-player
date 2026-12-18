@@ -132,6 +132,39 @@ create trigger drift_purchase_binding_immutable
 before update on public.drift_website_purchases
 for each row execute function public.prevent_drift_purchase_rebinding();
 
+-- A grant can only be attached to a device belonging to the same account.
+create or replace function public.validate_drift_grant_device_owner()
+returns trigger
+language plpgsql
+as $
+declare
+  registered_user uuid;
+  device_revoked_at timestamptz;
+begin
+  if new.device_id is null then
+    return new;
+  end if;
+  select user_id, revoked_at
+    into registered_user, device_revoked_at
+    from public.drift_devices
+    where id = new.device_id;
+  if registered_user is null or registered_user <> new.user_id then
+    raise exception 'entitlement_device_account_mismatch'
+      using errcode = '23514';
+  end if;
+  if device_revoked_at is not null then
+    raise exception 'cannot_activate_entitlement_on_revoked_device'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists drift_grant_device_owner on public.drift_entitlement_grants;
+create trigger drift_grant_device_owner
+before insert or update of device_id, user_id on public.drift_entitlement_grants
+for each row execute function public.validate_drift_grant_device_owner();
+
 -- Once a paid entitlement is attached to a device, the binding cannot change.
 create or replace function public.prevent_drift_grant_rebinding()
 returns trigger
