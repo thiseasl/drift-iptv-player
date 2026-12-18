@@ -209,6 +209,7 @@ Deno.serve(async (request: Request) => {
         provider_customer_id: stripe.customer ?? null,
         provider_subscription_id: stripe.subscription ?? null,
         device_id: device.id,
+        pairing_session_id: session.id,
         product_key: productKey,
         status: "pending",
       }),
