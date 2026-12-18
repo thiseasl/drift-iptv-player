@@ -254,6 +254,8 @@ export default function App() {
     pendingAdaptivePlaybackRef.current = null;
     await destroyAdaptivePlayer();
     const player = playerRef.current;
+    const surfaceHandle = surfaceViewHandleRef.current;
+    if (surfaceHandle) player?.clearSurfaceHandle(surfaceHandle);
     playerRef.current = null;
     surfaceViewHandleRef.current = null;
     captionViewHandleRef.current = null;
@@ -682,10 +684,9 @@ export default function App() {
   }
 
   function onSurfaceViewDestroyed(handle: string): void {
-    if (surfaceViewHandleRef.current === handle) {
-      surfaceViewHandleRef.current = null;
-      captionViewHandleRef.current = null;
-    }
+    if (surfaceViewHandleRef.current !== handle) return;
+    surfaceViewHandleRef.current = null;
+    captionViewHandleRef.current = null;
     playerRef.current?.clearSurfaceHandle(handle);
     void destroyAdaptivePlayer();
   }
@@ -713,6 +714,10 @@ export default function App() {
         // Ignore a stop request while the media player is releasing resources.
       }
     }
+    const surfaceHandle = surfaceViewHandleRef.current;
+    if (surfaceHandle) playerRef.current?.clearSurfaceHandle(surfaceHandle);
+    surfaceViewHandleRef.current = null;
+    captionViewHandleRef.current = null;
     setSelectedChannel(null);
     setIsPaused(true);
     setPlaybackPosition(0);
@@ -1077,7 +1082,7 @@ export default function App() {
             </Pressable>
           </View>
           {getAdaptiveStreamType(selectedChannel.streamUrl) ? (
-            <View style={styles.video}>
+            <View key={selectedChannel.id} style={styles.video}>
               <KeplerVideoSurfaceView
                 style={styles.video}
                 onSurfaceViewCreated={onSurfaceViewCreated}
