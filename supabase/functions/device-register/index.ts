@@ -18,6 +18,10 @@ const platforms = new Set([
   "webos",
   "roku",
   "vidaa",
+  "macos",
+  "whale",
+  "titan",
+  "web_tv",
   "windows",
 ]);
 
