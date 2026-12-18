@@ -28,6 +28,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000300_website_event_ledg
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000400_drift_platform_registry.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000500_pairing_rate_limits.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000600_drift_device_free_trial.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219000100_preserve_paid_access_until_period_end.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
@@ -357,4 +358,80 @@ BEGIN
 END;
 $$;
 ROLLBACK;
+SQL
+
+
+# Canceling yearly renewal preserves Premium only through the already-paid period.
+psql -v ON_ERROR_STOP=1 <<'SQL'
+DO $cancellation$
+DECLARE
+  target_device uuid;
+  purchase_id uuid;
+  result jsonb;
+  grant_status text;
+  grant_expiry timestamptz;
+BEGIN
+  SELECT id INTO target_device
+  FROM public.drift_devices
+  WHERE user_id = '22222222-2222-4222-8222-222222222222';
+
+  INSERT INTO public.drift_website_purchases (
+    provider, provider_checkout_id, device_id, product_key, status
+  ) VALUES (
+    'stripe',
+    'cs_test_cancel_at_period_end',
+    target_device,
+    'drift_premium_yearly',
+    'pending'
+  ) RETURNING id INTO purchase_id;
+
+  -- Stripe's canceled status can still have a future current_period_end.
+  result := public.apply_drift_website_purchase_event(
+    'cs_test_cancel_at_period_end',
+    'pi_test_cancel_at_period_end',
+    'cus_test_cancel_at_period_end',
+    'sub_test_cancel_at_period_end',
+    'canceled',
+    now() + interval '14 days',
+    'paid',
+    now()
+  );
+  IF result->>'status' <> 'active' THEN
+    RAISE EXCEPTION 'Cancellation removed access before the paid period ended';
+  END IF;
+
+  SELECT status, expires_at INTO grant_status, grant_expiry
+  FROM public.drift_entitlement_grants
+  WHERE device_id = target_device
+    AND source_store = 'website'
+    AND external_transaction_id = 'stripe-subscription:sub_test_cancel_at_period_end';
+  IF grant_status <> 'active' OR grant_expiry <= now() + interval '13 days' THEN
+    RAISE EXCEPTION 'Canceled subscription did not retain access through its paid period';
+  END IF;
+
+  -- Once the verified paid period has ended, the same cancellation expires access.
+  result := public.apply_drift_website_purchase_event(
+    'cs_test_cancel_at_period_end',
+    'pi_test_cancel_at_period_end',
+    'cus_test_cancel_at_period_end',
+    'sub_test_cancel_at_period_end',
+    'canceled',
+    now() - interval '1 second',
+    'paid',
+    now() + interval '1 minute'
+  );
+  IF result->>'status' <> 'expired' THEN
+    RAISE EXCEPTION 'Canceled subscription remained active beyond its paid period';
+  END IF;
+
+  SELECT status INTO grant_status
+  FROM public.drift_entitlement_grants
+  WHERE device_id = target_device
+    AND source_store = 'website'
+    AND external_transaction_id = 'stripe-subscription:sub_test_cancel_at_period_end';
+  IF grant_status <> 'expired' THEN
+    RAISE EXCEPTION 'Expired paid period did not revoke the active entitlement state';
+  END IF;
+END;
+$cancellation$;
 SQL
