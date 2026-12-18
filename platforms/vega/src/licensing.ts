@@ -4,6 +4,7 @@ import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 type Session = {
   access_token: string;
   refresh_token: string;
+  expires_at?: number;
 };
 
 export type VegaDevice = {
@@ -61,7 +62,9 @@ export class VegaLicensingClient {
   }
 
   private async getSession(): Promise<Session> {
-    if (this.session) return this.session;
+    if (this.session && (!this.session.expires_at || this.session.expires_at * 1000 > Date.now() + 60_000)) {
+      return this.session;
+    }
     const saved = await AsyncStorage.getItem("drift:licensing:session:v1");
     if (saved) {
       try {
