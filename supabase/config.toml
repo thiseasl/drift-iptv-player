@@ -9,3 +9,9 @@ verify_jwt = true
 
 [functions.pairing-create]
 verify_jwt = true
+
+[functions.checkout-create]
+verify_jwt = false
+
+[functions.stripe-webhook]
+verify_jwt = false
