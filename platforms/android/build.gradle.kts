@@ -34,7 +34,9 @@ android {
         versionCode = 1
         versionName = "0.1.0"
 
-        buildConfigField("String", "TMDB_BEARER_TOKEN", "\"$tmdbBearerToken\"")
+        buildConfigField("String", "TMDB_BEARER_TOKEN", tmdbBearerToken.asBuildConfigString())
+        buildConfigField("String", "DRIFT_SUPABASE_URL", driftSupabaseUrl.asBuildConfigString())
+        buildConfigField("String", "DRIFT_SUPABASE_ANON_KEY", driftSupabaseAnonKey.asBuildConfigString())
     }
 
     signingConfigs {
