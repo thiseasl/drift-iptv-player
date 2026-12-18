@@ -6,7 +6,7 @@ const headers = { apikey: "public-test-key", "Content-Type": "application/json" 
 
 test("POSTs JSON and parses a successful response", async () => {
   let request;
-  const result = await postJson<{ access_token: string }>(
+  const result = await postJson(
     "https://drift.example/auth",
     { grant_type: "anonymous" },
     headers,
