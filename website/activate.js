@@ -23,15 +23,7 @@
     error.hidden = true;
   }
   async function callFunction(name, payload) {
-    if (!root || !anonKey) throw new Error("DRIFT website activation is not configured yet.");
-    const response = await fetch(root + "/functions/v1/" + name, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: "Bearer " + anonKey },
-      body: JSON.stringify(payload)
-    });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.message || data.error || "Request failed. Please try again.");
-    return data;
+    return window.DriftActivationApi.callFunction(root, anonKey, name, payload);
   }
   function setDevice(deviceId) {
     deviceLabel.textContent = deviceId;
