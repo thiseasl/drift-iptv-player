@@ -22,6 +22,34 @@ Deno.serve(async (request: Request) => {
   let input: Record<string, unknown>;
   try { input = await request.json() as Record<string, unknown>; }
   catch { return json(400, { error: "invalid_json" }); }
+  const clientIp = request.headers.get("cf-connecting-ip") ??
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (!clientIp) return json(503, { error: "activation_rate_limit_unavailable" });
+  const ipDigest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(`${serviceKey}:${clientIp}`),
+  );
+  const ipHash = Array.from(
+    new Uint8Array(ipDigest),
+    (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  const rateResponse = await fetch(
+    new URL("/rest/v1/rpc/allow_drift_pairing_attempt", supabaseUrl),
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_ip_hash: ipHash }),
+    },
+  );
+  if (!rateResponse.ok) return json(503, { error: "activation_rate_limit_unavailable" });
+  if (await rateResponse.json() !== true) {
+    return json(429, { error: "too_many_activation_attempts" });
+  }
+
   const activationCode = input.deviceId;
   if (typeof activationCode !== "string" ||
       !/^DRFT-[A-F0-9]{12}$/i.test(activationCode.trim())) {
