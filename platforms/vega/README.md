@@ -53,7 +53,7 @@ The build produces architecture-specific `.vpkg` packages under `build/`. GitHub
 
 ## Remaining work
 
-- Integrate Shaka/MSE for HLS/DASH and validate MPEG-TS sequence mode.
+- Validate Shaka/MSE HLS/DASH playback and MPEG-TS sequence behavior on Vega Virtual Device and physical Fire TV Vega hardware.
 - Protect Kids Mode with an actual parental lock; the current profile selector and content-label filtering are not a secure parental boundary.
 - Validate profile-isolated persistent storage and resume behavior on physical Vega devices.
 - Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.
