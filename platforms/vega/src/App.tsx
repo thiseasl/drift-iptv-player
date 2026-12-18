@@ -19,6 +19,7 @@ import {
 } from "@amazon-devices/react-native-w3cmedia";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
+import { RequestGeneration } from "./request-generation";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
 import {
   buildXtreamApiUrl,
@@ -214,6 +215,7 @@ export default function App() {
   const watchProgressRef = useRef<Record<string, number>>({});
   const activePlaybackIdRef = useRef<string | null>(null);
   const playbackGenerationRef = useRef(0);
+  const seriesRequestGenerationRef = useRef(new RequestGeneration());
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const profileLoadGenerationRef = useRef(0);
 
@@ -260,6 +262,7 @@ export default function App() {
         void initializePlayer();
       } else {
         stopPlayback();
+        seriesRequestGenerationRef.current.invalidate();
         setSelectedSeries(null);
         setSeriesEpisodes([]);
         void deinitializePlayer();
@@ -292,6 +295,7 @@ export default function App() {
         return true;
       }
       if (selectedSeries) {
+        seriesRequestGenerationRef.current.invalidate();
         setSelectedSeries(null);
         setSeriesEpisodes([]);
         return true;
@@ -424,7 +428,8 @@ export default function App() {
       await loadLibraryForSource(scope);
       activeSourceScopeRef.current = scope;
       setLibraryFilter("ALL");
-      setSelectedSeries(null);
+      seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null);
       setSeriesEpisodes([]);
       setQuery("");
       setSelectedCategory("All");
@@ -499,7 +504,8 @@ export default function App() {
     if (profileId === activeProfileId) return;
     activeProfileIdRef.current = profileId;
     stopPlayback();
-    setSelectedSeries(null);
+    seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null);
     setSeriesEpisodes([]);
     setFavoriteIds([]);
     setRecentIds([]);
@@ -668,7 +674,8 @@ export default function App() {
       if (live.length === 0) throw new Error("No live channels were returned by this provider.");
       setChannels(live);
       setCatalogueMode("TV");
-      setSelectedSeries(null);
+      seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null);
       setSeriesEpisodes([]);
       setQuery("");
       setSelectedCategory("All");
@@ -685,6 +692,7 @@ export default function App() {
       return;
     }
     setError("");
+    const requestGeneration = seriesRequestGenerationRef.current.begin();
     setSelectedSeries(series);
     setSeriesEpisodes([]);
     try {
@@ -704,6 +712,7 @@ export default function App() {
           ? "No episodes are available under Kids Mode."
           : "No playable episodes were returned for this series.");
       }
+      if (!seriesRequestGenerationRef.current.isCurrent(requestGeneration)) return;
       setSeriesEpisodes(episodes.map((episode) => ({
         id: "xt-episode:" + episode.id,
         name: episode.title,
@@ -714,7 +723,9 @@ export default function App() {
         type: "MOVIE" as const,
       })));
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load series episodes.");
+      if (seriesRequestGenerationRef.current.isCurrent(requestGeneration)) {
+        setError(reason instanceof Error ? reason.message : "Could not load series episodes.");
+      }
     }
   }
   async function playChannel(channel: PlaylistChannel) {
@@ -889,7 +900,8 @@ export default function App() {
               <Text style={styles.eyebrow}>SERIES EPISODES</Text>
               <Text style={styles.title}>{selectedSeries.name}</Text>
             </View>
-            <Pressable focusable onPress={() => { setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
+            <Pressable focusable onPress={() => { seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>Back to series</Text>
             </Pressable>
           </View>
@@ -898,7 +910,8 @@ export default function App() {
             data={seriesEpisodes}
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
-              <Pressable focusable onPress={() => { setSelectedSeries(null); void playChannel(item); }} style={styles.channel}>
+              <Pressable focusable onPress={() => { seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null); void playChannel(item); }} style={styles.channel}>
                 <View style={styles.channelInfo}>
                   <Text style={styles.channelName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.groupTitle}</Text>
@@ -998,7 +1011,8 @@ export default function App() {
                 setWatchProgress({});
                 setLibraryFilter("ALL");
                 setChannels([]);
-                setSelectedSeries(null);
+                seriesRequestGenerationRef.current.invalidate();
+        setSelectedSeries(null);
                 setSeriesEpisodes([]);
                 setCredentials(null);
               }} style={styles.secondaryButton}>
