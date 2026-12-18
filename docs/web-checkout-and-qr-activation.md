@@ -92,3 +92,28 @@ Prices above retain the approved commercial baseline. The website must display t
 - Implement platform UI and QR generation/scan activation tests.
 - Test success, pending payment, failed payment, duplicate webhook, refund, yearly renewal/cancellation, lifetime purchase, expired QR, replayed token, offline refresh, and attempts to reuse one purchase on a second device or transfer it after reinstall/reset. Confirm those transfer attempts are rejected.
 - Keep production purchase/activation entry points disabled until the website, backend verification, legal pages and end-to-end tests are deployed.
+
+
+## Implementation status — 18 December 2026
+
+The current implementation branch includes:
+
+- Supabase schema and migrations for permanent DRIFT Device IDs, per-device website purchases, pairing sessions, terminal refund/dispute state, Stripe event ordering, full platform registry and rate-limited manual activation-code lookups.
+- Authenticated device registration and device-scoped entitlement snapshots.
+- Ten-minute QR pairing sessions, manual Device ID activation, pairing inspection/status, Stripe-hosted checkout, signed webhook verification, refund/dispute reconciliation and hosted yearly subscription management.
+- Server-side Stripe price validation for EUR 9.99/year recurring and EUR 24.99 one-time lifetime, plus automatic tax and tax-ID collection.
+- Static website activation, checkout hand-off, customer policy draft pages and deployment instructions.
+- Client activation surfaces and local QR generation for Android, iOS/iPadOS, macOS, tvOS, Windows WebView2, Roku, Vega and the shared browser-TV family (Tizen, webOS, VIDAA, Whale and Titan).
+
+### Platform storage notes
+
+- Android: app-generated installation UUID in app-private storage; anonymous auth session encrypted with Android Keystore-backed AES-GCM.
+- iOS/iPadOS, macOS and tvOS: installation identity and anonymous auth session in Keychain; QR generated locally with Core Image.
+- Windows: WebView2 uses a narrow native bridge to Windows Credential Manager.
+- Roku: random installation UUID from the Roku device-info API; auth session encrypted with the device-scoped Roku crypto API; QR generated locally with the vendored MIT component.
+- Browser TV: local QR generation; browser auth session uses origin-scoped localStorage.
+- Vega: local QR generation and activation UI are present, but the anonymous refresh token currently uses unencrypted app-private AsyncStorage. This is a production release blocker until a supported secure-storage mechanism is available and validated on physical Vega devices.
+
+### Still required before public sales
+
+Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
