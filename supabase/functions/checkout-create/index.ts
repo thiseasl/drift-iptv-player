@@ -123,6 +123,7 @@ Deno.serve(async (request: Request) => {
       "eq.drift_premium_yearly",
     );
     existingSubscriptionUrl.searchParams.set("provider", "eq.stripe");
+    existingSubscriptionUrl.searchParams.set("status", "eq.paid");
     existingSubscriptionUrl.searchParams.set(
       "provider_subscription_id",
       "not.is.null",
