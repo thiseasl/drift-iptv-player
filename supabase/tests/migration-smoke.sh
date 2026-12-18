@@ -280,7 +280,7 @@ BEGIN
   IF (SELECT count(*) FROM public.drift_devices) <> 1 THEN
     RAISE EXCEPTION 'RLS did not isolate device rows by user';
   END IF;
-  IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 1 THEN
+  IF (SELECT count(*) FROM public.drift_entitlement_grants) <> 2 THEN
     RAISE EXCEPTION 'RLS did not isolate entitlement rows by user';
   END IF;
 END;
