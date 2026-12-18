@@ -39,8 +39,15 @@ Deno.serve(async (request: Request) => {
   }
   const token = input.token;
   const productKey = input.productKey;
+  const attemptId = input.attemptId;
   if (typeof token !== "string" || !/^[a-f0-9]{64}$/.test(token)) {
     return json(400, { error: "invalid_pairing_token" });
+  }
+  if (
+    typeof attemptId !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(attemptId)
+  ) {
+    return json(400, { error: "invalid_checkout_attempt" });
   }
   if (
     productKey !== "drift_premium_yearly" &&
@@ -178,7 +185,7 @@ Deno.serve(async (request: Request) => {
       headers: {
         Authorization: `Bearer ${stripeSecret}`,
         "Content-Type": "application/x-www-form-urlencoded",
-        "Idempotency-Key": `drift-${session.id}-${productKey}`,
+        "Idempotency-Key": `drift-${session.id}-${productKey}-${attemptId}`,
       },
       body: form,
     },
