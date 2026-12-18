@@ -297,6 +297,10 @@ struct ApplePremiumActivationView: View {
                         #if !os(tvOS)
                         .textSelection(.enabled)
                         #endif
+                    Text("This is a DRIFT-generated device identifier, not your Wi-Fi or Ethernet MAC address.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     if let image = licensing.qrImage {
                         Image(decorative: image, scale: 1)
                             .interpolation(.none)
