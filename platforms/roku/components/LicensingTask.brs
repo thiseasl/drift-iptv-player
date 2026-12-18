@@ -112,7 +112,7 @@ sub runTask()
             result.status = "This device is currently on the free player tier."
         end if
     else
-        result.status = "DRIFT Device ID registered. This licence is permanently bound to this Roku."
+        result.status = "DRIFT Device ID registered. It is not a hardware MAC address. This licence is permanently bound to this Roku."
     end if
 
     m.top.result = result
