@@ -63,7 +63,7 @@ class DriftLicensingClient(context: Context) {
             builder.header("Authorization", "Bearer $accessToken")
         }
 
-        HttpClient.okHttp.newCall(builder.build()).execute().use { response ->
+        HttpClient.licensing.newCall(builder.build()).execute().use { response ->
             val body = response.body?.string().orEmpty()
             val result = runCatching { JSONObject(body) }.getOrElse { JSONObject() }
             if (!response.isSuccessful) {
@@ -87,19 +87,28 @@ class DriftLicensingClient(context: Context) {
     @Synchronized
     private fun session(): JSONObject {
         val saved = preferences.getString(KEY_AUTH_SESSION, null)
-        if (!saved.isNullOrBlank()) {
-            val parsed = secrets.decrypt(saved)?.let { runCatching { JSONObject(it) }.getOrNull() }
-            val refreshToken = parsed?.optString("refresh_token").orEmpty()
-            if (refreshToken.isNotBlank()) {
-                runCatching {
-                    return storeSession(
-                        request(
-                            "/auth/v1/token?grant_type=refresh_token",
-                            JSONObject().put("refresh_token", refreshToken),
-                        ),
-                    )
-                }
+        if (saved != null) {
+            val decrypted = secrets.decrypt(saved)
+                ?: throw IllegalStateException(
+                    "The saved DRIFT licensing session could not be unlocked. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+                )
+            val parsed = runCatching { JSONObject(decrypted) }.getOrElse {
+                throw IllegalStateException(
+                    "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+                )
             }
+            val refreshToken = parsed.optString("refresh_token")
+            check(refreshToken.isNotBlank()) {
+                "The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence."
+            }
+            // Never replace an existing anonymous identity after a failed refresh.
+            // A network timeout or invalidated token must not silently orphan a paid licence.
+            return storeSession(
+                request(
+                    "/auth/v1/token?grant_type=refresh_token",
+                    JSONObject().put("refresh_token", refreshToken),
+                ),
+            )
         }
 
         // Supabase anonymous sign-in creates a private auth identity for this installation.
