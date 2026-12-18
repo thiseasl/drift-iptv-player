@@ -23,6 +23,9 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261216000100_drift_entitlements.sql
 # Apply website checkout and permanent device binding.
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000100_website_device_licensing.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000200_stripe_website_checkout.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000300_website_event_ledger.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000400_drift_platform_registry.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
