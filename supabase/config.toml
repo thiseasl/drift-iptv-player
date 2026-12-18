@@ -24,3 +24,6 @@ verify_jwt = false
 
 [functions.pairing-inspect]
 verify_jwt = false
+
+[functions.billing-portal]
+verify_jwt = false
