@@ -50,12 +50,25 @@
     setDevice(result.deviceId);
     document.getElementById("manage-subscription-plans").hidden = !result.hasYearlyPurchase;
   }
+  function createCheckoutAttemptId() {
+    if (crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, value => value.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
   async function beginCheckout(productKey, button) {
     clearError();
     button.disabled = true;
     button.textContent = "Connecting to secure checkout…";
     try {
-      const result = await callFunction("checkout-create", { token: pairingToken, productKey });
+      const result = await callFunction("checkout-create", {
+        token: pairingToken,
+        productKey,
+        attemptId: createCheckoutAttemptId()
+      });
       if (!result.checkoutUrl || !result.checkoutUrl.startsWith("https://checkout.stripe.com/")) {
         throw new Error("The secure checkout URL was not valid.");
       }
