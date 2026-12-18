@@ -107,7 +107,7 @@ SQL
 
 # Manual Device ID lookup is rate limited by a server-side IP hash.
 psql -v ON_ERROR_STOP=1 <<'SQL'
-DO $
+DO $$
 DECLARE
   attempt integer;
   allowed boolean;
@@ -128,7 +128,7 @@ SQL
 
 # Paid purchases may progress to refund/dispute, but terminal states cannot reactivate.
 psql -v ON_ERROR_STOP=1 <<'SQL'
-DO $
+DO $$
 DECLARE
   purchase_id uuid;
   rejected boolean := false;
