@@ -1,7 +1,19 @@
 import qrcode from "./qrcode-generator";
 
+interface QrCode {
+  addData(value: string): void;
+  make(): void;
+  getModuleCount(): number;
+  isDark(row: number, column: number): boolean;
+}
+
+interface QrFactory {
+  (typeNumber: number, errorCorrectionLevel: "L" | "M" | "Q" | "H"): QrCode;
+}
+
 export function createQrMatrix(value: string): boolean[][] {
-  const qr = qrcode(0, "M");
+  const create = qrcode as unknown as QrFactory;
+  const qr = create(0, "M");
   qr.addData(value);
   qr.make();
   const size = qr.getModuleCount();
