@@ -58,6 +58,19 @@ try {
   await readFile(path.join(packageRoot, "shaka-patch", "0033-fix-DRM-Pass-keySystemAccess-by-reference-in-cloneDe.patch"));
 
   console.log("Applying Amazon's Vega patches and building Shaka Player...");
+  const setupPath = path.join(packageRoot, "scripts", "setup.sh");
+  const setupSource = await readFile(setupPath, "utf8");
+  const patchCommand = 'git am "$PATCHES_DIR"/*.patch -3';
+  if (!setupSource.includes(patchCommand)) {
+    throw new Error("Amazon's Shaka setup script changed; review its patch application step.");
+  }
+  await writeFile(
+    setupPath,
+    setupSource.replace(
+      patchCommand,
+      'git config user.name "DRIFT Shaka Build"\ngit config user.email "shaka-build@drift.invalid"\n' + patchCommand,
+    ),
+  );
   execFileSync("bash", ["scripts/setup.sh"], {
     cwd: packageRoot,
     stdio: "inherit",
