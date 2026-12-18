@@ -52,3 +52,17 @@ test("aborts a request that exceeds its timeout", async () => {
     /timed out after 1 seconds/,
   );
 });
+
+test("aborts while reading a stalled response body", async () => {
+  await assert.rejects(
+    postJson("https://drift.example/auth", {}, headers, "DRIFT sign-in", 5, async (_input, init) => {
+      const body = new ReadableStream({
+        start(controller) {
+          init?.signal?.addEventListener("abort", () => controller.error(new Error("aborted")), { once: true });
+        },
+      });
+      return new Response(body, { status: 200 });
+    }),
+    /timed out after 1 seconds/,
+  );
+});
