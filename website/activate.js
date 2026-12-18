@@ -74,7 +74,20 @@
         document.getElementById("manage-subscription").hidden = false;
         if (pollHandle) clearInterval(pollHandle);
       }
-    } catch (_) {
+    } catch (reason) {
+      const message = reason instanceof Error ? reason.message : "";
+      if (
+        message.includes("pairing_session_expired") ||
+        message.includes("pairing_session_not_found")
+      ) {
+        if (pollHandle) clearInterval(pollHandle);
+        showError(
+          "This activation link has expired. Enter the DRIFT Device ID again to create a fresh link; you can also refresh the licence in the app.",
+        );
+        deviceEntry.hidden = false;
+        plans.hidden = true;
+        success.hidden = true;
+      }
       // A temporary network error does not imply a failed purchase.
     }
   }
