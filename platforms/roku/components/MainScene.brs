@@ -52,6 +52,16 @@ sub init()
     m.seriesTitle = ""
     m.epgGuide = {}
     m.selectedEpgChannelId = ""
+    m.premiumButton = m.top.findNode("premiumButton")
+    m.premiumPanel = m.top.findNode("premiumPanel")
+    m.premiumDeviceId = m.top.findNode("premiumDeviceId")
+    m.premiumStatus = m.top.findNode("premiumStatus")
+    m.premiumQr = m.top.findNode("premiumQr")
+    m.premiumActivationUrl = m.top.findNode("premiumActivationUrl")
+    m.premiumCreateQrButton = m.top.findNode("premiumCreateQrButton")
+    m.premiumRefreshButton = m.top.findNode("premiumRefreshButton")
+    m.premiumCloseButton = m.top.findNode("premiumCloseButton")
+    m.premiumTask = invalid
 
     restoreSavedSource()
 
@@ -72,6 +82,10 @@ sub init()
     m.video.observeField("state", "onVideoStateChanged")
     m.video.observeField("position", "onPlaybackPositionChanged")
     m.playbackRetryTimer.observeField("fire", "onPlaybackRetry")
+    m.premiumButton.observeField("buttonSelected", "onPremiumOpen")
+    m.premiumCreateQrButton.observeField("buttonSelected", "onPremiumCreateQr")
+    m.premiumRefreshButton.observeField("buttonSelected", "onPremiumRefresh")
+    m.premiumCloseButton.observeField("buttonSelected", "onPremiumClose")
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
@@ -933,3 +947,67 @@ function trimWhitespace(value as String) as String
     if endIndex < startIndex then return ""
     return Mid(value, startIndex, endIndex - startIndex + 1)
 end function
+
+sub onPremiumOpen()
+    m.premiumPanel.visible = true
+    m.premiumQr.visible = false
+    m.premiumActivationUrl.text = ""
+    m.premiumDeviceId.text = "DRIFT Device ID: Registering…"
+    m.premiumStatus.text = "Creating a secure device registration…"
+    startPremiumTask("register")
+    m.premiumCreateQrButton.setFocus(true)
+end sub
+
+sub onPremiumCreateQr()
+    startPremiumTask("pairing")
+end sub
+
+sub onPremiumRefresh()
+    startPremiumTask("refresh")
+end sub
+
+sub onPremiumClose()
+    m.premiumPanel.visible = false
+    m.premiumButton.setFocus(true)
+end sub
+
+sub startPremiumTask(action as String)
+    config = getDriftSupabaseConfig()
+    if config = invalid then
+        m.premiumStatus.text = "DRIFT activation configuration is unavailable."
+        return
+    end if
+
+    m.premiumTask = CreateObject("roSGNode", "LicensingTask")
+    m.premiumTask.action = action
+    m.premiumTask.supabaseUrl = config.url
+    m.premiumTask.anonKey = config.anonKey
+    m.premiumTask.observeField("done", "onPremiumTaskDone")
+    m.premiumTask.control = "RUN"
+end sub
+
+sub onPremiumTaskDone()
+    if m.premiumTask = invalid or m.premiumTask.result = invalid then
+        m.premiumStatus.text = "The DRIFT licensing service returned no response."
+        return
+    end if
+
+    result = m.premiumTask.result
+    if result.error <> invalid and result.error <> "" then
+        m.premiumStatus.text = result.error
+        return
+    end if
+
+    if result.deviceId <> invalid and result.deviceId <> "" then
+        m.premiumDeviceId.text = "DRIFT Device ID: " + result.deviceId
+    end if
+    if result.status <> invalid and result.status <> "" then
+        m.premiumStatus.text = result.status
+    end if
+    if result.activationUrl <> invalid and result.activationUrl <> "" then
+        m.premiumQr.text = result.activationUrl
+        m.premiumQr.visible = true
+        m.premiumActivationUrl.text = result.activationUrl
+        m.premiumStatus.text = "Scan this QR code with your phone. The pairing link expires in ten minutes."
+    end if
+end sub
