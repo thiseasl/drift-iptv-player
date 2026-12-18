@@ -143,6 +143,7 @@ Deno.serve(async (request: Request) => {
       ? object.subscription
       : null;
     customerId = typeof object.customer === "string" ? object.customer : null;
+    paymentId = typeof object.payment_intent === "string" ? object.payment_intent : null;
     if (!subscriptionId) return json(200, { received: true, ignored: true });
     const subResponse = await fetch(
       `https://api.stripe.com/v1/subscriptions/${subscriptionId}`,
