@@ -14,16 +14,28 @@ A Premium/Device panel is wired into the Vega client. Configure the public Supab
 - Series episode listing with season/episode labels and native Vega playback URL construction.
 - Reuse of the compiled TypeScript web TV core for M3U parsing and Xtream URL construction.
 - Remote-focus channel list and search.
-- Vega W3C Media Player integration using `VideoPlayer` and `KeplerVideoView`, with play/pause, 10-second seek controls and elapsed/duration display for seekable VOD.
-- Direct URL-mode playback for supported progressive/transport-stream formats such as MPEG-TS, MP4 and MKV.
+- Vega W3C Media Player integration using `VideoPlayer`, with direct URL-mode playback for supported progressive formats and a Shaka/MSE path for adaptive HLS/DASH manifests.
+- Shared playback controls use the Vega media element for play/pause, 10-second seeking and elapsed/duration display where the stream exposes a seekable timeline.
+- HLS manifest URLs ending in `.m3u8` and DASH manifest URLs ending in `.mpd` are routed to Amazon's Vega-patched Shaka Player 4.16.13. Extensionless provider URLs remain on direct URL mode until reliable manifest-type detection is available. HLS sequence mode is enabled for the current IPTV MPEG-TS path.
 - Explicit lifecycle deinitialization when the app is backgrounded.
 - Provider credentials are held in memory only; this foundation does not persist them.
 - Source-scoped favourites, recently watched IDs and VOD/episode progress are stored with Amazon Vega AsyncStorage; only non-sensitive catalogue IDs and playback positions are persisted.
 - Main and Kids Mode profiles separately scope favourites, recently watched IDs and resume progress. Kids Mode hides provider-labelled adult content in catalogues, series episodes and direct playback.
 
-## Known playback limitation
+## Adaptive playback build
 
-HLS (`.m3u8`) and DASH (`.mpd`) adaptive streams require an MSE player integration such as Amazon's Vega-supported Shaka Player. That adapter is not yet included. The initial app surfaces this limitation rather than attempting unsupported playback.
+The Vega app builds Amazon's Shaka Player 4.16.13 integration from the official Amazon source package. The package is downloaded at build time (not committed to this repository), verified against its pinned SHA-256, patched against the matching upstream Shaka tag, and built into the generated `src/shakaplayer/dist` directory. Amazon's polyfills and wrapper source are staged under `src/polyfills` and `src/shakaplayer`; these generated files are git-ignored.
+
+The build requires Git, Python 3, Java 21+, Node.js 22 and npm, plus network access to Amazon's package host and the upstream Shaka Git repository. Run:
+
+```sh
+npm run build:shaka
+npm run typecheck
+npm run test:adaptive-playback
+npm run build:app
+```
+
+The `pretypecheck` and `prebuild:app` hooks prepare Shaka automatically. The adapter currently classifies manifests by `.m3u8` and `.mpd` URL suffixes; extensionless HLS/DASH endpoints are not automatically detected. CI compilation is not proof of working adaptive playback: real HLS/DASH streams still require a Vega Virtual Device or physical Fire TV Vega test.
 
 ## Build prerequisites
 
@@ -41,7 +53,7 @@ The build produces architecture-specific `.vpkg` packages under `build/`. GitHub
 
 ## Remaining work
 
-- Integrate Shaka/MSE for HLS/DASH and validate MPEG-TS sequence mode.
+- Validate Shaka/MSE HLS/DASH playback and MPEG-TS sequence behavior on Vega Virtual Device and physical Fire TV Vega hardware.
 - Protect Kids Mode with an actual parental lock; the current profile selector and content-label filtering are not a secure parental boundary.
 - Validate profile-isolated persistent storage and resume behavior on physical Vega devices.
 - Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.

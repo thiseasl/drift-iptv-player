@@ -32,8 +32,15 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Set up Java for Amazon Shaka build
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
       - name: Install Vega React Native dependencies
         run: npm install --no-audit --no-fund
+      - name: Build patched Amazon Shaka Player
+        run: npm run build:shaka
       - name: Type-check client and shared core
         run: npm run typecheck
       - name: Test provider source URL validation
@@ -44,3 +51,5 @@ jobs:
         run: npm run test:request-generation
       - name: Test UTF-8 playlist size limits
         run: npm run test:playlist-limits
+      - name: Test adaptive manifest detection
+        run: npm run test:adaptive-playback
