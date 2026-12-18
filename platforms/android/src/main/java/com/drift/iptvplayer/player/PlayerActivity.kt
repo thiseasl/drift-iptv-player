@@ -623,7 +623,10 @@ class PlayerActivity : ComponentActivity() {
                         delay(PlaybackRetryPolicy.delayMs(attempt))
                         // Channel might have changed during the wait (user hit CH+/-): skip
                         // the retry in that case, the new channel's own prepare() is running.
-                        if (channels.getOrNull(currentIndex)?.id == channel?.id) retryCurrent(resetRetryBudget = false)
+                        autoRetryJob = null
+                        if (channels.getOrNull(currentIndex)?.id == channel?.id) {
+                            retryCurrent(resetRetryBudget = false, cancelPendingAutoRetry = false)
+                        }
                     }
                     return
                 }
@@ -857,7 +860,16 @@ class PlayerActivity : ComponentActivity() {
         retryCurrent(resetRetryBudget = true)
     }
 
-    private fun retryCurrent(resetRetryBudget: Boolean) {
+    private fun retryCurrent(
+        resetRetryBudget: Boolean,
+        cancelPendingAutoRetry: Boolean = true,
+    ) {
+        // A user-triggered retry supersedes any delayed automatic retry. Without
+        // cancelling it, a stale job can prepare the same stream a second time.
+        if (cancelPendingAutoRetry) {
+            autoRetryJob?.cancel()
+            autoRetryJob = null
+        }
         if (resetRetryBudget) {
             autoRetryCount = 0
             autoRetryResetJob?.cancel()
