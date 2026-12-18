@@ -12,6 +12,8 @@ DRIFT for macOS is a native SwiftUI desktop client using AVKit/AVPlayer.
 
 ## Build
 
+The XCTest target imports the application module (`DRIFT`) while the Xcode project/scheme is named `DRIFTmacOS`.
+
 Requires macOS 14+, Xcode and XcodeGen.
 
 ```sh
