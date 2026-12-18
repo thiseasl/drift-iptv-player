@@ -3,7 +3,8 @@ alter table public.drift_website_purchases
   add column if not exists provider_customer_id text,
   add column if not exists provider_subscription_id text,
   add column if not exists subscription_status text,
-  add column if not exists current_period_end timestamptz;
+  add column if not exists current_period_end timestamptz,
+  add column if not exists provider_event_created_at timestamptz;
 
 alter table public.drift_website_purchases
   drop constraint if exists drift_website_purchases_status_check;
@@ -130,4 +131,4 @@ end;
 $$;
 
 revoke all on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text,timestamptz) from public, anon, authenticated;
-grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text) to service_role;
+grant execute on function public.apply_drift_website_purchase_event(text,text,text,text,text,timestamptz,text,timestamptz) to service_role;
