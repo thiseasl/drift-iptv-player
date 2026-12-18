@@ -1,4 +1,6 @@
 import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
+import { Crypto } from "@amazon-devices/keplercrypto";
+import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
 
@@ -22,11 +24,10 @@ const BASE_URL = DRIFT_SUPABASE_URL;
 const ANON_KEY = DRIFT_SUPABASE_ANON_KEY;
 
 function createInstallationUuid(): string {
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16);
-    const value = char === "x" ? random : (random & 0x3) | 0x8;
-    return value.toString(16);
-  });
+  // Use Vega's cryptographically secure RNG. Never downgrade permanent device
+  // binding identifiers to Math.random if the native crypto service is unavailable.
+  const crypto = new Crypto();
+  return createInstallationId((length) => new Uint8Array(crypto.getRandom(length)));
 }
 
 /**
