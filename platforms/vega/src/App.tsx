@@ -20,7 +20,7 @@ import {
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
 import { RequestGeneration } from "./request-generation";
-import { exceedsPlaylistByteLimit } from "./playlist-limits";
+import { exceedsPlaylistByteLimit, MAX_PLAYLIST_BYTES } from "./playlist-limits";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
 import {
   buildXtreamApiUrl,
