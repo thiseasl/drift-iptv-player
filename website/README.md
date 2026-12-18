@@ -20,6 +20,7 @@ Configure these secrets in the production Supabase project:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `DRIFT_WEBSITE_URL` — exact official HTTPS origin, for example `https://www.example.com`
 - `DRIFT_WEBSITE_CHECKOUT_ENABLED` — leave unset/`false` until storefront-policy review, legal pages and end-to-end testing are complete; set to `true` only when public website checkout is approved for the target distribution
+- `websiteCheckoutEnabled` in the public `config.js` — keep `false` by default; set to `true` only for a deployment whose server-side checkout flag is also enabled
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 - `STRIPE_PRICE_YEARLY`
