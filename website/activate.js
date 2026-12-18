@@ -1,0 +1,115 @@
+(() => {
+  const config = window.DRIFT_CONFIG || {};
+  const root = String(config.supabaseUrl || "").replace(/\/$/, "");
+  const anonKey = config.supabaseAnonKey || "";
+  const deviceForm = document.getElementById("device-form");
+  const deviceEntry = document.getElementById("device-entry");
+  const plans = document.getElementById("plans");
+  const success = document.getElementById("success");
+  const deviceLabel = document.getElementById("device-label");
+  const error = document.getElementById("error");
+  const status = document.getElementById("activation-status");
+  let pairingToken = new URLSearchParams(location.search).get("token") || "";
+  let pollHandle = null;
+
+  function showError(message) {
+    error.textContent = message;
+    error.hidden = false;
+  }
+  function clearError() {
+    error.textContent = "";
+    error.hidden = true;
+  }
+  async function callFunction(name, payload) {
+    if (!root || !anonKey) throw new Error("DRIFT website activation is not configured yet.");
+    const response = await fetch(root + "/functions/v1/" + name, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: anonKey, Authorization: "Bearer " + anonKey },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || data.error || "Request failed. Please try again.");
+    return data;
+  }
+  function setDevice(deviceId) {
+    deviceLabel.textContent = deviceId;
+    deviceEntry.hidden = true;
+    plans.hidden = false;
+  }
+  async function startByDeviceId(deviceId) {
+    const result = await callFunction("pairing-start", { deviceId });
+    pairingToken = result.token || new URL(result.activationUrl).searchParams.get("token");
+    if (!pairingToken) throw new Error("The activation service did not return a pairing token.");
+    history.replaceState({}, "", "/activate?token=" + encodeURIComponent(pairingToken));
+    setDevice(result.deviceId);
+  }
+  async function loadPairing() {
+    if (!pairingToken) return;
+    const result = await callFunction("pairing-inspect", { token: pairingToken });
+    setDevice(result.deviceId);
+  }
+  async function beginCheckout(productKey, button) {
+    clearError();
+    button.disabled = true;
+    button.textContent = "Connecting to secure checkout…";
+    try {
+      const result = await callFunction("checkout-create", { token: pairingToken, productKey });
+      if (!result.checkoutUrl || !result.checkoutUrl.startsWith("https://checkout.stripe.com/")) {
+        throw new Error("The secure checkout URL was not valid.");
+      }
+      location.assign(result.checkoutUrl);
+    } catch (reason) {
+      showError(reason instanceof Error ? reason.message : "Checkout could not be started.");
+      button.disabled = false;
+      button.textContent = productKey === "drift_premium_yearly" ? "Choose yearly" : "Choose lifetime";
+    }
+  }
+  async function pollActivation() {
+    try {
+      const result = await callFunction("pairing-status", { token: pairingToken });
+      if (result.active) {
+        status.textContent = "Premium is active on your DRIFT device. Return to the app and refresh your licence.";
+        if (pollHandle) clearInterval(pollHandle);
+      }
+    } catch (_) {
+      // A temporary network error does not imply a failed purchase.
+    }
+  }
+
+  deviceForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    clearError();
+    const button = document.getElementById("connect-device");
+    const deviceId = document.getElementById("device-id").value.trim().toUpperCase();
+    button.disabled = true;
+    button.textContent = "Checking device…";
+    try {
+      await startByDeviceId(deviceId);
+    } catch (reason) {
+      showError(reason instanceof Error ? reason.message : "Device could not be found.");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Continue";
+    }
+  });
+  document.querySelectorAll("[data-product]").forEach(button => {
+    button.addEventListener("click", () => beginCheckout(button.dataset.product, button));
+  });
+
+  if (new URLSearchParams(location.search).has("session_id")) {
+    deviceEntry.hidden = true;
+    plans.hidden = true;
+    success.hidden = false;
+    if (pairingToken) {
+      void pollActivation();
+      pollHandle = setInterval(pollActivation, 4000);
+    }
+  } else if (pairingToken) {
+    deviceEntry.hidden = true;
+    void loadPairing().catch(reason => {
+      showError(reason instanceof Error ? reason.message : "This activation link is invalid or expired.");
+      deviceEntry.hidden = false;
+      plans.hidden = true;
+    });
+  }
+})();
