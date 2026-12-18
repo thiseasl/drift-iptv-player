@@ -160,6 +160,40 @@ Deno.serve(async (request: Request) => {
     }
   }
 
+  if (productKey === "drift_premium_lifetime") {
+    const existingLifetimeUrl = new URL(
+      "/rest/v1/drift_website_purchases",
+      supabaseUrl,
+    );
+    existingLifetimeUrl.searchParams.set("select", "id");
+    existingLifetimeUrl.searchParams.set("device_id", `eq.${device.id}`);
+    existingLifetimeUrl.searchParams.set(
+      "product_key",
+      "eq.drift_premium_lifetime",
+    );
+    existingLifetimeUrl.searchParams.set("provider", "eq.stripe");
+    existingLifetimeUrl.searchParams.set("status", "eq.paid");
+    existingLifetimeUrl.searchParams.set("limit", "1");
+    const existingLifetimeResponse = await fetch(existingLifetimeUrl, {
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+      },
+    });
+    if (!existingLifetimeResponse.ok) {
+      return json(503, { error: "lifetime_license_lookup_failed" });
+    }
+    const existingLifetime = await existingLifetimeResponse.json() as Array<{
+      id: string;
+    }>;
+    if (existingLifetime.length > 0) {
+      return json(409, {
+        error: "lifetime_license_already_exists",
+        message: "This device already has a lifetime DRIFT Premium licence.",
+      });
+    }
+  }
+
   const priceId = productKey === "drift_premium_yearly"
     ? yearlyPrice
     : lifetimePrice;
