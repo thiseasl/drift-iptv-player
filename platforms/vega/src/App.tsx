@@ -841,6 +841,7 @@ export default function App() {
               <Text style={styles.buttonText}>Close</Text>
             </Pressable>
           </View>
+          <Text style={styles.muted}>Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</Text>
           <Text style={styles.muted}>Premium unlocks the DRIFT player software only. It does not include playlists, channels or streaming content.</Text>
           <Text style={styles.deviceCode}>DRIFT Device ID: {premiumDeviceCode}</Text>
           <Text style={styles.muted}>This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.</Text>
