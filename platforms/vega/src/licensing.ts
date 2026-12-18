@@ -1,4 +1,5 @@
 import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
+import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 
 type Session = {
   access_token: string;
@@ -15,8 +16,8 @@ export type VegaPairing = {
   expiresAt: string;
 };
 
-const BASE_URL = process.env.DRIFT_SUPABASE_URL ?? "";
-const ANON_KEY = process.env.DRIFT_SUPABASE_ANON_KEY ?? "";
+const BASE_URL = DRIFT_SUPABASE_URL;
+const ANON_KEY = DRIFT_SUPABASE_ANON_KEY;
 
 function createInstallationUuid(): string {
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
