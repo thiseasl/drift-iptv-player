@@ -1,6 +1,6 @@
 # DRIFT entitlement backend foundation
 
-This directory contains the first deployable Supabase foundation for DRIFT account-linked entitlements and device registration.
+This directory contains the Supabase foundation for DRIFT device registration and website-only, permanently device-bound Premium entitlements.
 
 ## Why Supabase
 
@@ -11,7 +11,10 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 - PostgreSQL migration for device registrations, verified entitlement grants, purchase transactions and an idempotent store-event ledger.
 - RLS lets authenticated users read only their own device and entitlement metadata.
 - No client writes to entitlements, purchase transactions or provider events.
-- An authenticated `device-register` Edge Function that resolves the caller from Supabase Auth and upserts only that caller's installation record.
+- An authenticated `device-register` Edge Function that resolves the caller from Supabase Auth, upserts only that caller's installation record, and returns a stable `DRFT-...` activation code.
+- A website purchase ledger and short-lived QR pairing-session table, both inaccessible to client roles.
+- Database guards that make purchase-to-device and entitlement-to-device bindings immutable and prevent reactivation of a revoked device.
+- Entitlement snapshots scoped to the exact authenticated device, not merely the customer account.
 - An authenticated `entitlement-snapshot` Edge Function that derives the current entitlement from verified grants.
 - Purchase-token storage columns are designed for encrypted values; raw tokens are never returned by API functions.
 
@@ -20,10 +23,15 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 1. Create a Supabase project and install the Supabase CLI.
 2. Link the project and apply migrations with `supabase db push`.
 3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` for Edge Functions.
-4. Deploy `device-register` and `entitlement-snapshot`.
-5. Call each function with an authenticated Supabase access token.
+4. Apply all migrations, including `20261218000100_website_device_licensing.sql`.
+5. Deploy `device-register` and `entitlement-snapshot`.
+6. Call `device-register` with an authenticated Supabase access token; retain the returned DRIFT Device ID. Call `entitlement-snapshot` with the registered database device UUID as `deviceId`.
 
 Do not put the service-role key in any client app, repository secret exposed to build output, or public configuration.
+
+## Still required before production sales
+
+The migration establishes permanent device binding and the data model, but it does not yet include a live payment provider, signed checkout webhook, website checkout pages, or pairing-session Edge Functions. Do not mark purchases paid from client callbacks. Implement and test those server-side integrations before enabling sales.
 
 ## Deliberately not enabled yet
 
@@ -35,7 +43,7 @@ This foundation does not grant trials, accept purchase claims, or mark purchases
 
 The 7-day trial must be granted by a trusted server policy and cannot be reset by reinstalling an app or creating another local profile. Storefront-specific trial eligibility and payment conversion disclosures must be preserved. Production purchase buttons must remain disabled until all verification, restore, renewal, refund, revocation and sandbox acceptance tests pass.
 
-The installation ID is an app-generated identifier, not hardware attestation. Device limits and enforcement are intentionally not imposed until the product owner selects a policy and platform-specific identity behavior is validated.
+The displayed DRIFT Device ID is a generated MAC-style identifier, not a literal hardware MAC address. A real MAC is not available consistently to third-party apps across phones, computers and Smart TVs. Each registered installation receives a persistent identifier; paid entitlements are permanently bound to that device record. Reinstall, factory reset, lost identity, or a new physical device does not transfer a licence. The backend refuses activation on a different device.
 
 ## Product keys
 
