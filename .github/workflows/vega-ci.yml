@@ -42,3 +42,5 @@ jobs:
         run: npm run test:licensing
       - name: Test stale async request guards
         run: npm run test:request-generation
+      - name: Test UTF-8 playlist size limits
+        run: npm run test:playlist-limits
