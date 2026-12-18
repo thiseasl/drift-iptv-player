@@ -2,6 +2,10 @@
 
 This is a separate native React Native for Vega application for Fire TV devices running Vega OS. It does not reuse the Android APK; Vega OS is a separate runtime.
 
+## DRIFT device activation
+
+A Premium/Device panel is wired into the Vega client. Configure the public Supabase URL and anon key in `src/drift-config.ts`, enable anonymous sign-in in Supabase Auth, and the app can register a generated installation ID, display its backend-issued DRIFT Device ID, create a short-lived website activation link, and refresh the device-scoped entitlement. It does not read a hardware MAC address. The current Vega implementation uses app-private AsyncStorage for the anonymous auth refresh session; this is not a hardware-backed secure vault. Replace it with a validated Vega secure-storage adapter before production release. QR rendering is also still pending; the manual Device ID and activation-link flow is available as a fallback.
+
 ## Current foundation
 
 - React Native 0.83 with the Vega 2.0 runtime.
