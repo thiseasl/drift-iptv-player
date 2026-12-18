@@ -16,7 +16,7 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 - Database guards that make purchase-to-device and entitlement-to-device bindings immutable and prevent reactivation of a revoked device.
 - Entitlement snapshots scoped to the exact authenticated device, not merely the customer account.
 - An authenticated `entitlement-snapshot` Edge Function that derives the current entitlement from verified grants for the exact registered device.
-- Website pairing functions for QR and manual DRIFT Device ID activation, plus a short-lived activation-status check.
+- Website pairing functions for QR and manual DRIFT Device ID activation, plus a short-lived activation-status check and IP-hashed rate limiting on manual code lookups.
 - Stripe hosted checkout creation, signed webhook verification, idempotent event ledger processing, and hosted yearly subscription management.
 - Platform registry covering Android, iOS/iPadOS, macOS, tvOS, Windows, Roku, Tizen, webOS, VIDAA, Whale, Titan, Web TV and Vega/Fire TV.
 - Purchase-token storage columns are designed for encrypted values; raw tokens are never returned by API functions.
