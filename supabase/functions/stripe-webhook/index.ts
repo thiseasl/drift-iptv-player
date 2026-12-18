@@ -164,16 +164,35 @@ Deno.serve(async (request: Request) => {
       ? new Date(sub.current_period_end * 1000).toISOString()
       : null;
     purchaseStatus = "paid";
-  } else if (eventType === "charge.refunded") {
+  } else if (
+    eventType === "charge.refunded" || eventType === "charge.dispute.created"
+  ) {
     paymentId = typeof object.payment_intent === "string"
       ? object.payment_intent
       : null;
-    purchaseStatus = "refunded";
-  } else if (eventType === "charge.dispute.created") {
-    paymentId = typeof object.payment_intent === "string"
-      ? object.payment_intent
-      : null;
-    purchaseStatus = "disputed";
+    const invoiceId = typeof object.invoice === "string" ? object.invoice : null;
+    if (invoiceId) {
+      const invoiceResponse = await fetch(
+        `https://api.stripe.com/v1/invoices/${invoiceId}`,
+        {
+          headers: { Authorization: `Bearer ${stripeSecret}` },
+        },
+      );
+      if (!invoiceResponse.ok) {
+        return json(502, { error: "invoice_verification_failed" });
+      }
+      const invoice = await invoiceResponse.json() as {
+        subscription?: string | null;
+        payment_intent?: string | null;
+      };
+      subscriptionId = typeof invoice.subscription === "string"
+        ? invoice.subscription
+        : null;
+      if (!paymentId && typeof invoice.payment_intent === "string") {
+        paymentId = invoice.payment_intent;
+      }
+    }
+    purchaseStatus = eventType === "charge.refunded" ? "refunded" : "disputed";
   } else {
     return json(200, { received: true, ignored: true });
   }
