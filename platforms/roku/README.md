@@ -2,6 +2,10 @@
 
 This is a native Roku SceneGraph / BrightScript client foundation. Roku is a separate application target and does not run the Android or web TV application.
 
+## DRIFT device licensing
+
+The Roku client now has a Premium/Device panel with a server-issued DRIFT Device ID and a local QR activation flow. It generates a random installation UUID with Roku's `roDeviceInfo.GetRandomUUID()` and stores the anonymous Supabase auth session encrypted with `roDeviceCrypto` using the device-scoped key. It never uses the Roku serial, advertising ID, MAC address or another hardware identifier as the licence key. Configure the Supabase URL and public anon key in `components/MainScene.brs` (`getDriftSupabaseConfig`) and enable anonymous Supabase sign-ins before testing. The QR component is vendored under `components/qrCode` with its MIT license and attribution to Paramount / Project Nayuki.
+
 ## Current functionality
 
 - M3U/M3U8 URL entry using Roku's TextEditBox.

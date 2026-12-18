@@ -1,0 +1,6 @@
+// Copy to config.js in the website deployment. Never place service-role or Stripe secrets here.
+window.DRIFT_CONFIG = {
+  supabaseUrl: "https://YOUR_PROJECT_REF.supabase.co",
+  supabaseAnonKey: "YOUR_SUPABASE_ANON_KEY",
+  websiteCheckoutEnabled: false
+};

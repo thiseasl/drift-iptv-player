@@ -27,6 +27,10 @@ To build without running tests, use `build` instead of `test` and a generic iOS 
 
 The Xcode pre-build script invokes `:shared-core:embedAndSignAppleFrameworkForXcode` and links `DriftShared.framework`.
 
+## DRIFT device licensing
+
+The iOS client now includes a Premium activation sheet. It creates a device-only installation UUID, uses Supabase anonymous authentication with the session stored in Keychain, displays the backend-issued DRIFT Device ID, generates a local QR code using Core Image, and refreshes the device-scoped entitlement. It never reads or sends a hardware MAC address. Supply `DRIFT_SUPABASE_URL` and `DRIFT_SUPABASE_ANON_KEY` as Xcode build environment variables; enable anonymous sign-ins in Supabase Auth. Production configuration and physical-device validation are still required.
+
 ## Current scope
 
 The native client supports M3U/M3U8 URL and local document imports, Xtream Codes authentication, saved source configurations (up to three playlists), Keychain-backed source credentials, Live/Movies/Series catalogues, search and category filtering, XMLTV Now/Next, local profiles, profile-scoped favourites and Kids Mode, and per-profile local watch progress with Continue Watching and resume support.

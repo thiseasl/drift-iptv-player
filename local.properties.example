@@ -15,3 +15,8 @@ TMDB_BEARER_TOKEN=
 # RELEASE_STORE_PASSWORD=
 # RELEASE_KEY_ALIAS=
 # RELEASE_KEY_PASSWORD=
+
+# Supabase public client configuration for DRIFT device licensing.
+# The anon key is public client configuration; never put the service-role key here.
+DRIFT_SUPABASE_URL=
+DRIFT_SUPABASE_ANON_KEY=

@@ -86,6 +86,7 @@ struct TVHomeView: View {
     @State private var watchProgressSeconds = UserDefaults.standard.dictionary(forKey: "watchProgressSeconds") as? [String: Double] ?? [:]
     @State private var continueWatchingOnly = false
     @State private var selectedCategory = "All"
+    @State private var showPremiumActivation = false
 
     private var filteredEntries: [TVPlaylistEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -119,6 +120,7 @@ struct TVHomeView: View {
                             .font(.headline)
                             .foregroundStyle(.secondary)
                     }
+                    Button("Premium") { showPremiumActivation = true }
                 }
                 Picker("Provider", selection: $sourceMode) {
                     ForEach(TVSourceMode.allCases) { mode in
@@ -322,6 +324,9 @@ struct TVHomeView: View {
                 isShowingEpisodes = false
                 selectedCategory = "All"
                 errorMessage = nil
+            }
+            .sheet(isPresented: $showPremiumActivation) {
+                ApplePremiumActivationView(platform: "tvos")
             }
         }
     }

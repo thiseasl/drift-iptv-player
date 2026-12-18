@@ -16,7 +16,7 @@
           <div class="brand">DRIFT</div>
           <div class="tagline">Your entertainment, organised.</div>
         </div>
-        <div class="product-label">IPTV PLAYER</div>
+        <div class="topbar-actions"><div class="product-label">IPTV PLAYER</div><button id="premium-button" class="secondary-button" type="button">Premium / Device</button></div>
       </header>
       <main>
         <section id="setup-panel" class="panel setup-panel">
@@ -79,6 +79,25 @@
         </section>
       </main>
 
+      <section id="premium-panel" class="panel premium-panel" hidden aria-labelledby="premium-title">
+        <div class="player-header">
+          <div><div class="section-kicker">DRIFT LICENCE</div><h2 id="premium-title">Device & Premium</h2></div>
+          <button id="premium-close" class="secondary-button" type="button">Close</button>
+        </div>
+        <p class="muted">DRIFT Premium unlocks the player software only. It does not include playlists, channels or streaming content.</p>
+        <p id="premium-device" class="device-id">Registering this installation…</p>
+        <div class="premium-actions">
+          <button id="copy-device-id" class="secondary-button" type="button" disabled>Copy Device ID</button>
+          <button id="refresh-licence" class="secondary-button" type="button" disabled>Refresh licence</button>
+          <button id="create-pairing" class="primary-button" type="button" disabled>Get website activation link</button>
+        </div>
+        <p id="premium-status" class="player-status" role="status" aria-live="polite"></p>
+        <canvas id="premium-qr" class="premium-qr" width="320" height="320" hidden aria-label="DRIFT activation QR code"></canvas>
+        <a id="premium-activation-link" class="activation-link" href="#" target="_blank" rel="noopener" hidden>Open official DRIFT website</a>
+        <p class="privacy-note">Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</p>
+        <p class="privacy-note">Each licence is permanently bound to this DRIFT installation. Hardware MAC addresses are not collected or used.</p>
+      </section>
+
       <div id="series-modal" class="player-modal" hidden>
         <div class="player-header">
           <div>
@@ -118,7 +137,8 @@
         <p id="player-error" class="error-message" role="alert"></p>
       </div>
     </div>
-    <script src="$WEBAPIS/webapis/webapis.js"></script>
+    <script src="./drift-config.js"></script>
+  <script src="$WEBAPIS/webapis/webapis.js"></script>
   <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

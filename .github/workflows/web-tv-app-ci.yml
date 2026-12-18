@@ -13,6 +13,7 @@ on:
       - "platforms/vidaa/**"
       - "platforms/whale/**"
       - "platforms/titan/**"
+      - "website/**"
       - ".github/workflows/web-tv-app-ci.yml"
   push:
     branches: [main]
@@ -24,6 +25,7 @@ on:
       - "platforms/vidaa/**"
       - "platforms/whale/**"
       - "platforms/titan/**"
+      - "website/**"
       - ".github/workflows/web-tv-app-ci.yml"
   workflow_dispatch:
 
@@ -62,3 +64,20 @@ jobs:
           for platform in tizen webos vidaa whale titan; do
             test -s "../$platform/package/index.html"
           done
+
+      - name: Validate website activation flow
+        run: |
+          node --check ../../website/activate.js
+          cp ../../website/config.js.example /tmp/drift-config.js
+          node --check /tmp/drift-config.js
+          node - <<'NODE'
+          const fs = require("node:fs");
+          const html = fs.readFileSync("../../website/index.html", "utf8");
+          const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
+          if (new Set(ids).size !== ids.length) {
+            throw new Error("The DRIFT website contains duplicate element IDs.");
+          }
+          for (const id of ["device-form", "plans", "checkout-disabled", "success", "manage-subscription-plans"]) {
+            if (!ids.includes(id)) throw new Error(`Missing website activation element: ${id}`);
+          }
+          NODE

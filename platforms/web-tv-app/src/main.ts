@@ -13,6 +13,8 @@ import {
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
 import { createMediaEngine } from "./media-engine.js";
+import { DriftLicensingClient, type DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
+import { createQrMatrix } from "../../shared-js/qr-matrix.js";
 import "./styles.css";
 
 declare global {
@@ -25,9 +27,10 @@ declare global {
     };
     chrome?: {
       webview?: {
-        postMessage: (message: string) => void;
-        addEventListener: (type: "message", listener: (event: MessageEvent) => void) => void;
-        removeEventListener: (type: "message", listener: (event: MessageEvent) => void) => void;
+        hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
+        postMessage?: (message: string) => void;
+        addEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
+        removeEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
       };
     };
   }
@@ -285,57 +288,6 @@ profileSelect.addEventListener("change", () => {
   renderCatalogue();
 });
 profileSelect.value = activeProfileId;
-
-/** Windows WebView2 credential operations are deliberately allow-listed and request-scoped. */
-async function requestWindowsCredential(
-  operation: "save" | "read" | "delete",
-  values: { accountKey: string; username?: string; password?: string },
-): Promise<{ username?: string; password?: string }> {
-  const bridge = window.chrome?.webview;
-  if (!bridge) throw new Error("Native credential storage is unavailable.");
-  const requestId = `drift-${Date.now()}-${Math.random().toString(16).slice(2)}`;
-  return await new Promise((resolve, reject) => {
-    const timeout = window.setTimeout(() => {
-      bridge.removeEventListener("message", onMessage);
-      reject(new Error("Windows credential storage timed out."));
-    }, 5000);
-    const onMessage = (event: MessageEvent) => {
-      let response: unknown;
-      try { response = typeof event.data === "string" ? JSON.parse(event.data) : event.data; }
-      catch { return; }
-      if (!response || typeof response !== "object" || !("requestId" in response)
-        || response.requestId !== requestId) return;
-      window.clearTimeout(timeout);
-      bridge.removeEventListener("message", onMessage);
-      const result = response as { ok?: boolean; username?: string; password?: string };
-      if (!result.ok) reject(new Error("Windows Credential Manager rejected the request."));
-      else resolve({ username: result.username, password: result.password });
-    };
-    bridge.addEventListener("message", onMessage);
-    bridge.postMessage(JSON.stringify({ requestId, operation, ...values }));
-  });
-}
-
-async function restoreWindowsXtreamCredentials(): Promise<void> {
-  const bridge = window.chrome?.webview;
-  if (!bridge) return;
-  try {
-    const raw = localStorage.getItem("drift:windows:last-xtream-source");
-    if (!raw) return;
-    const saved = JSON.parse(raw) as { host?: string; username?: string; accountKey?: string };
-    if (!saved.host || !saved.username || !saved.accountKey) return;
-    const result = await requestWindowsCredential("read", { accountKey: saved.accountKey });
-    if (!result.password) return;
-    sourceMode.value = "xtream";
-    sourceMode.dispatchEvent(new Event("change"));
-    serverInput.value = saved.host;
-    usernameInput.value = saved.username;
-    passwordInput.value = result.password;
-  } catch {
-    // The source form remains usable; users can re-enter credentials if the vault is unavailable.
-  }
-}
-void restoreWindowsXtreamCredentials();
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
@@ -419,9 +371,7 @@ async function connectSource(): Promise<void> {
           const accountKey = sameAccount ? previous.accountKey! : crypto.randomUUID();
           await requestWindowsCredential("save", { accountKey, username: credentials.username, password: credentials.password });
           localStorage.setItem("drift:windows:last-xtream-source", JSON.stringify({
-            host: credentials.host,
-            username: credentials.username,
-            accountKey,
+            host: credentials.host, username: credentials.username, accountKey,
           }));
         } catch {
           catalogueError.textContent = "Connected, but Windows could not save credentials to Credential Manager. Re-enter them next time.";
@@ -1076,4 +1026,213 @@ window.addEventListener("pagehide", () => {
 window.addEventListener("beforeunload", () => {
   mediaEngine.stop();
   activeCredentials = null;
+});
+
+type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
+type DriftWindowsSecureStorage = {
+  Read(key: string): Promise<string | null>;
+  Save(key: string, value: string): Promise<void>;
+  Delete(key: string): Promise<void>;
+};
+declare global {
+  interface Window {
+    DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig;
+    chrome?: {
+      webview?: {
+        hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
+        postMessage?: (message: string) => void;
+        addEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
+        removeEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
+      };
+    };
+  }
+}
+
+/** Windows WebView2 credential operations are request-scoped and use the native allow-listed bridge. */
+async function requestWindowsCredential(
+  operation: "save" | "read" | "delete",
+  values: { accountKey: string; username?: string; password?: string },
+): Promise<{ username?: string; password?: string }> {
+  const bridge = window.chrome?.webview;
+  if (!bridge?.postMessage || !bridge.addEventListener || !bridge.removeEventListener) {
+    throw new Error("Native credential storage is unavailable.");
+  }
+  const requestId = "drift-" + Date.now() + "-" + Math.random().toString(16).slice(2);
+  return await new Promise((resolve, reject) => {
+    const timeout = window.setTimeout(() => {
+      bridge.removeEventListener!("message", onMessage);
+      reject(new Error("Windows credential storage timed out."));
+    }, 5000);
+    const onMessage = (event: MessageEvent) => {
+      let response: unknown;
+      try { response = typeof event.data === "string" ? JSON.parse(event.data) : event.data; }
+      catch { return; }
+      if (!response || typeof response !== "object" || !("requestId" in response)
+        || response.requestId !== requestId) return;
+      window.clearTimeout(timeout);
+      bridge.removeEventListener!("message", onMessage);
+      const result = response as { ok?: boolean; username?: string; password?: string };
+      if (!result.ok) reject(new Error("Windows Credential Manager rejected the request."));
+      else resolve({ username: result.username, password: result.password });
+    };
+    bridge.addEventListener!("message", onMessage);
+    bridge.postMessage!(JSON.stringify({ requestId, operation, ...values }));
+  });
+}
+
+async function restoreWindowsXtreamCredentials(): Promise<void> {
+  const bridge = window.chrome?.webview;
+  if (!bridge) return;
+  try {
+    const raw = localStorage.getItem("drift:windows:last-xtream-source");
+    if (!raw) return;
+    const saved = JSON.parse(raw) as { host?: string; username?: string; accountKey?: string };
+    if (!saved.host || !saved.username || !saved.accountKey) return;
+    const result = await requestWindowsCredential("read", { accountKey: saved.accountKey });
+    if (!result.password) return;
+    sourceMode.value = "xtream";
+    sourceMode.dispatchEvent(new Event("change"));
+    serverInput.value = saved.host;
+    usernameInput.value = saved.username;
+    passwordInput.value = result.password;
+  } catch {
+    // The source form remains usable; users can re-enter credentials if the vault is unavailable.
+  }
+}
+void restoreWindowsXtreamCredentials();
+
+const premiumButton = document.getElementById("premium-button") as HTMLButtonElement | null;
+const premiumPanel = document.getElementById("premium-panel") as HTMLElement | null;
+const premiumClose = document.getElementById("premium-close") as HTMLButtonElement | null;
+const premiumDevice = document.getElementById("premium-device") as HTMLParagraphElement | null;
+const premiumStatus = document.getElementById("premium-status") as HTMLParagraphElement | null;
+const premiumCopy = document.getElementById("copy-device-id") as HTMLButtonElement | null;
+const premiumRefresh = document.getElementById("refresh-licence") as HTMLButtonElement | null;
+const premiumPair = document.getElementById("create-pairing") as HTMLButtonElement | null;
+const premiumLink = document.getElementById("premium-activation-link") as HTMLAnchorElement | null;
+const premiumQr = document.getElementById("premium-qr") as HTMLCanvasElement | null;
+const licensingConfig = window.DRIFT_RUNTIME_CONFIG;
+const licensingPlatform = /Tizen/i.test(navigator.userAgent)
+  ? "tizen"
+  : /webOS|web0s/i.test(navigator.userAgent)
+  ? "webos"
+  : /VIDAA/i.test(navigator.userAgent)
+  ? "vidaa"
+  : /Whale/i.test(navigator.userAgent)
+  ? "whale"
+  : /Titan/i.test(navigator.userAgent)
+  ? "titan"
+  : /Windows/i.test(navigator.userAgent)
+  ? "windows"
+  : "web_tv";
+const windowsSecureStorage = window.chrome?.webview?.hostObjects?.driftSecureStorage;
+const licensingStorage: DriftLicensingStorage = /Windows/i.test(navigator.userAgent)
+  ? windowsSecureStorage
+    ? {
+      getItem: (key) => windowsSecureStorage.Read(key),
+      setItem: (key, value) => windowsSecureStorage.Save(key, value),
+    }
+    : {
+      getItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
+      setItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
+    }
+  : window.localStorage;
+const licensingClient = licensingConfig?.supabaseUrl && licensingConfig.supabaseAnonKey
+  ? new DriftLicensingClient({
+    supabaseUrl: licensingConfig.supabaseUrl,
+    anonKey: licensingConfig.supabaseAnonKey,
+    platform: licensingPlatform,
+    deviceName: navigator.userAgent.slice(0, 100),
+  }, licensingStorage)
+  : null;
+let registeredDriftDeviceId = "";
+
+function setPremiumStatus(message: string): void {
+  if (premiumStatus) premiumStatus.textContent = message;
+}
+
+async function initializePremiumPanel(): Promise<void> {
+  if (!premiumDevice || !licensingClient) {
+    setPremiumStatus("DRIFT activation is not configured for this build yet.");
+    return;
+  }
+  setPremiumStatus("Registering this DRIFT installation securely…");
+  try {
+    const device = await licensingClient.initialize();
+    registeredDriftDeviceId = device.deviceId;
+    premiumDevice.textContent = device.deviceId;
+    if (premiumCopy) premiumCopy.disabled = false;
+    if (premiumRefresh) premiumRefresh.disabled = false;
+    if (premiumPair) premiumPair.disabled = false;
+    await refreshPremiumEntitlement();
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Device registration failed.");
+  }
+}
+
+async function refreshPremiumEntitlement(): Promise<void> {
+  if (!licensingClient) return;
+  if (premiumRefresh) premiumRefresh.disabled = true;
+  try {
+    const entitlement = await licensingClient.refreshEntitlement();
+    setPremiumStatus(entitlement.active && entitlement.type === "FREE_TRIAL"
+      ? "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+      : entitlement.active
+      ? `DRIFT Premium active — ${entitlement.type}.`
+      : "This device is currently on the free player tier.");
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Licence refresh failed.");
+  } finally {
+    if (premiumRefresh) premiumRefresh.disabled = false;
+  }
+}
+
+premiumButton?.addEventListener("click", () => {
+  if (premiumPanel) premiumPanel.hidden = false;
+  void initializePremiumPanel();
+});
+premiumClose?.addEventListener("click", () => {
+  if (premiumPanel) premiumPanel.hidden = true;
+});
+premiumCopy?.addEventListener("click", async () => {
+  if (!registeredDriftDeviceId) return;
+  try {
+    await navigator.clipboard.writeText(registeredDriftDeviceId);
+    setPremiumStatus("DRIFT Device ID copied.");
+  } catch {
+    setPremiumStatus(`Your DRIFT Device ID is ${registeredDriftDeviceId}`);
+  }
+});
+premiumRefresh?.addEventListener("click", () => void refreshPremiumEntitlement());
+premiumPair?.addEventListener("click", async () => {
+  if (!licensingClient || !premiumLink) return;
+  premiumPair.disabled = true;
+  setPremiumStatus("Creating a secure, ten-minute activation link…");
+  try {
+    const pairing = await licensingClient.createPairing();
+    premiumLink.href = pairing.activationUrl;
+    premiumLink.hidden = false;
+    if (premiumQr) {
+      const matrix = createQrMatrix(pairing.activationUrl);
+      const quietZone = 4;
+      const size = matrix.length + quietZone * 2;
+      premiumQr.width = size;
+      premiumQr.height = size;
+      const context = premiumQr.getContext("2d");
+      if (context) {
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, size, size);
+        context.fillStyle = "#000000";
+        matrix.forEach((line, row) => line.forEach((dark, column) => {
+          if (dark) context.fillRect(column + quietZone, row + quietZone, 1, 1);
+        }));
+        premiumQr.hidden = false;
+      }
+    }
+    setPremiumStatus("Scan this QR code with your phone. The website will offer yearly or lifetime checkout.");
+  } catch (reason) {
+    setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
+  } finally {
+    premiumPair.disabled = false;
+  }
 });
