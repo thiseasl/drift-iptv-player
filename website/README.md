@@ -52,7 +52,8 @@ The webhook verifies the Stripe signature, records event IDs, and updates the de
 
 ## Customer flow
 
-- On the app, the customer opens Settings → Device / Activation and reads the DRIFT Device ID.
+- On first device registration, the backend issues a seven-day free DRIFT Premium trial. The trial does not collect payment details and does not automatically renew.
+- After the trial, the customer opens Settings → Device / Activation and reads the DRIFT Device ID.
 - They scan the app QR or enter that ID on this website.
 - The website creates a short-lived pairing session, presents yearly/lifetime options, and redirects to Stripe-hosted checkout.
 - The signed webhook updates the entitlement. The customer returns to the app and refreshes the licence.
