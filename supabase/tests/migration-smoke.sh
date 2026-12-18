@@ -73,7 +73,7 @@ BEGIN
   FROM public.drift_devices
   WHERE user_id = '22222222-2222-4222-8222-222222222222';
 
-  IF first_code IS NULL OR first_code !~ '^DRFT-[A-F0-9]{4}(-[A-F0-9]{4}){5} THEN
+  IF first_code IS NULL OR first_code !~ '^DRFT-[A-F0-9]{4}(-[A-F0-9]{4}){5}$' THEN
     RAISE EXCEPTION 'Missing DRIFT activation code';
   END IF;
   IF second_code IS NULL OR second_code = first_code THEN
