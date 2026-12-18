@@ -20,6 +20,7 @@ import {
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
 import { RequestGeneration } from "./request-generation";
+import { exceedsPlaylistByteLimit } from "./playlist-limits";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
 import {
   buildXtreamApiUrl,
@@ -49,7 +50,6 @@ interface XtreamVodStream { stream_id: number | string; name: string; stream_ico
 interface XtreamSeriesRow { series_id: number | string; name: string; cover?: string | null; category_id?: number | string | null; }
 interface XtreamCategory { category_id: number | string; category_name: string; }
 type SourceMode = "m3u" | "xtream";
-const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
 const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
 const PROVIDER_REQUEST_TIMEOUT_MS = 30_000;
 
@@ -100,7 +100,7 @@ function downloadPlaylistText(url: string): Promise<string> {
         return;
       }
       const text = request.responseText || "";
-      if (text.length > MAX_PLAYLIST_BYTES) {
+      if (exceedsPlaylistByteLimit(text)) {
         settled = true;
         reject(new Error("The playlist exceeds the 25 MB import limit."));
         return;
