@@ -25,7 +25,7 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 
 1. Create a Supabase project and install the Supabase CLI.
 2. Link the project and apply migrations with `supabase db push`.
-3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and the verified first-party `DRIFT_WEBSITE_URL` for Edge Functions.
+3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and the verified first-party `DRIFT_WEBSITE_URL` for Edge Functions. Keep `DRIFT_WEBSITE_CHECKOUT_ENABLED` unset or `false` until storefront policy, legal and end-to-end release gates are approved; set it to `true` only when authorised to enable sales.
 4. Apply all migrations, including `20261218000600_drift_device_free_trial.sql` (after the pairing rate-limit migration).
 5. Deploy `device-register`, `pairing-create` and `entitlement-snapshot`.
 6. Call `device-register` with an authenticated Supabase access token; retain the returned `device.id` for API calls and display `device.deviceId` to the customer.
