@@ -178,6 +178,7 @@ final class IOSLicensingService: ObservableObject {
         let url = URL(string: "\(baseURL)/\(isAuthRoute ? "" : "functions/v1/")\(route)")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        request.timeoutInterval = 15
         request.setValue(anonKey, forHTTPHeaderField: "apikey")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         if let accessToken {
