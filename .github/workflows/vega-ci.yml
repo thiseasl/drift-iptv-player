@@ -39,6 +39,8 @@ jobs:
           java-version: "21"
       - name: Install Vega React Native dependencies
         run: npm install --no-audit --no-fund
+      - name: Build patched Amazon Shaka Player
+        run: npm run build:shaka
       - name: Type-check client and shared core
         run: npm run typecheck
       - name: Test provider source URL validation
