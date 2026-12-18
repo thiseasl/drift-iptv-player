@@ -32,7 +32,9 @@ Deno.serve(async (request: Request) => {
   }
   const clientIp = request.headers.get("cf-connecting-ip") ??
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  if (!clientIp) return json(503, { error: "activation_rate_limit_unavailable" });
+  if (!clientIp) {
+    return json(503, { error: "activation_rate_limit_unavailable" });
+  }
   const ipDigest = await crypto.subtle.digest(
     "SHA-256",
     new TextEncoder().encode(`${serviceKey}:${clientIp}`),
@@ -111,14 +113,14 @@ Deno.serve(async (request: Request) => {
   const insert = await fetch(
     new URL("/rest/v1/drift_pairing_sessions", supabaseUrl),
     {
-    method: "POST",
-    headers: {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-      "Content-Type": "application/json",
-      Prefer: "return=minimal",
-    },
-    body: JSON.stringify({
+      method: "POST",
+      headers: {
+        apikey: serviceKey,
+        Authorization: `Bearer ${serviceKey}`,
+        "Content-Type": "application/json",
+        Prefer: "return=minimal",
+      },
+      body: JSON.stringify({
         token_hash: tokenHash,
         device_id: device.id,
         expires_at: expiresAt,
