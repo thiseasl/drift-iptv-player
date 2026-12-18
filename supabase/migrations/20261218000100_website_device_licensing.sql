@@ -11,6 +11,9 @@ set activation_code = 'DRFT-' || upper(encode(gen_random_bytes(6), 'hex'))
 where activation_code is null;
 
 alter table public.drift_devices
+  alter column activation_code set default ('DRFT-' || upper(encode(gen_random_bytes(6), 'hex')));
+
+alter table public.drift_devices
   alter column activation_code set not null;
 
 create unique index if not exists drift_devices_activation_code_uidx
