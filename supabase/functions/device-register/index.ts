@@ -159,6 +159,22 @@ Deno.serve(async (request: Request) => {
   const device = rows[0];
   if (!device) return json(503, { error: "device_registration_failed" });
 
+  const trialResponse = await fetch(
+    new URL("/rest/v1/rpc/grant_drift_device_trial", supabaseUrl),
+    {
+      method: "POST",
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ p_device_id: device.id }),
+    },
+  );
+  if (!trialResponse.ok) {
+    return json(503, { error: "device_trial_initialization_failed" });
+  }
+
   return json(200, {
     device: {
       id: device.id,
