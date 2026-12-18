@@ -157,7 +157,9 @@ class DriftLicensingClient(context: Context) {
             JSONObject().put("deviceId", device.databaseId),
         )
         val entitlement = result.getJSONObject("entitlement")
-        return if (entitlement.optBoolean("active")) {
+        return if (entitlement.optBoolean("active") && entitlement.optString("type") == "FREE_TRIAL") {
+            "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+        } else if (entitlement.optBoolean("active")) {
             "DRIFT Premium active — ${entitlement.optString("type")}."
         } else {
             "This device is currently on the free player tier."
