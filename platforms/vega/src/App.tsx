@@ -843,6 +843,7 @@ export default function App() {
           </View>
           <Text style={styles.muted}>Premium unlocks the DRIFT player software only. It does not include playlists, channels or streaming content.</Text>
           <Text style={styles.deviceCode}>DRIFT Device ID: {premiumDeviceCode}</Text>
+          <Text style={styles.muted}>This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.</Text>
           <Text style={styles.muted}>Each licence is permanently bound to this installation and cannot be transferred.</Text>
           <Text style={styles.muted}>{premiumStatus}</Text>
           <View style={styles.modeRow}>
