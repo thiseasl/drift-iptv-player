@@ -163,10 +163,17 @@ public enum MacPlaylistParser {
 
     /// First comma outside a quoted attribute. `group-title="News, Sports"` is valid.
     private static func indexOfNameSeparator(_ line: String) -> Int {
-        var inQuotes = false
+        var activeQuote: Character?
         for (index, character) in line.enumerated() {
-            if character == "\"" { inQuotes.toggle() }
-            else if character == "," && !inQuotes { return index }
+            if character == "\"" || character == "'" {
+                if activeQuote == nil {
+                    activeQuote = character
+                } else if activeQuote == character {
+                    activeQuote = nil
+                }
+            } else if character == "," && activeQuote == nil {
+                return index
+            }
         }
         return -1
     }
