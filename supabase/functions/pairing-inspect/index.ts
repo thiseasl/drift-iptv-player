@@ -84,7 +84,10 @@ Deno.serve(async (request: Request) => {
     return json(410, { error: "device_unavailable" });
   }
   const purchaseUrl = new URL("/rest/v1/drift_website_purchases", supabaseUrl);
-  purchaseUrl.searchParams.set("select", "product_key,status,subscription_status,current_period_end");
+  purchaseUrl.searchParams.set(
+    "select",
+    "product_key,status,subscription_status,current_period_end",
+  );
   purchaseUrl.searchParams.set("device_id", `eq.${session.device_id}`);
   purchaseUrl.searchParams.set("status", "eq.paid");
   const purchaseResponse = await fetch(purchaseUrl, {
