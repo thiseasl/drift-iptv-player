@@ -50,6 +50,11 @@ enum KeychainStore {
     }
 
     static func load(account: String) -> String? {
+        try? loadResult(account: account)
+    }
+
+    /// Missing items are distinct from locked/unavailable Keychain errors.
+    static func loadResult(account: String) throws -> String? {
         if let inMemoryValues {
             return inMemoryValues[account]
         }
@@ -60,13 +65,15 @@ enum KeychainStore {
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne
         ]
-
         var result: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
-              let data = result as? Data else {
-            return nil
+        let status = SecItemCopyMatching(query as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else { throw KeychainStoreError.status(status) }
+        guard let data = result as? Data,
+              let value = String(data: data, encoding: .utf8) else {
+            throw KeychainStoreError.invalidData
         }
-        return String(data: data, encoding: .utf8)
+        return value
     }
 
     @discardableResult
@@ -83,4 +90,10 @@ enum KeychainStore {
         let status = SecItemDelete(query as CFDictionary)
         return status == errSecSuccess || status == errSecItemNotFound
     }
+}
+
+
+enum KeychainStoreError: Error {
+    case status(OSStatus)
+    case invalidData
 }
