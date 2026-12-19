@@ -1,6 +1,10 @@
 import { isYearlySubscriptionManageable } from "./yearly-subscription.ts";
 
-function assertEqual(actual: boolean, expected: boolean, message: string): void {
+function assertEqual(
+  actual: boolean,
+  expected: boolean,
+  message: string,
+): void {
   if (actual !== expected) {
     throw new Error(`${message}: expected ${expected}, received ${actual}`);
   }
