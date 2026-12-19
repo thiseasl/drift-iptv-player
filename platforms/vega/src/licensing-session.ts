@@ -38,18 +38,26 @@ export async function loadOrMigrateLicensingSession(
   persistence: LicensingSessionPersistence,
 ): Promise<LicensingSession | null> {
   await persistence.ensureSecureStorage();
-  let saved = await persistence.readSecureSession();
+  const saved = await persistence.readSecureSession();
   const legacy = await persistence.readLegacySession();
 
-  if (saved === null && legacy !== null) {
-    const previous = parseLicensingSession(legacy);
-    const encryptedValue = JSON.stringify(previous);
-    await persistence.writeSecureSession(encryptedValue);
-    await persistence.removeLegacySession();
-    saved = encryptedValue;
-  } else if (saved !== null && legacy !== null) {
-    await persistence.removeLegacySession();
+  if (saved !== null) {
+    // Validate the decrypted session before deleting the recovery copy. A
+    // ciphertext can authenticate successfully yet contain invalid session
+    // JSON (for example after a buggy older client wrote the wrong payload).
+    const session = parseLicensingSession(saved);
+    if (legacy !== null) {
+      await persistence.removeLegacySession();
+    }
+    return session;
   }
 
-  return saved === null ? null : parseLicensingSession(saved);
+  if (legacy === null) return null;
+
+  const previous = parseLicensingSession(legacy);
+  const encryptedValue = JSON.stringify(previous);
+  await persistence.writeSecureSession(encryptedValue);
+  // Keep the plaintext recovery copy until secure persistence has succeeded.
+  await persistence.removeLegacySession();
+  return previous;
 }
