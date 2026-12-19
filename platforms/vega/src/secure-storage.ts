@@ -5,11 +5,18 @@ let readiness: Promise<void> | null = null;
 
 export async function ensureVegaSecureStorage(): Promise<void> {
   if (!readiness) {
-    readiness = VegaSecureStorage.initialize().then((level) => {
+    readiness = (async () => {
+      const level = await VegaSecureStorage.initialize();
       if (level !== "TEE") {
         throw new Error("DRIFT requires a trusted-execution-environment keystore on this Fire TV device.");
       }
-    });
+      // Prove both operations work before creating a new anonymous backend identity.
+      const probe = await VegaSecureStorage.encrypt("DRIFT secure-storage readiness");
+      const roundTrip = await VegaSecureStorage.decrypt(probe);
+      if (roundTrip !== "DRIFT secure-storage readiness") {
+        throw new Error("DRIFT secure-storage self-test failed.");
+      }
+    })();
   }
   try {
     await readiness;
