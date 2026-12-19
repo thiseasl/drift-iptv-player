@@ -22,11 +22,15 @@ import com.drift.iptvplayer.data.ContentType
  */
 object M3uParser {
 
+    /** Prevents oversized but byte-valid playlists from exhausting device memory. */
+    const val MAX_ENTRIES = 250_000
+
     private val attrRegex = Regex("""([a-zA-Z0-9_-]+)="([^"]*)"""")
 
     fun parse(content: String): List<Channel> = parse(content.lineSequence())
 
-    fun parse(lines: Sequence<String>): List<Channel> {
+    fun parse(lines: Sequence<String>, maximumEntries: Int = MAX_ENTRIES): List<Channel> {
+        require(maximumEntries > 0) { "Maximum playlist entries must be positive." }
         val channels = mutableListOf<Channel>()
         val usedIds = HashMap<String, Int>()
         val allocatedIds = HashSet<String>()
@@ -49,6 +53,9 @@ object M3uParser {
                     val withGroup = if (entry.group == null && groupFromExtGrp != null) {
                         entry.copy(group = groupFromExtGrp)
                     } else entry
+                    require(channels.size < maximumEntries) {
+                        "Playlist exceeds the maximum of $maximumEntries entries."
+                    }
                     channels += withGroup.toChannel(line, usedIds, allocatedIds)
                     pending = null
                     groupFromExtGrp = null
