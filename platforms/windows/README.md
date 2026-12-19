@@ -16,7 +16,7 @@ and offline-safe application startup.
 - Static app-shell service worker that deliberately excludes provider URLs, API responses, playlist data and media streams from caching.
 - Vite static bundle output.
 
-The WebView2 shell now exposes a narrowly scoped `driftSecureStorage` host object for the local `https://drift.local` app origin. The shared licensing client uses it to keep the anonymous auth refresh session and generated installation ID in Windows Credential Manager rather than browser localStorage. The existing provider-credential UI is still not wired to the vault; this bridge currently serves DRIFT licensing storage only.
+The WebView2 shell exposes a narrowly scoped `driftSecureStorage` host bridge for the local `https://drift.local` app origin. The shared licensing client stores the anonymous auth refresh session and generated installation ID in Windows Credential Manager. The Xtream source flow also saves provider username/password through the native vault; only the non-secret server/account-key locator is kept in browser localStorage so the vault entry can be restored on launch. Provider passwords are not persisted in browser localStorage. The bridge validates the local origin, request size, operation and account-key shape, and returns request-correlated responses.
 
 ## Remaining work
 
