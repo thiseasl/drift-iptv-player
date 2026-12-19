@@ -1148,6 +1148,14 @@ struct ContentView: View {
             errorMessage = "Enter a profile name."
             return
         }
+        guard name.count <= 24 else {
+            errorMessage = "Profile names must be 24 characters or fewer."
+            return
+        }
+        guard profiles.count < 8 else {
+            errorMessage = "DRIFT supports up to eight profiles on this device."
+            return
+        }
         guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
             errorMessage = "A profile with that name already exists."
             return
@@ -1163,6 +1171,10 @@ struct ContentView: View {
         let name = renameProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
             errorMessage = "Enter a profile name."
+            return
+        }
+        guard name.count <= 24 else {
+            errorMessage = "Profile names must be 24 characters or fewer."
             return
         }
         guard !profiles.contains(where: {
