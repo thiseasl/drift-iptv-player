@@ -4,12 +4,9 @@ import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
 import { ensureVegaSecureStorage, getSecureItem, setSecureItem } from "./secure-storage";
+import { loadOrMigrateLicensingSession, type LicensingSession } from "./licensing-session";
 
-type Session = {
-  access_token: string;
-  refresh_token: string;
-  expires_at?: number;
-};
+type Session = LicensingSession;
 
 export type VegaDevice = {
   id: string;
@@ -35,23 +32,6 @@ async function createInstallationUuid(): Promise<string> {
     if (length !== 16) throw new Error("The Vega secure random source only supports 16-byte installation IDs.");
     return new Uint8Array(random);
   });
-}
-
-function parseSession(serialized: string): Session {
-  let parsed: Session;
-  try {
-    parsed = JSON.parse(serialized) as Session;
-  } catch {
-    throw new Error(
-      "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.",
-    );
-  }
-  if (!parsed || typeof parsed.refresh_token !== "string" || !parsed.refresh_token) {
-    throw new Error(
-      "The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.",
-    );
-  }
-  return parsed;
 }
 
 /**
@@ -93,26 +73,17 @@ export class VegaLicensingClient {
       return this.session;
     }
 
-    // Do this before anonymous signup. Otherwise a failed secure write could orphan
-    // the only refresh token for a backend identity to which a paid licence is bound.
-    await ensureVegaSecureStorage();
+    // Load the existing encrypted identity or migrate the legacy plaintext value.
+    // The migration helper never deletes the old token until encryption succeeds.
+    const previous = await loadOrMigrateLicensingSession({
+      ensureSecureStorage: ensureVegaSecureStorage,
+      readSecureSession: () => getSecureItem(SECURE_SESSION_KEY),
+      writeSecureSession: (value) => setSecureItem(SECURE_SESSION_KEY, value),
+      readLegacySession: () => AsyncStorage.getItem(LEGACY_SESSION_KEY),
+      removeLegacySession: () => AsyncStorage.removeItem(LEGACY_SESSION_KEY),
+    });
 
-    let saved = await getSecureItem(SECURE_SESSION_KEY);
-    const legacy = await AsyncStorage.getItem(LEGACY_SESSION_KEY);
-    if (saved === null && legacy !== null) {
-      // Migrate old plaintext sessions transactionally: write and verify encrypted
-      // storage first, then remove the legacy plaintext record.
-      const previous = parseSession(legacy);
-      await setSecureItem(SECURE_SESSION_KEY, JSON.stringify(previous));
-      await AsyncStorage.removeItem(LEGACY_SESSION_KEY);
-      saved = JSON.stringify(previous);
-    } else if (saved !== null && legacy !== null) {
-      // A prior interrupted migration may have left the old plaintext copy behind.
-      await AsyncStorage.removeItem(LEGACY_SESSION_KEY);
-    }
-
-    if (saved !== null) {
-      const previous = parseSession(saved);
+    if (previous !== null) {
       // A transient timeout or rejected refresh must not discard the only durable
       // anonymous identity. Creating a replacement account would orphan a paid licence.
       return this.auth("token?grant_type=refresh_token", {
