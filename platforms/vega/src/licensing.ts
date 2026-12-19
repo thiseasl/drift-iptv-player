@@ -1,4 +1,6 @@
 import AsyncStorage from "@amazon-devices/react-native-async-storage__async-storage";
+import { Crypto } from "@amazon-devices/keplercrypto";
+import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
 
@@ -21,11 +23,14 @@ export type VegaPairing = {
 const BASE_URL = DRIFT_SUPABASE_URL;
 const ANON_KEY = DRIFT_SUPABASE_ANON_KEY;
 
-function createInstallationUuid(): string {
-  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (char) => {
-    const random = Math.floor(Math.random() * 16);
-    const value = char === "x" ? random : (random & 0x3) | 0x8;
-    return value.toString(16);
+async function createInstallationUuid(): Promise<string> {
+  // Vega's native CSPRNG is asynchronous. Never downgrade permanent device
+  // binding identifiers to Math.random if the native crypto service is unavailable.
+  const crypto = new Crypto();
+  const random = await crypto.getRandom(16);
+  return createInstallationId((length) => {
+    if (length !== 16) throw new Error("The Vega secure random source only supports 16-byte installation IDs.");
+    return new Uint8Array(random);
   });
 }
 
@@ -107,7 +112,7 @@ export class VegaLicensingClient {
     if (this.device) return this.device;
     let installationId = await AsyncStorage.getItem("drift:licensing:installation-id");
     if (!installationId) {
-      installationId = createInstallationUuid();
+      installationId = await createInstallationUuid();
       await AsyncStorage.setItem("drift:licensing:installation-id", installationId);
     }
     const result = await this.call<{ device: VegaDevice }>("device-register", {
