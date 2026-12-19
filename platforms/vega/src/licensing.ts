@@ -3,6 +3,7 @@ import { Crypto } from "@amazon-devices/keplercrypto";
 import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
+import { ensureVegaSecureStorage, getSecureItem, setSecureItem } from "./secure-storage";
 
 type Session = {
   access_token: string;
@@ -22,6 +23,8 @@ export type VegaPairing = {
 
 const BASE_URL = DRIFT_SUPABASE_URL;
 const ANON_KEY = DRIFT_SUPABASE_ANON_KEY;
+const SECURE_SESSION_KEY = "drift:licensing:session:v2";
+const LEGACY_SESSION_KEY = "drift:licensing:session:v1";
 
 async function createInstallationUuid(): Promise<string> {
   // Vega's native CSPRNG is asynchronous. Never downgrade permanent device
@@ -34,11 +37,28 @@ async function createInstallationUuid(): Promise<string> {
   });
 }
 
+function parseSession(serialized: string): Session {
+  let parsed: Session;
+  try {
+    parsed = JSON.parse(serialized) as Session;
+  } catch {
+    throw new Error(
+      "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+    );
+  }
+  if (!parsed || typeof parsed.refresh_token !== "string" || !parsed.refresh_token) {
+    throw new Error(
+      "The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+    );
+  }
+  return parsed;
+}
+
 /**
- * Vega device activation client.
- * AsyncStorage is app-private but is not a hardware-backed secure vault. Do not treat
- * the stored refresh token as production-grade secret storage until a Vega secure-store
- * adapter is integrated and validated on physical Fire TV Vega hardware.
+ * Vega activation client. Refresh tokens are encrypted with an AES-256-GCM key
+ * held by the app-principal-scoped TEE keystore. AsyncStorage contains ciphertext
+ * only. If secure storage is unavailable, registration fails closed and never
+ * creates a replacement anonymous identity.
  */
 export class VegaLicensingClient {
   private session: Session | null = null;
@@ -62,7 +82,8 @@ export class VegaLicensingClient {
       throw new Error("DRIFT sign-in returned an incomplete session.");
     }
     const session = data as Session;
-    await AsyncStorage.setItem("drift:licensing:session:v1", JSON.stringify(session));
+    // Persist encrypted session before making it available to the rest of the app.
+    await setSecureItem(SECURE_SESSION_KEY, JSON.stringify(session));
     this.session = session;
     return session;
   }
@@ -71,19 +92,27 @@ export class VegaLicensingClient {
     if (this.session && (!this.session.expires_at || this.session.expires_at * 1000 > Date.now() + 60_000)) {
       return this.session;
     }
-    const saved = await AsyncStorage.getItem("drift:licensing:session:v1");
+
+    // Do this before anonymous signup. Otherwise a failed secure write could orphan
+    // the only refresh token for a backend identity to which a paid licence is bound.
+    await ensureVegaSecureStorage();
+
+    let saved = await getSecureItem(SECURE_SESSION_KEY);
+    const legacy = await AsyncStorage.getItem(LEGACY_SESSION_KEY);
+    if (saved === null && legacy !== null) {
+      // Migrate old plaintext sessions transactionally: write and verify encrypted
+      // storage first, then remove the legacy plaintext record.
+      const previous = parseSession(legacy);
+      await setSecureItem(SECURE_SESSION_KEY, JSON.stringify(previous));
+      await AsyncStorage.removeItem(LEGACY_SESSION_KEY);
+      saved = JSON.stringify(previous);
+    } else if (saved !== null && legacy !== null) {
+      // A prior interrupted migration may have left the old plaintext copy behind.
+      await AsyncStorage.removeItem(LEGACY_SESSION_KEY);
+    }
+
     if (saved !== null) {
-      let previous: Session;
-      try {
-        previous = JSON.parse(saved) as Session;
-      } catch {
-        // Never silently create a new anonymous identity: the existing backend
-        // device and any paid licence are bound to the identity represented here.
-        throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
-      }
-      if (!previous.refresh_token) {
-        throw new Error("The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.");
-      }
+      const previous = parseSession(saved);
       // A transient timeout or rejected refresh must not discard the only durable
       // anonymous identity. Creating a replacement account would orphan a paid licence.
       return this.auth("token?grant_type=refresh_token", {
