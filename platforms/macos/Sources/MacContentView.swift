@@ -38,6 +38,8 @@ struct MacContentView: View {
     @State private var importNote: String?
     @State private var isLoading = false
     @State private var player = AVPlayer()
+    @State private var audioSelectionGroup: AVMediaSelectionGroup?
+    @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
     @State private var showImporter = false
     @State private var showPremiumActivation = false
     @State private var profiles = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles") ?? ["default"]
@@ -280,6 +282,25 @@ struct MacContentView: View {
                         }
                         if selectedChannel?.kind == .episode {
                             Button("Next episode") { stepChannel(by: 1) }
+                        }
+                        if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
+                            Menu("Audio") {
+                                ForEach(Array(audioSelectionGroup.options.enumerated()), id: \.offset) { entry in
+                                    Button(entry.element.displayName) {
+                                        player.currentItem?.select(entry.element, in: audioSelectionGroup)
+                                    }
+                                }
+                            }
+                        }
+                        if let subtitleSelectionGroup {
+                            Menu("Subtitles") {
+                                Button("Off") { player.currentItem?.select(nil, in: subtitleSelectionGroup) }
+                                ForEach(Array(subtitleSelectionGroup.options.enumerated()), id: \.offset) { entry in
+                                    Button(entry.element.displayName) {
+                                        player.currentItem?.select(entry.element, in: subtitleSelectionGroup)
+                                    }
+                                }
+                            }
                         }
                         Spacer()
                     }
@@ -584,8 +605,15 @@ struct MacContentView: View {
         saveProgress()
         selectedChannelID = channel.id
         library.recordRecentlyWatched(id: channel.id, profileID: activeProfileID)
-        let item = AVPlayerItem(url: channel.url)
+        let asset = AVURLAsset(url: channel.url)
+        let item = AVPlayerItem(asset: asset)
+        audioSelectionGroup = nil
+        subtitleSelectionGroup = nil
         player.replaceCurrentItem(with: item)
+        Task {
+            audioSelectionGroup = try? await asset.loadMediaSelectionGroup(for: .audible)
+            subtitleSelectionGroup = try? await asset.loadMediaSelectionGroup(for: .legible)
+        }
         player.play()
         if channel.kind != .live,
            let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
