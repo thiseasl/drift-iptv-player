@@ -465,7 +465,7 @@ struct MacContentView: View {
         ]
         let values = labels.compactMap { key, label -> String? in
             guard let value = channel.metadata[key], !value.isEmpty else { return nil }
-            return "\\(label): \\(value)"
+            return "\(label): \(value)"
         }
         return values.isEmpty ? nil : values.joined(separator: " · ")
     }
