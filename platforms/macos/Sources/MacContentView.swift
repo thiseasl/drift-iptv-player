@@ -425,13 +425,14 @@ struct MacContentView: View {
                 let url = try result.get()
                 let accessed = url.startAccessingSecurityScopedResource()
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let data = try Data(contentsOf: url)
+                guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
+                let playlistText = String(decoding: data, as: UTF8.self)
+                let installed = try installPlaylist(playlistText)
                 let bookmark = try url.bookmarkData(options: [.withSecurityScope],
                                                     includingResourceValuesForKeys: nil,
                                                     relativeTo: nil)
                 UserDefaults.standard.set(bookmark, forKey: "drift.macos.localPlaylistBookmark")
-                let data = try Data(contentsOf: url)
-                guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
-                let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
                 if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                     epgAddress = guide.absoluteString
                 }
