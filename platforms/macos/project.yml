@@ -32,6 +32,7 @@ targets:
           - MacLibraryStore.swift
           - MacPlaylistParser.swift
           - MacXtreamService.swift
+          - MacCredentialStore.swift
       - path: ../shared-apple/Sources/AppleLicensingService.swift
     dependencies:
       - target: DRIFTmacOSCore
