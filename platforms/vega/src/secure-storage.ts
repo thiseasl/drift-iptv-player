@@ -16,6 +16,16 @@ export async function ensureVegaSecureStorage(): Promise<void> {
       if (roundTrip !== "DRIFT secure-storage readiness") {
         throw new Error("DRIFT secure-storage self-test failed.");
       }
+      // Verify app-private persistence before creating an anonymous backend identity.
+      const probeKey = "drift:secure-storage:readiness-probe";
+      try {
+        await AsyncStorage.setItem(probeKey, probe);
+        if (await AsyncStorage.getItem(probeKey) !== probe) {
+          throw new Error("DRIFT secure-storage persistence self-test failed.");
+        }
+      } finally {
+        await AsyncStorage.removeItem(probeKey);
+      }
     })();
   }
   try {
