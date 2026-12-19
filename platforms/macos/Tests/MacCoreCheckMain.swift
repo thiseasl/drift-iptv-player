@@ -1,4 +1,5 @@
 import Foundation
+import DRIFTmacOSCore
 
 @main
 struct MacCoreCheckMain {
