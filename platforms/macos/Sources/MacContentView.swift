@@ -137,16 +137,18 @@ struct MacContentView: View {
                 .pickerStyle(.segmented)
                 Button("Forget saved source", role: .destructive) { forgetSavedSource() }
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                HStack {
-                    Picker("Profile", selection: $activeProfileID) {
-                        ForEach(profiles, id: \.self) { profile in
-                            Text(profile.capitalized).tag(profile)
-                        }
+                Picker("Profile", selection: $activeProfileID) {
+                    ForEach(profiles, id: \.self) { profile in
+                        Text(profile.capitalized).tag(profile)
                     }
-                    TextField("New profile", text: $newProfileName)
+                }
+                HStack {
+                    TextField("New profile name", text: $newProfileName)
                         .textFieldStyle(.roundedBorder)
                     Button("Add") { addProfile() }
                         .disabled(profiles.count >= 6 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                HStack {
                     Button("Rename") { renameActiveProfile() }
                         .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     Button("Remove", role: .destructive) { deleteActiveProfile() }
