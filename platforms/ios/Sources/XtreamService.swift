@@ -1,5 +1,27 @@
 import Foundation
 
+/// Central URL policy for user-supplied provider endpoints.
+/// Provider credentials belong in dedicated fields, never in URL user-info.
+enum ProviderURLValidator {
+    static func httpURL(_ rawValue: String, allowQuery: Bool = true) -> URL? {
+        let value = rawValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty,
+              let components = URLComponents(string: value),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = components.host, !host.isEmpty,
+              components.user == nil,
+              components.password == nil,
+              components.fragment == nil,
+              (allowQuery || components.query == nil),
+              (components.port == nil || (1...65535).contains(components.port!)),
+              let url = components.url else {
+            return nil
+        }
+        return url
+    }
+}
+
 /// Provider URLs can contain usernames, passwords or signed playlist tokens.
 /// Keep provider traffic out of persistent URL caches and bound stalled requests.
 enum ProviderURLSession {
@@ -74,15 +96,7 @@ struct XtreamService {
 
     init(serverAddress: String, username: String, password: String, session: URLSession = ProviderURLSession.shared) throws {
         let trimmed = serverAddress.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmed),
-              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              url.host != nil,
-              components.user == nil,
-              components.password == nil,
-              components.percentEncodedQuery == nil,
-              components.percentEncodedFragment == nil else {
+        guard let url = ProviderURLValidator.httpURL(trimmed, allowQuery: false) else {
             throw XtreamServiceError.invalidServer
         }
         let trimmedUsername = username.trimmingCharacters(in: .whitespacesAndNewlines)
