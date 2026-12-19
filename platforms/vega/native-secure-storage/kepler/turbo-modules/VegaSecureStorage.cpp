@@ -8,6 +8,7 @@
 #include <apmf/iface/com/amazon/kepler/keystore/IKeystore.h>
 #include <apmf/iface/com/amazon/kepler/keystore/IKeystoreKey.h>
 #include <apmf/iface/com/amazon/kepler/keystore/IKeystoreModule.h>
+#include <apmf/iface/com/amazon/kepler/keystore/IKeystoreSymmetricKeyBuilder.h>
 #include <apmf/iface/com/amazon/kepler/keystore/SecurityLevel.h>
 #include <apmf/iface/com/amazon/kepler/keystore/NoSuchKeyError.h>
 #include <apmf/iface/com/amazon/kepler/crypto/ICrypto.h>
