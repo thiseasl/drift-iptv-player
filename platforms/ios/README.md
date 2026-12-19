@@ -33,7 +33,7 @@ The iOS client now includes a Premium activation sheet. It creates a device-only
 
 ## Current scope
 
-The native client supports M3U/M3U8 URL and local document imports, Xtream Codes authentication, saved source configurations (up to three playlists), Keychain-backed source credentials, Live/Movies/Series catalogues, search and category filtering, XMLTV Now/Next, local profiles, profile-scoped favourites and Kids Mode, and per-profile local watch progress with Continue Watching and resume support.
+The native client supports M3U/M3U8 URL and local document imports, Xtream Codes authentication, saved source configurations (up to three playlists), Keychain-backed source credentials, Live/Movies/Series catalogues, search and category filtering, XMLTV Now/Next, up to eight local profiles (24-character names), profile-scoped favourites and Kids Mode, and per-profile local watch progress with Continue Watching and resume support.
 
 Playback uses AVPlayer and includes transport controls, seeking for seekable media, audio and subtitle selection where exposed by the stream, playback speed, Fit/Fill/Stretch display modes, progress persistence, and bounded recovery from stalls and failed playback. Provider response variations, stream compatibility, and metadata availability remain provider-dependent.
 
