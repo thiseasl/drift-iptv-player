@@ -375,6 +375,8 @@ struct MacContentView: View {
             saveProgress()
             progressTimer?.invalidate()
             progressTimer = nil
+            playbackRetryTask?.cancel()
+            playbackRetryTask = nil
             player.pause()
         }
         .onChange(of: activeProfileID) { _, profile in
