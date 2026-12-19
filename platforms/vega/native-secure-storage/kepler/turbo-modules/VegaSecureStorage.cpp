@@ -12,6 +12,8 @@
 #include <apmf/iface/com/amazon/kepler/keystore/SecurityLevel.h>
 #include <apmf/iface/com/amazon/kepler/keystore/NoSuchKeyError.h>
 #include <apmf/iface/com/amazon/kepler/crypto/ICrypto.h>
+#include <apmf/iface/com/amazon/kepler/crypto/IEncryptionContext.h>
+#include <apmf/iface/com/amazon/kepler/crypto/IDecryptionContext.h>
 #include <apmf/iface/com/amazon/kepler/crypto/ISymmetricKey.h>
 #include <apmf/iface/com/amazon/kepler/crypto/IGcmContextBuilder.h>
 
