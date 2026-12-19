@@ -4,6 +4,7 @@ import android.util.Xml
 import com.drift.iptvplayer.data.db.ProgrammeEntity
 import org.xmlpull.v1.XmlPullParser
 import java.io.InputStream
+import java.io.IOException
 import java.util.TimeZone
 
 /**
@@ -17,7 +18,14 @@ import java.util.TimeZone
  */
 object XmltvParser {
 
-    fun parse(input: InputStream, keepChannel: (String) -> Boolean = { true }): List<ProgrammeEntity> {
+    const val DEFAULT_MAX_PROGRAMMES = 250_000
+
+    fun parse(
+        input: InputStream,
+        keepChannel: (String) -> Boolean = { true },
+        maximumProgrammes: Int = DEFAULT_MAX_PROGRAMMES,
+    ): List<ProgrammeEntity> {
+        require(maximumProgrammes > 0) { "Maximum XMLTV programmes must be positive." }
         val programmes = mutableListOf<ProgrammeEntity>()
         val parser = Xml.newPullParser()
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
@@ -30,7 +38,12 @@ object XmltvParser {
             if (event == XmlPullParser.START_TAG && parser.name == "programme") {
                 val channel = parser.getAttributeValue(null, "channel")
                 if (channel != null && keepChannel(channel)) {
-                    readProgramme(parser)?.let(programmes::add)
+                    readProgramme(parser)?.let { programme ->
+                        if (programmes.size >= maximumProgrammes) {
+                            throw XmltvProgrammeLimitException(maximumProgrammes)
+                        }
+                        programmes.add(programme)
+                    }
                 } else {
                     skipElement(parser)
                 }
@@ -159,3 +172,6 @@ object XmltvParser {
     private val XMLTV_TIMESTAMP = Regex("""^(\d{12}|\d{14})(?: ?([+-])(\d{2})(\d{2}))?$""")
     private const val DEFAULT_DURATION_MS = 30L * 60_000L
 }
+
+internal class XmltvProgrammeLimitException(limit: Int) :
+    IOException("XMLTV feed exceeds the maximum of $limit programmes.")
