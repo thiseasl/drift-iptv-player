@@ -127,6 +127,8 @@ struct MacContentView: View {
                     Text("Xtream").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
+                Button("Forget saved source", role: .destructive) { forgetSavedSource() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
                 HStack {
                     Picker("Profile", selection: $activeProfileID) {
                         ForEach(profiles, id: \.self) { profile in
@@ -287,6 +289,7 @@ struct MacContentView: View {
             }
             .navigationTitle("Player")
         }
+        .onAppear(perform: restoreSavedSource)
         .toolbar {
             ToolbarItem(placement: .automatic) {
                 Button("Premium") { showPremiumActivation = true }
@@ -303,6 +306,7 @@ struct MacContentView: View {
                 let data = try Data(contentsOf: url)
                 guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
                 let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
+            persistSavedSource(kind: .m3u)
                 if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                     epgAddress = guide.absoluteString
                 }
@@ -327,6 +331,42 @@ struct MacContentView: View {
         }
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
+        }
+    }
+
+    private func restoreSavedSource() {
+        guard let saved = MacCredentialStore.load() else { return }
+        sourceMode = saved.kind == .m3u ? "M3U" : "Xtream"
+        playlistAddress = saved.playlistURL
+        epgAddress = saved.epgURL
+        xtreamServer = saved.server
+        xtreamUsername = saved.username
+        xtreamPassword = saved.password
+    }
+
+    private func persistSavedSource(kind: MacSavedSource.Kind) {
+        let saved = MacSavedSource(
+            kind: kind,
+            playlistURL: playlistAddress,
+            epgURL: epgAddress,
+            server: xtreamServer,
+            username: xtreamUsername,
+            password: xtreamPassword
+        )
+        try? MacCredentialStore.save(saved)
+    }
+
+    private func forgetSavedSource() {
+        do {
+            try MacCredentialStore.delete()
+            playlistAddress = ""
+            epgAddress = ""
+            xtreamServer = ""
+            xtreamUsername = ""
+            xtreamPassword = ""
+            importNote = "Saved provider details removed from this Mac."
+        } catch {
+            errorMessage = "Could not remove saved provider details: \\(error.localizedDescription)"
         }
     }
 
@@ -424,6 +464,7 @@ struct MacContentView: View {
                 MacChannel(id: "xtream-movie-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL,
                     epgChannelID: nil, logoURL: nil, kind: .movie, seriesID: nil)
             }
+            persistSavedSource(kind: .xtream)
             seriesCatalogue = series
             openSeries = nil
             selectedChannelID = nil
