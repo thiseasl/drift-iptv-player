@@ -19,6 +19,22 @@ class MobileSourceValidatorTest {
     }
 
     @Test
+    fun rejectsOutOfRangePortsForPlaylistAndXtreamUrls() {
+        assertEquals(
+            "Enter a valid HTTP or HTTPS playlist URL.",
+            MobileSourceValidator.validateM3uUrl("https://provider.example:65536/list.m3u"),
+        )
+        assertEquals(
+            "Enter a valid HTTP or HTTPS playlist URL.",
+            MobileSourceValidator.validateM3uUrl("https://provider.example:0/list.m3u"),
+        )
+        assertEquals(
+            "Enter a valid HTTP or HTTPS Xtream server URL.",
+            MobileSourceValidator.validateXtream("https://provider.example:70000", "user", "pass"),
+        )
+    }
+
+    @Test
     fun validatesXtreamServerAndCredentials() {
         assertNull(MobileSourceValidator.validateXtream("https://provider.example:8443", "user", "pass"))
         assertEquals("Enter your Xtream server URL.", MobileSourceValidator.validateXtream("", "user", "pass"))
