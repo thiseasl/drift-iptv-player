@@ -1,6 +1,6 @@
 # Native macOS Client
 
-DRIFT for macOS is a native SwiftUI desktop client using AVKit/AVPlayer. It supports remote and local M3U/M3U8 imports, Xtream Codes Live TV, Movies and Series, episode selection, XMLTV Now/Next from the provider or a playlist guide URL, category filtering, favourites, recently watched, Continue Watching and playback resume for movies and episodes. Library state is stored by profile key, but profile switching is not yet exposed in the UI.
+DRIFT for macOS is a native SwiftUI desktop client using AVKit/AVPlayer. It supports remote and local M3U/M3U8 imports, Xtream Codes Live TV, Movies and Series, episode selection, XMLTV Now/Next from the provider or a playlist guide URL, category filtering, favourites, recently watched, Continue Watching and playback resume for movies and episodes. Library state is stored by profile key, with profile creation and switching exposed in the UI. Provider source details (including Xtream credentials) are stored in the macOS Keychain. Playback includes audio/subtitle track selection and Fit/Fill aspect controls.
 
 ## Build
 
@@ -20,4 +20,4 @@ The macOS client includes a Premium activation sheet backed by Keychain-stored a
 
 ## Not yet release-ready
 
-Saved sources, Keychain storage for provider credentials, profile management/Kids Mode, audio and subtitle selection, playback recovery, accessibility/localization, signed/notarized packaging and Intel/Apple Silicon device QA remain to be implemented and validated. A successful macOS test run validates the parser, Xtream mapping and library store. It does not certify playback on physical hardware.
+Remote M3U and Xtream sources can be restored from Keychain; local-file security-scoped bookmark persistence, profile deletion/renaming and Kids Mode, bounded playback recovery, accessibility/localization, signed/notarized packaging and Intel/Apple Silicon device QA remain to be implemented and validated. Audio/subtitle menus and Fit/Fill controls are implemented but still require media/provider validation. A successful macOS test run validates the parser, Xtream mapping and library store. It does not certify playback on physical hardware.
