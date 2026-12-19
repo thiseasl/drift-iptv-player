@@ -1,4 +1,5 @@
 import AVKit
+import Security
 import DRIFTmacOSCore
 import SwiftUI
 import UniformTypeIdentifiers
