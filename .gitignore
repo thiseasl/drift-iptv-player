@@ -25,3 +25,20 @@ platforms/web-tv-app/node_modules/
 
 # macOS
 .DS_Store
+
+# Generated build output and dependency caches (all platforms)
+**/.gradle/
+**/build/
+**/.kotlin/
+**/node_modules/
+**/.build/
+**/DerivedData/
+**/xcuserdata/
+**/target/
+**/out/
+
+# IDE and operating-system noise
+**/.idea/
+*.xcuserstate
+*.log
+Thumbs.db
