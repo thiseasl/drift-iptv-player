@@ -1,6 +1,6 @@
 # Native macOS Client
 
-DRIFT for macOS is a native SwiftUI desktop client using AVKit/AVPlayer. It supports remote and local M3U/M3U8 imports, Xtream Codes Live TV, Movies and Series, episode selection, XMLTV Now/Next from the provider or a playlist guide URL, category filtering, favourites, recently watched, Continue Watching and playback resume for movies and episodes. Library state is stored by profile key, with profile creation and switching exposed in the UI, with profile-scoped Kids Mode filtering for provider-labelled adult content. Provider source details (including Xtream credentials) are stored in the macOS Keychain. Playback includes audio/subtitle track selection and Fit/Fill aspect controls.
+DRIFT for macOS is a native SwiftUI desktop client using AVKit/AVPlayer. It supports remote and local M3U/M3U8 imports, Xtream Codes Live TV, Movies and Series, episode selection, XMLTV Now/Next from the provider or a playlist guide URL, category filtering, favourites, recently watched, Continue Watching and playback resume for movies and episodes. Library state is stored by profile key, with profile creation and switching exposed in the UI, with profile-scoped Kids Mode filtering for provider-labelled adult content. Provider source details (including Xtream credentials) are stored in the macOS Keychain. Playback includes audio/subtitle track selection, Fit/Fill aspect controls and up to three bounded retries for transient stalls/network failures.
 
 ## Build
 
