@@ -42,6 +42,18 @@ struct MacCoreCheckMain {
         precondition(parsed.entries[0].metadata["tvg-country"] == "NL")
         precondition(parsed.entries[0].metadata["tvg-url"] == "https://guide.example/xmltv.xml")
 
+        let alternateAttributes = """
+        #EXTM3U url-tvg='https://guide.example/alternate.xml'
+        #EXTINF:-1 tvg-name='Cinema Guide' tvg-language=French tvg-country='FR' group-title='Films, Classics',Cinema
+        https://stream.example/live/cinema.m3u8
+        """
+        let alternateParsed = try! MacPlaylistParser.parse(alternateAttributes)
+        precondition(alternateParsed.epgURL?.absoluteString == "https://guide.example/alternate.xml")
+        precondition(alternateParsed.entries[0].metadata["tvg-name"] == "Cinema Guide")
+        precondition(alternateParsed.entries[0].metadata["tvg-language"] == "French")
+        precondition(alternateParsed.entries[0].metadata["tvg-country"] == "FR")
+        precondition(alternateParsed.entries[0].group == "Films, Classics")
+
         let skipped = """
         #EXTM3U
         #EXTINF:-1 tvg-id="news",First
