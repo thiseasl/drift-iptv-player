@@ -64,5 +64,8 @@ jobs:
           deno check supabase/functions/device-revoke/index.ts
           deno check supabase/functions/entitlement-snapshot/index.ts
           deno check supabase/functions/_shared/entitlements.ts
+          deno check supabase/functions/_shared/yearly-subscription.ts
       - name: Test entitlement resolution
         run: deno test supabase/functions/_shared/entitlements_test.ts
+      - name: Test yearly subscription lifecycle
+        run: deno test supabase/functions/_shared/yearly-subscription_test.ts
