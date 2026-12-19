@@ -146,7 +146,12 @@ struct MacContentView: View {
                     TextField("New profile name", text: $newProfileName)
                         .textFieldStyle(.roundedBorder)
                     Button("Add") { addProfile() }
-                        .disabled(profiles.count >= 6 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(profiles.count >= 8 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    if profiles.count >= 8 {
+                        Text("Maximum of eight profiles on this Mac.")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 HStack {
                     Button("Rename") { renameActiveProfile() }
@@ -484,7 +489,7 @@ struct MacContentView: View {
 
     private func addProfile() {
         let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 24, profiles.count < 6,
+        guard !name.isEmpty, name.count <= 24, profiles.count < 8,
               !profiles.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return }
         profiles.append(name)
         profiles.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
