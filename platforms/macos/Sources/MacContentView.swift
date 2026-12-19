@@ -409,7 +409,11 @@ struct MacContentView: View {
             username: xtreamUsername,
             password: xtreamPassword
         )
-        try? MacCredentialStore.save(saved)
+        do {
+            try MacCredentialStore.save(saved)
+        } catch {
+            importNote = "Source loaded, but macOS Keychain could not save it. Re-enter the details next time."
+        }
     }
 
     private func forgetSavedSource() {
