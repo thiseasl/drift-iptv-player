@@ -5,13 +5,19 @@
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "files": ["dist", "react-native.config.js", "kepler"],
+  "files": [
+    "dist",
+    "src",
+    "kepler",
+    "react-native.config.js",
+    "CMakeLists.txt"
+  ],
   "scripts": {
     "clean": "rm -rf node_modules dist build",
     "kepler-codegen": "keplerscript-turbomodule-api codegen src/turbo-modules/VegaSecureStorage.ts -o kepler/turbo-modules/ --new -s VegaSecureStorageTurboModule",
     "build:js": "tsc -p tsconfig.json",
-    "build:native:release": "npm run kepler-codegen && if command -v vega >/dev/null 2>&1; then vega build -b Release; else kepler build -b Release; fi",
-    "build": "npm run build:js && npm run build:native:release"
+    "build:native:release": "if command -v vega >/dev/null 2>&1; then vega build -b Release; else kepler build -b Release; fi",
+    "codegen": "keplerscript-turbomodule-api codegen src/turbo-modules/VegaSecureStorage.ts -o kepler/turbo-modules/ --new -s VegaSecureStorageTurboModule"
   },
   "dependencies": {
     "@amazon-devices/keplerscript-turbomodule-api": "^1.0.0"
@@ -24,7 +30,11 @@
   },
   "kepler": {
     "projectType": "turbomodule",
-    "targets": ["tv"]
+    "targets": [
+      "tv"
+    ]
   },
-  "engines": {"node": ">=22.14"}
+  "engines": {
+    "node": ">=22.14"
+  }
 }
