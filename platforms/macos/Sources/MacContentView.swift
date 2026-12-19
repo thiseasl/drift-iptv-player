@@ -40,7 +40,9 @@ struct MacContentView: View {
     @State private var player = AVPlayer()
     @State private var showImporter = false
     @State private var showPremiumActivation = false
-    @State private var activeProfileID = "default"
+    @State private var profiles = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles") ?? ["default"]
+    @State private var activeProfileID = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles")?.first ?? "default"
+    @State private var newProfileName = ""
     @State private var favouritesOnly = false
     @State private var continueOnly = false
     @State private var progressTimer: Timer?
@@ -125,6 +127,17 @@ struct MacContentView: View {
                     Text("Xtream").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
+                HStack {
+                    Picker("Profile", selection: $activeProfileID) {
+                        ForEach(profiles, id: \.self) { profile in
+                            Text(profile.capitalized).tag(profile)
+                        }
+                    }
+                    TextField("New profile", text: $newProfileName)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Add") { addProfile() }
+                        .disabled(profiles.count >= 6 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
                 if sourceMode == "M3U" {
                     HStack {
                         TextField("M3U playlist URL", text: $playlistAddress)
@@ -315,6 +328,17 @@ struct MacContentView: View {
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
         }
+    }
+
+    private func addProfile() {
+        let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 24, profiles.count < 6,
+              !profiles.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return }
+        profiles.append(name)
+        profiles.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        UserDefaults.standard.set(profiles, forKey: "drift.macos.profiles")
+        activeProfileID = name
+        newProfileName = ""
     }
 
     private var librarySummary: String {
