@@ -47,6 +47,8 @@ jobs:
         run: npm run test:validation
       - name: Test licensing HTTP timeouts and failures
         run: npm run test:licensing
+      - name: Test secure licensing session migration
+        run: npm run test:licensing-session
       - name: Test stale async request guards
         run: npm run test:request-generation
       - name: Test UTF-8 playlist size limits
