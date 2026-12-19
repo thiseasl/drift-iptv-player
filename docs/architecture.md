@@ -21,7 +21,7 @@ DRIFT is one multi-platform product, not one universal application. Native clien
 │   ├── android/          # Android TV + phone/tablet Gradle application/flavours
 │   ├── ios/              # Native SwiftUI / AVPlayer iOS and iPadOS
 │   ├── macos/            # Native SwiftUI / AVKit macOS
-│   ├── tvos/             # Dedicated Apple TV client (planned)
+│   ├── tvos/             # Dedicated Apple TV SwiftUI client
 │   ├── windows/          # WinUI 3 + WebView2 host
 │   ├── roku/             # BrightScript / SceneGraph
 │   ├── vega/             # React Native / Fire TV Vega
@@ -33,6 +33,8 @@ DRIFT is one multi-platform product, not one universal application. Native clien
 │   ├── whale/            # Whale TV deployment metadata
 │   └── titan/            # Titan OS deployment metadata
 ├── shared-core/          # Kotlin Multiplatform portable policies/domain
+├── platforms/shared-apple/# Swift services shared by Apple clients
+├── platforms/shared-js/  # Shared TypeScript browser/runtime utilities
 ├── supabase/             # Account, device and entitlement backend
 ├── docs/                 # Product, architecture, readiness and release decisions
 ├── .github/workflows/    # Independent platform CI/release workflows
@@ -40,7 +42,7 @@ DRIFT is one multi-platform product, not one universal application. Native clien
 └── settings.gradle.kts   # Gradle project composition
 ```
 
-Android is intentionally a Gradle application rooted at `platforms/android` and included as `:app`. Keep root Gradle settings/build files at repository root. Each non-Android platform remains independently buildable from its own project manifest and workflow. Platform deployment folders may remain metadata-only until native SDK access and implementation are confirmed.
+Android is intentionally a Gradle application rooted at `platforms/android` and included as `:app`. Keep root Gradle settings/build files at repository root. Each non-Android platform remains independently buildable from its own project manifest and workflow. Some vendor directories are deployment metadata only; the browser TV runtime and its platform adapters live under `platforms/web-tv-app/`. Do not infer native implementation or certification from the presence of a vendor directory.
 
 ## 3. Dependency direction
 
@@ -91,7 +93,7 @@ Do not force Swift, TypeScript, BrightScript or C# consumers to call Kotlin. Kee
 ## 6. Platform ownership
 
 - **Android:** `platforms/android` owns TV/mobile flavours, Compose UI, Media3, Room, WorkManager and Android secure storage. TV and touch navigation remain distinct while repositories and policies are shared.
-- **Apple:** `platforms/ios`, `platforms/macos`, future `platforms/tvos` own native SwiftUI/AVFoundation clients. Extract Swift-only Apple code when at least two Apple targets genuinely share it; secrets use Keychain.
+- **Apple:** `platforms/ios`, `platforms/macos` and `platforms/tvos` own native SwiftUI clients; reusable Swift services live in `platforms/shared-apple/`. Extract Swift-only Apple code when at least two Apple targets genuinely share it; secrets use Keychain.
 - **Browser TV:** `web-tv-app` owns UI/entry points; `web-tv-core` owns provider parsing, XMLTV, catalogues and browser-safe policies. Vendor folders contain packaging/config unless a dedicated adapter is required.
 - **Windows:** `platforms/windows` owns WinUI, WebView2 host security and narrow typed native bridges. Never expose arbitrary native method invocation to web content.
 - **Roku:** `platforms/roku` owns SceneGraph, tasks, registry persistence and Roku playback integration.
