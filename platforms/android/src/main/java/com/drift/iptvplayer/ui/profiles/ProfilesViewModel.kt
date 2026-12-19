@@ -60,6 +60,8 @@ data class EditingState(
 }
 
 class ProfilesViewModel : ViewModel() {
+    private companion object { const val MAX_PROFILES = 8; const val MAX_PROFILE_NAME_LENGTH = 24 }
+
 
     private val app = IptvApp.get()
     private val profileDao = app.database.profileDao()
@@ -100,6 +102,7 @@ class ProfilesViewModel : ViewModel() {
     }
 
     fun startCreating(defaultName: String) {
+        if (_state.value.profiles.size >= MAX_PROFILES) return
         // Pre-fill a sensible name so Save produces a profile even if the user doesn't
         // touch the text field — previously a blank name silently aborted the save and
         // the "added profile" never materialised.
@@ -159,7 +162,7 @@ class ProfilesViewModel : ViewModel() {
     fun saveEditing() {
         val draft = _state.value.editing ?: return
         val name = draft.name.trim()
-        if (name.isBlank()) return
+        if (name.isBlank() || name.length > MAX_PROFILE_NAME_LENGTH) return
         viewModelScope.launch {
             if (draft.isNew) {
                 // Generate a stable id from the current time; two profiles created in the
