@@ -71,3 +71,12 @@ test("rejects malformed legacy sessions without deleting or replacing them", asy
   assert.equal(store.state.legacy, "{bad json");
   assert.equal(store.events.includes("remove-legacy"), false);
 });
+
+test("retains the legacy recovery copy when decrypted secure data is invalid", async () => {
+  const store = persistence();
+  store.state.secure = "{malformed secure payload";
+  store.state.legacy = valid;
+  await assert.rejects(loadOrMigrateLicensingSession(store.state), /session is unreadable/);
+  assert.equal(store.state.legacy, valid);
+  assert.equal(store.events.includes("remove-legacy"), false);
+});
