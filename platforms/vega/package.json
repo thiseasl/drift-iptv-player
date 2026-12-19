@@ -15,8 +15,7 @@
     "build:shaka": "node scripts/build-shaka.mjs",
     "test:adaptive-playback": "node --experimental-strip-types --test src/adaptive-playback.test.mjs",
     "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs",
-    "test:licensing-session": "node --experimental-strip-types --test src/licensing-session.test.mjs",
-    "postinstall": "npm --prefix native-secure-storage install --no-audit --no-fund"
+    "test:licensing-session": "node --experimental-strip-types --test src/licensing-session.test.mjs"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",
