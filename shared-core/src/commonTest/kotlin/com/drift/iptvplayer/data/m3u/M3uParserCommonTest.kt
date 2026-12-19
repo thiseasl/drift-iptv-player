@@ -199,4 +199,28 @@ class M3uParserCommonTest {
 
         assertEquals(0, channels.size)
     }
+
+    @Test
+    fun rejectsPlaylistsThatExceedTheConfiguredEntryLimit() {
+        val content = "#EXTINF:-1,One\\nhttps://example.test/1\\n" +
+            "#EXTINF:-1,Two\\nhttps://example.test/2"
+
+        val failure = runCatching {
+            M3uParser.parse(content.lineSequence(), maximumEntries = 1)
+        }.exceptionOrNull()
+
+        assertEquals(
+            "Playlist exceeds the maximum of 1 entries.",
+            failure?.message,
+        )
+    }
+
+    @Test
+    fun acceptsPlaylistsAtTheConfiguredEntryLimit() {
+        val content = "#EXTINF:-1,One\\nhttps://example.test/1\\n" +
+            "#EXTINF:-1,Two\\nhttps://example.test/2"
+
+        assertEquals(2, M3uParser.parse(content.lineSequence(), maximumEntries = 2).size)
+    }
+
 }
