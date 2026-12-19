@@ -9,6 +9,7 @@ A Premium/Device panel is wired into the Vega client. Configure the public Supab
 ## Current foundation
 
 - React Native 0.83 with the Vega 2.0 runtime.
+- Installation-bound DRIFT IDs use Vega Crypto's cryptographically secure random generator (UUIDv4); registration fails closed if the native RNG is unavailable. Amazon documents that this crypto API is not supported on the Vega Virtual Device, so secure-ID registration requires retail-device validation.
 - M3U/M3U8 playlist URL setup with a 25 MB transfer ceiling and 30-second timeout, plus Xtream Codes live, VOD movie and series catalogue retrieval.
 - Provider category mapping and navigation between Live TV, Movies and Series.
 - Series episode listing with season/episode labels and native Vega playback URL construction.

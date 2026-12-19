@@ -53,3 +53,5 @@ jobs:
         run: npm run test:playlist-limits
       - name: Test adaptive manifest detection
         run: npm run test:adaptive-playback
+      - name: Test secure installation ID generation
+        run: npm run test:installation-id
