@@ -505,6 +505,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("source.xtream.connect")
                         .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         HStack(spacing: 8) {
                             Button("Load movies") { Task { await loadXtreamMovies() } }
