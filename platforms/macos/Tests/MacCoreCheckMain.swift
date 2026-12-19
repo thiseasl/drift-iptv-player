@@ -54,6 +54,14 @@ struct MacCoreCheckMain {
         precondition(alternateParsed.entries[0].metadata["tvg-country"] == "FR")
         precondition(alternateParsed.entries[0].group == "Films, Classics")
 
+        let nameFallback = """
+        #EXTM3U
+        #EXTINF:-1 tvg-name=Fallback
+        https://stream.example/live/fallback.m3u8
+        """
+        let fallbackParsed = try! MacPlaylistParser.parse(nameFallback)
+        precondition(fallbackParsed.entries[0].name == "Fallback")
+
         let skipped = """
         #EXTM3U
         #EXTINF:-1 tvg-id="news",First
