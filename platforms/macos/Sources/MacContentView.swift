@@ -414,12 +414,12 @@ struct MacContentView: View {
             xtreamPassword = ""
             importNote = "Saved provider details removed from this Mac."
         } catch {
-            errorMessage = "Could not remove saved provider details: \\(error.localizedDescription)"
+            errorMessage = "Could not remove saved provider details: \(error.localizedDescription)"
         }
     }
 
     private func kidsModeKey(_ profileID: String) -> String {
-        "drift.macos.kids.\\(profileID)"
+        "drift.macos.kids.\(profileID)"
     }
 
     private func isAdultContent(title: String?, category: String?) -> Bool {
