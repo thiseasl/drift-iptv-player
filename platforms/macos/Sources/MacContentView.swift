@@ -147,6 +147,10 @@ struct MacContentView: View {
                         .textFieldStyle(.roundedBorder)
                     Button("Add") { addProfile() }
                         .disabled(profiles.count >= 6 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Rename") { renameActiveProfile() }
+                        .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button("Remove", role: .destructive) { deleteActiveProfile() }
+                        .disabled(profiles.count <= 1)
                 }
                 if sourceMode == "M3U" {
                     HStack {
@@ -441,6 +445,33 @@ struct MacContentView: View {
             selectedChannelID = nil
         }
         category = "All"
+    }
+
+    private func renameActiveProfile() {
+        let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name.count <= 24,
+              !profiles.contains(where: { $0 != activeProfileID && $0.caseInsensitiveCompare(name) == .orderedSame }) else { return }
+        let oldID = activeProfileID
+        guard oldID != name else { newProfileName = ""; return }
+        library.renameProfile(from: oldID, to: name)
+        let wasKidsMode = kidsModeEnabled
+        UserDefaults.standard.removeObject(forKey: kidsModeKey(oldID))
+        UserDefaults.standard.set(wasKidsMode, forKey: kidsModeKey(name))
+        profiles = profiles.map { $0 == oldID ? name : $0 }
+        profiles.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+        UserDefaults.standard.set(profiles, forKey: "drift.macos.profiles")
+        activeProfileID = name
+        newProfileName = ""
+    }
+
+    private func deleteActiveProfile() {
+        guard profiles.count > 1 else { return }
+        let removed = activeProfileID
+        library.deleteProfile(removed)
+        UserDefaults.standard.removeObject(forKey: kidsModeKey(removed))
+        profiles.removeAll { $0 == removed }
+        UserDefaults.standard.set(profiles, forKey: "drift.macos.profiles")
+        activeProfileID = profiles[0]
     }
 
     private func addProfile() {
