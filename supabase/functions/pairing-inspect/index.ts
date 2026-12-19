@@ -1,3 +1,5 @@
+import { isYearlySubscriptionManageable } from "../_shared/yearly-subscription.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -82,7 +84,7 @@ Deno.serve(async (request: Request) => {
     return json(410, { error: "device_unavailable" });
   }
   const purchaseUrl = new URL("/rest/v1/drift_website_purchases", supabaseUrl);
-  purchaseUrl.searchParams.set("select", "product_key,status");
+  purchaseUrl.searchParams.set("select", "product_key,status,subscription_status,current_period_end");
   purchaseUrl.searchParams.set("device_id", `eq.${session.device_id}`);
   purchaseUrl.searchParams.set("status", "eq.paid");
   const purchaseResponse = await fetch(purchaseUrl, {
@@ -94,9 +96,17 @@ Deno.serve(async (request: Request) => {
   const purchases = await purchaseResponse.json() as Array<{
     product_key: string;
     status: string;
+    subscription_status: string | null;
+    current_period_end: string | null;
   }>;
+  // Keep the management action available until the already-paid period ends.
+  // Once a canceled subscription has expired, let the customer buy yearly again.
   const hasYearlyPurchase = purchases.some((p) =>
-    p.product_key === "drift_premium_yearly"
+    p.product_key === "drift_premium_yearly" &&
+    isYearlySubscriptionManageable(
+      p.subscription_status,
+      p.current_period_end,
+    )
   );
   const hasLifetimePurchase = purchases.some((p) =>
     p.product_key === "drift_premium_lifetime"
