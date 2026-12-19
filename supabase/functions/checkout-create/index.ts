@@ -134,9 +134,12 @@ Deno.serve(async (request: Request) => {
       "provider_subscription_id",
       "not.is.null",
     );
+    // Do not create overlapping yearly subscriptions. A canceled subscription
+    // still blocks a new purchase until its already-paid period has ended.
+    const now = new Date().toISOString();
     existingSubscriptionUrl.searchParams.set(
-      "subscription_status",
-      "in.(active,past_due,unpaid,trialing,incomplete)",
+      "or",
+      `(subscription_status.in.(active,past_due,unpaid,trialing,incomplete,paused),and(subscription_status.eq.canceled,current_period_end.gt.${now}))`,
     );
     existingSubscriptionUrl.searchParams.set("limit", "1");
     const existingSubscriptionResponse = await fetch(
