@@ -23,7 +23,7 @@ struct MacCoreCheckMain {
     static func checkPlaylist() {
         let playlist = """
         #EXTM3U url-tvg="https://guide.example/xmltv.xml"
-        #EXTINF:-1 tvg-id="news.hd" tvg-logo="https://cdn.example/news.png" group-title="News, Sports",News HD
+        #EXTINF:-1 tvg-id="news.hd" tvg-name="News Guide" tvg-language="English" tvg-country="NL" tvg-url="https://guide.example/xmltv.xml" tvg-logo="https://cdn.example/news.png" group-title="News, Sports",News HD
         https://stream.example/live/news.m3u8
         #EXTINF:-1,Movie Night
         https://stream.example/movie/1.mp4
@@ -37,6 +37,10 @@ struct MacCoreCheckMain {
         precondition(parsed.entries.map(\.group) == ["News, Sports", "", "Drama"])
         precondition(parsed.entries.map(\.kind) == [.live, .movie, .episode])
         precondition(parsed.entries[0].id == "news.hd")
+        precondition(parsed.entries[0].metadata["tvg-name"] == "News Guide")
+        precondition(parsed.entries[0].metadata["tvg-language"] == "English")
+        precondition(parsed.entries[0].metadata["tvg-country"] == "NL")
+        precondition(parsed.entries[0].metadata["tvg-url"] == "https://guide.example/xmltv.xml")
 
         let skipped = """
         #EXTM3U

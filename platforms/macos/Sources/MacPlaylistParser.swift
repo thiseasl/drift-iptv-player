@@ -12,6 +12,7 @@ public struct MacPlaylistEntry: Equatable {
     public let group: String
     public let logoURL: URL?
     public let epgChannelID: String?
+    public let metadata: [String: String]
     public let streamURL: URL
     public let kind: MacPlaylistKind
 }
@@ -124,6 +125,7 @@ public enum MacPlaylistParser {
         var tvgID: String?
         var logo: String?
         var group: String?
+        var metadata: [String: String]
     }
 
     private static func parseExtInf(_ line: String) -> Pending {
@@ -137,7 +139,8 @@ public enum MacPlaylistParser {
             name: name,
             tvgID: attributes["tvg-id"]?.nilIfBlank,
             logo: attributes["tvg-logo"]?.nilIfBlank,
-            group: attributes["group-title"]?.nilIfBlank
+            group: attributes["group-title"]?.nilIfBlank,
+            metadata: attributes
         )
     }
 

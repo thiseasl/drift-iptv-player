@@ -16,6 +16,7 @@ private struct MacChannel: Identifiable {
     let logoURL: URL?
     let kind: MacMediaKind
     let seriesID: String?
+    var metadata: [String: String] = [:]
 }
 
 struct MacContentView: View {
@@ -239,6 +240,9 @@ struct MacContentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(selectedChannel?.name ?? "Choose a title")
                         .font(.headline)
+                    if let channel = selectedChannel, let metadata = metadataSummary(for: channel) {
+                        Text(metadata).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
                     if let channel = selectedChannel, let programme = currentProgramme(for: channel) {
                         Text(programme.summary.isEmpty ? programme.title : "\(programme.title) — \(programme.summary)")
                             .font(.caption)
@@ -450,6 +454,20 @@ struct MacContentView: View {
     private static func isUnauthorized(_ error: Error) -> Bool {
         guard let error = error as? MacXtreamError else { return false }
         return error == .unauthorized
+    }
+
+    private func metadataSummary(for channel: MacChannel) -> String? {
+        let labels = [
+            ("tvg-name", "EPG name"),
+            ("tvg-language", "Language"),
+            ("tvg-country", "Country"),
+            ("tvg-url", "Guide")
+        ]
+        let values = labels.compactMap { key, label -> String? in
+            guard let value = channel.metadata[key], !value.isEmpty else { return nil }
+            return "\\(label): \\(value)"
+        }
+        return values.isEmpty ? nil : values.joined(separator: " · ")
     }
 
     private func epgSummary(for channel: MacChannel) -> String? {
