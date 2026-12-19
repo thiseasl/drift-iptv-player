@@ -48,3 +48,12 @@ id = "com.amazon.inputmethod.service"
 
 [[wants.privilege]]
 id = "com.amazon.devconf.privilege.accessibility"
+
+[[wants.module]]
+id = "/com.amazon.kepler.security"
+
+[[wants.module]]
+id = "/com.amazon.kepler.keystore"
+
+[[wants.module]]
+id = "/com.amazon.kepler.crypto"
