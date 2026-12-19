@@ -101,7 +101,7 @@ public enum MacPlaylistParser {
             let id = uniqueID(base, usedCounts: &usedCounts, allocatedIDs: &allocatedIDs)
             entries.append(MacPlaylistEntry(
                 id: id,
-                name: current.name.isEmpty ? "Channel \(entries.count + 1)" : current.name,
+                name: current.name.nilIfBlank ?? current.metadata["tvg-name"]?.nilIfBlank ?? "Channel \(entries.count + 1)",
                 group: group,
                 logoURL: acceptedStreamURL(current.logo ?? ""),
                 epgChannelID: current.tvgID,
@@ -146,7 +146,7 @@ public enum MacPlaylistParser {
     }
 
     private static func attributes(in header: String) -> [String: String] {
-        guard let regex = try? NSRegularExpression(pattern: #"([A-Za-z0-9_-]+)=(?:"([^"]*)"|'([^']*)'|([^\\s,]+))"#) else { return [:] }
+        guard let regex = try? NSRegularExpression(pattern: #"([A-Za-z0-9_-]+)=(?:"([^"]*)"|'([^']*)'|([^\s,]+))"#) else { return [:] }
         let range = NSRange(header.startIndex..<header.endIndex, in: header)
         var values: [String: String] = [:]
         regex.enumerateMatches(in: header, range: range) { match, _, _ in
