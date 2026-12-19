@@ -118,4 +118,23 @@ final class DRIFTSourceSetupUITests: XCTestCase {
 
         XCTAssertTrue(playlistMenu.label.contains(originalName))
     }
+    func testInvalidXtreamPortIsRejectedBeforeNetworkRequest() {
+        let app = XCUIApplication()
+        app.launch()
+
+        let sourcePicker = app.segmentedControls["source.type.picker"]
+        XCTAssertTrue(sourcePicker.waitForExistence(timeout: 10))
+        sourcePicker.buttons["Xtream Codes"].tap()
+
+        let server = app.textFields["source.xtream.server"]
+        XCTAssertTrue(server.waitForExistence(timeout: 5))
+        server.tap()
+        server.typeText("https://provider.example:65536")
+        app.buttons["source.xtream.connect"].tap()
+
+        let error = app.staticTexts["source.error"]
+        XCTAssertTrue(error.waitForExistence(timeout: 5))
+        XCTAssertEqual(error.label, "Enter a valid Xtream server address using HTTP or HTTPS.")
+    }
+
 }
