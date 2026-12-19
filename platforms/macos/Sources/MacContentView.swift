@@ -40,6 +40,7 @@ struct MacContentView: View {
     @State private var player = AVPlayer()
     @State private var audioSelectionGroup: AVMediaSelectionGroup?
     @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
+    @State private var aspectMode: ContentMode = .fit
     @State private var showImporter = false
     @State private var showPremiumActivation = false
     @State private var profiles = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles") ?? ["default"]
@@ -254,6 +255,8 @@ struct MacContentView: View {
                 VideoPlayer(player: player)
                     .background(.black)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .aspectRatio(contentMode: aspectMode)
+                    .clipped()
                 VStack(alignment: .leading, spacing: 8) {
                     Text(selectedChannel?.name ?? "Choose a title")
                         .font(.headline)
@@ -267,6 +270,11 @@ struct MacContentView: View {
                             .lineLimit(2)
                     }
                     HStack {
+                        Picker("Aspect", selection: $aspectMode) {
+                            Text("Fit").tag(ContentMode.fit)
+                            Text("Fill").tag(ContentMode.fill)
+                        }
+                        .frame(width: 125)
                         if selectedChannel?.kind == .live {
                             Button("Previous") { stepChannel(by: -1) }
                             Button("Next") { stepChannel(by: 1) }
