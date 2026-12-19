@@ -95,7 +95,7 @@ class XtreamPlaylistRepository(
         val keptEpgIds = live.mapNotNullTo(HashSet()) { it.epgChannelId }
         val programmes: List<ProgrammeEntity> = runCatchingCancellable {
             api.getXmltv(username, password).useXmltvStream { stream ->
-                XmltvParser.parse(stream) { key -> key in keptEpgIds }
+                XmltvParser.parse(stream, keepChannel = { key -> key in keptEpgIds })
             }
         }
             .onSuccess { Log.i(TAG, "EPG: ${it.size} programmes kept for subscribed channels") }
@@ -108,7 +108,7 @@ class XtreamPlaylistRepository(
     override suspend fun fetchProgrammes(epgKeys: Set<String>): List<ProgrammeEntity> =
         withContext(Dispatchers.IO) {
             api.getXmltv(username, password).useXmltvStream { stream ->
-                XmltvParser.parse(stream) { key -> key in epgKeys }
+                XmltvParser.parse(stream, keepChannel = { key -> key in epgKeys })
             }
         }
 
