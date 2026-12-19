@@ -50,4 +50,34 @@ class XmltvParserInstrumentedTest {
         // A provider-controlled DTD must never inject expanded entity text into the EPG.
         assertEquals(false, result.getOrNull()?.any { it.title == "expanded" } ?: false)
     }
+
+    @Test
+    fun rejectsFeedsThatExceedTheConfiguredProgrammeLimit() {
+        val xml = """
+            <tv>
+              <programme channel="one" start="20260420183000" stop="20260420190000"><title>One</title></programme>
+              <programme channel="two" start="20260420193000" stop="20260420200000"><title>Two</title></programme>
+            </tv>
+        """.trimIndent()
+
+        val failure = runCatching {
+            XmltvParser.parse(ByteArrayInputStream(xml.toByteArray()), maximumProgrammes = 1)
+        }.exceptionOrNull()
+
+        assertEquals(true, failure is XmltvProgrammeLimitException)
+    }
+
+    @Test
+    fun acceptsFeedsAtTheConfiguredProgrammeLimit() {
+        val xml = """
+            <tv>
+              <programme channel="one" start="20260420183000" stop="20260420190000"><title>One</title></programme>
+            </tv>
+        """.trimIndent()
+
+        val parsed = XmltvParser.parse(ByteArrayInputStream(xml.toByteArray()), maximumProgrammes = 1)
+
+        assertEquals(1, parsed.size)
+    }
+
 }
