@@ -1,17 +1,18 @@
 # DRIFT IPTV PLAYER
 
-A branded IPTV player with a native Android TV client and an initial
-touch-first Android phone/tablet variant, built in Kotlin with Jetpack Compose
-and Media3/ExoPlayer. DRIFT plays live channels, movies and
-series from **M3U** playlists and **Xtream Codes** providers, with a
-remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
+DRIFT is a multi-platform IPTV player for live channels, movies and series from
+**M3U/M3U8 playlists** and **Xtream Codes** providers. Native and browser-based
+clients are organized under `platforms/`, with shared Kotlin and TypeScript
+modules plus a Supabase entitlement backend and website. Playback uses the
+media capabilities of each target platform; optional EPG and TMDB enrichment
+are supported where implemented.
 
-The Android TV client is the established Android implementation. A touch-first Android mobile variant now exists with M3U/Xtream setup, local playlist import, live/VOD/series browsing and playback. It remains a foundation rather than a release-ready mobile experience. The
-planned portfolio also includes native iOS/iPadOS, tvOS and macOS clients (Intel
-and Apple Silicon), Android-based Fire TV, Fire TV Vega OS, Samsung Tizen, LG
-webOS, Roku, Hisense VIDAA, Windows (Microsoft Store), Whale TV and Titan OS. See the
+The repository currently contains Android TV/mobile, iOS/iPadOS, tvOS, macOS,
+Windows, Roku, Fire TV Vega, Samsung Tizen, LG webOS and hosted HTML5 targets
+for VIDAA, Whale TV and Titan OS. These targets are at different maturity levels;
+source presence does not imply feature parity or release certification. See the
 [platform readiness matrix](docs/platform-readiness.md) for implementation
-status and the remaining device, packaging, certification and store gates.
+status and remaining device, packaging, certification and store gates.
 The parallel TV delivery sequence and platform-specific completion gates are in the
 [TV platform workstream](docs/tv-platform-parallel-workstream.md).
 The approved eight-platform TV scope and acceptance criteria are in the
@@ -73,6 +74,9 @@ This project includes code distributed under the Apache License 2.0. See
   through the coloured remote buttons.
 
 ## Requirements
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for repository structure, engineering
+conventions and platform validation commands.
 
 | | |
 |---|---|
@@ -144,9 +148,9 @@ certified; physical-device QA, vendor certification and store release remain.
 The native iOS/iPadOS client supports M3U and Xtream catalogues, local
 M3U/M3U8 file import, XMLTV EPG, Keychain credential storage, profiles and Kids
 Mode, favourites, Continue Watching, watch progress, and AVPlayer transport,
-track, speed, aspect and recovery controls. Profile-scoped Recently Watched is
-being validated in PR #195. The iOS Simulator workflow builds and tests the
-native app; physical-device and provider QA remain.
+track, speed, aspect and recovery controls, and profile-scoped Recently Watched.
+The iOS Simulator workflow builds and tests the native app; physical-device
+and provider QA remain.
 
 The separate Apple TV/tvOS client supports M3U and Xtream Live/Movies/Series,
 XMLTV Now/Next, search and category filtering, Keychain-backed provider
