@@ -3,10 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "pretypecheck": "npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
+    "pretypecheck": "npm --prefix native-secure-storage run build:js && npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "typecheck": "tsc --noEmit",
     "test:validation": "node --experimental-strip-types --test src/source-validation.test.mjs",
-    "prebuild:app": "npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
+    "prebuild:app": "npm --prefix native-secure-storage run build:js && npm --prefix native-secure-storage run build:native:release && npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor",
     "test:licensing": "node --experimental-strip-types --test src/licensing-http.test.mjs",
@@ -14,7 +14,8 @@
     "test:playlist-limits": "node --experimental-strip-types --test src/playlist-limits.test.mjs",
     "build:shaka": "node scripts/build-shaka.mjs",
     "test:adaptive-playback": "node --experimental-strip-types --test src/adaptive-playback.test.mjs",
-    "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs"
+    "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs",
+    "prebuild": "npm --prefix native-secure-storage run build:js && npm --prefix native-secure-storage run build:native:release"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",
@@ -26,7 +27,8 @@
     "@xmldom/xmldom": "^0.8.10",
     "base-64": "1.0.0",
     "fastestsmallesttextencoderdecoder": "1.0.22",
-    "@amazon-devices/keplercrypto": "~2.1"
+    "@amazon-devices/keplercrypto": "~2.1",
+    "@drift/vega-secure-storage": "file:./native-secure-storage"
   },
   "devDependencies": {
     "@babel/core": "^7.25.2",
