@@ -1088,10 +1088,7 @@ struct ContentView: View {
     @MainActor
     private func loadPlaylistEPG() async {
         let trimmedURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: trimmedURL),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https"].contains(scheme),
-              url.host != nil else {
+        guard let url = ProviderURLValidator.httpURL(trimmedURL) else {
             epgRefreshError = "Enter a valid HTTP or HTTPS XMLTV guide URL."
             return
         }
@@ -1266,10 +1263,7 @@ struct ContentView: View {
         let isLocalFile = sourceType == "M3UFile"
         let trimmed = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if !isLocalFile {
-            guard let url = URL(string: trimmed),
-                  let scheme = url.scheme?.lowercased(),
-                  ["http", "https"].contains(scheme),
-                  url.host != nil else {
+            guard ProviderURLValidator.httpURL(trimmed) != nil else {
                 errorMessage = "Enter a valid HTTP or HTTPS playlist URL."
                 return
             }
