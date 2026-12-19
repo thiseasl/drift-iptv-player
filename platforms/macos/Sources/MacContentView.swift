@@ -168,6 +168,13 @@ struct MacContentView: View {
                     }
                     Button("Import M3U File…") { showImporter = true }
                         .frame(maxWidth: .infinity, alignment: .leading)
+                    if UserDefaults.standard.data(forKey: "drift.macos.localPlaylistBookmark") != nil {
+                        Button("Forget saved local playlist", role: .destructive) {
+                            UserDefaults.standard.removeObject(forKey: "drift.macos.localPlaylistBookmark")
+                            importNote = "Saved local playlist access removed."
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                     HStack {
                         TextField("XMLTV guide URL", text: $epgAddress)
                             .textFieldStyle(.roundedBorder)
@@ -351,6 +358,10 @@ struct MacContentView: View {
                 let url = try result.get()
                 let accessed = url.startAccessingSecurityScopedResource()
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+                let bookmark = try url.bookmarkData(options: [.withSecurityScope],
+                                                    includingResourceValuesForKeys: nil,
+                                                    relativeTo: nil)
+                UserDefaults.standard.set(bookmark, forKey: "drift.macos.localPlaylistBookmark")
                 let data = try Data(contentsOf: url)
                 guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
                 let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
@@ -396,13 +407,49 @@ struct MacContentView: View {
     }
 
     private func restoreSavedSource() {
-        guard let saved = MacCredentialStore.load() else { return }
-        sourceMode = saved.kind == .m3u ? "M3U" : "Xtream"
-        playlistAddress = saved.playlistURL
-        epgAddress = saved.epgURL
-        xtreamServer = saved.server
-        xtreamUsername = saved.username
-        xtreamPassword = saved.password
+        if let saved = MacCredentialStore.load() {
+            sourceMode = saved.kind == .m3u ? "M3U" : "Xtream"
+            playlistAddress = saved.playlistURL
+            epgAddress = saved.epgURL
+            xtreamServer = saved.server
+            xtreamUsername = saved.username
+            xtreamPassword = saved.password
+        }
+        restoreBookmarkedPlaylist()
+    }
+
+    private func restoreBookmarkedPlaylist() {
+        guard let bookmark = UserDefaults.standard.data(forKey: "drift.macos.localPlaylistBookmark") else { return }
+        do {
+            var stale = false
+            let url = try URL(resolvingBookmarkData: bookmark,
+                              options: [.withSecurityScope],
+                              relativeTo: nil,
+                              bookmarkDataIsStale: &stale)
+            guard url.startAccessingSecurityScopedResource() else {
+                importNote = "The saved local playlist is unavailable. Re-import the file to restore access."
+                return
+            }
+            defer { url.stopAccessingSecurityScopedResource() }
+            let data = try Data(contentsOf: url)
+            guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
+            let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
+            if stale {
+                let refreshed = try url.bookmarkData(options: [.withSecurityScope],
+                                                     includingResourceValuesForKeys: nil,
+                                                     relativeTo: nil)
+                UserDefaults.standard.set(refreshed, forKey: "drift.macos.localPlaylistBookmark")
+            }
+            sourceMode = "M3U"
+            if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let guide = installed.epgURL {
+                epgAddress = guide.absoluteString
+            }
+            importNote = "Restored saved local playlist."
+            Task { await loadGuide(from: epgAddress) }
+        } catch {
+            importNote = "Could not restore the saved local playlist: \(error.localizedDescription). Re-import the file to continue."
+        }
     }
 
     private func persistSavedSource(kind: MacSavedSource.Kind) {
