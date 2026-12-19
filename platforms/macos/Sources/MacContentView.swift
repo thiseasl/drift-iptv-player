@@ -497,7 +497,8 @@ struct MacContentView: View {
                 epgChannelID: $0.epgChannelID,
                 logoURL: $0.logoURL,
                 kind: $0.kind == .movie ? .movie : $0.kind == .episode ? .episode : .live,
-                seriesID: nil
+                seriesID: nil,
+                metadata: $0.metadata
             )
         }
         seriesCatalogue = []
