@@ -139,8 +139,18 @@ fun ProfilesScreen(
                                 onDelete = if (row.isDefault) null else ({ pendingDelete = row }),
                             )
                         }
-                        item(key = "__new__") {
-                            AddProfileButton(onClick = { vm.startCreating(defaultNameFormat) })
+                        if (state.profiles.size < 8) {
+                            item(key = "__new__") {
+                                AddProfileButton(onClick = { vm.startCreating(defaultNameFormat) })
+                            }
+                        } else {
+                            item(key = "__profile_limit__") {
+                                Text(
+                                    text = "Maximum of eight profiles on this device.",
+                                    color = IptvPalette.TextSecondary,
+                                    modifier = Modifier.padding(vertical = 12.dp),
+                                )
+                            }
                         }
                     }
                 }
