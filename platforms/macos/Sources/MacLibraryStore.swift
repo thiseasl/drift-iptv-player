@@ -54,6 +54,23 @@ public final class MacLibraryStore {
         }
     }
 
+    public func renameProfile(from oldID: String, to newID: String) {
+        guard oldID != newID else { return }
+        for name in ["favourites", "recent", "progress"] {
+            let oldKey = key(name, oldID)
+            if let value = defaults.object(forKey: oldKey) {
+                defaults.set(value, forKey: key(name, newID))
+            }
+            defaults.removeObject(forKey: oldKey)
+        }
+    }
+
+    public func deleteProfile(_ profileID: String) {
+        for name in ["favourites", "recent", "progress"] {
+            defaults.removeObject(forKey: key(name, profileID))
+        }
+    }
+
     private func key(_ name: String, _ profileID: String) -> String {
         "drift.macos.\(name).\(profileID)"
     }
