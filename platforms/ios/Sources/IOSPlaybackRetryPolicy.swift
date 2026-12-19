@@ -2,7 +2,7 @@ import Foundation
 
 /// Bounded retry policy for transient AVPlayer interruptions.
 enum IOSPlaybackRetryPolicy {
-    static let maximumAttempts = 2
+    static let maximumAttempts = 3
     static let stablePlaybackResetNanoseconds: UInt64 = 10_000_000_000
     private static let baseDelayNanoseconds: UInt64 = 1_500_000_000
 
