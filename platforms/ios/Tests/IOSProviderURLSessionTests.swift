@@ -43,7 +43,7 @@ final class IOSProviderURLSessionTests: XCTestCase {
                 try XtreamService(serverAddress: address, username: "user", password: "pass"),
                 "Expected invalid Xtream server to be rejected: \(address)"
             ) { error in
-                XCTAssertEqual(error as? XtreamServiceError, .invalidServer)
+                XCTAssertEqual((error as? XtreamServiceError)?.errorDescription, XtreamServiceError.invalidServer.errorDescription)
             }
         }
     }
