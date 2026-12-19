@@ -146,13 +146,16 @@ public enum MacPlaylistParser {
     }
 
     private static func attributes(in header: String) -> [String: String] {
-        guard let regex = try? NSRegularExpression(pattern: #"([A-Za-z0-9_-]+)="([^"]*)""#) else { return [:] }
+        guard let regex = try? NSRegularExpression(pattern: #"([A-Za-z0-9_-]+)=(?:"([^"]*)"|'([^']*)'|([^\\s,]+))"#) else { return [:] }
         let range = NSRange(header.startIndex..<header.endIndex, in: header)
         var values: [String: String] = [:]
         regex.enumerateMatches(in: header, range: range) { match, _, _ in
             guard let match,
-                  let keyRange = Range(match.range(at: 1), in: header),
-                  let valueRange = Range(match.range(at: 2), in: header) else { return }
+                  let keyRange = Range(match.range(at: 1), in: header) else { return }
+            let valueRange = (2...4)
+                .compactMap { Range(match.range(at: $0), in: header) }
+                .first
+            guard let valueRange else { return }
             values[String(header[keyRange])] = String(header[valueRange])
         }
         return values
