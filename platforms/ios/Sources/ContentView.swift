@@ -1672,8 +1672,13 @@ private struct PlayerSheet: View {
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
+            let error = item.error
+            guard IOSPlaybackRetryPolicy.shouldRetry(error: error) else {
+                playbackError = error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                return
+            }
             scheduleAutoRetry(
-                message: item.error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                message: error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
             )
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
