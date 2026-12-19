@@ -341,7 +341,6 @@ struct MacContentView: View {
                 let data = try Data(contentsOf: url)
                 guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
                 let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
-            persistSavedSource(kind: .m3u)
                 if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                     epgAddress = guide.absoluteString
                 }
@@ -476,6 +475,7 @@ struct MacContentView: View {
             if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                 epgAddress = guide.absoluteString
             }
+            persistSavedSource(kind: .m3u)
             await loadGuide(from: epgAddress)
         } catch {
             errorMessage = error.localizedDescription
