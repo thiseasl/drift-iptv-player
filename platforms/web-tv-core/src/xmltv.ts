@@ -86,6 +86,7 @@ export function parseXmltvNowNext(
   if (!Number.isSafeInteger(maximumProgrammes) || maximumProgrammes <= 0) {
     throw new RangeError("Maximum XMLTV programmes must be a positive safe integer.");
   }
+  let parsedProgrammeCount = 0;
   const nowMs = now instanceof Date ? now.getTime() : now;
   const programmes = new Map<string, XmltvProgramme[]>();
   const pattern = /<programme\b([^>]*)>([\s\S]*?)<\/programme\s*>/gi;
