@@ -18,9 +18,12 @@
 - XCTest and simulator CI are used for parser, persistence, profile, playback policy and source-setup coverage. Physical iPhone/iPad and representative provider testing remain release gates.
 
 ### macOS (Intel and Apple Silicon)
-- A native SwiftUI desktop foundation is merged. It provides M3U/M3U8 URL loading, local playlist import, channel search, AVKit playback and a resizable desktop split-view layout. Favourites, recently watched, Continue Watching and playback progress are persisted by the library store; the store supports profile-keyed data, but the UI does not yet expose profile switching.
+- Native SwiftUI desktop client supports remote and local M3U/M3U8 imports, Xtream Live TV/Movies/Series and episode loading, XMLTV Now/Next, search/category filtering, favourites, recently watched, Continue Watching and VOD resume.
+- The playlist parser retains extended M3U metadata and accepts double-quoted, single-quoted and unquoted attributes; invalid/duplicate streams and oversized playlists are bounded/filtered.
+- Provider source details, including Xtream credentials, are persisted through the macOS Keychain store. Users can create and switch between up to six profile-scoped libraries.
+- AVKit playback includes play/pause, 15-second seeking, live-channel navigation, episode navigation, audio/subtitle track menus and Fit/Fill aspect controls.
 - Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
-- This remains an early foundation, not a feature-complete desktop release. Xtream Codes, XMLTV EPG, saved sources, Keychain-backed credentials, profile management/Kids Mode, audio/subtitle selection, advanced recovery, accessibility/localization, signing/notarization and physical-device QA remain outstanding.
+- Remaining development: profile rename/deletion and Kids Mode, local-file security-scoped bookmark persistence, bounded playback recovery and richer player diagnostics, accessibility/localization, packaging/signing/notarization, and full Intel/Apple Silicon provider/device QA. Recent commits add these foundations; their latest CI is pending and they are not yet certified.
 
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
