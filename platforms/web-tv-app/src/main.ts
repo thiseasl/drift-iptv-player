@@ -175,6 +175,7 @@ const passwordInput = element<HTMLInputElement>("password");
 const xmltvUrlInput = element<HTMLInputElement>("xmltv-url");
 const connectButton = element<HTMLButtonElement>("connect-button");
 const formError = element<HTMLDivElement>("form-error");
+const forgetWindowsCredentialsButton = element<HTMLButtonElement>("forget-windows-credentials");
 const setupPanel = element<HTMLElement>("setup-panel");
 const cataloguePanel = element<HTMLElement>("catalogue-panel");
 const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
@@ -243,6 +244,32 @@ sourceMode.addEventListener("change", () => {
 sourceForm.addEventListener("submit", (event) => {
   event.preventDefault();
   void connectSource();
+});
+
+forgetWindowsCredentialsButton.hidden = !window.chrome?.webview;
+forgetWindowsCredentialsButton.addEventListener("click", () => {
+  void (async () => {
+    forgetWindowsCredentialsButton.disabled = true;
+    formError.textContent = "";
+    try {
+      const raw = localStorage.getItem("drift:windows:last-xtream-source");
+      if (raw) {
+        const saved = JSON.parse(raw) as { accountKey?: string };
+        if (saved.accountKey) {
+          await requestWindowsCredential("delete", { accountKey: saved.accountKey });
+        }
+      }
+      localStorage.removeItem("drift:windows:last-xtream-source");
+      passwordInput.value = "";
+      usernameInput.value = "";
+      serverInput.value = "";
+      formError.textContent = "Saved Xtream credentials were removed from Windows Credential Manager.";
+    } catch {
+      formError.textContent = "Windows could not remove the saved credentials. They have been left intact so you can retry.";
+    } finally {
+      forgetWindowsCredentialsButton.disabled = false;
+    }
+  })();
 });
 
 searchInput.addEventListener("input", renderCatalogue);
