@@ -85,6 +85,8 @@ struct MacCoreCheckMain {
 
     static func checkXtreamSync() {
         precondition((try? MacXtreamService(serverAddress: "https://user:pass@example.com", username: "user", password: "pass")) == nil)
+        precondition((try? MacXtreamService(serverAddress: "https://provider.example:0", username: "user", password: "pass")) == nil)
+        precondition((try? MacXtreamService(serverAddress: "https://provider.example:65536", username: "user", password: "pass")) == nil)
         precondition((try? MacXtreamService(serverAddress: "https://provider.example", username: "user/../admin", password: "pass")) == nil)
         let xml = """
         <tv>
