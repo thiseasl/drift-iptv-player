@@ -23,7 +23,7 @@
 - Provider source details, including Xtream credentials, are persisted through the macOS Keychain store. Users can create and switch between up to six profile-scoped libraries; Kids Mode hides provider-labelled adult content and stops an already-playing item when it is classified as adult. This is a content-label filter, not a PIN-protected parental boundary.
 - AVKit playback includes play/pause, 15-second seeking, live-channel navigation, episode navigation, audio/subtitle track menus, Fit/Fill aspect controls and up to three bounded retries for transient playback stalls/network failures.
 - Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
-- Remaining development: profile rename/deletion and a PIN-protected parental boundary, local-file security-scoped bookmark persistence, validation and refinement of bounded playback recovery and richer player diagnostics, accessibility/localization, packaging/signing/notarization, and full Intel/Apple Silicon provider/device QA. Recent commits add these foundations; their latest CI is pending and they are not yet certified.
+- Remaining development: a PIN-protected parental boundary, local-file security-scoped bookmark persistence, validation and refinement of bounded playback recovery and richer player diagnostics, accessibility/localization, packaging/signing/notarization, and full Intel/Apple Silicon provider/device QA. Recent commits add these foundations; their latest CI is pending and they are not yet certified.
 
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
