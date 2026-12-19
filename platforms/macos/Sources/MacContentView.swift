@@ -3,25 +3,38 @@ import DRIFTmacOSCore
 import SwiftUI
 import UniformTypeIdentifiers
 
+private enum MacMediaKind {
+    case live, movie, episode
+}
+
 private struct MacChannel: Identifiable {
     let id: String
     let name: String
     let group: String
     let url: URL
     let epgChannelID: String?
+    let logoURL: URL?
+    let kind: MacMediaKind
+    let seriesID: String?
 }
 
 struct MacContentView: View {
     @State private var playlistAddress = ""
+    @State private var epgAddress = ""
     @State private var sourceMode = "M3U"
+    @State private var section = "Live"
     @State private var xtreamServer = ""
     @State private var xtreamUsername = ""
     @State private var xtreamPassword = ""
     @State private var epgByChannel: [String: [MacEPGProgramme]] = [:]
     @State private var channels: [MacChannel] = []
+    @State private var seriesCatalogue: [MacXtreamSeriesItem] = []
+    @State private var openSeries: MacXtreamSeriesItem?
     @State private var selectedChannelID: String?
     @State private var searchText = ""
+    @State private var category = "All"
     @State private var errorMessage: String?
+    @State private var importNote: String?
     @State private var isLoading = false
     @State private var player = AVPlayer()
     @State private var showImporter = false
@@ -37,34 +50,95 @@ struct MacContentView: View {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let progress = library.watchProgress(profileID: activeProfileID)
-        return channels.filter {
+        return channels.filter { channel in
+            switch section {
+            case "Movies": if channel.kind != .movie { return false }
+            case "Series":
+                if channel.kind != .episode { return false }
+                if let openSeries, channel.seriesID != openSeries.id { return false }
+            default:
+                if channel.kind != .live { return false }
+            }
+            if category != "All" && channel.group != category { return false }
             let matchesSearch = query.isEmpty
-                || $0.name.localizedCaseInsensitiveContains(query)
-                || $0.group.localizedCaseInsensitiveContains(query)
-            let matchesFavourite = !favouritesOnly || favourites.contains($0.id)
-            let matchesContinue = !continueOnly
-                || progress[$0.id]?.isResumeCandidate == true
+                || channel.name.localizedCaseInsensitiveContains(query)
+                || channel.group.localizedCaseInsensitiveContains(query)
+            let matchesFavourite = !favouritesOnly || favourites.contains(channel.id)
+            let matchesContinue = !continueOnly || (channel.kind != .live && progress[channel.id]?.isResumeCandidate == true)
             return matchesSearch && matchesFavourite && matchesContinue
         }
+    }
+
+    private var filteredSeries: [MacXtreamSeriesItem] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let favourites = library.favouriteIDs(profileID: activeProfileID)
+        let progress = library.watchProgress(profileID: activeProfileID)
+        return seriesCatalogue.filter { series in
+            if category != "All" && series.group != category { return false }
+            let matchesSearch = query.isEmpty
+                || series.name.localizedCaseInsensitiveContains(query)
+                || series.group.localizedCaseInsensitiveContains(query)
+            let matchesFavourite = !favouritesOnly || favourites.contains("xtream-series-\(series.id)")
+            let matchesContinue = !continueOnly || channels.contains {
+                $0.seriesID == series.id && progress[$0.id]?.isResumeCandidate == true
+            }
+            return matchesSearch && matchesFavourite && matchesContinue
+        }
+    }
+
+    private var showingSeriesCatalogue: Bool {
+        section == "Series" && openSeries == nil && !seriesCatalogue.isEmpty
+    }
+
+    private var categories: [String] {
+        let groups: [String]
+        if showingSeriesCatalogue {
+            groups = seriesCatalogue.map(\.group)
+        } else {
+            groups = channels.filter { channel in
+                switch section {
+                case "Movies": channel.kind == .movie
+                case "Series": channel.kind == .episode
+                default: channel.kind == .live
+                }
+            }.map(\.group)
+        }
+        return ["All"] + Set(groups.filter { !$0.isEmpty }).sorted()
+    }
+
+    private var selectedChannel: MacChannel? {
+        channels.first { $0.id == selectedChannelID }
     }
 
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 12) {
+                Picker("Library", selection: $section) {
+                    Text("Live").tag("Live")
+                    Text("Movies").tag("Movies")
+                    Text("Series").tag("Series")
+                }
+                .pickerStyle(.segmented)
                 Picker("Source", selection: $sourceMode) {
                     Text("M3U").tag("M3U")
                     Text("Xtream").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
                 if sourceMode == "M3U" {
-                HStack {
-                    TextField("M3U playlist URL", text: $playlistAddress)
-                        .textFieldStyle(.roundedBorder)
-                    Button("Load") { Task { await loadRemotePlaylist() } }
-                        .disabled(isLoading || playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                }
-                Button("Import M3U File…") { showImporter = true }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        TextField("M3U playlist URL", text: $playlistAddress)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Load") { Task { await loadRemotePlaylist() } }
+                            .disabled(isLoading || playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
+                    Button("Import M3U File…") { showImporter = true }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack {
+                        TextField("XMLTV guide URL", text: $epgAddress)
+                            .textFieldStyle(.roundedBorder)
+                        Button("Guide") { Task { await loadGuide(from: epgAddress) } }
+                            .disabled(isLoading || epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    }
                 } else {
                     TextField("Xtream server URL", text: $xtreamServer)
                         .textFieldStyle(.roundedBorder)
@@ -76,8 +150,13 @@ struct MacContentView: View {
                         .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                TextField("Search channels", text: $searchText)
+                TextField(section == "Movies" ? "Search movies" : section == "Series" ? "Search series" : "Search channels", text: $searchText)
                     .textFieldStyle(.roundedBorder)
+                if categories.count > 1 {
+                    Picker("Category", selection: $category) {
+                        ForEach(categories, id: \.self) { Text($0).tag($0) }
+                    }
+                }
                 HStack(spacing: 8) {
                     Button(favouritesOnly ? "Favourites: On" : "Favourites: Off") {
                         favouritesOnly.toggle()
@@ -90,57 +169,100 @@ struct MacContentView: View {
                 }
                 .buttonStyle(.bordered)
                 if isLoading { ProgressView().controlSize(.small) }
-                List(filteredChannels, selection: $selectedChannelID) { channel in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(channel.name).lineLimit(1)
-                            if !channel.group.isEmpty {
-                                Text(channel.group).font(.caption).foregroundStyle(.secondary)
-                            }
-                            if let summary = epgSummary(for: channel), !summary.isEmpty {
-                                Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
-                            }
-                        }
-                        Spacer()
-                        Button {
-                            let key = library.favouriteIDs(profileID: activeProfileID)
-                            library.setFavourite(!key.contains(channel.id), id: channel.id, profileID: activeProfileID)
-                            libraryRevision &+= 1
-                        } label: {
-                            Image(systemName: library.favouriteIDs(profileID: activeProfileID).contains(channel.id)
-                                ? "star.fill" : "star")
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    .tag(channel.id)
-                    .contentShape(Rectangle())
-                    .onTapGesture { play(channel) }
+                if let openSeries {
+                    Button("Back to series") { self.openSeries = nil }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(openSeries.name).font(.headline).lineLimit(1)
                 }
-                .listStyle(.sidebar)
-                Text("\(channels.count) entries")
+                if showingSeriesCatalogue {
+                    List(filteredSeries) { series in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(series.name).lineLimit(1)
+                                if !series.group.isEmpty {
+                                    Text(series.group).font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            Spacer()
+                            favouriteButton(id: "xtream-series-\(series.id)")
+                        }
+                        .contentShape(Rectangle())
+                        .onTapGesture { Task { await loadEpisodes(for: series) } }
+                    }
+                    .listStyle(.sidebar)
+                } else {
+                    List(filteredChannels, selection: $selectedChannelID) { channel in
+                        HStack {
+                            if let logo = channel.logoURL {
+                                AsyncImage(url: logo) { image in
+                                    image.resizable().scaledToFit()
+                                } placeholder: {
+                                    Color.clear
+                                }
+                                .frame(width: 28, height: 28)
+                            }
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(channel.name).lineLimit(1)
+                                if !channel.group.isEmpty {
+                                    Text(channel.group).font(.caption).foregroundStyle(.secondary)
+                                }
+                                if let summary = epgSummary(for: channel), !summary.isEmpty {
+                                    Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                                }
+                            }
+                            Spacer()
+                            favouriteButton(id: channel.id)
+                        }
+                        .tag(channel.id)
+                        .contentShape(Rectangle())
+                        .onTapGesture { play(channel) }
+                    }
+                    .listStyle(.sidebar)
+                }
+                Text(librarySummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if let importNote {
+                    Text(importNote)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                }
             }
             .padding()
             .navigationTitle("DRIFT")
-            .frame(minWidth: 280)
+            .frame(minWidth: 300)
         } detail: {
             VStack(spacing: 0) {
                 VideoPlayer(player: player)
                     .background(.black)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                HStack {
-                    Text(channels.first(where: { $0.id == selectedChannelID })?.name ?? "Choose a channel")
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(selectedChannel?.name ?? "Choose a title")
                         .font(.headline)
-                    Spacer()
-                    Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
-                        Image(systemName: "gobackward.15")
+                    if let channel = selectedChannel, let programme = currentProgramme(for: channel) {
+                        Text(programme.summary.isEmpty ? programme.title : "\(programme.title) — \(programme.summary)")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
                     }
-                    Button { player.rate == 0 ? player.play() : player.pause() } label: {
-                        Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
-                    }
-                    Button { player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600)) } label: {
-                        Image(systemName: "goforward.15")
+                    HStack {
+                        if selectedChannel?.kind == .live {
+                            Button("Previous") { stepChannel(by: -1) }
+                            Button("Next") { stepChannel(by: 1) }
+                        }
+                        Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
+                            Image(systemName: "gobackward.15")
+                        }
+                        Button { player.rate == 0 ? player.play() : player.pause() } label: {
+                            Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
+                        }
+                        Button { player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600)) } label: {
+                            Image(systemName: "goforward.15")
+                        }
+                        if selectedChannel?.kind == .episode {
+                            Button("Next episode") { stepChannel(by: 1) }
+                        }
+                        Spacer()
                     }
                 }
                 .buttonStyle(.bordered)
@@ -162,7 +284,12 @@ struct MacContentView: View {
                 let accessed = url.startAccessingSecurityScopedResource()
                 defer { if accessed { url.stopAccessingSecurityScopedResource() } }
                 let data = try Data(contentsOf: url)
-                try installPlaylist(String(decoding: data, as: UTF8.self))
+                guard data.count <= playlistByteLimit else { throw PlaylistError.tooLarge }
+                let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
+                if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
+                    epgAddress = guide.absoluteString
+                }
+                Task { await loadGuide(from: epgAddress) }
             } catch {
                 errorMessage = error.localizedDescription
             }
@@ -181,6 +308,27 @@ struct MacContentView: View {
             progressTimer = nil
             player.pause()
         }
+        .onChange(of: section) { _, _ in
+            if !categories.contains(category) { category = "All" }
+        }
+    }
+
+    private var librarySummary: String {
+        let live = channels.filter { $0.kind == .live }.count
+        let movies = channels.filter { $0.kind == .movie }.count
+        let series = seriesCatalogue.isEmpty ? channels.filter { $0.kind == .episode }.count : seriesCatalogue.count
+        return "\(live) live · \(movies) movies · \(series) series"
+    }
+
+    private func favouriteButton(id: String) -> some View {
+        Button {
+            let key = library.favouriteIDs(profileID: activeProfileID)
+            library.setFavourite(!key.contains(id), id: id, profileID: activeProfileID)
+            libraryRevision &+= 1
+        } label: {
+            Image(systemName: library.favouriteIDs(profileID: activeProfileID).contains(id) ? "star.fill" : "star")
+        }
+        .buttonStyle(.borderless)
     }
 
     @MainActor
@@ -188,20 +336,35 @@ struct MacContentView: View {
         isLoading = true
         defer { isLoading = false }
         do {
-            guard let url = URL(string: playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines)),
-                  ["http", "https"].contains(url.scheme?.lowercased() ?? "") else {
-                throw PlaylistError.invalidURL
+            guard let url = validatedURL(playlistAddress, allowQuery: true) else { throw PlaylistError.invalidURL }
+            let data = try await download(url, limit: playlistByteLimit)
+            let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
+            if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
+                epgAddress = guide.absoluteString
             }
-            var request = URLRequest(url: url)
-            request.timeoutInterval = 30
-            let (data, response) = try await URLSession.shared.data(for: request)
-            guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw PlaylistError.badResponse
-            }
-            guard data.count <= 25 * 1024 * 1024 else { throw PlaylistError.tooLarge }
-            try installPlaylist(String(decoding: data, as: UTF8.self))
+            await loadGuide(from: epgAddress)
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    @MainActor
+    private func loadGuide(from address: String) async {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        guard let url = validatedURL(trimmed, allowQuery: true) else {
+            errorMessage = PlaylistError.invalidURL.localizedDescription
+            return
+        }
+        let ids = Set(channels.compactMap(\.epgChannelID))
+        guard !ids.isEmpty else { return }
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let data = try await download(url, limit: guideByteLimit)
+            epgByChannel = try MacXtreamService.parseXMLTV(data, channelIDs: ids)
+        } catch {
+            errorMessage = "The library loaded, but the XMLTV guide could not be loaded: \(error.localizedDescription)"
         }
     }
 
@@ -211,11 +374,33 @@ struct MacContentView: View {
         defer { isLoading = false }
         do {
             let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
-            let live = try await service.loadLiveCatalogue()
-            channels = live.map {
-                MacChannel(id: "xtream-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL, epgChannelID: $0.epgChannelID)
+            async let liveResult = loadSection({ try await service.loadLiveCatalogue() }, empty: .emptyCatalogue)
+            async let movieResult = loadSection({ try await service.loadVodCatalogue() }, empty: .emptyVodCatalogue)
+            async let seriesResult = loadSection({ try await service.loadSeriesCatalogue() }, empty: .emptySeriesCatalogue)
+            let liveLoaded = await liveResult
+            let moviesLoaded = await movieResult
+            let seriesLoaded = await seriesResult
+            for result in [liveLoaded.map { _ in () }, moviesLoaded.map { _ in () }, seriesLoaded.map { _ in () }] {
+                if case .failure(let error) = result, Self.isUnauthorized(error) { throw error }
             }
+            let live = (try? liveLoaded.get()) ?? []
+            let movies = (try? moviesLoaded.get()) ?? []
+            let series = (try? seriesLoaded.get()) ?? []
+            guard !live.isEmpty || !movies.isEmpty || !series.isEmpty else {
+                throw (try? liveLoaded.getError()) ?? (try? moviesLoaded.getError()) ?? (try? seriesLoaded.getError()) ?? MacXtreamError.emptyCatalogue
+            }
+            channels = live.map {
+                MacChannel(id: "xtream-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL,
+                    epgChannelID: $0.epgChannelID, logoURL: nil, kind: .live, seriesID: nil)
+            } + movies.map {
+                MacChannel(id: "xtream-movie-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL,
+                    epgChannelID: nil, logoURL: nil, kind: .movie, seriesID: nil)
+            }
+            seriesCatalogue = series
+            openSeries = nil
             selectedChannelID = nil
+            category = "All"
+            importNote = nil
             epgByChannel = [:]
             player.pause()
             player.replaceCurrentItem(with: nil)
@@ -224,49 +409,91 @@ struct MacContentView: View {
                 do { epgByChannel = try await service.loadXMLTV(channelIDs: ids) }
                 catch { errorMessage = "Channels loaded, but the XMLTV guide could not be loaded: \(error.localizedDescription)" }
             }
-        } catch { errorMessage = error.localizedDescription }
-    }
-
-    private func epgSummary(for channel: MacChannel) -> String? {
-        guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
-        let now = Date()
-        if let current = programmes.first(where: { $0.start <= now && $0.stop > now }) { return "Now: \(current.title)" }
-        if let next = programmes.first(where: { $0.start > now }) { return "Next: \(next.title)" }
-        return nil
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     @MainActor
-    private func installPlaylist(_ text: String) throws {
-        let lines = text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n")
-        guard lines.first(where: { !$0.trimmingCharacters(in: .whitespaces).isEmpty })?
-            .trimmingCharacters(in: .whitespaces).hasPrefix("#EXTM3U") == true else {
-            throw PlaylistError.invalidPlaylist
+    private func loadEpisodes(for series: MacXtreamSeriesItem) async {
+        isLoading = true
+        defer { isLoading = false }
+        do {
+            let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+            let episodes = try await service.loadEpisodes(seriesID: series.id)
+            channels.removeAll { $0.seriesID != nil }
+            channels.append(contentsOf: episodes.map {
+                MacChannel(
+                    id: "xtream-episode-\($0.id)",
+                    name: "S\($0.season) E\($0.episodeNumber) · \($0.name)",
+                    group: series.group,
+                    url: $0.streamURL,
+                    epgChannelID: nil,
+                    logoURL: nil,
+                    kind: .episode,
+                    seriesID: series.id
+                )
+            })
+            openSeries = series
+            section = "Series"
+        } catch {
+            errorMessage = error.localizedDescription
         }
-        var parsed: [MacChannel] = []
-        var pendingName: String?
-        var pendingGroup = ""
-        for raw in lines {
-            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !line.isEmpty else { continue }
-            if line.hasPrefix("#EXTINF:") {
-                let comma = line.firstIndex(of: ",")
-                pendingName = comma.map { String(line[line.index(after: $0)...]).trimmingCharacters(in: .whitespaces) } ?? "Channel \(parsed.count + 1)"
-                if let range = line.range(of: #"group-title="([^"]*)""#, options: .regularExpression) {
-                    let attribute = String(line[range])
-                    pendingGroup = attribute.split(separator: "\"").dropFirst().first.map(String.init) ?? ""
-                } else {
-                    pendingGroup = ""
-                }
-            } else if !line.hasPrefix("#"), let name = pendingName, let url = URL(string: line) {
-                parsed.append(MacChannel(id: "\(parsed.count)-\(line)", name: name, group: pendingGroup, url: url, epgChannelID: nil))
-                pendingName = nil
-            }
+    }
+
+    private func loadSection<T>(_ operation: () async throws -> [T], empty: MacXtreamError) async -> Result<[T], Error> {
+        do { return .success(try await operation()) }
+        catch let error as MacXtreamError where error == empty { return .success([]) }
+        catch { return .failure(error) }
+    }
+
+    private static func isUnauthorized(_ error: Error) -> Bool {
+        guard let error = error as? MacXtreamError else { return false }
+        return error == .unauthorized
+    }
+
+    private func epgSummary(for channel: MacChannel) -> String? {
+        guard let programme = currentProgramme(for: channel) else {
+            guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
+            let now = Date()
+            if let next = programmes.first(where: { $0.start > now }) { return "Next: \(next.title)" }
+            return nil
         }
-        guard !parsed.isEmpty else { throw PlaylistError.emptyPlaylist }
-        channels = parsed
+        return "Now: \(programme.title)"
+    }
+
+    private func currentProgramme(for channel: MacChannel) -> MacEPGProgramme? {
+        guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
+        let now = Date()
+        return programmes.first { $0.start <= now && $0.stop > now }
+    }
+
+    private func installPlaylist(_ text: String) throws -> MacPlaylistParseResult {
+        let parsed = try MacPlaylistParser.parse(text)
+        channels = parsed.entries.map {
+            MacChannel(
+                id: $0.id,
+                name: $0.name,
+                group: $0.group,
+                url: $0.streamURL,
+                epgChannelID: $0.epgChannelID,
+                logoURL: $0.logoURL,
+                kind: $0.kind == .movie ? .movie : $0.kind == .episode ? .episode : .live,
+                seriesID: nil
+            )
+        }
+        seriesCatalogue = []
+        openSeries = nil
         selectedChannelID = nil
+        category = "All"
+        epgByChannel = [:]
         player.pause()
         player.replaceCurrentItem(with: nil)
+        var notes: [String] = []
+        if parsed.skippedInvalid > 0 { notes.append("Skipped \(parsed.skippedInvalid) invalid entries.") }
+        if parsed.skippedDuplicates > 0 { notes.append("Skipped \(parsed.skippedDuplicates) duplicate streams.") }
+        importNote = notes.isEmpty ? nil : notes.joined(separator: " ")
+        return parsed
     }
 
     private func play(_ channel: MacChannel) {
@@ -276,7 +503,8 @@ struct MacContentView: View {
         let item = AVPlayerItem(url: channel.url)
         player.replaceCurrentItem(with: item)
         player.play()
-        if let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
+        if channel.kind != .live,
+           let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
            progress.isResumeCandidate {
             item.seek(to: CMTime(seconds: progress.seconds, preferredTimescale: 600)) { _ in }
         }
@@ -286,8 +514,16 @@ struct MacContentView: View {
         }
     }
 
+    private func stepChannel(by delta: Int) {
+        guard let current = selectedChannelID,
+              let index = filteredChannels.firstIndex(where: { $0.id == current }) else { return }
+        let next = index + delta
+        guard filteredChannels.indices.contains(next) else { return }
+        play(filteredChannels[next])
+    }
+
     private func saveProgress() {
-        guard let channel = channels.first(where: { $0.id == selectedChannelID }) else { return }
+        guard let channel = selectedChannel, channel.kind != .live else { return }
         let seconds = player.currentTime().seconds
         let duration = player.currentItem?.duration.seconds ?? 0
         if seconds.isFinite, duration.isFinite, seconds >= 0, duration >= 15, seconds <= duration {
@@ -299,18 +535,61 @@ struct MacContentView: View {
             libraryRevision &+= 1
         }
     }
+
+    private func validatedURL(_ raw: String, allowQuery: Bool) -> URL? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let components = URLComponents(string: value),
+              let scheme = components.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = components.host, !host.isEmpty,
+              components.user == nil, components.password == nil,
+              allowQuery || components.query == nil,
+              let url = components.url else { return nil }
+        return url
+    }
+
+    private func download(_ url: URL, limit: Int) async throws -> Data {
+        var request = URLRequest(url: url)
+        request.timeoutInterval = 30
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.timeoutIntervalForRequest = 15
+        configuration.timeoutIntervalForResource = 120
+        let session = URLSession(configuration: configuration)
+        defer { session.finishTasksAndInvalidate() }
+        let (bytes, response) = try await session.bytes(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PlaylistError.badResponse
+        }
+        if response.expectedContentLength > limit { throw PlaylistError.tooLarge }
+        var data = Data()
+        for try await byte in bytes {
+            if data.count >= limit { throw PlaylistError.tooLarge }
+            data.append(byte)
+        }
+        return data
+    }
 }
 
+private let playlistByteLimit = 25 * 1024 * 1024
+private let guideByteLimit = 100 * 1024 * 1024
+
 private enum PlaylistError: LocalizedError {
-    case invalidURL, badResponse, tooLarge, invalidPlaylist, emptyPlaylist
+    case invalidURL, badResponse, tooLarge
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: "Enter a valid HTTP or HTTPS playlist URL."
-        case .badResponse: "The playlist server returned an unsuccessful response."
-        case .tooLarge: "The playlist exceeds the 25 MB import limit."
-        case .invalidPlaylist: "The selected file is not a valid M3U playlist."
-        case .emptyPlaylist: "No playable entries were found in this playlist."
+        case .invalidURL: "Enter a valid HTTP or HTTPS address without embedded credentials."
+        case .badResponse: "The server returned an unsuccessful response."
+        case .tooLarge: "The download exceeds the import limit."
         }
+    }
+}
+
+private extension Result where Failure == Error {
+    func getError() throws -> Failure {
+        if case .failure(let error) = self { return error }
+        throw MacXtreamError.emptyCatalogue
     }
 }
