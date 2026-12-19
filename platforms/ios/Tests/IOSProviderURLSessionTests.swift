@@ -30,4 +30,33 @@ final class IOSProviderURLSessionTests: XCTestCase {
         XCTAssertNil(ProviderURLValidator.httpURL("https://provider.example#fragment", allowQuery: false))
     }
 
+    func testXtreamServiceRejectsMalformedServerBeforeNetworkAccess() {
+        for address in [
+            "ftp://provider.example",
+            "https://provider.example:0",
+            "https://provider.example:65536",
+            "https://user:pass@provider.example",
+            "https://provider.example?token=secret",
+            "https://provider.example#fragment"
+        ] {
+            XCTAssertThrowsError(
+                try XtreamService(serverAddress: address, username: "user", password: "pass"),
+                "Expected invalid Xtream server to be rejected: \(address)"
+            ) { error in
+                XCTAssertEqual(error as? XtreamServiceError, .invalidServer)
+            }
+        }
+    }
+
+    func testXtreamServiceAcceptsValidServerWithoutMakingNetworkRequest() throws {
+        let service = try XtreamService(
+            serverAddress: "https://provider.example:8443/",
+            username: " user ",
+            password: "pass"
+        )
+        XCTAssertEqual(service.server.host, "provider.example")
+        XCTAssertEqual(service.server.port, 8443)
+        XCTAssertEqual(service.username, "user")
+    }
+
 }
