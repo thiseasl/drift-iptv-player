@@ -105,6 +105,7 @@ public enum MacPlaylistParser {
                 group: group,
                 logoURL: acceptedStreamURL(current.logo ?? ""),
                 epgChannelID: current.tvgID,
+                metadata: current.metadata,
                 streamURL: url,
                 kind: kind(for: url)
             ))
