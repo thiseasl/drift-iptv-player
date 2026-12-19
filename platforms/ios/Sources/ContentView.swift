@@ -1920,7 +1920,7 @@ private struct PlayerSheet: View {
         } else {
             retryPosition = 0
         }
-        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/2)…"
+        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/\(IOSPlaybackRetryPolicy.maximumAttempts))…"
         let currentPlayer = player
         retryTask?.cancel()
         retryTask = Task { @MainActor in
