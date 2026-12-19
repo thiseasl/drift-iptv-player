@@ -25,7 +25,8 @@ object MobileSourceValidator {
     private fun parseHttpUrl(value: String): URI? = runCatching {
         URI(value.trim()).takeIf {
             (it.scheme.equals("http", ignoreCase = true) || it.scheme.equals("https", ignoreCase = true)) &&
-                !it.host.isNullOrBlank()
+                !it.host.isNullOrBlank() &&
+                (it.port == -1 || it.port in 1..65535)
         }
     }.getOrNull()
 }
