@@ -38,7 +38,8 @@ public struct MacXtreamService {
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               ["http", "https"].contains(url.scheme?.lowercased() ?? ""),
               url.host != nil, components.user == nil, components.password == nil,
-              components.query == nil, components.fragment == nil else { throw MacXtreamError.invalidServer }
+              components.query == nil, components.fragment == nil,
+              components.port.map({ (1...65535).contains($0) }) ?? true else { throw MacXtreamError.invalidServer }
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !user.isEmpty, !password.isEmpty,
               Self.isSafeCredential(user), Self.isSafeCredential(password) else { throw MacXtreamError.invalidCredentials }
