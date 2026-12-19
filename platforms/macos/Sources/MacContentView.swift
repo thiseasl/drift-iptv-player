@@ -47,6 +47,10 @@ struct MacContentView: View {
     @State private var activeProfileID = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles")?.first ?? "default"
     @State private var newProfileName = ""
     @State private var kidsModeEnabled = UserDefaults.standard.bool(forKey: "drift.macos.kids.default")
+    @State private var kidsPINAction: KidsPINAction?
+    @State private var kidsPINValue = ""
+    @State private var kidsPINConfirmation = ""
+    @State private var kidsPINError: String?
     @State private var favouritesOnly = false
     @State private var continueOnly = false
     @State private var progressTimer: Timer?
@@ -209,7 +213,10 @@ struct MacContentView: View {
                         if continueOnly { favouritesOnly = false }
                     }
                     Button(kidsModeEnabled ? "Kids Mode: On" : "Kids Mode: Off") {
-                        toggleKidsMode()
+                        requestKidsModeToggle()
+                    }
+                    if !KidsModePINStore.hasPIN {
+                        Button("Set Kids Mode PIN") { kidsPINAction = .setup }
                     }
                 }
                 .buttonStyle(.bordered)
@@ -353,6 +360,65 @@ struct MacContentView: View {
         .sheet(isPresented: $showPremiumActivation) {
             ApplePremiumActivationView(platform: "macos")
         }
+        .sheet(item: $kidsPINAction, onDismiss: {
+            kidsPINValue = ""
+            kidsPINConfirmation = ""
+            kidsPINError = nil
+        }) { action in
+            VStack(alignment: .leading, spacing: 14) {
+                Text(action == .setup ? "Set Kids Mode PIN" : "Disable Kids Mode")
+                    .font(.title2.bold())
+                Text(action == .setup
+                     ? "Create a 6–12 digit PIN. You will need it to turn Kids Mode off."
+                     : "Enter the Kids Mode PIN to turn parental filtering off.")
+                    .foregroundStyle(.secondary)
+                SecureField("PIN", text: $kidsPINValue)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: kidsPINValue) { _, value in
+                        kidsPINValue = String(value.filter(\.isNumber).prefix(12))
+                    }
+                if action == .setup {
+                    SecureField("Confirm PIN", text: $kidsPINConfirmation)
+                        .textFieldStyle(.roundedBorder)
+                        .onChange(of: kidsPINConfirmation) { _, value in
+                            kidsPINConfirmation = String(value.filter(\.isNumber).prefix(12))
+                        }
+                }
+                if let kidsPINError {
+                    Text(kidsPINError).font(.caption).foregroundStyle(.red)
+                }
+                HStack {
+                    Button("Cancel", role: .cancel) { kidsPINAction = nil }
+                    Spacer()
+                    Button(action == .setup ? "Save PIN" : "Unlock") {
+                        if action == .setup {
+                            guard (6...12).contains(kidsPINValue.count),
+                                  kidsPINValue == kidsPINConfirmation else {
+                                kidsPINError = "Use a matching PIN containing 6–12 digits."
+                                return
+                            }
+                            do {
+                                try KidsModePINStore.save(kidsPINValue)
+                                kidsPINAction = nil
+                            } catch {
+                                kidsPINError = "Could not securely save the PIN. Try again."
+                            }
+                        } else {
+                            guard KidsModePINStore.verify(kidsPINValue) else {
+                                kidsPINError = "Incorrect PIN."
+                                return
+                            }
+                            toggleKidsMode()
+                            kidsPINAction = nil
+                        }
+                    }
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(kidsPINValue.isEmpty || (action == .setup && kidsPINConfirmation.isEmpty))
+                }
+            }
+            .padding(24)
+            .frame(width: 360)
+        }
         .fileImporter(isPresented: $showImporter, allowedContentTypes: [.plainText, UTType(filenameExtension: "m3u") ?? .plainText, .data]) { result in
             do {
                 let url = try result.get()
@@ -492,6 +558,19 @@ struct MacContentView: View {
             let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
             return labels.contains { normalized.contains($0) || tokens.contains($0) }
+        }
+    }
+
+    private func requestKidsModeToggle() {
+        if kidsModeEnabled {
+            guard KidsModePINStore.hasPIN else {
+                kidsPINError = "Set a Kids Mode PIN before disabling parental filtering."
+                kidsPINAction = .setup
+                return
+            }
+            kidsPINAction = .disable
+        } else {
+            toggleKidsMode()
         }
     }
 
@@ -892,5 +971,66 @@ private extension Result where Failure == Error {
     func getError() throws -> Failure {
         if case .failure(let error) = self { return error }
         throw MacXtreamError.emptyCatalogue
+    }
+}
+
+
+private enum KidsPINAction: String, Identifiable {
+    case setup
+    case disable
+    var id: String { rawValue }
+}
+
+private enum KidsModePINStore {
+    private static let service = "com.drift.iptvplayer.macos.parental"
+    private static let account = "kids-mode-pin"
+
+    static var hasPIN: Bool {
+        load() != nil
+    }
+
+    static func verify(_ pin: String) -> Bool {
+        guard let stored = load() else { return false }
+        return stored == pin
+    }
+
+    static func save(_ pin: String) throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let data = Data(pin.utf8)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var insertion = query
+            attributes.forEach { insertion[$0.key] = $0.value }
+            let addStatus = SecItemAdd(insertion as CFDictionary, nil)
+            guard addStatus == errSecSuccess else { throw PINError.keychain(addStatus) }
+        } else if status != errSecSuccess {
+            throw PINError.keychain(status)
+        }
+    }
+
+    private static func load() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private enum PINError: Error {
+        case keychain(OSStatus)
     }
 }
