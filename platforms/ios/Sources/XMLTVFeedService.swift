@@ -5,6 +5,7 @@ enum XMLTVFeedService {
         case invalidResponse
         case parseFailed
         case fileTooLarge
+        case programmeLimitExceeded
 
         var errorDescription: String? {
             switch self {
@@ -14,6 +15,8 @@ enum XMLTVFeedService {
                 return "The XMLTV feed could not be parsed. Check that the URL points to an XML feed."
             case .fileTooLarge:
                 return "The XMLTV feed exceeds the 100 MB download limit."
+            case .programmeLimitExceeded:
+                return "The XMLTV feed exceeds the maximum of 250,000 programmes."
             }
         }
     }
@@ -23,8 +26,10 @@ enum XMLTVFeedService {
     static func load(
         from url: URL,
         channelIDs: Set<String>,
-        session: URLSession = ProviderURLSession.shared
+        session: URLSession = ProviderURLSession.shared,
+        maximumProgrammes: Int = 250_000
     ) async throws -> [String: [EPGProgramme]] {
+        guard maximumProgrammes > 0 else { throw FeedError.programmeLimitExceeded }
         guard !channelIDs.isEmpty else { return [:] }
 
         let fileURL: URL
@@ -52,10 +57,11 @@ enum XMLTVFeedService {
         guard let parser = XMLParser(contentsOf: fileURL) else {
             throw FeedError.parseFailed
         }
-        let delegate = XMLTVParserDelegate(channelIDs: channelIDs)
+        let delegate = XMLTVParserDelegate(channelIDs: channelIDs, maximumProgrammes: maximumProgrammes)
         parser.delegate = delegate
         parser.shouldResolveExternalEntities = false
         guard parser.parse() else {
+            if delegate.didExceedLimit { throw FeedError.programmeLimitExceeded }
             throw parser.parserError ?? FeedError.parseFailed
         }
 

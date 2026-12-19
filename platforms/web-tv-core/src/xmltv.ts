@@ -78,7 +78,14 @@ export function parseXmltvTimestamp(value: string): number | null {
  * Parse XMLTV programmes and return the current and next programme for each
  * channel. Provider XML is treated as untrusted text; no HTML is injected.
  */
-export function parseXmltvNowNext(xml: string, now: number | Date = Date.now()): Map<string, XmltvNowNext> {
+export function parseXmltvNowNext(
+  xml: string,
+  now: number | Date = Date.now(),
+  maximumProgrammes = 250_000,
+): Map<string, XmltvNowNext> {
+  if (!Number.isSafeInteger(maximumProgrammes) || maximumProgrammes <= 0) {
+    throw new RangeError("Maximum XMLTV programmes must be a positive safe integer.");
+  }
   const nowMs = now instanceof Date ? now.getTime() : now;
   const programmes = new Map<string, XmltvProgramme[]>();
   const pattern = /<programme\b([^>]*)>([\s\S]*?)<\/programme\s*>/gi;
@@ -96,6 +103,10 @@ export function parseXmltvNowNext(xml: string, now: number | Date = Date.now()):
     const stopMs = parseXmltvTimestamp(stop);
     if (startMs === null || stopMs === null || stopMs <= startMs) continue;
 
+    if (parsedProgrammeCount >= maximumProgrammes) {
+      throw new RangeError(`XMLTV feed exceeds the maximum of ${maximumProgrammes} programmes.`);
+    }
+    parsedProgrammeCount += 1;
     const entries = programmes.get(channelId) ?? [];
     entries.push({ channelId, title, start: startMs, stop: stopMs });
     programmes.set(channelId, entries);

@@ -28,6 +28,36 @@ final class IOSXMLTVParserTests: XCTestCase {
         XCTAssertEqual(delegate.programmes.first?.title, "Valid programme")
     }
 
+    func testProgrammeCountLimitAcceptsExactBoundary() {
+        let xml = """
+        <tv>
+          <programme channel="known" start="20261215110000 +0000" stop="20261215113000 +0000"><title>One</title></programme>
+          <programme channel="known" start="20261215113000 +0000" stop="20261215120000 +0000"><title>Two</title></programme>
+        </tv>
+        """
+        let parser = XMLParser(data: Data(xml.utf8))
+        let delegate = XMLTVParserDelegate(channelIDs: ["known"], maximumProgrammes: 2)
+        parser.delegate = delegate
+        XCTAssertTrue(parser.parse(), parser.parserError?.localizedDescription ?? "XML parsing failed")
+        XCTAssertEqual(delegate.programmes.count, 2)
+        XCTAssertFalse(delegate.didExceedLimit)
+    }
+
+    func testProgrammeCountLimitAbortsBeforeRetainingExcessEntries() {
+        let xml = """
+        <tv>
+          <programme channel="known" start="20261215110000 +0000" stop="20261215113000 +0000"><title>One</title></programme>
+          <programme channel="known" start="20261215113000 +0000" stop="20261215120000 +0000"><title>Two</title></programme>
+        </tv>
+        """
+        let parser = XMLParser(data: Data(xml.utf8))
+        let delegate = XMLTVParserDelegate(channelIDs: ["known"], maximumProgrammes: 1)
+        parser.delegate = delegate
+        XCTAssertFalse(parser.parse())
+        XCTAssertEqual(delegate.programmes.count, 1)
+        XCTAssertTrue(delegate.didExceedLimit)
+    }
+
     func testInvalidStopTimeFallsBackToDefaultProgrammeDuration() {
         let xml = """
         <tv>

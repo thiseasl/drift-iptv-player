@@ -348,3 +348,14 @@ test("profile library keys isolate collection state by source and profile", () =
   assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-2", "default"));
   assert.throws(() => buildProfileLibraryKey("progress", "", "kids"), /source scope/);
 });
+
+
+test("XMLTV parser enforces a programme-count limit and accepts the exact boundary", () => {
+  const xml = [
+    '<programme start="20261217200000 +0000" stop="20261217210000 +0000" channel="news"><title>One</title></programme>',
+    '<programme start="20261217210000 +0000" stop="20261217220000 +0000" channel="news"><title>Two</title></programme>',
+  ].join("");
+  assert.equal(parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30), 2).get("news")?.next?.title, "Two");
+  assert.throws(() => parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30), 1), /maximum of 1 programmes/);
+  assert.throws(() => parseXmltvNowNext(xml, Date.now(), 0), /positive safe integer/);
+});

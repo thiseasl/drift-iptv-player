@@ -12,7 +12,9 @@ struct EPGProgramme: Identifiable {
 
 final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
     private let channelIDs: Set<String>
+    private let maximumProgrammes: Int
     private(set) var programmes: [EPGProgramme] = []
+    private(set) var didExceedLimit = false
 
     private var currentChannelID: String?
     private var currentStart: Date?
@@ -22,8 +24,9 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
     private var activeTextElement: String?
     private var ignoredProgrammeDepth = 0
 
-    init(channelIDs: Set<String>) {
+    init(channelIDs: Set<String>, maximumProgrammes: Int = 250_000) {
         self.channelIDs = channelIDs
+        self.maximumProgrammes = max(1, maximumProgrammes)
     }
 
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String] = [:]) {
@@ -77,6 +80,11 @@ final class XMLTVParserDelegate: NSObject, XMLParserDelegate {
                stop > start {
                 let title = currentTitle.trimmingCharacters(in: .whitespacesAndNewlines)
                 if !title.isEmpty {
+                    if programmes.count >= maximumProgrammes {
+                        didExceedLimit = true
+                        parser.abortParsing()
+                        return
+                    }
                     programmes.append(EPGProgramme(
                         channelID: channelID,
                         start: start,
