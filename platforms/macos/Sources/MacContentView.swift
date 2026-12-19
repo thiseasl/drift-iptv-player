@@ -50,6 +50,8 @@ struct MacContentView: View {
     @State private var favouritesOnly = false
     @State private var continueOnly = false
     @State private var progressTimer: Timer?
+    @State private var playbackRetryCount = 0
+    @State private var playbackRetryTask: Task<Void, Never>?
     @State private var libraryRevision = 0
     private let library = MacLibraryStore()
 
@@ -357,6 +359,12 @@ struct MacContentView: View {
         } message: {
             Text(errorMessage ?? "Unknown error")
         }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemPlaybackStalled)) { notification in
+            retryPlaybackIfNeeded(notification, stalled: true)
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemFailedToPlayToEndTime)) { notification in
+            retryPlaybackIfNeeded(notification, stalled: false)
+        }
         .onDisappear {
             saveProgress()
             progressTimer?.invalidate()
@@ -647,6 +655,9 @@ struct MacContentView: View {
     }
 
     private func play(_ channel: MacChannel) {
+        playbackRetryTask?.cancel()
+        playbackRetryTask = nil
+        playbackRetryCount = 0
         saveProgress()
         selectedChannelID = channel.id
         library.recordRecentlyWatched(id: channel.id, profileID: activeProfileID)
@@ -668,6 +679,48 @@ struct MacContentView: View {
         progressTimer?.invalidate()
         progressTimer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
             saveProgress()
+        }
+    }
+
+    private func retryPlaybackIfNeeded(_ notification: Notification, stalled: Bool) {
+        guard let item = notification.object as? AVPlayerItem,
+              item === player.currentItem,
+              let channel = selectedChannel,
+              playbackRetryCount < 3 else { return }
+
+        if !stalled {
+            let error = notification.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? NSError
+            guard let error, error.domain == NSURLErrorDomain,
+                  [
+                    NSURLErrorTimedOut,
+                    NSURLErrorCannotFindHost,
+                    NSURLErrorCannotConnectToHost,
+                    NSURLErrorNetworkConnectionLost,
+                    NSURLErrorNotConnectedToInternet,
+                    NSURLErrorDNSLookupFailed
+                  ].contains(error.code) else {
+                errorMessage = "Playback could not continue. Try another stream or check your provider."
+                return
+            }
+        }
+
+        let resumeSeconds = player.currentTime().seconds
+        let delays: [UInt64] = [1_500_000_000, 3_000_000_000, 4_500_000_000]
+        let delay = delays[playbackRetryCount]
+        playbackRetryCount += 1
+        playbackRetryTask?.cancel()
+        playbackRetryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: delay)
+            guard !Task.isCancelled, selectedChannelID == channel.id else { return }
+            let replacement = AVPlayerItem(url: channel.url)
+            player.replaceCurrentItem(with: replacement)
+            if channel.kind != .live, resumeSeconds.isFinite, resumeSeconds >= 15 {
+                player.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600)) { _ in
+                    self.player.play()
+                }
+            } else {
+                player.play()
+            }
         }
     }
 
