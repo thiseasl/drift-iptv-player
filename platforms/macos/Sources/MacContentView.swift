@@ -46,6 +46,7 @@ struct MacContentView: View {
     @State private var profiles = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles") ?? ["default"]
     @State private var activeProfileID = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles")?.first ?? "default"
     @State private var newProfileName = ""
+    @State private var kidsModeEnabled = UserDefaults.standard.bool(forKey: "drift.macos.kids.default")
     @State private var favouritesOnly = false
     @State private var continueOnly = false
     @State private var progressTimer: Timer?
@@ -57,6 +58,7 @@ struct MacContentView: View {
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let progress = library.watchProgress(profileID: activeProfileID)
         return channels.filter { channel in
+            if kidsModeEnabled && isAdultContent(title: channel.name, category: channel.group) { return false }
             switch section {
             case "Movies": if channel.kind != .movie { return false }
             case "Series":
@@ -80,6 +82,7 @@ struct MacContentView: View {
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let progress = library.watchProgress(profileID: activeProfileID)
         return seriesCatalogue.filter { series in
+            if kidsModeEnabled && isAdultContent(title: series.name, category: series.group) { return false }
             if category != "All" && series.group != category { return false }
             let matchesSearch = query.isEmpty
                 || series.name.localizedCaseInsensitiveContains(query)
@@ -184,6 +187,9 @@ struct MacContentView: View {
                     Button(continueOnly ? "Continue: On" : "Continue: Off") {
                         continueOnly.toggle()
                         if continueOnly { favouritesOnly = false }
+                    }
+                    Button(kidsModeEnabled ? "Kids Mode: On" : "Kids Mode: Off") {
+                        toggleKidsMode()
                     }
                 }
                 .buttonStyle(.bordered)
@@ -358,6 +364,12 @@ struct MacContentView: View {
             progressTimer = nil
             player.pause()
         }
+        .onChange(of: activeProfileID) { _, profile in
+            kidsModeEnabled = UserDefaults.standard.bool(forKey: kidsModeKey(profile))
+            favouritesOnly = false
+            continueOnly = false
+            category = "All"
+        }
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
         }
@@ -397,6 +409,31 @@ struct MacContentView: View {
         } catch {
             errorMessage = "Could not remove saved provider details: \\(error.localizedDescription)"
         }
+    }
+
+    private func kidsModeKey(_ profileID: String) -> String {
+        "drift.macos.kids.\\(profileID)"
+    }
+
+    private func isAdultContent(title: String?, category: String?) -> Bool {
+        let labels = ["adult", "xxx", "porn", "pornography", "erotic", "18+", "18plus"]
+        return [title, category].compactMap { $0 }.contains { value in
+            let normalized = value.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+            let tokens = normalized.split { !$0.isLetter && !$0.isNumber }.map(String.init)
+            return labels.contains { normalized.contains($0) || tokens.contains($0) }
+        }
+    }
+
+    private func toggleKidsMode() {
+        kidsModeEnabled.toggle()
+        UserDefaults.standard.set(kidsModeEnabled, forKey: kidsModeKey(activeProfileID))
+        if kidsModeEnabled, let selectedChannel,
+           isAdultContent(title: selectedChannel.name, category: selectedChannel.group) {
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            selectedChannelID = nil
+        }
+        category = "All"
     }
 
     private func addProfile() {
