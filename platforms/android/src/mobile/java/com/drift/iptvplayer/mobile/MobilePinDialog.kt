@@ -13,9 +13,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.drift.iptvplayer.R
 import com.drift.iptvplayer.ui.parental.PIN_LEGACY_MIN_LENGTH
 import com.drift.iptvplayer.ui.parental.PIN_MAX_LENGTH
 import com.drift.iptvplayer.ui.parental.isValidExistingParentalPin
@@ -45,7 +47,7 @@ fun MobilePinDialog(
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { pin = it.filter(Char::isDigit).take(PIN_MAX_LENGTH) },
-                    label = { Text(if (requireConfirmation) "New PIN" else "PIN") },
+                    label = { Text(stringResource(if (requireConfirmation) R.string.mobile_new_pin else R.string.mobile_pin_label)) },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
@@ -54,14 +56,14 @@ fun MobilePinDialog(
                     OutlinedTextField(
                         value = confirmation,
                         onValueChange = { confirmation = it.filter(Char::isDigit).take(PIN_MAX_LENGTH) },
-                        label = { Text("Confirm PIN") },
+                        label = { Text(stringResource(R.string.mobile_confirm_pin)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     )
-                    Text("Use 6–$PIN_MAX_LENGTH digits.")
+                    Text(stringResource(R.string.mobile_pin_new_digits, PIN_MAX_LENGTH))
                 } else {
-                    Text("Use $PIN_LEGACY_MIN_LENGTH–$PIN_MAX_LENGTH digits.")
+                    Text(stringResource(R.string.mobile_pin_existing_digits, PIN_LEGACY_MIN_LENGTH, PIN_MAX_LENGTH))
                 }
                 error?.let { Text(it) }
             }
@@ -70,7 +72,7 @@ fun MobilePinDialog(
             Button(onClick = { onSubmit(pin) }, enabled = valid) { Text(confirmLabel) }
         },
         dismissButton = {
-            Button(onClick = onCancel) { Text("Cancel") }
+            Button(onClick = onCancel) { Text(stringResource(R.string.mobile_cancel)) }
         },
     )
 }

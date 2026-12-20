@@ -460,47 +460,48 @@ class SettingsStore(private val context: Context) {
         }
     }
 
-    private companion object {
-        val TYPE = stringPreferencesKey("source_type")
-        val M3U_URL = stringPreferencesKey("m3u_url")
-        val M3U_URL_ENCRYPTED = stringPreferencesKey("m3u_url_encrypted_v1")
-        val XT_HOST = stringPreferencesKey("xt_host")
-        val XT_HOST_ENCRYPTED = stringPreferencesKey("xt_host_encrypted_v1")
-        val XT_USER = stringPreferencesKey("xt_user")
-        val XT_USER_ENCRYPTED = stringPreferencesKey("xt_user_encrypted_v1")
-        val XT_PASS = stringPreferencesKey("xt_pass")
-        val XT_PASS_ENCRYPTED = stringPreferencesKey("xt_pass_encrypted_v1")
-        val PLAYLIST_ETAG = stringPreferencesKey("playlist_etag")
-        val PLAYLIST_LAST_MODIFIED = stringPreferencesKey("playlist_last_modified")
-        val PLAYLIST_EXPIRES_AT = longPreferencesKey("playlist_expires_at")
-        val PLAYLISTS_JSON = stringPreferencesKey("saved_playlists_v1")
-        val PLAYLISTS_JSON_ENCRYPTED = stringPreferencesKey("saved_playlists_encrypted_v1")
-        val ACTIVE_PLAYLIST_ID = stringPreferencesKey("active_playlist_id_v1")
-        val LAST_REFRESH_AT = longPreferencesKey("last_refresh_at")
-        val LAST_EPG_REFRESH_AT = longPreferencesKey("last_epg_refresh_at")
-        val CATALOGUE_VERSION = androidx.datastore.preferences.core.intPreferencesKey("catalogue_version")
-        val LAST_PROFILE_SESSION_AT = longPreferencesKey("last_profile_session_at")
-        val ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
-        val AUTO_REFRESH_ENABLED = booleanPreferencesKey("auto_refresh_enabled")
-        val TRAILERS_AUTOPLAY = booleanPreferencesKey("trailers_autoplay")
-        val HARDWARE_AV_SYNC = booleanPreferencesKey("hardware_av_sync")
-        val PARENTAL_PIN = stringPreferencesKey("parental_pin")
-        val PARENTAL_PIN_ENCRYPTED = stringPreferencesKey("parental_pin_encrypted_v1")
-        val PARENTAL_PIN_HASH = stringPreferencesKey("parental_pin_hash_v1")
-        val FRAME_RATE_MATCHING = booleanPreferencesKey("frame_rate_matching")
-        val PLAYER_ASPECT = stringPreferencesKey("player_aspect")
-        val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
-        val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
-        val UI_LANGUAGE = stringPreferencesKey("ui_language")
-        val AUTO_REFRESH_HOUR = intPreferencesKey("auto_refresh_hour")
-        val CATEGORY_FILTER = stringPreferencesKey("category_filter")
-        const val TYPE_M3U = "m3u"
-        const val TYPE_XTREAM = "xtream"
-        const val TYPE_M3U_FILE = "m3u_file"
-        const val RECENT_SEARCHES_MAX = 6
-        const val DEFAULT_PROFILE_ID = "default"
-        const val DEFAULT_AUTO_REFRESH_HOUR = 3
-        const val DEFAULT_CATEGORY_FILTER = "NL, UK, US, USA, EN"
+    companion object {
         const val MAX_PLAYLISTS = 8
+
+        private val TYPE = stringPreferencesKey("source_type")
+        private val M3U_URL = stringPreferencesKey("m3u_url")
+        private val M3U_URL_ENCRYPTED = stringPreferencesKey("m3u_url_encrypted_v1")
+        private val XT_HOST = stringPreferencesKey("xt_host")
+        private val XT_HOST_ENCRYPTED = stringPreferencesKey("xt_host_encrypted_v1")
+        private val XT_USER = stringPreferencesKey("xt_user")
+        private val XT_USER_ENCRYPTED = stringPreferencesKey("xt_user_encrypted_v1")
+        private val XT_PASS = stringPreferencesKey("xt_pass")
+        private val XT_PASS_ENCRYPTED = stringPreferencesKey("xt_pass_encrypted_v1")
+        private val PLAYLIST_ETAG = stringPreferencesKey("playlist_etag")
+        private val PLAYLIST_LAST_MODIFIED = stringPreferencesKey("playlist_last_modified")
+        private val PLAYLIST_EXPIRES_AT = longPreferencesKey("playlist_expires_at")
+        private val PLAYLISTS_JSON = stringPreferencesKey("saved_playlists_v1")
+        private val PLAYLISTS_JSON_ENCRYPTED = stringPreferencesKey("saved_playlists_encrypted_v1")
+        private val ACTIVE_PLAYLIST_ID = stringPreferencesKey("active_playlist_id_v1")
+        private val LAST_REFRESH_AT = longPreferencesKey("last_refresh_at")
+        private val LAST_EPG_REFRESH_AT = longPreferencesKey("last_epg_refresh_at")
+        private val CATALOGUE_VERSION = androidx.datastore.preferences.core.intPreferencesKey("catalogue_version")
+        private val LAST_PROFILE_SESSION_AT = longPreferencesKey("last_profile_session_at")
+        private val ACTIVE_PROFILE_ID = stringPreferencesKey("active_profile_id")
+        private val AUTO_REFRESH_ENABLED = booleanPreferencesKey("auto_refresh_enabled")
+        private val TRAILERS_AUTOPLAY = booleanPreferencesKey("trailers_autoplay")
+        private val HARDWARE_AV_SYNC = booleanPreferencesKey("hardware_av_sync")
+        private val PARENTAL_PIN = stringPreferencesKey("parental_pin")
+        private val PARENTAL_PIN_ENCRYPTED = stringPreferencesKey("parental_pin_encrypted_v1")
+        private val PARENTAL_PIN_HASH = stringPreferencesKey("parental_pin_hash_v1")
+        private val FRAME_RATE_MATCHING = booleanPreferencesKey("frame_rate_matching")
+        private val PLAYER_ASPECT = stringPreferencesKey("player_aspect")
+        private val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
+        private val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
+        private val UI_LANGUAGE = stringPreferencesKey("ui_language")
+        private val AUTO_REFRESH_HOUR = intPreferencesKey("auto_refresh_hour")
+        private val CATEGORY_FILTER = stringPreferencesKey("category_filter")
+        private const val TYPE_M3U = "m3u"
+        private const val TYPE_XTREAM = "xtream"
+        private const val TYPE_M3U_FILE = "m3u_file"
+        private const val RECENT_SEARCHES_MAX = 6
+        private const val DEFAULT_PROFILE_ID = "default"
+        private const val DEFAULT_AUTO_REFRESH_HOUR = 3
+        private const val DEFAULT_CATEGORY_FILTER = "NL, UK, US, USA, EN"
     }
 }

@@ -24,7 +24,8 @@ import { ShakaPlayer, type ShakaPlayerSettings } from "./shakaplayer/ShakaPlayer
 import { getAdaptiveStreamType, type AdaptiveStreamType } from "./adaptive-playback";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
-import { createKeplerCipher, readEncryptedSecret, writeEncryptedSecret, type VegaCipher, type VegaSecretStore } from "./vega-secure-storage";
+import { readProtectedSecret, removeProtectedSecret, writeProtectedSecret } from "./vega-keyvault";
+import type { VegaSecretStore } from "./vega-secure-storage";
 import { RequestGeneration } from "./request-generation";
 import { exceedsPlaylistByteLimit, MAX_PLAYLIST_BYTES } from "./playlist-limits";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
@@ -248,31 +249,23 @@ const vegaSecretStore: VegaSecretStore = {
   removeItem: (key) => AsyncStorage.removeItem(key),
 };
 
-let vegaCipherPromise: Promise<VegaCipher> | null = null;
-
-async function vegaCipher(): Promise<VegaCipher> {
-  vegaCipherPromise ??= createKeplerCipher();
-  return vegaCipherPromise;
-}
-
 async function writeVegaXtreamPassword(accountKey: string, username: string, password: string): Promise<void> {
-  await writeEncryptedSecret(
+  await writeProtectedSecret(
     vegaSecretStore,
-    await vegaCipher(),
     `drift:xtream:${accountKey}`,
     JSON.stringify({ username, password }),
   );
 }
 
 async function restoreVegaXtreamPassword(accountKey: string): Promise<string | null> {
-  const raw = await readEncryptedSecret(vegaSecretStore, await vegaCipher(), `drift:xtream:${accountKey}`);
+  const raw = await readProtectedSecret(vegaSecretStore, `drift:xtream:${accountKey}`);
   if (!raw) return null;
   const saved = JSON.parse(raw) as { password?: string };
   return saved.password ?? null;
 }
 
 async function deleteVegaXtreamPassword(accountKey: string): Promise<void> {
-  await AsyncStorage.removeItem(`drift:xtream:${accountKey}`);
+  await removeProtectedSecret(vegaSecretStore, `drift:xtream:${accountKey}`);
 }
 
 export default function App() {
@@ -1423,7 +1416,7 @@ export default function App() {
     <SafeAreaView style={styles.root}>
       <View style={styles.header}>
         <Text style={styles.brand}>DRIFT</Text>
-        <Text style={styles.subtitle}>IPTV PLAYER</Text>
+        <Text style={styles.subtitle}>{uiText(uiLanguage, "iptvPlayer")}</Text>
         <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.secondaryButton}>
           <Text style={styles.buttonText}>{uiText(uiLanguage, "premium")}</Text>
         </Pressable>
@@ -1444,23 +1437,23 @@ export default function App() {
       {premiumVisible && (
         <View style={styles.premiumPanel}>
           <View style={styles.catalogueHeader}>
-            <Text style={styles.title}>DRIFT Premium</Text>
+            <Text style={styles.title}>{uiText(uiLanguage, "premium")}</Text>
             <Pressable focusable onPress={() => setPremiumVisible(false)} style={styles.secondaryButton}>
               <Text style={styles.buttonText}>{uiText(uiLanguage, "close")}</Text>
             </Pressable>
           </View>
-          <Text style={styles.muted}>Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</Text>
-          <Text style={styles.muted}>Premium unlocks the DRIFT player software only. It does not include playlists, channels or streaming content.</Text>
-          <Text style={styles.deviceCode}>DRIFT Device ID: {premiumDeviceCode}</Text>
-          <Text style={styles.muted}>This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.</Text>
-          <Text style={styles.muted}>Each licence is permanently bound to this installation and cannot be transferred.</Text>
+          <Text style={styles.muted}>{uiText(uiLanguage, "trialBody")}</Text>
+          <Text style={styles.muted}>{uiText(uiLanguage, "premiumOnly")}</Text>
+          <Text style={styles.deviceCode}>{uiText(uiLanguage, "deviceIdLabel")}: {premiumDeviceCode}</Text>
+          <Text style={styles.muted}>{uiText(uiLanguage, "generatedId")}</Text>
+          <Text style={styles.muted}>{uiText(uiLanguage, "boundLicence")}</Text>
           <Text style={styles.muted}>{premiumStatus}</Text>
           <View style={styles.modeRow}>
             <Pressable focusable disabled={premiumBusy || !premiumDeviceCode.startsWith("DRFT-")} onPress={() => void createPremiumActivation()} style={styles.primaryButton}>
-              <Text style={styles.buttonText}>{premiumBusy ? "Please wait…" : "Create activation link"}</Text>
+              <Text style={styles.buttonText}>{premiumBusy ? uiText(uiLanguage, "pleaseWait") : uiText(uiLanguage, "createActivation")}</Text>
             </Pressable>
             <Pressable focusable disabled={premiumBusy || !premiumDeviceCode.startsWith("DRFT-")} onPress={() => void refreshPremium()} style={styles.secondaryButton}>
-              <Text style={styles.buttonText}>Refresh licence</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "refreshLicence")}</Text>
             </Pressable>
           </View>
           {!!premiumQrMatrix.length && (
@@ -1483,7 +1476,7 @@ export default function App() {
           )}
           {!!premiumUrl && (
             <Pressable focusable onPress={() => void Linking.openURL(premiumUrl)} style={styles.secondaryButton}>
-              <Text style={styles.buttonText}>Open activation website</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "openActivation")}</Text>
             </Pressable>
           )}
           <Text style={styles.privacy}>Vega secure-storage integration for the anonymous auth refresh token and local QR rendering still require physical-device validation.</Text>
@@ -1494,12 +1487,12 @@ export default function App() {
         <View style={styles.catalogue}>
           <View style={styles.catalogueHeader}>
             <View>
-              <Text style={styles.eyebrow}>SERIES EPISODES</Text>
+              <Text style={styles.eyebrow}>{uiText(uiLanguage, "seriesEpisodes")}</Text>
               <Text style={styles.title}>{selectedSeries.name}</Text>
             </View>
             <Pressable focusable onPress={() => { seriesRequestGenerationRef.current.invalidate();
         setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
-              <Text style={styles.buttonText}>Back to series</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "backToSeries")}</Text>
             </Pressable>
           </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -1513,7 +1506,7 @@ export default function App() {
                   <Text style={styles.channelName}>{item.name}</Text>
                   <Text style={styles.muted}>{item.groupTitle}</Text>
                 </View>
-                <Text style={styles.playLabel}>{item.type === "SERIES" ? "EPISODES" : "PLAY"}</Text>
+                <Text style={styles.playLabel}>{item.type === "SERIES" ? uiText(uiLanguage, "episodes") : uiText(uiLanguage, "playLabel")}</Text>
               </Pressable>
             )}
           />
@@ -1522,7 +1515,7 @@ export default function App() {
         <View style={styles.playerScreen}>
           <View style={styles.playerHeader}>
             <View>
-              <Text style={styles.eyebrow}>NOW PLAYING</Text>
+              <Text style={styles.eyebrow}>{uiText(uiLanguage, "nowPlaying")}</Text>
               <Text style={styles.title}>{selectedChannel.name}</Text>
             </View>
             <Pressable onPress={stopPlayback} focusable style={styles.secondaryButton}>
@@ -1554,7 +1547,7 @@ export default function App() {
           <TextInput
             value={subtitleUrl}
             onChangeText={setSubtitleUrl}
-            placeholder="HTTPS subtitle URL (.srt or .vtt)"
+            placeholder={uiText(uiLanguage, "subtitleUrl")}
             placeholderTextColor="#8793ad"
             autoCapitalize="none"
             autoCorrect={false}
@@ -1573,7 +1566,7 @@ export default function App() {
               <Text style={styles.buttonText}>+10s</Text>
             </Pressable>
             <Pressable focusable onPress={cycleAudioTrack} style={styles.transportButton}>
-              <Text style={styles.buttonText}>Audio</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "audio")}</Text>
             </Pressable>
             <Pressable focusable onPress={cycleSubtitleTrack} style={styles.transportButton}>
               <Text style={styles.buttonText}>{uiText(uiLanguage, "subtitles")}</Text>
@@ -1596,7 +1589,7 @@ export default function App() {
               <Text style={styles.buttonText}>{uiText(uiLanguage, "loadSubtitle")}</Text>
             </Pressable>
             <Pressable focusable onPress={cycleVideoScalingMode} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{videoScalingMode === "fit" ? "Fit" : videoScalingMode === "fill" ? "Fill" : "Stretch"}</Text>
+              <Text style={styles.buttonText}>{videoScalingMode === "fit" ? uiText(uiLanguage, "fit") : videoScalingMode === "fill" ? uiText(uiLanguage, "fill") : uiText(uiLanguage, "stretch")}</Text>
             </Pressable>
             <Pressable focusable onPress={cyclePlaybackRate} style={styles.transportButton}>
               <Text style={styles.buttonText}>{`${playbackRate}x`}</Text>
@@ -1610,13 +1603,13 @@ export default function App() {
             <Pressable focusable onPress={restartPlayback} style={styles.transportButton}>
               <Text style={styles.buttonText}>{uiText(uiLanguage, "restart")}</Text>
             </Pressable>
-            <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : "LIVE"}</Text>
+            <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : uiText(uiLanguage, "liveLabel")}</Text>
           </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       ) : channels.length === 0 ? (
         <View style={styles.setup}>
-          <Text style={styles.eyebrow}>GET STARTED</Text>
+          <Text style={styles.eyebrow}>{uiText(uiLanguage, "getStarted")}</Text>
           <Text style={styles.title}>{uiText(uiLanguage, "connectSource")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "playerOnly")}</Text>
           {savedSources.length > 0 && (
@@ -1682,7 +1675,7 @@ export default function App() {
           <TextInput
             value={backupText}
             onChangeText={setBackupText}
-            placeholder="Paste source backup JSON"
+            placeholder={uiText(uiLanguage, "pasteBackup")}
             placeholderTextColor="#8793ad"
             style={styles.input}
           />
@@ -1691,7 +1684,7 @@ export default function App() {
               <Text style={styles.buttonText}>M3U / M3U8</Text>
             </Pressable>
             <Pressable focusable onPress={() => setMode("xtream")} style={[styles.modeButton, mode === "xtream" && styles.modeActive]}>
-              <Text style={styles.buttonText}>Xtream Codes</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "xtreamCodes")}</Text>
             </Pressable>
           </View>
           {mode === "m3u" ? (
@@ -1715,7 +1708,7 @@ export default function App() {
           <TextInput
             value={xmltvUrl}
             onChangeText={setXmltvUrl}
-            placeholder="Optional XMLTV EPG URL (HTTPS)"
+            placeholder={uiText(uiLanguage, "xmltvOptional")}
             placeholderTextColor="#8793ad"
             autoCapitalize="none"
             autoCorrect={false}
@@ -1738,15 +1731,15 @@ export default function App() {
             {loading || !profileReady ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>{uiText(uiLanguage, "connect")}</Text>}
           </Pressable>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Text style={styles.privacy}>Saved sources keep playlist URLs, Xtream host and username only. Passwords stay in memory for this session.</Text>
+          <Text style={styles.privacy}>{uiText(uiLanguage, "savedSourcesHint")}</Text>
         </View>
       ) : (
         <View style={styles.catalogue}>
           <View style={styles.catalogueHeader}>
             <View>
-              <Text style={styles.eyebrow}>YOUR LIBRARY</Text>
+              <Text style={styles.eyebrow}>{uiText(uiLanguage, "yourLibrary")}</Text>
               <Text style={styles.title}>{catalogueMode === "TV" ? uiText(uiLanguage, "liveTv") : catalogueMode === "MOVIE" ? uiText(uiLanguage, "movies") : uiText(uiLanguage, "series")}</Text>
-              <Text style={styles.muted}>{visibleChannels.length} of {channels.length} {catalogueMode === "TV" ? "channels" : catalogueMode === "MOVIE" ? "movies" : "series"}</Text>
+              <Text style={styles.muted}>{visibleChannels.length} / {channels.length} {catalogueMode === "TV" ? uiText(uiLanguage, "channelsWord") : catalogueMode === "MOVIE" ? uiText(uiLanguage, "movies") : uiText(uiLanguage, "series")}</Text>
             </View>
             <Pressable focusable onPress={() => {
                 stopPlayback();
@@ -1827,7 +1820,7 @@ export default function App() {
               }}
               style={styles.secondaryButton}
             >
-              <Text style={styles.buttonText}>Rename</Text>
+              <Text style={styles.buttonText}>{uiText(uiLanguage, "rename")}</Text>
             </Pressable>
             <Pressable
               focusable
@@ -1898,7 +1891,7 @@ export default function App() {
                   style={styles.input}
                 />
                 <Pressable focusable onPress={() => void submitKidsPin()} style={styles.secondaryButton}>
-                  <Text style={styles.buttonText}>{savingKidsPin ? "Save PIN" : "Unlock"}</Text>
+                  <Text style={styles.buttonText}>{savingKidsPin ? uiText(uiLanguage, "savePin") : uiText(uiLanguage, "unlock")}</Text>
                 </Pressable>
               </>
             ) : null}
@@ -1990,22 +1983,22 @@ export default function App() {
                   {!!item.logoUrl && <Image source={{ uri: item.logoUrl }} style={styles.channelLogo} />}
                   <View style={styles.channelInfo}>
                     <Text style={styles.channelName}>{item.name}</Text>
-                    <Text style={styles.muted}>{item.groupTitle || "Uncategorised"}</Text>
+                    <Text style={styles.muted}>{item.groupTitle || uiText(uiLanguage, "uncategorised")}</Text>
                     {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.now && (
-                      <Text style={styles.programmeNow}>Now: {guideByChannel.get(item.epgChannelId)?.now?.title}</Text>
+                      <Text style={styles.programmeNow}>{uiText(uiLanguage, "now")}: {guideByChannel.get(item.epgChannelId)?.now?.title}</Text>
                     )}
                     {!!item.epgChannelId && !!guideByChannel.get(item.epgChannelId)?.now?.description && (
                       <Text style={styles.muted}>{guideByChannel.get(item.epgChannelId)?.now?.description}</Text>
                     )}
                     {item.epgChannelId && guideByChannel.get(item.epgChannelId)?.next && (
-                      <Text style={styles.muted}>Next: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
+                      <Text style={styles.muted}>{uiText(uiLanguage, "next")}: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
                     )}
                   </View>
-                  <Text style={styles.playLabel}>PLAY</Text>
+                  <Text style={styles.playLabel}>{uiText(uiLanguage, "playLabel")}</Text>
                 </Pressable>
                 {!!item.epgChannelId && (
                   <Pressable focusable onPress={() => setGuideChannelId(item.epgChannelId ?? null)} style={styles.favoriteButton}>
-                    <Text style={styles.favoriteLabel}>EPG</Text>
+                    <Text style={styles.favoriteLabel}>{uiText(uiLanguage, "guide")}</Text>
                   </Pressable>
                 )}
                 <Pressable focusable onPress={() => toggleFavorite(item.id)} style={styles.favoriteButton}>

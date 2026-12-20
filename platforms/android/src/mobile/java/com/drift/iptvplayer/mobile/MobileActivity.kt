@@ -56,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,6 +79,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.util.UUID
 import com.drift.iptvplayer.IptvApp
+import com.drift.iptvplayer.R
 import com.drift.iptvplayer.data.ContentType
 import com.drift.iptvplayer.data.m3u.M3uParser
 import com.drift.iptvplayer.data.AdultContent
@@ -161,7 +163,7 @@ private fun MobileHome(
         .collectAsState(initial = emptyList())
     val profilesViewModel: ProfilesViewModel = viewModel()
     val profilesUi by profilesViewModel.state.collectAsState()
-    val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
+    val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: stringResource(R.string.mobile_default_profile)
     val kidsMode by app.kidsMode.collectAsState()
     val pinSet by app.settings.parentalPinSet.collectAsState(initial = false)
     var pinPrompt by remember { mutableStateOf<MobilePinPrompt?>(null) }
@@ -316,7 +318,7 @@ private fun MobileHome(
             }.orEmpty()
             val imported = SourceBackup.parse(raw)
             if (imported.isEmpty()) {
-                backupMessage = "This file is not a valid DRIFT source backup."
+                backupMessage = context.getString(R.string.mobile_backup_invalid)
                 return@launch
             }
             var added = 0
@@ -325,12 +327,12 @@ private fun MobileHome(
                 runCatching {
                     when (record.type) {
                         "m3u" -> app.settings.addPlaylist(record.name, SourceConfig.M3u(record.playlistUrl.orEmpty()))
-                        "xtream" -> backupMessage = "Imported ${record.name}. Enter the Xtream password, then save the playlist."
+                        "xtream" -> backupMessage = context.getString(R.string.mobile_backup_xtream, record.name)
                     }
                     if (record.type == "m3u") added += 1
                 }
             }
-            backupMessage = "Imported $added M3U sources. Xtream backups keep host and username only; enter the password to finish."
+            backupMessage = context.getString(R.string.mobile_backup_imported, added)
         }
     }
     var renamePlaylistName by remember { mutableStateOf("") }
@@ -357,15 +359,15 @@ private fun MobileHome(
                                         val read = input.read(buffer)
                                         if (read < 0) break
                                         total += read
-                                        require(total <= 50L * 1024L * 1024L) { "Playlist files must be 50 MB or smaller." }
+                                        require(total <= 50L * 1024L * 1024L) { context.getString(R.string.mobile_file_too_large) }
                                         output.write(buffer, 0, read)
                                     }
                                 }
-                            } ?: error("Could not open the selected file.")
+                            } ?: error(context.getString(R.string.mobile_file_open_failed))
                             val header = target.bufferedReader(Charsets.UTF_8).use { it.readLine().orEmpty().trimStart('\uFEFF') }
-                            require(header.startsWith("#EXTM3U")) { "The selected file is not a valid M3U playlist." }
+                            require(header.startsWith("#EXTM3U")) { context.getString(R.string.mobile_file_invalid) }
                             val entries = target.bufferedReader(Charsets.UTF_8).useLines { M3uParser.parse(it) }
-                            require(entries.isNotEmpty()) { "The selected playlist contains no valid entries." }
+                            require(entries.isNotEmpty()) { context.getString(R.string.mobile_file_empty) }
                             safeName to displayName
                         } catch (error: Throwable) {
                             target.delete()
@@ -379,7 +381,7 @@ private fun MobileHome(
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Throwable) {
-                    formError = error.message?.take(240) ?: "Could not import this playlist file."
+                    formError = error.message?.take(240) ?: context.getString(R.string.mobile_import_failed)
                 }
             }
         }
@@ -476,21 +478,21 @@ private fun MobileHome(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Your entertainment, organised.",
+                        text = stringResource(R.string.mobile_tagline),
                         color = IptvPalette.TextSecondary,
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { showPremiumDialog = true }) {
-                        Text("Premium")
+                        Text(stringResource(R.string.mobile_premium))
                     }
                     Button(onClick = { showHelpDialog = true }) {
-                        Text("Help")
+                        Text(stringResource(R.string.settings_help_title))
                     }
                     Box {
                         Button(onClick = { showPlaylistMenu = true }) {
-                            Text(savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name?.take(14) ?: "Playlists")
+                            Text(savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name?.take(14) ?: stringResource(R.string.mobile_playlists))
                         }
                         DropdownMenu(
                             expanded = showPlaylistMenu,
@@ -506,7 +508,7 @@ private fun MobileHome(
                                                 editing = false
                                                 formError = null
                                                 val refreshed = app.refreshUseCase(force = true)
-                                                refreshed.exceptionOrNull()?.let { formError = it.message ?: "Could not load playlist." }
+                                                refreshed.exceptionOrNull()?.let { formError = it.message ?: context.getString(R.string.mobile_load_failed) }
                                             }
                                         }
                                     },
@@ -514,7 +516,7 @@ private fun MobileHome(
                             }
                             if (savedPlaylists.isNotEmpty()) {
                                 DropdownMenuItem(
-                                    text = { Text("Rename active playlist") },
+                                    text = { Text(stringResource(R.string.mobile_rename_playlist)) },
                                     onClick = {
                                         showPlaylistMenu = false
                                         renamePlaylistName = savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name.orEmpty()
@@ -524,7 +526,7 @@ private fun MobileHome(
                             }
                             if (savedPlaylists.size > 1) {
                                 DropdownMenuItem(
-                                    text = { Text("Delete active playlist", color = MaterialTheme.colorScheme.error) },
+                                    text = { Text(stringResource(R.string.mobile_delete_playlist), color = MaterialTheme.colorScheme.error) },
                                     onClick = {
                                         showPlaylistMenu = false
                                         showDeletePlaylistConfirmation = true
@@ -532,7 +534,7 @@ private fun MobileHome(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Add playlist") },
+                                text = { Text(stringResource(R.string.mobile_add_playlist)) },
                                 enabled = savedPlaylists.size < 8,
                                 onClick = {
                                     showPlaylistMenu = false
@@ -567,16 +569,16 @@ private fun MobileHome(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Add profile") },
+                            text = { Text(stringResource(R.string.mobile_add_profile)) },
                             modifier = Modifier.testTag("mobile.profile.add"),
                             onClick = {
                                 showProfileMenu = false
-                                profilesViewModel.startCreating("Profile %d")
+                                profilesViewModel.startCreating(context.getString(R.string.profiles_default_new_name))
                                 showProfileEditor = true
                             },
                         )
                         DropdownMenuItem(
-                            text = { Text(if (pinSet) "Change Kids Mode PIN" else "Set Kids Mode PIN") },
+                            text = { Text(stringResource(if (pinSet) R.string.mobile_change_kids_pin else R.string.mobile_set_kids_pin)) },
                             onClick = {
                                 showProfileMenu = false
                                 pinError = null
@@ -586,7 +588,7 @@ private fun MobileHome(
                         )
                         if (pinSet) {
                             DropdownMenuItem(
-                                text = { Text("Remove Kids Mode PIN") },
+                                text = { Text(stringResource(R.string.mobile_remove_kids_pin)) },
                                 onClick = {
                                     showProfileMenu = false
                                     pinError = null
@@ -595,7 +597,7 @@ private fun MobileHome(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Rename active profile") },
+                            text = { Text(stringResource(R.string.mobile_rename_profile)) },
                             modifier = Modifier.testTag("mobile.profile.rename"),
                             onClick = {
                                 showProfileMenu = false
@@ -605,7 +607,7 @@ private fun MobileHome(
                         )
                         if (profileId != com.drift.iptvplayer.data.db.IptvDatabase.DEFAULT_PROFILE_ID) {
                             DropdownMenuItem(
-                                text = { Text("Delete active profile", color = MaterialTheme.colorScheme.error) },
+                                text = { Text(stringResource(R.string.mobile_delete_profile), color = MaterialTheme.colorScheme.error) },
                                 onClick = {
                                     showProfileMenu = false
                                     if (kidsMode) {
@@ -629,13 +631,13 @@ private fun MobileHome(
                         profilesViewModel.cancelEditing()
                         showProfileEditor = false
                     },
-                    title = { Text(if (draft.isNew) "Create profile" else "Rename profile", modifier = Modifier.testTag("mobile.profile.dialog.title")) },
+                    title = { Text(stringResource(if (draft.isNew) R.string.mobile_create_profile else R.string.mobile_rename_profile_title), modifier = Modifier.testTag("mobile.profile.dialog.title")) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             OutlinedTextField(
                                 value = draft.name,
                                 onValueChange = profilesViewModel::updateDraftName,
-                                label = { Text("Profile name") },
+                                label = { Text(stringResource(R.string.mobile_profile_name)) },
                                 singleLine = true,
                                 modifier = Modifier.testTag("mobile.profile.name"),
                             )
@@ -645,8 +647,8 @@ private fun MobileHome(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("Kids profile", modifier = Modifier.testTag("mobile.profile.kids"))
-                                    Text("Hide adult categories in this profile.", modifier = Modifier.testTag("mobile.profile.kids.description"), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+                                    Text(stringResource(R.string.mobile_kids_profile), modifier = Modifier.testTag("mobile.profile.kids"))
+                                    Text(stringResource(R.string.mobile_kids_profile_body), modifier = Modifier.testTag("mobile.profile.kids.description"), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                 }
                                 Switch(
                                     checked = draft.isKids,
@@ -671,28 +673,28 @@ private fun MobileHome(
                             },
                             enabled = draft.name.isNotBlank(),
                             modifier = Modifier.testTag("mobile.profile.save"),
-                        ) { Text("Save") }
+                        ) { Text(stringResource(R.string.mobile_save)) }
                     },
                     dismissButton = {
                         Button(onClick = {
                             profilesViewModel.cancelEditing()
                             showProfileEditor = false
-                        }) { Text("Cancel") }
+                        }) { Text(stringResource(R.string.mobile_cancel)) }
                     },
                 )
             }
             pinPrompt?.let { prompt ->
                 MobilePinDialog(
                     title = when (prompt) {
-                        MobilePinPrompt.Setup -> "Set Kids Mode PIN"
-                        MobilePinPrompt.ConfirmCurrentThenSetup -> "Enter current Kids Mode PIN"
-                        MobilePinPrompt.RemovePin -> "Enter Kids Mode PIN to remove it"
-                        else -> "Enter Kids Mode PIN"
+                        MobilePinPrompt.Setup -> stringResource(R.string.mobile_pin_setup)
+                        MobilePinPrompt.ConfirmCurrentThenSetup -> stringResource(R.string.mobile_pin_confirm_current)
+                        MobilePinPrompt.RemovePin -> stringResource(R.string.mobile_pin_remove)
+                        else -> stringResource(R.string.mobile_pin_enter)
                     },
-                    confirmLabel = if (prompt == MobilePinPrompt.Setup) "Save PIN" else "Continue",
+                    confirmLabel = stringResource(if (prompt == MobilePinPrompt.Setup) R.string.mobile_save_pin else R.string.mobile_continue),
                     requireConfirmation = prompt == MobilePinPrompt.Setup,
                     error = pinError ?: if (prompt == MobilePinPrompt.Setup && pinSetupFollowUp != null) {
-                        "Set a Kids Mode PIN before turning parental filtering off."
+                        stringResource(R.string.mobile_pin_required)
                     } else {
                         null
                     },
@@ -710,7 +712,7 @@ private fun MobileHome(
                                         pinPrompt = MobilePinPrompt.Setup
                                         pinError = null
                                     } else {
-                                        pinError = "Incorrect Kids Mode PIN."
+                                        pinError = context.getString(R.string.mobile_pin_incorrect)
                                     }
                                 }
                                 MobilePinPrompt.RemovePin -> {
@@ -719,7 +721,7 @@ private fun MobileHome(
                                         pinPrompt = null
                                         pinError = null
                                     } else {
-                                        pinError = "Incorrect Kids Mode PIN."
+                                        pinError = context.getString(R.string.mobile_pin_incorrect)
                                     }
                                 }
                                 MobilePinPrompt.LeaveProfile -> {
@@ -729,7 +731,7 @@ private fun MobileHome(
                                         pinPrompt = null
                                         pinError = null
                                     } else {
-                                        pinError = "Incorrect Kids Mode PIN."
+                                        pinError = context.getString(R.string.mobile_pin_incorrect)
                                     }
                                 }
                                 MobilePinPrompt.DisableKids -> {
@@ -738,7 +740,7 @@ private fun MobileHome(
                                         pinPrompt = null
                                         pinError = null
                                     } else {
-                                        pinError = "Incorrect Kids Mode PIN."
+                                        pinError = context.getString(R.string.mobile_pin_incorrect)
                                     }
                                 }
                                 MobilePinPrompt.DeleteProfile -> {
@@ -747,7 +749,7 @@ private fun MobileHome(
                                         pinError = null
                                         showDeleteProfileConfirmation = true
                                     } else {
-                                        pinError = "Incorrect Kids Mode PIN."
+                                        pinError = context.getString(R.string.mobile_pin_incorrect)
                                     }
                                 }
                             }
@@ -764,9 +766,9 @@ private fun MobileHome(
             if (showHelpDialog) {
                 AlertDialog(
                     onDismissRequest = { showHelpDialog = false },
-                    title = { Text("DRIFT Help") },
-                    text = { Text("Add an authorised M3U or Xtream source, then browse Live TV, Movies and Series. Use Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID. DRIFT does not sell channels or playlists.") },
-                    confirmButton = { Button(onClick = { showHelpDialog = false }) { Text("Close") } },
+                    title = { Text(stringResource(R.string.mobile_help_title)) },
+                    text = { Text(stringResource(R.string.settings_help_body)) },
+                    confirmButton = { Button(onClick = { showHelpDialog = false }) { Text(stringResource(R.string.mobile_close)) } },
                 )
             }
             if (showPremiumDialog) {
@@ -779,9 +781,9 @@ private fun MobileHome(
                             modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Text("DRIFT Premium", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            Text("DRIFT " + stringResource(R.string.mobile_premium), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                             DriftPremiumSection()
-                            Button(onClick = { showPremiumDialog = false }) { Text("Close") }
+                            Button(onClick = { showPremiumDialog = false }) { Text(stringResource(R.string.mobile_close)) }
                         }
                     }
                 }
@@ -789,28 +791,28 @@ private fun MobileHome(
             if (showDeleteProfileConfirmation) {
                 AlertDialog(
                     onDismissRequest = { showDeleteProfileConfirmation = false },
-                    title = { Text("Delete profile?") },
-                    text = { Text("This removes the profile and its favourites and watch progress. The default profile cannot be deleted.") },
+                    title = { Text(stringResource(R.string.mobile_delete_profile_title)) },
+                    text = { Text(stringResource(R.string.mobile_delete_profile_body)) },
                     confirmButton = {
                         Button(onClick = {
                             profilesViewModel.delete(profileId)
                             showDeleteProfileConfirmation = false
-                        }) { Text("Delete") }
+                        }) { Text(stringResource(R.string.mobile_delete)) }
                     },
                     dismissButton = {
-                        Button(onClick = { showDeleteProfileConfirmation = false }) { Text("Cancel") }
+                        Button(onClick = { showDeleteProfileConfirmation = false }) { Text(stringResource(R.string.mobile_cancel)) }
                     },
                 )
             }
             if (showRenamePlaylistDialog) {
                 AlertDialog(
                     onDismissRequest = { showRenamePlaylistDialog = false },
-                    title = { Text("Rename playlist") },
+                    title = { Text(stringResource(R.string.mobile_rename_playlist_title)) },
                     text = {
                         OutlinedTextField(
                             value = renamePlaylistName,
                             onValueChange = { renamePlaylistName = it.take(80) },
-                            label = { Text("Playlist name") },
+                            label = { Text(stringResource(R.string.mobile_playlist_name)) },
                             singleLine = true,
                         )
                     },
@@ -819,7 +821,7 @@ private fun MobileHome(
                             scope.launch {
                                 val active = savedPlaylists.firstOrNull { it.id == activePlaylistId }
                                 if (active == null) {
-                                    formError = "No active playlist is selected."
+                                    formError = context.getString(R.string.mobile_no_active_playlist)
                                     return@launch
                                 }
                                 runCatching {
@@ -828,21 +830,21 @@ private fun MobileHome(
                                     showRenamePlaylistDialog = false
                                     formError = null
                                 }.onFailure { error ->
-                                    formError = error.message ?: "Could not rename playlist."
+                                    formError = error.message ?: context.getString(R.string.mobile_rename_failed)
                                 }
                             }
-                        }, enabled = renamePlaylistName.isNotBlank()) { Text("Save") }
+                        }, enabled = renamePlaylistName.isNotBlank()) { Text(stringResource(R.string.mobile_save)) }
                     },
                     dismissButton = {
-                        Button(onClick = { showRenamePlaylistDialog = false }) { Text("Cancel") }
+                        Button(onClick = { showRenamePlaylistDialog = false }) { Text(stringResource(R.string.mobile_cancel)) }
                     },
                 )
             }
             if (showDeletePlaylistConfirmation) {
                 AlertDialog(
                     onDismissRequest = { showDeletePlaylistConfirmation = false },
-                    title = { Text("Delete playlist?") },
-                    text = { Text("The active playlist will be removed. Another saved playlist will become active.") },
+                    title = { Text(stringResource(R.string.mobile_delete_playlist_title)) },
+                    text = { Text(stringResource(R.string.mobile_delete_playlist_body)) },
                     confirmButton = {
                         Button(onClick = {
                             showDeletePlaylistConfirmation = false
@@ -859,13 +861,13 @@ private fun MobileHome(
                                         }
                                     }
                                     val refreshed = app.refreshUseCase(force = true)
-                                    refreshed.exceptionOrNull()?.let { formError = it.message ?: "Could not load the remaining playlist." }
+                                    refreshed.exceptionOrNull()?.let { formError = it.message ?: context.getString(R.string.mobile_remaining_load_failed) }
                                 }
                             }
-                        }) { Text("Delete") }
+                        }) { Text(stringResource(R.string.mobile_delete)) }
                     },
                     dismissButton = {
-                        Button(onClick = { showDeletePlaylistConfirmation = false }) { Text("Cancel") }
+                        Button(onClick = { showDeletePlaylistConfirmation = false }) { Text(stringResource(R.string.mobile_cancel)) }
                     },
                 )
             }
@@ -911,8 +913,8 @@ private fun MobileHome(
                         scope.launch {
                             try {
                                 val newSource: SourceConfig = if (useFile) {
-                                    val fileName = importedFileName ?: throw IllegalArgumentException("Choose an M3U playlist file first.")
-                                    SourceConfig.M3uFile(fileName, importedFileLabel ?: "Imported playlist")
+                                    val fileName = importedFileName ?: throw IllegalArgumentException(context.getString(R.string.mobile_choose_file_first))
+                                    SourceConfig.M3uFile(fileName, importedFileLabel ?: context.getString(R.string.mobile_imported_playlist))
                                 } else if (useXtream) {
                                     MobileSourceValidator.validateXtream(server, username, password)?.let {
                                         throw IllegalArgumentException(it)
@@ -925,7 +927,7 @@ private fun MobileHome(
                                     SourceConfig.M3u(playlistUrl.trim())
                                 }
                                 if (playlistName.isNotBlank()) {
-                                    require(savedPlaylists.size < 8) { "DRIFT supports up to eight saved playlists." }
+                                    require(savedPlaylists.size < 8) { context.getString(R.string.mobile_playlist_limit_error) }
                                     app.settings.addPlaylist(playlistName.trim(), newSource)
                                     playlistName = ""
                                 } else {
@@ -940,7 +942,7 @@ private fun MobileHome(
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Throwable) {
-                                formError = error.message?.take(240) ?: "Could not load this source."
+                                formError = error.message?.take(240) ?: context.getString(R.string.mobile_source_load_failed)
                             }
                         }
                     },
@@ -958,10 +960,10 @@ private fun MobileHome(
                         enabled = !refreshing,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(if (refreshing) "Refreshing…" else "Refresh catalogue")
+                        Text(stringResource(if (refreshing) R.string.mobile_refreshing else R.string.mobile_refresh_catalogue))
                     }
                     Button(onClick = { editing = true }) {
-                        Text("Source settings")
+                        Text(stringResource(R.string.mobile_source_settings))
                     }
                 }
                 val uiLanguage by app.settings.uiLanguage.collectAsState(initial = "en")
@@ -978,16 +980,16 @@ private fun MobileHome(
                             app.settings.setUiLanguage(next)
                             (context as? android.app.Activity)?.recreate()
                         }
-                    }) { Text("Language: $uiLanguage") }
+                    }) { Text(stringResource(R.string.mobile_language_value, uiLanguage)) }
                     Button(onClick = {
                         scope.launch {
                             val current = source ?: return@launch
                             connectionStatus = when (val result = SourceTester.test(current)) {
-                                is SourceTestResult.Ok -> "Connection works: ${result.live} channels, ${result.movies} movies, ${result.series} series."
+                                is SourceTestResult.Ok -> context.getString(R.string.mobile_test_ok, result.live.toString(), result.movies.toString(), result.series.toString())
                                 is SourceTestResult.Failed -> result.detail ?: result.reason.name
                             }
                         }
-                    }) { Text("Test connection") }
+                    }) { Text(stringResource(R.string.settings_test)) }
                     Button(onClick = {
                         val backup = SourceBackup.serialize(savedPlaylists)
                         context.startActivity(
@@ -996,9 +998,9 @@ private fun MobileHome(
                                 putExtra(Intent.EXTRA_TEXT, backup)
                             },
                         )
-                    }) { Text("Export sources") }
+                    }) { Text(stringResource(R.string.settings_export_sources)) }
                     Button(onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/plain")) }) {
-                        Text("Import sources")
+                        Text(stringResource(R.string.settings_import_sources))
                     }
                 }
                 connectionStatus?.let { Text(it, color = IptvPalette.TextSecondary) }
@@ -1006,12 +1008,12 @@ private fun MobileHome(
 
                 if (refreshing) {
                     val stageLabel = when (refreshProgress?.stage) {
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> "Downloading playlist…"
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Live -> "Loading live channels…"
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Movies -> "Loading movies…"
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> "Loading series…"
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Saving -> "Saving catalogue…"
-                        null -> "Preparing catalogue…"
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> stringResource(R.string.mobile_downloading)
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Live -> stringResource(R.string.mobile_loading_live)
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Movies -> stringResource(R.string.mobile_loading_movies)
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> stringResource(R.string.mobile_loading_series)
+                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Saving -> stringResource(R.string.mobile_saving_catalogue)
+                        null -> stringResource(R.string.mobile_preparing_catalogue)
                     }
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
@@ -1040,7 +1042,7 @@ private fun MobileHome(
                 }
                 if (recentChannelRows.isNotEmpty()) {
                     Text(
-                        "RECENTLY WATCHED",
+                        stringResource(R.string.mobile_recently_watched),
                         color = IptvPalette.TextSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -1058,12 +1060,12 @@ private fun MobileHome(
                                 ) {
                                     Text(recent.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
                                     Text(
-                                        recent.channel.groupTitle ?: "Uncategorised",
+                                        recent.channel.groupTitle ?: stringResource(R.string.mobile_uncategorised),
                                         color = IptvPalette.TextSecondary,
                                         style = MaterialTheme.typography.bodySmall,
                                     )
                                     Button(onClick = { onPlay(recent.channel, 0L) }) {
-                                        Text(if (selectedType == ContentType.TV.name) "Tune in" else "Watch again")
+                                        Text(stringResource(if (selectedType == ContentType.TV.name) R.string.mobile_tune_in else R.string.mobile_watch_again))
                                     }
                                 }
                             }
@@ -1073,7 +1075,7 @@ private fun MobileHome(
                 }
                 if (selectedType == ContentType.SERIES.name && visibleRecentlyWatchedEpisodes.isNotEmpty()) {
                     Text(
-                        "RECENTLY WATCHED",
+                        stringResource(R.string.mobile_recently_watched),
                         color = IptvPalette.TextSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -1104,7 +1106,7 @@ private fun MobileHome(
                                                 ?.let { selectedSeries = it }
                                         }
                                     }) {
-                                        Text("Open series")
+                                        Text(stringResource(R.string.mobile_open_series))
                                     }
                                 }
                             }
@@ -1115,7 +1117,7 @@ private fun MobileHome(
 
                 if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
                     Text(
-                        "CONTINUE WATCHING",
+                        stringResource(R.string.mobile_continue_watching),
                         color = IptvPalette.TextSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -1145,7 +1147,7 @@ private fun MobileHome(
                                     Button(onClick = {
                                         onPlay(progress.channel, progress.positionMs)
                                     }) {
-                                        Text("Continue")
+                                        Text(stringResource(R.string.mobile_continue))
                                     }
                                 }
                             }
@@ -1155,7 +1157,7 @@ private fun MobileHome(
                 }
                 if (selectedType == ContentType.SERIES.name && visibleContinueWatchingEpisodes.isNotEmpty()) {
                     Text(
-                        "CONTINUE WATCHING",
+                        stringResource(R.string.mobile_continue_watching),
                         color = IptvPalette.TextSecondary,
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold,
@@ -1195,7 +1197,7 @@ private fun MobileHome(
                                                 ?.let { selectedSeries = it }
                                         }
                                     }) {
-                                        Text("Continue series")
+                                        Text(stringResource(R.string.mobile_continue_series))
                                     }
                                 }
                             }
@@ -1215,7 +1217,7 @@ private fun MobileHome(
                     FilterChip(
                         selected = favoritesOnly,
                         onClick = { favoritesOnly = !favoritesOnly },
-                        label = { Text("Favourites") },
+                        label = { Text(stringResource(R.string.mobile_favourites)) },
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -1224,7 +1226,7 @@ private fun MobileHome(
                         onClick = { groupSearch = ""; showCategoryPicker = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (selectedGroup == "All") "Choose category · ${availableGroups.size}" else selectedGroup)
+                        Text(if (selectedGroup == "All") stringResource(R.string.mobile_choose_category_count, availableGroups.size) else selectedGroup)
                     }
                     Spacer(Modifier.height(12.dp))
                 }
@@ -1237,11 +1239,11 @@ private fun MobileHome(
                                 .padding(bottom = 24.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
-                            Text("Choose a category", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.mobile_choose_category), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                             OutlinedTextField(
                                 value = groupSearch,
                                 onValueChange = { groupSearch = it },
-                                label = { Text("Search categories") },
+                                label = { Text(stringResource(R.string.mobile_search_categories)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -1255,7 +1257,7 @@ private fun MobileHome(
                                     FilterChip(
                                         selected = selectedGroup == "All",
                                         onClick = { selectedGroup = "All"; showCategoryPicker = false },
-                                        label = { Text("All categories") },
+                                        label = { Text(stringResource(R.string.mobile_all_categories)) },
                                     )
                                 }
                                 items(visibleGroups) { group ->
@@ -1266,7 +1268,7 @@ private fun MobileHome(
                                     )
                                 }
                                 if (visibleGroups.isEmpty()) {
-                                    item { Text("No matching categories.", color = IptvPalette.TextSecondary) }
+                                    item { Text(stringResource(R.string.mobile_no_matching_categories), color = IptvPalette.TextSecondary) }
                                 }
                             }
                         }
@@ -1275,19 +1277,19 @@ private fun MobileHome(
                 OutlinedTextField(
                     value = search,
                     onValueChange = { search = it },
-                    label = { Text("Search catalogue") },
+                    label = { Text(stringResource(R.string.mobile_search_catalogue)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().testTag("mobile.search"),
                 )
                 if (search.isBlank() && recentSearches.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Recent searches", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelMedium)
+                            Text(stringResource(R.string.search_recent), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelMedium)
                             Spacer(Modifier.weight(1f))
                             FilterChip(
                                 selected = false,
                                 onClick = { scope.launch { app.settings.clearRecentSearches(profileId) } },
-                                label = { Text("Clear") },
+                                label = { Text(stringResource(R.string.mobile_clear)) },
                             )
                         }
                         Row(
@@ -1306,7 +1308,7 @@ private fun MobileHome(
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "${visibleChannels.size} items",
+                    text = stringResource(R.string.mobile_items_count, visibleChannels.size),
                     color = IptvPalette.TextSecondary,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -1314,9 +1316,9 @@ private fun MobileHome(
                 if (visibleChannels.isEmpty()) {
                     Text(
                         text = if (channels.isEmpty()) {
-                            "Your catalogue is empty. Refresh your source to get started."
+                            stringResource(R.string.mobile_empty_catalogue)
                         } else {
-                            "No matching items."
+                            stringResource(R.string.mobile_no_matching_items)
                         },
                         color = IptvPalette.TextSecondary,
                         modifier = Modifier.padding(vertical = 24.dp),
@@ -1361,7 +1363,7 @@ private fun MobileHome(
                                         val next = schedule.filter { it.startMs > now }.minByOrNull { it.startMs }
                                         current?.let {
                                             Text(
-                                                "NOW · ${it.title}",
+                                                stringResource(R.string.mobile_now_prefix, it.title),
                                                 color = IptvPalette.Accent,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
@@ -1377,7 +1379,7 @@ private fun MobileHome(
                                         }
                                         next?.let {
                                             Text(
-                                                "NEXT · ${it.title}",
+                                                stringResource(R.string.mobile_next_prefix, it.title),
                                                 color = IptvPalette.TextSecondary,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
@@ -1398,12 +1400,12 @@ private fun MobileHome(
                                         }
                                         when {
                                             channel.type == ContentType.SERIES.name -> {
-                                                Button(onClick = { selectedSeries = channel }) { Text("Open") }
+                                                Button(onClick = { selectedSeries = channel }) { Text(stringResource(R.string.mobile_open)) }
                                             }
                                             channel.streamUrl != null -> {
-                                                Button(onClick = { onPlay(channel, 0L) }) { Text("Play") }
+                                                Button(onClick = { onPlay(channel, 0L) }) { Text(stringResource(R.string.mobile_play)) }
                                             }
-                                            else -> Text("Unavailable", color = IptvPalette.TextSecondary)
+                                            else -> Text(stringResource(R.string.mobile_unavailable), color = IptvPalette.TextSecondary)
                                         }
                                     }
                                 }
@@ -1441,36 +1443,36 @@ private fun SourceSetup(
     onCancel: (() -> Unit)?,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Connect your IPTV source", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.mobile_connect_source), fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         Text(
-            "DRIFT is a player only. Add a playlist or provider account that you are authorised to use.",
+            stringResource(R.string.mobile_player_only),
             color = IptvPalette.TextSecondary,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = !useXtream && !useFile, onClick = { onTypeChanged(false) }, label = { Text("M3U URL") })
-            FilterChip(selected = useFile, onClick = { onFileTypeChanged(true) }, label = { Text("M3U file") })
-            FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text("Xtream Codes") })
+            FilterChip(selected = !useXtream && !useFile, onClick = { onTypeChanged(false) }, label = { Text(stringResource(R.string.mobile_m3u_url)) })
+            FilterChip(selected = useFile, onClick = { onFileTypeChanged(true) }, label = { Text(stringResource(R.string.mobile_m3u_file)) })
+            FilterChip(selected = useXtream, onClick = { onTypeChanged(true) }, label = { Text(stringResource(R.string.mobile_xtream)) })
         }
         if (useFile) {
-            Text(selectedFileLabel ?: "No playlist file selected", color = IptvPalette.TextSecondary)
+            Text(selectedFileLabel ?: stringResource(R.string.mobile_no_file), color = IptvPalette.TextSecondary)
             Button(onClick = onPickFile, modifier = Modifier.fillMaxWidth()) {
-                Text(if (selectedFileLabel == null) "Choose M3U / M3U8 file" else "Choose a different file")
+                Text(stringResource(if (selectedFileLabel == null) R.string.mobile_choose_file else R.string.mobile_choose_other_file))
             }
-            Text("The playlist is copied into DRIFT's private storage. Maximum file size: 50 MB.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text(stringResource(R.string.mobile_file_hint), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         } else if (useXtream) {
             OutlinedTextField(
                 value = server,
                 onValueChange = onServerChanged,
-                label = { Text("Server URL") },
+                label = { Text(stringResource(R.string.mobile_server_url)) },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
             )
-            OutlinedTextField(username, onUsernameChanged, label = { Text("Username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(username, onUsernameChanged, label = { Text(stringResource(R.string.mobile_username)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             OutlinedTextField(
                 value = password,
                 onValueChange = onPasswordChanged,
-                label = { Text("Password") },
+                label = { Text(stringResource(R.string.mobile_password)) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 modifier = Modifier.fillMaxWidth(),
@@ -1479,7 +1481,7 @@ private fun SourceSetup(
             OutlinedTextField(
                 value = playlistUrl,
                 onValueChange = onPlaylistUrlChanged,
-                label = { Text("M3U playlist URL") },
+                label = { Text(stringResource(R.string.mobile_playlist_url)) },
                 singleLine = true,
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = KeyboardType.Uri),
                 modifier = Modifier.fillMaxWidth(),
@@ -1488,24 +1490,24 @@ private fun SourceSetup(
         OutlinedTextField(
             value = playlistName,
             onValueChange = onPlaylistNameChanged,
-            label = { Text("Save as a new playlist (optional)") },
-            placeholder = { Text("Leave blank to update the active playlist") },
+            label = { Text(stringResource(R.string.mobile_save_as_new)) },
+            placeholder = { Text(stringResource(R.string.mobile_save_as_new_hint)) },
             singleLine = true,
             enabled = savedPlaylistCount < 8 || playlistName.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            if (savedPlaylistCount >= 8) "You have reached the eight-playlist limit. Update or delete a playlist to add another."
-            else "Source credentials are encrypted on this device. Save a name above to add another playlist.",
+            if (savedPlaylistCount >= 8) stringResource(R.string.mobile_playlist_limit)
+            else stringResource(R.string.mobile_credentials_hint),
             color = IptvPalette.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onSave, enabled = !saving, modifier = Modifier.weight(1f)) {
-                Text(if (saving) "Connecting…" else "Save and connect")
+                Text(stringResource(if (saving) R.string.mobile_connecting else R.string.mobile_save_connect))
             }
-            onCancel?.let { Button(onClick = it) { Text("Cancel") } }
+            onCancel?.let { Button(onClick = it) { Text(stringResource(R.string.mobile_cancel)) } }
         }
     }
 }
@@ -1530,9 +1532,9 @@ private fun SeriesDetailMobile(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Button(onClick = onBack) { Text("Back") }
+                Button(onClick = onBack) { Text(stringResource(R.string.mobile_back)) }
                 Button(onClick = onToggleFavorite) {
-                    Text(if (state.isFavorite) "Remove from My List" else "Add to My List")
+                    Text(stringResource(if (state.isFavorite) R.string.mobile_remove_list else R.string.mobile_add_list))
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -1548,7 +1550,7 @@ private fun SeriesDetailMobile(
             }
             if (state.loading) {
                 Spacer(Modifier.height(16.dp))
-                Text("Loading episodes…", color = IptvPalette.TextSecondary)
+                Text(stringResource(R.string.mobile_loading_episodes), color = IptvPalette.TextSecondary)
             }
             state.error?.let {
                 Spacer(Modifier.height(8.dp))
@@ -1557,13 +1559,13 @@ private fun SeriesDetailMobile(
             state.nextUp?.let { next ->
                 Spacer(Modifier.height(12.dp))
                 Button(onClick = { onPlayEpisode(next.episode, next.season, next.resumeMs) }) {
-                    Text(if (next.isResume) "Continue watching" else "Play next episode")
+                    Text(stringResource(if (next.isResume) R.string.mobile_continue_watching_btn else R.string.mobile_play_next))
                 }
             }
         }
         if (state.seasons.isNotEmpty()) {
             item {
-                Text("SEASONS", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.mobile_seasons), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     state.seasons.forEach { item ->
                         Button(onClick = { onSelectSeason(item.number) }) {
@@ -1608,7 +1610,7 @@ private fun SeriesDetailMobile(
                             val resume = state.nextUp?.takeIf { it.episode.id == episode.id }?.resumeMs ?: 0L
                             onPlayEpisode(episode, selected, resume)
                         }) {
-                            Text("Play")
+                            Text(stringResource(R.string.mobile_play))
                         }
                     }
                 }

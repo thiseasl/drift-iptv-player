@@ -291,17 +291,17 @@ struct ApplePremiumActivationView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    Text("DRIFT Premium").font(.largeTitle.bold())
-                    Text("Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.")
+                    Text(DriftUILanguage.text("premiumTitle")).font(.largeTitle.bold())
+                    Text(DriftUILanguage.text("premiumBody"))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Text("DRIFT Device ID").font(.headline)
+                    Text(DriftUILanguage.text("deviceId")).font(.headline)
                     Text(licensing.deviceCode)
                         .font(.system(.title2, design: .monospaced).bold())
                         #if !os(tvOS)
                         .textSelection(.enabled)
                         #endif
-                    Text("This is a DRIFT-generated device identifier, not your Wi-Fi or Ethernet MAC address.")
+                    Text(DriftUILanguage.text("generatedId"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -318,30 +318,30 @@ struct ApplePremiumActivationView: View {
                     Text(licensing.status)
                         .font(.callout)
                         .multilineTextAlignment(.center)
-                    Button(licensing.isBusy ? "Please wait…" : "Show activation QR") {
+                    Button(licensing.isBusy ? DriftUILanguage.text("pleaseWait") : DriftUILanguage.text("showQr")) {
                         Task { await licensing.createActivationLink() }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(licensing.isBusy || !licensing.isConfigured)
-                    Button("Refresh licence") {
+                    Button(DriftUILanguage.text("refreshLicence")) {
                         Task { await licensing.refreshEntitlement() }
                     }
                     .buttonStyle(.bordered)
                     .disabled(licensing.isBusy || !licensing.isConfigured)
                     if let url = licensing.activationURL {
-                        Link("Open official activation website", destination: url)
+                        Link(DriftUILanguage.text("openActivation"), destination: url)
                     }
-                    Text("A licence is permanently bound to this installation. It cannot be transferred to another device.")
+                    Text(DriftUILanguage.text("boundLicence"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding(24)
             }
-            .navigationTitle("Device & Activation")
+            .navigationTitle(DriftUILanguage.text("deviceActivation"))
             .toolbar {
                 ToolbarItem(placement: .automatic) {
-                    Button("Done") { dismiss() }
+                    Button(DriftUILanguage.text("done")) { dismiss() }
                 }
             }
             .task { await licensing.register() }

@@ -3,10 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "pretypecheck": "npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
+    "write-config": "node scripts/write-config.mjs",
+    "pretypecheck": "npm run write-config && npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "typecheck": "tsc --noEmit",
     "test:validation": "node --experimental-strip-types --test src/source-validation.test.mjs",
-    "prebuild:app": "npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
+    "prebuild:app": "npm run write-config && npm run build:shaka && npm --prefix ../web-tv-core install --no-audit --no-fund && npm --prefix ../web-tv-core run build",
     "build:app": "npx react-native build-vega --build-type Release",
     "doctor": "vega project doctor",
     "test:licensing": "node --experimental-strip-types --test src/licensing-http.test.mjs",
@@ -15,7 +16,8 @@
     "build:shaka": "node scripts/build-shaka.mjs",
     "test:adaptive-playback": "node --experimental-strip-types --test src/adaptive-playback.test.mjs",
     "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs",
-    "test:secure-storage": "node --experimental-strip-types --test src/vega-secure-storage.test.mjs"
+    "test:secure-storage": "node --experimental-strip-types --test src/vega-secure-storage.test.mjs src/vega-keyvault.test.mjs",
+    "codegen:keyvault": "sh scripts/codegen-keyvault.sh"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",

@@ -2,3 +2,4 @@ node_modules/
 out/
 .roku-staging/
 *.pkg
+data/drift-config.json

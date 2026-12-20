@@ -177,7 +177,7 @@ struct TVHomeView: View {
                         Text("DRIFT")
                             .font(.system(size: 44, weight: .black, design: .rounded))
                             .tracking(3)
-                        Text("Your entertainment, organised.")
+                        Text(DriftUILanguage.text("tagline"))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -209,7 +209,7 @@ struct TVHomeView: View {
                     Button(DriftUILanguage.text("export")) { exportSavedSources() }
                     Button(DriftUILanguage.text("import")) { importSavedSources() }
                 }
-                TextField("Paste source backup JSON to import, or review an export", text: $backupText)
+                TextField(DriftUILanguage.text("pasteBackup"), text: $backupText)
                 Toggle(DriftUILanguage.text("autoRefresh"), isOn: $autoRefreshEnabled)
                     .onChange(of: autoRefreshEnabled) { _, enabled in
                         UserDefaults.standard.set(enabled, forKey: "drift.tvos.autoRefresh")
@@ -223,7 +223,7 @@ struct TVHomeView: View {
                 if let connectionStatus {
                     Text(connectionStatus).foregroundStyle(.secondary)
                 }
-                Picker("Provider", selection: $sourceMode) {
+                Picker(DriftUILanguage.text("provider"), selection: $sourceMode) {
                     ForEach(TVSourceMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
                     }
@@ -257,7 +257,7 @@ struct TVHomeView: View {
                         SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
                     }
                     HStack(spacing: 16) {
-                        Picker("Catalogue", selection: $selectedXtreamCatalogue) {
+                        Picker(DriftUILanguage.text("catalogue"), selection: $selectedXtreamCatalogue) {
                             ForEach(TVXtreamCatalogue.allCases) { catalogue in
                                 Text(catalogue.rawValue).tag(catalogue)
                             }
@@ -287,31 +287,31 @@ struct TVHomeView: View {
                     }
                     HStack(spacing: 18) {
                         if isShowingEpisodes {
-                            Button("Back to Series: \(selectedSeriesName)") {
+                            Button("\(DriftUILanguage.text("backToSeriesNamed")): \(selectedSeriesName)") {
                                 entries = seriesEntries
                                 isShowingEpisodes = false
                                 selectedCategory = "All"
                                 searchText = ""
                             }
                         }
-                        Menu("Category: \(selectedCategory)") {
-                            Button("All") { selectedCategory = "All" }
+                        Menu("\(DriftUILanguage.text("categoryLabel")): \(selectedCategory)") {
+                            Button(DriftUILanguage.text("all")) { selectedCategory = "All" }
                             ForEach(Array(Set(entries.map(\.category).filter { !$0.isEmpty })).sorted(), id: \.self) { category in
                                 Button(category) { selectedCategory = category }
                             }
                         }
-                        Button(favoritesOnly ? "Favourites: On" : "Favourites: Off") {
+                        Button(favoritesOnly ? DriftUILanguage.text("favouritesOn") : DriftUILanguage.text("favouritesOff")) {
                             favoritesOnly.toggle()
                         }
-                        Button(recentlyWatchedOnly ? "Recently Watched: On" : "Recently Watched: Off") {
+                        Button(recentlyWatchedOnly ? DriftUILanguage.text("recentOn") : DriftUILanguage.text("recentOff")) {
                             recentlyWatchedOnly.toggle()
                             if recentlyWatchedOnly { favoritesOnly = false; continueWatchingOnly = false }
                         }
-                        Button(continueWatchingOnly ? "Continue Watching: On" : "Continue Watching: Off") {
+                        Button(continueWatchingOnly ? DriftUILanguage.text("continueOn") : DriftUILanguage.text("continueOff")) {
                             continueWatchingOnly.toggle()
                             if continueWatchingOnly { favoritesOnly = false; recentlyWatchedOnly = false }
                         }
-                        Button(isKidsProfile ? "Kids Mode: On" : "Kids Mode: Off") {
+                        Button(isKidsProfile ? DriftUILanguage.text("kidsOn") : DriftUILanguage.text("kidsOff")) {
                             requestKidsModeToggle()
                         }
                         Spacer()
@@ -352,7 +352,7 @@ struct TVHomeView: View {
                                         if let channelId = entry.epgChannelId,
                                            let schedule = guideByChannel[channelId] {
                                             if let current = schedule.now {
-                                                Text("Now: \(current.title)")
+                                                Text("\(DriftUILanguage.text("now")): \(current.title)")
                                                     .font(.caption)
                                                     .foregroundStyle(.cyan)
                                                 if let description = current.description, !description.isEmpty {
@@ -363,7 +363,7 @@ struct TVHomeView: View {
                                                 }
                                             }
                                             if let next = schedule.next {
-                                                Text("Next: \(next.title)")
+                                                Text("\(DriftUILanguage.text("next")): \(next.title)")
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -392,9 +392,9 @@ struct TVHomeView: View {
                     .listStyle(.plain)
                 } else {
                     ContentUnavailableView(
-                        "Connect a source",
+                        DriftUILanguage.text("connectSource"),
                         systemImage: "play.rectangle.on.rectangle",
-                        description: Text("DRIFT is a player only. Add an authorised HTTPS M3U playlist or Xtream account.")
+                        description: Text(DriftUILanguage.text("playerOnlyTv"))
                     )
                     .frame(maxHeight: .infinity)
                 }
@@ -411,11 +411,11 @@ struct TVHomeView: View {
                     HStack {
                         Text(entry.name).font(.headline)
                         Spacer()
-                        Button("Close") { selectedEntry = nil }
+                        Button(DriftUILanguage.text("close")) { selectedEntry = nil }
                     }
                     HStack(spacing: 20) {
                         if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
-                            Menu("Audio") {
+                            Menu(DriftUILanguage.text("audio")) {
                                 ForEach(audioSelectionGroup.options.indices, id: \.self) { index in
                                     Button(audioSelectionGroup.options[index].displayName) {
                                         player?.currentItem?.select(audioSelectionGroup.options[index], in: audioSelectionGroup)
@@ -424,8 +424,8 @@ struct TVHomeView: View {
                             }
                         }
                         if let subtitleSelectionGroup, !subtitleSelectionGroup.options.isEmpty {
-                            Menu("Subtitles") {
-                                Button("Off") {
+                            Menu(DriftUILanguage.text("subtitles")) {
+                                Button(DriftUILanguage.text("off")) {
                                     player?.currentItem?.select(nil, in: subtitleSelectionGroup)
                                 }
                                 ForEach(subtitleSelectionGroup.options.indices, id: \.self) { index in
@@ -435,12 +435,12 @@ struct TVHomeView: View {
                                 }
                             }
                         }
-                        TextField("Subtitle URL", text: $subtitleURL)
+                        TextField(DriftUILanguage.text("subtitleUrl"), text: $subtitleURL)
                         Button(DriftUILanguage.text("subtitle")) { Task { await loadExternalSubtitle() } }
-                        Button("Fit") { videoGravity = .resizeAspect }
-                        Button("Fill") { videoGravity = .resizeAspectFill }
-                        Button("Stretch") { videoGravity = .resize }
-                        Button(player?.rate == 0 ? "Play" : "Pause") {
+                        Button(DriftUILanguage.text("fit")) { videoGravity = .resizeAspect }
+                        Button(DriftUILanguage.text("fill")) { videoGravity = .resizeAspectFill }
+                        Button(DriftUILanguage.text("stretch")) { videoGravity = .resize }
+                        Button(player?.rate == 0 ? DriftUILanguage.text("play") : DriftUILanguage.text("pause")) {
                             if player?.rate == 0 { player?.play() } else { player?.pause() }
                         }
                         Button("-15s") {
@@ -451,11 +451,11 @@ struct TVHomeView: View {
                             guard let player else { return }
                             player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600))
                         }
-                        Button("Restart") {
+                        Button(DriftUILanguage.text("restart")) {
                             player?.seek(to: .zero)
                             player?.play()
                         }
-                        Menu("Speed") {
+                        Menu(DriftUILanguage.text("speed")) {
                             ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
                                 Button("\(rate, specifier: "%.2g")x") {
                                     player?.rate = Float(rate)
@@ -476,7 +476,7 @@ struct TVHomeView: View {
                                 }
                             }
                     } else {
-                        ContentUnavailableView("Unable to play stream", systemImage: "exclamationmark.triangle")
+                        ContentUnavailableView(DriftUILanguage.text("unablePlay"), systemImage: "exclamationmark.triangle")
                     }
                     if let playbackError {
                         Text(playbackError).foregroundStyle(.orange).font(.callout)
@@ -531,7 +531,7 @@ struct TVHomeView: View {
                     Text(entry.name).font(.title)
                     let programmes = entry.epgChannelId.flatMap { guideByChannel[$0]?.programmes } ?? []
                     if programmes.isEmpty {
-                        Text("No programme data")
+                        Text(DriftUILanguage.text("noGuide"))
                     } else {
                         List(programmes.indices, id: \.self) { index in
                             let programme = programmes[index]
@@ -545,7 +545,7 @@ struct TVHomeView: View {
                             }
                         }
                     }
-                    Button("Close") { selectedGuideEntry = nil }
+                    Button(DriftUILanguage.text("close")) { selectedGuideEntry = nil }
                 }
                 .padding(40)
             }
@@ -1195,8 +1195,8 @@ struct TVHomeView: View {
 
     private var tvProfileEditor: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Profiles").font(.title.bold())
-            Text("Each profile keeps its own favourites, recently watched items and resume positions. Kids Mode hides provider-labelled adult titles; it is not a ratings authority.")
+            Text(DriftUILanguage.text("profiles")).font(.title.bold())
+            Text(DriftUILanguage.text("profilesBody"))
                 .foregroundStyle(.secondary)
             ForEach(profiles) { profile in
                 Button {
@@ -1211,41 +1211,41 @@ struct TVHomeView: View {
                     }
                 }
             }
-            TextField("New profile name", text: $newProfileName)
-            Button("Add profile") { addProfile() }
+            TextField(DriftUILanguage.text("newProfile"), text: $newProfileName)
+            Button(DriftUILanguage.text("addProfile")) { addProfile() }
                 .disabled(profiles.count >= TVProfileStore.maximumProfiles)
-            Button("Rename current profile") { renameActiveProfile() }
-            Button(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode") { requestKidsModeToggle() }
-            Button(TVKidsModePINStore.hasPIN ? "Change Kids Mode PIN" : "Set Kids Mode PIN") {
+            Button(DriftUILanguage.text("renameProfile")) { renameActiveProfile() }
+            Button(isKidsProfile ? DriftUILanguage.text("disableKids") : DriftUILanguage.text("enableKids")) { requestKidsModeToggle() }
+            Button(TVKidsModePINStore.hasPIN ? DriftUILanguage.text("changeKidsPin") : DriftUILanguage.text("setKidsPin")) {
                 beginKidsPINPrompt("setup")
             }
             if activeProfileID != TVProfileStore.defaultProfile.id {
-                Button("Delete current profile", role: .destructive) { requestDeleteProfile() }
+                Button(DriftUILanguage.text("deleteProfile"), role: .destructive) { requestDeleteProfile() }
             }
-            Button("Close") { showProfileEditor = false }
+            Button(DriftUILanguage.text("close")) { showProfileEditor = false }
         }
         .padding(48)
     }
 
     private var tvKidsPINPrompt: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text(kidsPINMode == "setup" ? "Set Kids Mode PIN" : "Enter Kids Mode PIN").font(.title.bold())
+            Text(kidsPINMode == "setup" ? DriftUILanguage.text("setKidsPin") : DriftUILanguage.text("enterKidsPin")).font(.title.bold())
             Text(kidsPINMode == "setup"
-                 ? "Create a 6–12 digit PIN. It is stored as a hash in the Keychain and is required to turn Kids Mode off or leave a Kids Mode profile."
-                 : "Kids Mode stays on until the PIN is entered.")
+                 ? DriftUILanguage.text("pinKeychainTv")
+                 : DriftUILanguage.text("kidsStayOn"))
                 .foregroundStyle(.secondary)
             SecureField("PIN", text: $kidsPINValue)
             if kidsPINMode == "setup" {
-                SecureField("Confirm PIN", text: $kidsPINConfirmation)
+                SecureField(DriftUILanguage.text("confirmPin"), text: $kidsPINConfirmation)
             }
             HStack {
-                Button("Cancel") {
+                Button(DriftUILanguage.text("cancel")) {
                     showKidsPINPrompt = false
                     kidsPINValue = ""
                     kidsPINConfirmation = ""
                     pendingProfileID = nil
                 }
-                Button(kidsPINMode == "setup" ? "Save PIN" : "Unlock") { submitKidsPIN() }
+                Button(kidsPINMode == "setup" ? DriftUILanguage.text("savePin") : DriftUILanguage.text("unlock")) { submitKidsPIN() }
             }
         }
         .padding(48)

@@ -1,6 +1,7 @@
 import Combine
 import CoreImage
 import CoreImage.CIFilterBuiltins
+import DriftShared
 import Foundation
 import SwiftUI
 import UIKit
@@ -254,22 +255,22 @@ struct IOSPremiumActivationView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    Text("DRIFT Premium")
+                    Text(DriftUILanguage.text("premiumTitle"))
                         .font(.largeTitle.bold())
-                    Text("Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.")
+                    Text(DriftUILanguage.text("premiumBody"))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Text("DRIFT Device ID")
+                    Text(DriftUILanguage.text("deviceId"))
                         .font(.headline)
                     Text(licensing.deviceCode)
                         .font(.system(.title2, design: .monospaced).bold())
                         .textSelection(.enabled)
                         .accessibilityIdentifier("premium.device-id")
-                    Text("This is a DRIFT-generated device identifier, not your Wi-Fi or Ethernet MAC address.")
+                    Text(DriftUILanguage.text("generatedId"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                    Button("Copy Device ID") {
+                    Button(DriftUILanguage.text("copyDeviceId")) {
                         UIPasteboard.general.string = licensing.deviceCode
                         copied = true
                     }
@@ -287,40 +288,40 @@ struct IOSPremiumActivationView: View {
                     Text(licensing.status)
                         .font(.callout)
                         .multilineTextAlignment(.center)
-                    Button(licensing.isBusy ? "Please wait…" : "Show activation QR") {
+                    Button(licensing.isBusy ? DriftUILanguage.text("pleaseWait") : DriftUILanguage.text("showQr")) {
                         Task { await licensing.createActivationLink() }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(licensing.isBusy || !licensing.isConfigured)
-                    Button("Refresh licence") {
+                    Button(DriftUILanguage.text("refreshLicence")) {
                         Task { await licensing.refreshEntitlement() }
                     }
                     .buttonStyle(.bordered)
                     .disabled(licensing.isBusy || !licensing.isConfigured)
                     if let url = licensing.activationURL {
                         ShareLink(item: url) {
-                            Label("Share activation link", systemImage: "square.and.arrow.up")
+                            Label(DriftUILanguage.text("shareActivation"), systemImage: "square.and.arrow.up")
                         }
                     }
-                    Text("A licence is permanently bound to this installation. It cannot be transferred to another device.")
+                    Text(DriftUILanguage.text("boundLicence"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding(24)
             }
-            .navigationTitle("Device & Activation")
+            .navigationTitle(DriftUILanguage.text("deviceActivation"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                    Button(DriftUILanguage.text("done")) { dismiss() }
                 }
             }
             .task { await licensing.register() }
-            .alert("Copied", isPresented: $copied) {
+            .alert(DriftUILanguage.text("copied"), isPresented: $copied) {
                 Button("OK", role: .cancel) { }
             } message: {
-                Text("Your DRIFT Device ID has been copied.")
+                Text(DriftUILanguage.text("deviceIdCopied"))
             }
         }
     }

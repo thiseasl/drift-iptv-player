@@ -760,8 +760,8 @@ fun DriftPremiumSection() {
     val context = LocalContext.current
     val client = remember { IptvApp.get().driftLicensing }
     val scope = rememberCoroutineScope()
-    var deviceCode by remember { mutableStateOf("Registering device…") }
-    var status by remember { mutableStateOf("Connecting to DRIFT licensing…") }
+    var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    var status by remember { mutableStateOf(context.getString(R.string.premium_connecting)) }
     var activationUrl by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var busy by remember { mutableStateOf(false) }
@@ -779,8 +779,8 @@ fun DriftPremiumSection() {
 
     LaunchedEffect(Unit) {
         if (!client.isConfigured()) {
-            deviceCode = "Not configured"
-            status = "Add DRIFT_SUPABASE_URL and DRIFT_SUPABASE_ANON_KEY to local.properties and enable anonymous Supabase sign-in."
+            deviceCode = context.getString(R.string.premium_not_configured)
+            status = context.getString(R.string.premium_config_hint)
         } else {
             runCatching {
                 withContext(Dispatchers.IO) { client.registerDevice() }
@@ -788,32 +788,32 @@ fun DriftPremiumSection() {
                 deviceCode = device.activationCode
                 status = runCatching {
                     withContext(Dispatchers.IO) { client.entitlementSummary() }
-                }.getOrElse { it.message ?: "Licence status unavailable." }
+                }.getOrElse { it.message ?: context.getString(R.string.premium_status_unavailable) }
             }.onFailure {
-                deviceCode = "Registration unavailable"
-                status = it.message ?: "DRIFT device registration failed."
+                deviceCode = context.getString(R.string.premium_registration_unavailable)
+                status = it.message ?: context.getString(R.string.premium_registration_failed)
             }
         }
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-            "Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.",
+            stringResource(R.string.premium_trial_body),
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
         )
         Text(
-            "DRIFT Device ID: $deviceCode",
+            stringResource(R.string.premium_device_id, deviceCode),
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = IptvPalette.AccentSoft,
         )
         Text(
-            "This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.",
+            stringResource(R.string.premium_generated_id),
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
         )
         Text(
-            "One purchase is permanently bound to this installation. It cannot be transferred to a replacement device.",
+            stringResource(R.string.premium_bound),
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
         )
@@ -824,10 +824,10 @@ fun DriftPremiumSection() {
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("DRIFT Device ID", deviceCode))
-                    status = "DRIFT Device ID copied."
+                    status = context.getString(R.string.premium_copied)
                 },
                 enabled = deviceCode.startsWith("DRFT-"),
-            ) { Text("Copy ID") }
+            ) { Text(stringResource(R.string.premium_copy_id)) }
             Button(
                 onClick = {
                     if (busy) return@Button
@@ -837,32 +837,32 @@ fun DriftPremiumSection() {
                             val pairing = withContext(Dispatchers.IO) { client.createPairingLink() }
                             activationUrl = pairing.activationUrl
                             qrBitmap = withContext(Dispatchers.Default) { renderQr(pairing.activationUrl) }
-                            status = "Scan the QR code with your phone. The activation link expires in ten minutes."
+                            status = context.getString(R.string.premium_scan_qr)
                         } catch (error: Exception) {
-                            status = error.message ?: "Could not create activation QR."
+                            status = error.message ?: context.getString(R.string.premium_qr_failed)
                         } finally {
                             busy = false
                         }
                     }
                 },
                 enabled = !busy && deviceCode.startsWith("DRFT-"),
-            ) { Text(if (busy) "Creating…" else "Show activation QR") }
+            ) { Text(stringResource(if (busy) R.string.premium_creating else R.string.premium_show_qr)) }
             Button(
                 onClick = {
                     scope.launch {
                         status = runCatching {
                             withContext(Dispatchers.IO) { client.entitlementSummary() }
-                        }.getOrElse { it.message ?: "Licence refresh failed." }
+                        }.getOrElse { it.message ?: context.getString(R.string.premium_refresh_failed) }
                     }
                 },
                 enabled = deviceCode.startsWith("DRFT-") && !busy,
-            ) { Text("Refresh licence") }
+            ) { Text(stringResource(R.string.premium_refresh)) }
         }
 
         qrBitmap?.let { bitmap ->
             Image(
                 bitmap = bitmap.asImageBitmap(),
-                contentDescription = "DRIFT website activation QR code",
+                contentDescription = stringResource(R.string.premium_qr_cd),
                 modifier = Modifier.size(220.dp),
             )
         }
@@ -870,8 +870,8 @@ fun DriftPremiumSection() {
             Button(onClick = {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                }.onFailure { status = "Open this activation link on your phone: $url" }
-            }) { Text("Open activation website") }
+                }.onFailure { status = context.getString(R.string.premium_open_link, url) }
+            }) { Text(stringResource(R.string.premium_open_website)) }
             Text(
                 url,
                 style = MaterialTheme.typography.bodySmall,
