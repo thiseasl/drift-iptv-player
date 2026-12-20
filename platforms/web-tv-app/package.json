@@ -5,12 +5,21 @@
   "type": "module",
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build",
+    "test:host-gate": "node --experimental-strip-types --test src/host-gate.test.mjs src/tizen-secure-storage.test.mjs src/encrypted-local-storage.test.mjs",
     "stage:tizen": "npm run build && node scripts/stage-platform.mjs tizen",
     "stage:webos": "npm run build && node scripts/stage-platform.mjs webos",
     "stage:vidaa": "npm run build && node scripts/stage-platform.mjs vidaa",
     "stage:whale": "npm run build && node scripts/stage-platform.mjs whale",
     "stage:titan": "npm run build && node scripts/stage-platform.mjs titan",
-    "stage:tv": "npm run build && node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos && node scripts/stage-platform.mjs vidaa && node scripts/stage-platform.mjs whale && node scripts/stage-platform.mjs titan"
+    "stage:tv": "npm run build && node scripts/stage-platform.mjs tizen && node scripts/stage-platform.mjs webos && node scripts/stage-platform.mjs vidaa && node scripts/stage-platform.mjs whale && node scripts/stage-platform.mjs titan",
+    "package:tizen": "npm run stage:tizen && node scripts/package-unsigned.mjs tizen",
+    "package:webos": "npm run stage:webos && node scripts/package-unsigned.mjs webos",
+    "package:vidaa": "npm run stage:vidaa && node scripts/package-unsigned.mjs vidaa",
+    "package:whale": "npm run stage:whale && node scripts/package-unsigned.mjs whale",
+    "package:titan": "npm run stage:titan && node scripts/package-unsigned.mjs titan"
+  },
+  "dependencies": {
+    "@titan-os/sdk": "1.14.0"
   },
   "devDependencies": {
     "typescript": "5.8.3",

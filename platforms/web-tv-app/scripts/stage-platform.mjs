@@ -4,9 +4,9 @@ import { access, readFile } from "node:fs/promises";
 
 const platform = process.argv[2];
 const packagedPlatforms = new Set(["tizen", "webos"]);
-const hostedPlatforms = new Set(["vidaa", "whale", "titan"]);
-if (!packagedPlatforms.has(platform) && !hostedPlatforms.has(platform)) {
-  throw new Error("Usage: node scripts/stage-platform.mjs <tizen|webos|vidaa|whale|titan>");
+const hostedTvPlatforms = new Set(["vidaa", "whale", "titan"]);
+if (!packagedPlatforms.has(platform) && !hostedTvPlatforms.has(platform)) {
+  throw new Error("Usage: node scripts/stage-platform.mjs <tizen|webos|vidaa|whale|titan>. DRIFT does not ship a desktop or phone browser player.");
 }
 
 const appRoot = process.cwd();
@@ -17,14 +17,13 @@ await rm(packageRoot, { recursive: true, force: true });
 await mkdir(packageRoot, { recursive: true });
 await cp(resolve(appRoot, "dist"), packageRoot, { recursive: true });
 
-if (packagedPlatforms.has(platform)) {
-  const manifestName = platform === "tizen" ? "config.xml" : "appinfo.json";
-  const manifestPath = resolve(repoRoot, "platforms", platform, manifestName);
-  await cp(manifestPath, resolve(packageRoot, manifestName));
-} else {
-  const deploymentPath = resolve(repoRoot, "platforms", platform, "deployment.json");
-  await cp(deploymentPath, resolve(packageRoot, "deployment.json"));
-}
+const manifestName = platform === "tizen"
+  ? "config.xml"
+  : platform === "webos"
+    ? "appinfo.json"
+    : "app.json";
+const manifestPath = resolve(repoRoot, "platforms", platform, manifestName);
+await cp(manifestPath, resolve(packageRoot, manifestName));
 
 const indexPath = resolve(packageRoot, "index.html");
 await access(indexPath);

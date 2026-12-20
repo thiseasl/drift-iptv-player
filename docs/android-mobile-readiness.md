@@ -34,8 +34,9 @@ A Gradle product-flavor approach may be viable if the UI and manifest difference
 - Separate `mobile` product flavor and `com.drift.iptvplayer.mobile` application ID.
 - Standard launcher entry; Leanback is optional for the mobile variant and the TV launcher category is removed.
 - Touch-first M3U URL, local M3U/M3U8 file and Xtream source setup using the existing encrypted SettingsStore, with URL/credential validation, a 50 MB local-import limit, format and entry validation, and app-private file storage.
-- Up to three saved playlists with add, switch, rename and confirmed delete actions. Duplicate names are rejected case-insensitively; local files are retained while referenced by another saved playlist.
+- Up to eight saved playlists with add, switch, rename and confirmed delete actions. Duplicate names are rejected case-insensitively; local files are retained while referenced by another saved playlist.
 - Catalogue refresh, content-type filtering, category chips, searchable category-picker sheet, channel search, adaptive one-/multi-column catalogue cards, locally cached EPG now/next programme labels for mapped live channels, active-profile switching, profile creation/rename/deletion, kids-profile editing, profile-scoped favourite toggling/filtering, and adult-category filtering, and playback launch for playable TV/VOD entries through a touch-first mobile player surface backed by the existing Media3 playback engine. The mobile player provides seek, play/pause, audio/subtitle selection, subtitle delay, aspect-ratio controls, live channel selection, error recovery and next-episode actions.
+- Kids Mode PIN setup, change and removal. Leaving a Kids profile, turning Kids Mode off, or deleting a Kids profile requires the PIN. The PIN is stored as a salted hash.
 - The existing `tv` flavor keeps the original application ID and TV launcher configuration.
 
 The mobile variant compiles in Android CI. This is build validation only, not a physical phone/tablet test.

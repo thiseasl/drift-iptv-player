@@ -1,4 +1,18 @@
-# Android / Android TV / Fire TV Android licensing
+# Android / Android TV / Fire TV Android
+
+The Android project builds three device flavors from one Media3 codebase:
+
+- `tv` — Android TV, leanback launcher, landscape.
+- `mobile` — phones and tablets, touch-first `MobileActivity`.
+- `fire` — Amazon Fire TV Android, leanback UI with both leanback and standard launchers.
+
+```sh
+./gradlew :app:assembleTvDebug :app:assembleMobileDebug :app:assembleFireDebug
+```
+
+This Fire TV flavor is the Android Fire OS application. It is not the Vega OS client.
+
+## Licensing
 
 The Android app now includes a DRIFT Premium section in Settings.
 

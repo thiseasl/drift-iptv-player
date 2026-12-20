@@ -1,10 +1,10 @@
 # LG webOS TV target foundation
 
-This folder contains the initial webOS application metadata. The shared web-runtime client uses HTML video for browser-supported streams and handles the LG remote Back key (key code 461) by closing the player overlay.
+This folder contains the webOS application metadata. The packaged client uses a dedicated webOS HTML-video adapter when `webOSSystem` or `PalmSystem` is present, and refuses to run as a normal browser page. The adapter sets inline playback, maps LG media errors, pauses on app close/relaunch, and still handles the LG remote Back key (key code 461).
 
 ## Stage the app
 
-From `platforms/web-tv-app` run `npm run stage:webos`. This builds the shared web client and copies `dist/` plus `appinfo.json` into `platforms/webos/package/`. The staging folder is generated and is not committed.
+From `platforms/web-tv-app` run `npm run stage:webos`. This builds the shared web client and copies `dist/` plus `appinfo.json` into `platforms/webos/package/`. `npm run package:webos` also writes an unsigned `.ipk` archive. Signing still requires LG developer credentials. The staging and unsigned output folders are generated and are not committed.
 
 ## Still required
 

@@ -237,7 +237,7 @@ private fun AppRoot(
         }
     }
 
-    val parentalPin by app.settings.parentalPin.collectAsState(initial = "")
+    val parentalPinSet by app.settings.parentalPinSet.collectAsState(initial = false)
 
     val showSplash = !resolved || !minSplashElapsed || (source != null && profilePickerNeeded == null)
 
@@ -280,7 +280,7 @@ private fun AppRoot(
                             backStack.clear()
                         }
                         (next == Route.Settings || next == Route.Profiles) &&
-                            app.kidsMode.value && parentalPin.isNotEmpty() ->
+                            app.kidsMode.value && parentalPinSet ->
                             backStack.add(Route.PinGate(next))
                         else -> backStack.add(next)
                     }
@@ -382,13 +382,18 @@ private fun AppRouteHost(
 
 @Composable
 private fun PinGateScreen(onUnlocked: () -> Unit, onCancel: () -> Unit) {
-    val pin by IptvApp.get().settings.parentalPin.collectAsState(initial = "")
     var error by remember { mutableStateOf<String?>(null) }
     val wrong = androidx.compose.ui.res.stringResource(R.string.pin_wrong)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     com.drift.iptvplayer.ui.parental.PinPad(
         title = androidx.compose.ui.res.stringResource(R.string.pin_enter),
         error = error,
-        onComplete = { entered -> if (entered == pin) onUnlocked() else error = wrong },
+        onComplete = { entered ->
+            scope.launch {
+                if (IptvApp.get().settings.verifyParentalPin(entered)) onUnlocked() else error = wrong
+            }
+        },
         onCancel = onCancel,
+        minLength = com.drift.iptvplayer.ui.parental.PIN_LEGACY_MIN_LENGTH,
     )
 }

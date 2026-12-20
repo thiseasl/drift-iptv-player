@@ -8,14 +8,45 @@ import {
   filterAdultContent,
   isAdultContent,
   buildProfileLibraryKey,
+  createParentalPinRecord,
+  createProfileId,
+  DEFAULT_PROFILE,
+  isKidsProfile,
+  isValidParentalPin,
+  MAX_PROFILES,
+  migrateLegacyProfiles,
+  parseParentalPinRecord,
+  parseProfileList,
+  parseSavedSources,
+  serializeProfileList,
+  serializeSavedSources,
+  upsertSavedSource,
+  validatedProfileName,
+  validatedSourceName,
+  verifyParentalPin,
+  canRetryPlayback,
+  playbackRetryDelayMs,
+  shouldRetryPlayback,
+  type SavedSourceRecord,
+  type TvProfile,
   type XmltvNowNext,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
 import { createMediaEngine } from "./media-engine.js";
+import { resolveSupportedPlayerHost, showUnsupportedPlayerHost, type SupportedPlayerHost } from "./host-gate.js";
+import { createTizenLicensingStorage, readTizenSecret, tizenSecureStorageAvailable, writeTizenSecret, deleteTizenSecret } from "./tizen-secure-storage.js";
+import { createEncryptedLocalLicensingStorage, readEncryptedLocalSecret, writeEncryptedLocalSecret } from "./encrypted-local-storage.js";
 import { DriftLicensingClient, type DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
 import { createQrMatrix } from "../../shared-js/qr-matrix.js";
 import "./styles.css";
+
+type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
+type DriftWindowsSecureStorage = {
+  Read(key: string): Promise<string | null>;
+  Save(key: string, value: string): Promise<void>;
+  Delete(key: string): Promise<void>;
+};
 
 declare global {
   interface Window {
@@ -25,6 +56,7 @@ declare global {
         registerKey?: (key: string) => void;
       };
     };
+    DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig;
     chrome?: {
       webview?: {
         hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
@@ -36,13 +68,19 @@ declare global {
   }
 }
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    void navigator.serviceWorker.register("./service-worker.js", { scope: "./" }).catch(() => {
-      // Service workers are optional on TV runtimes and do not affect playback.
-    });
-  });
+void bootDriftApp();
+
+async function bootDriftApp(): Promise<void> {
+  const supportedPlayerHost = await resolveSupportedPlayerHost();
+  if (!supportedPlayerHost) {
+    showUnsupportedPlayerHost();
+    throw new Error("DRIFT is available only as an installed app.");
+  }
+  document.getElementById("app")?.removeAttribute("hidden");
+  await startDriftApp(supportedPlayerHost);
 }
+
+async function startDriftApp(supportedPlayerHost: SupportedPlayerHost): Promise<void> {
 
 const MAX_PLAYLIST_BYTES = 25 * 1024 * 1024;
 const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
@@ -165,6 +203,9 @@ const element = <T extends HTMLElement>(id: string): T => {
 };
 
 const sourceForm = element<HTMLFormElement>("source-form");
+const savedSourceSelect = element<HTMLSelectElement>("saved-source-select");
+const sourceNameInput = element<HTMLInputElement>("source-name");
+const forgetSavedSourceButton = element<HTMLButtonElement>("forget-saved-source");
 const sourceMode = element<HTMLSelectElement>("source-mode");
 const m3uFields = element<HTMLDivElement>("m3u-fields");
 const xtreamFields = element<HTMLDivElement>("xtream-fields");
@@ -185,6 +226,20 @@ const favoritesFilterButton = element<HTMLButtonElement>("favorites-filter");
 const recentFilterButton = element<HTMLButtonElement>("recent-filter");
 const continueFilterButton = element<HTMLButtonElement>("continue-filter");
 const profileSelect = element<HTMLSelectElement>("profile-select");
+const profileNameInput = element<HTMLInputElement>("profile-name");
+const addProfileButton = element<HTMLButtonElement>("add-profile");
+const renameProfileButton = element<HTMLButtonElement>("rename-profile");
+const deleteProfileButton = element<HTMLButtonElement>("delete-profile");
+const toggleKidsModeButton = element<HTMLButtonElement>("toggle-kids-mode");
+const setKidsPinButton = element<HTMLButtonElement>("set-kids-pin");
+const kidsPinInput = element<HTMLInputElement>("kids-pin");
+const kidsPinSubmitButton = element<HTMLButtonElement>("kids-pin-submit");
+let pendingKidsUnlockProfile: string | null = null;
+let pendingKidsModeDisable = false;
+let pendingKidsProfileDelete = false;
+let changingExistingKidsPin = false;
+let profiles: TvProfile[] = loadStoredProfiles();
+persistProfiles();
 const loadMoviesButton = element<HTMLButtonElement>("load-movies");
 const loadSeriesButton = element<HTMLButtonElement>("load-series");
 const seriesModal = element<HTMLDivElement>("series-modal");
@@ -200,6 +255,8 @@ const playerTitle = element<HTMLHeadingElement>("player-title");
 const videoPlayer = element<HTMLVideoElement>("video-player");
 const closePlayerButton = element<HTMLButtonElement>("close-player");
 const togglePlaybackButton = element<HTMLButtonElement>("toggle-playback");
+const seekBackButton = element<HTMLButtonElement>("seek-back");
+const seekForwardButton = element<HTMLButtonElement>("seek-forward");
 const playerError = element<HTMLParagraphElement>("player-error");
 const playerStatus = element<HTMLParagraphElement>("player-status");
 const avPlaySurface = element<HTMLElement>("av-player");
@@ -221,7 +278,7 @@ let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
 let loading = false;
 let activeSourceScope = "";
-let activeProfileId: "default" | "kids" = readActiveProfile();
+let activeProfileId = readActiveProfile();
 let favoriteIds = new Set<string>();
 let recentIds: string[] = [];
 let favoritesOnly = false;
@@ -231,6 +288,9 @@ let watchProgress: Record<string, number> = {};
 let activePlayingChannelId = "";
 let progressTimer: number | null = null;
 let playbackGeneration = 0;
+let playbackRetryAttempt = 0;
+let activePlayingChannel: PlaylistChannel | null = null;
+let savedSources: SavedSourceRecord[] = loadSavedSources();
 let epgNowNext = new Map<string, XmltvNowNext>();
 let epgRequestGeneration = 0;
 
@@ -252,13 +312,20 @@ forgetWindowsCredentialsButton.addEventListener("click", () => {
     forgetWindowsCredentialsButton.disabled = true;
     formError.textContent = "";
     try {
+      const keys = new Set<string>();
       const raw = localStorage.getItem("drift:windows:last-xtream-source");
       if (raw) {
         const saved = JSON.parse(raw) as { accountKey?: string };
-        if (saved.accountKey) {
-          await requestWindowsCredential("delete", { accountKey: saved.accountKey });
-        }
+        if (saved.accountKey) keys.add(saved.accountKey);
       }
+      for (const source of savedSources) {
+        if (source.accountKey) keys.add(source.accountKey);
+      }
+      for (const accountKey of keys) {
+        await requestWindowsCredential("delete", { accountKey });
+      }
+      savedSources = savedSources.map((source) => ({ ...source, accountKey: undefined }));
+      persistSavedSources();
       localStorage.removeItem("drift:windows:last-xtream-source");
       passwordInput.value = "";
       usernameInput.value = "";
@@ -303,18 +370,32 @@ continueFilterButton.addEventListener("click", () => {
   renderCatalogue();
 });
 profileSelect.addEventListener("change", () => {
-  const nextProfile = profileSelect.value === "kids" ? "kids" : "default";
-  if (nextProfile === activeProfileId) return;
-  stopPlayback();
-  seriesModal.hidden = true;
-  activeProfileId = nextProfile;
-  try { localStorage.setItem("drift:active-profile", activeProfileId); } catch { /* Optional browser storage. */ }
-  loadProfileLibrary();
-  categoryFilter.value = "";
-  populateCategories();
-  renderCatalogue();
+  const nextProfile = profileSelect.value;
+  if (!profiles.some((profile) => profile.id === nextProfile) || nextProfile === activeProfileId) {
+    profileSelect.value = activeProfileId;
+    return;
+  }
+  if (isActiveKidsProfile() && !isKidsProfile(profiles, nextProfile)) {
+    profileSelect.value = activeProfileId;
+    requestKidsUnlock(nextProfile);
+    return;
+  }
+  applyProfile(nextProfile);
 });
-profileSelect.value = activeProfileId;
+addProfileButton.addEventListener("click", () => addProfile());
+renameProfileButton.addEventListener("click", () => renameActiveProfile());
+deleteProfileButton.addEventListener("click", () => deleteActiveProfile());
+toggleKidsModeButton.addEventListener("click", () => toggleActiveKidsMode());
+setKidsPinButton.addEventListener("click", () => {
+  kidsPinInput.hidden = false;
+  kidsPinSubmitButton.hidden = false;
+  kidsPinSubmitButton.textContent = "Save Kids Mode PIN";
+  pendingKidsUnlockProfile = null;
+  kidsPinInput.value = "";
+  kidsPinInput.focus();
+});
+kidsPinSubmitButton.addEventListener("click", () => void submitKidsPin());
+renderProfileControls();
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
@@ -327,11 +408,29 @@ changeSourceButton.addEventListener("click", () => {
 });
 closePlayerButton.addEventListener("click", stopPlayback);
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
+seekBackButton.addEventListener("click", () => seekPlayback(-10));
+seekForwardButton.addEventListener("click", () => seekPlayback(10));
+savedSourceSelect.addEventListener("change", () => { void applySavedSourceSelection(); });
+forgetSavedSourceButton.addEventListener("click", () => { void forgetSelectedSavedSource(); });
+renderSavedSources();
+void restoreLastSavedSource();
 audioTrackSelect.addEventListener("change", () => selectTrack("AUDIO", audioTrackSelect.value));
 subtitleTrackSelect.addEventListener("change", () => selectTrack("TEXT", subtitleTrackSelect.value));
 aspectRatioSelect.addEventListener("change", () => mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto"));
 videoPlayer.addEventListener("error", () => {
-  playerError.textContent = "This stream format is not supported by the current browser media engine.";
+  if (playerModal.hidden || !activePlayingChannel) return;
+  if (shouldRetryPlayback(new Error("network")) && canRetryPlayback(playbackRetryAttempt)) {
+    const channel = activePlayingChannel;
+    const generation = playbackGeneration;
+    playbackRetryAttempt += 1;
+    playerStatus.textContent = `Connection interrupted. Retrying automatically (${playbackRetryAttempt}/3)…`;
+    window.setTimeout(() => {
+      if (generation !== playbackGeneration || playerModal.hidden) return;
+      void startPlaybackAttempt(channel, generation);
+    }, playbackRetryDelayMs(playbackRetryAttempt));
+    return;
+  }
+  playerError.textContent = "This stream format is not supported by the current TV media engine.";
 });
 
 async function connectSource(): Promise<void> {
@@ -388,22 +487,42 @@ async function connectSource(): Promise<void> {
         };
       });
       activeCredentials = credentials;
-      if (window.chrome?.webview) {
-        try {
-          const previous = JSON.parse(localStorage.getItem("drift:windows:last-xtream-source") || "null") as {
-            host?: string; username?: string; accountKey?: string;
-          } | null;
-          const sameAccount = previous?.host?.toLocaleLowerCase() === credentials.host.toLocaleLowerCase()
-            && previous.username === credentials.username && previous.accountKey;
-          const accountKey = sameAccount ? previous.accountKey! : crypto.randomUUID();
+      let accountKey: string | undefined;
+      try {
+        const existing = savedSources.find((source) => source.type === "xtream"
+          && source.host?.toLocaleLowerCase() === credentials.host.toLocaleLowerCase()
+          && source.username === credentials.username);
+        const previous = JSON.parse(localStorage.getItem("drift:windows:last-xtream-source") || "null") as {
+          host?: string; username?: string; accountKey?: string;
+        } | null;
+        const sameAccount = previous?.host?.toLocaleLowerCase() === credentials.host.toLocaleLowerCase()
+          && previous.username === credentials.username && previous.accountKey;
+        accountKey = existing?.accountKey || (sameAccount ? previous.accountKey : undefined) || crypto.randomUUID();
+        if (window.chrome?.webview) {
           await requestWindowsCredential("save", { accountKey, username: credentials.username, password: credentials.password });
-          localStorage.setItem("drift:windows:last-xtream-source", JSON.stringify({
-            host: credentials.host, username: credentials.username, accountKey,
+        } else if (tizenSecureStorageAvailable()) {
+          await writeTizenSecret(`drift.xtream.${accountKey}`, JSON.stringify({
+            username: credentials.username,
+            password: credentials.password,
           }));
-        } catch {
-          catalogueError.textContent = "Connected, but Windows could not save credentials to Credential Manager. Re-enter them next time.";
+        } else {
+          await writeEncryptedLocalSecret(localStorage, `drift.xtream.${accountKey}`, JSON.stringify({
+            username: credentials.username,
+            password: credentials.password,
+          }));
         }
+        localStorage.setItem("drift:windows:last-xtream-source", JSON.stringify({
+          host: credentials.host, username: credentials.username, accountKey,
+        }));
+      } catch {
+        catalogueError.textContent = "Connected, but this device could not save the Xtream password. Re-enter it next time.";
       }
+      rememberSavedSource({
+        type: "xtream",
+        host: credentials.host,
+        username: credentials.username,
+        accountKey,
+      });
       loadMoviesButton.hidden = false;
       loadSeriesButton.hidden = false;
     } else {
@@ -413,6 +532,7 @@ async function connectSource(): Promise<void> {
       if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
       sourceIdentity = `m3u|${url}`;
       channels = parseM3u(await downloadPlaylist(url));
+      rememberSavedSource({ type: "m3u", playlistUrl: url });
     }
 
     if (channels.length === 0) throw new Error("No channels were found in this source.");
@@ -570,7 +690,7 @@ async function loadXtreamSeries(): Promise<void> {
 
 async function openSeries(series: PlaylistChannel): Promise<void> {
   if (!activeCredentials) return;
-  if (activeProfileId === "kids" && isAdultContent(series.name, series.groupTitle)) {
+  if (isActiveKidsProfile() && isAdultContent(series.name, series.groupTitle)) {
     seriesError.textContent = "This series is hidden by Kids Mode.";
     seriesModal.hidden = false;
     return;
@@ -587,12 +707,12 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     const payload: unknown = await response.json();
     const episodes = filterAdultContent(
       parseXtreamSeriesEpisodes(payload),
-      activeProfileId === "kids",
+      isActiveKidsProfile(),
       (episode) => episode.title,
       () => series.name,
     );
     if (episodes.length === 0) {
-      throw new Error(activeProfileId === "kids"
+      throw new Error(isActiveKidsProfile()
         ? "No episodes are available under Kids Mode."
         : "No episodes were returned for this series.");
     }
@@ -641,12 +761,223 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
   }
 }
 
-function readActiveProfile(): "default" | "kids" {
+function isActiveKidsProfile(): boolean {
+  return isKidsProfile(profiles, activeProfileId);
+}
+
+function loadStoredProfiles(): TvProfile[] {
   try {
-    return localStorage.getItem("drift:active-profile") === "kids" ? "kids" : "default";
+    return migrateLegacyProfiles(
+      localStorage.getItem("drift:active-profile"),
+      parseProfileList(localStorage.getItem("drift:profiles")),
+    );
   } catch {
-    return "default";
+    return [DEFAULT_PROFILE];
   }
+}
+
+function persistProfiles(): void {
+  try { localStorage.setItem("drift:profiles", serializeProfileList(profiles)); } catch { /* Optional browser storage. */ }
+}
+
+function renderProfileControls(): void {
+  profileSelect.replaceChildren();
+  for (const profile of profiles) {
+    profileSelect.add(new Option(profile.kids ? `${profile.name} · Kids` : profile.name, profile.id));
+  }
+  if (!profiles.some((profile) => profile.id === activeProfileId)) {
+    activeProfileId = DEFAULT_PROFILE.id;
+  }
+  profileSelect.value = activeProfileId;
+  profileNameInput.value = profiles.find((profile) => profile.id === activeProfileId)?.name ?? "";
+  const kidsEnabled = isActiveKidsProfile();
+  toggleKidsModeButton.textContent = kidsEnabled ? "Kids Mode: On" : "Kids Mode: Off";
+  toggleKidsModeButton.setAttribute("aria-pressed", String(kidsEnabled));
+  deleteProfileButton.disabled = activeProfileId === DEFAULT_PROFILE.id;
+  addProfileButton.disabled = profiles.length >= MAX_PROFILES;
+}
+
+function addProfile(): void {
+  if (profiles.length >= MAX_PROFILES) {
+    catalogueError.textContent = "DRIFT supports up to 8 profiles.";
+    return;
+  }
+  const name = validatedProfileName(profileNameInput.value);
+  if (!name) {
+    catalogueError.textContent = "Enter a profile name of 1 to 24 characters.";
+    return;
+  }
+  try {
+    const profile: TvProfile = { id: createProfileId(), name, kids: false };
+    profiles = [...profiles, profile];
+    persistProfiles();
+    applyProfile(profile.id);
+    catalogueError.textContent = "";
+  } catch (error) {
+    catalogueError.textContent = error instanceof Error ? error.message : "The profile could not be created.";
+  }
+}
+
+function renameActiveProfile(): void {
+  const name = validatedProfileName(profileNameInput.value);
+  if (!name) {
+    catalogueError.textContent = "Enter a profile name of 1 to 24 characters.";
+    return;
+  }
+  profiles = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, name } : profile);
+  persistProfiles();
+  renderProfileControls();
+  catalogueError.textContent = "";
+}
+
+function deleteActiveProfile(): void {
+  if (activeProfileId === DEFAULT_PROFILE.id) {
+    catalogueError.textContent = "The Default profile cannot be deleted.";
+    return;
+  }
+  if (isActiveKidsProfile()) {
+    pendingKidsProfileDelete = true;
+    requestKidsUnlock(DEFAULT_PROFILE.id);
+    return;
+  }
+  const removed = activeProfileId;
+  profiles = profiles.filter((profile) => profile.id !== removed);
+  persistProfiles();
+  try {
+    localStorage.removeItem(libraryStorageKey("favourites"));
+    localStorage.removeItem(libraryStorageKey("recent"));
+    localStorage.removeItem(libraryStorageKey("progress"));
+  } catch { /* Optional browser storage. */ }
+  applyProfile(DEFAULT_PROFILE.id);
+}
+
+function toggleActiveKidsMode(): void {
+  if (isActiveKidsProfile()) {
+    pendingKidsModeDisable = true;
+    requestKidsUnlock(activeProfileId);
+    return;
+  }
+  profiles = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, kids: true } : profile);
+  persistProfiles();
+  loadProfileLibrary();
+  categoryFilter.value = "";
+  populateCategories();
+  renderProfileControls();
+  renderCatalogue();
+}
+
+function applyProfile(nextProfile: string): void {
+  stopPlayback();
+  seriesModal.hidden = true;
+  activeProfileId = nextProfile;
+  try { localStorage.setItem("drift:active-profile", activeProfileId); } catch { /* Optional browser storage. */ }
+  loadProfileLibrary();
+  categoryFilter.value = "";
+  populateCategories();
+  renderProfileControls();
+  renderCatalogue();
+}
+
+function requestKidsUnlock(nextProfile: string): void {
+  const record = readKidsPinRecord();
+  if (!record) {
+    catalogueError.textContent = "Set a Kids Mode PIN before leaving Kids Mode.";
+    kidsPinInput.hidden = false;
+    kidsPinSubmitButton.hidden = false;
+    kidsPinSubmitButton.textContent = "Save Kids Mode PIN";
+    pendingKidsUnlockProfile = null;
+    kidsPinInput.focus();
+    return;
+  }
+  pendingKidsUnlockProfile = nextProfile;
+  kidsPinInput.hidden = false;
+  kidsPinSubmitButton.hidden = false;
+  kidsPinSubmitButton.textContent = "Unlock Kids Mode";
+  kidsPinInput.value = "";
+  kidsPinInput.focus();
+}
+
+function readKidsPinRecord() {
+  try {
+    return parseParentalPinRecord(localStorage.getItem("drift:kids-pin"));
+  } catch {
+    return null;
+  }
+}
+
+async function submitKidsPin(): Promise<void> {
+  const pin = kidsPinInput.value.trim();
+  if (pendingKidsUnlockProfile) {
+    if (!(await verifyParentalPin(pin, readKidsPinRecord()))) {
+      catalogueError.textContent = "Incorrect Kids Mode PIN.";
+      return;
+    }
+    const next = pendingKidsUnlockProfile;
+    const disableKids = pendingKidsModeDisable;
+    const deleteKidsProfile = pendingKidsProfileDelete;
+    pendingKidsUnlockProfile = null;
+    pendingKidsModeDisable = false;
+    pendingKidsProfileDelete = false;
+    kidsPinInput.value = "";
+    kidsPinInput.hidden = true;
+    kidsPinSubmitButton.hidden = true;
+    catalogueError.textContent = "";
+    if (disableKids) {
+      profiles = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, kids: false } : profile);
+      persistProfiles();
+      loadProfileLibrary();
+      categoryFilter.value = "";
+      populateCategories();
+      renderProfileControls();
+      renderCatalogue();
+      return;
+    }
+    if (deleteKidsProfile) {
+      const removed = activeProfileId;
+      profiles = profiles.filter((profile) => profile.id !== removed);
+      persistProfiles();
+      applyProfile(DEFAULT_PROFILE.id);
+      return;
+    }
+    applyProfile(next);
+    return;
+  }
+  const existing = readKidsPinRecord();
+  if (existing && !changingExistingKidsPin) {
+    if (!(await verifyParentalPin(pin, existing))) {
+      catalogueError.textContent = "Enter the current Kids Mode PIN before setting a new one.";
+      return;
+    }
+    changingExistingKidsPin = true;
+    kidsPinInput.value = "";
+    kidsPinSubmitButton.textContent = "Save new Kids Mode PIN";
+    catalogueError.textContent = "Enter a new 6–12 digit Kids Mode PIN.";
+    return;
+  }
+  if (!isValidParentalPin(pin)) {
+    catalogueError.textContent = "Use a Kids Mode PIN containing 6–12 digits.";
+    return;
+  }
+  try {
+    const record = await createParentalPinRecord(pin);
+    localStorage.setItem("drift:kids-pin", JSON.stringify(record));
+    changingExistingKidsPin = false;
+    kidsPinInput.value = "";
+    kidsPinInput.hidden = true;
+    kidsPinSubmitButton.hidden = true;
+    catalogueError.textContent = "";
+    setKidsPinButton.textContent = "Change Kids Mode PIN";
+  } catch (error) {
+    catalogueError.textContent = error instanceof Error ? error.message : "The Kids Mode PIN could not be saved.";
+  }
+}
+
+function readActiveProfile(): string {
+  try {
+    const stored = localStorage.getItem("drift:active-profile");
+    if (stored && profiles.some((profile) => profile.id === stored)) return stored;
+  } catch { /* Optional browser storage. */ }
+  return DEFAULT_PROFILE.id;
 }
 
 function libraryStorageKey(kind: "favourites" | "recent" | "progress"): string {
@@ -755,7 +1086,7 @@ function isHttpUrl(value: string): boolean {
 function populateCategories(): void {
   const visibleChannels = filterAdultContent(
     channels,
-    activeProfileId === "kids",
+    isActiveKidsProfile(),
     (channel) => channel.name,
     (channel) => channel.groupTitle,
   );
@@ -769,7 +1100,7 @@ function renderCatalogue(): void {
   const category = categoryFilter.value;
   const visibleChannels = filterAdultContent(
     channels,
-    activeProfileId === "kids",
+    isActiveKidsProfile(),
     (channel) => channel.name,
     (channel) => channel.groupTitle,
   );
@@ -889,7 +1220,7 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
-  if (activeProfileId === "kids" && isAdultContent(channel.name, channel.groupTitle)) {
+  if (isActiveKidsProfile() && isAdultContent(channel.name, channel.groupTitle)) {
     catalogueError.textContent = "This item is hidden by Kids Mode.";
     return;
   }
@@ -898,6 +1229,8 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;
   activePlayingChannelId = "";
+  activePlayingChannel = channel;
+  playbackRetryAttempt = 0;
   mediaEngine.stop();
   playerTitle.textContent = channel.name;
   playerStatus.textContent = "";
@@ -907,6 +1240,10 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerModal.hidden = false;
   togglePlaybackButton.textContent = "Pause";
   togglePlaybackButton.disabled = true;
+  await startPlaybackAttempt(channel, generation);
+}
+
+async function startPlaybackAttempt(channel: PlaylistChannel, generation: number): Promise<void> {
   try {
     const resumeSeconds = channel.type === "TV" ? 0 : (watchProgress[channel.id] ?? 0);
     await mediaEngine.play(channel.streamUrl, resumeSeconds);
@@ -914,6 +1251,7 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
     // this continuation; never resurrect a stopped session or its progress timer.
     if (generation !== playbackGeneration || playerModal.hidden) return;
     togglePlaybackButton.disabled = false;
+    playbackRetryAttempt = 0;
     // Live TV is not seekable watch progress; only VOD and episodes enter Continue Watching.
     activePlayingChannelId = channel.type === "TV" ? "" : channel.id;
     if (activePlayingChannelId) progressTimer = window.setInterval(saveCurrentWatchProgress, 10_000);
@@ -923,11 +1261,29 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
     }
     populateTrackControls();
     mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto");
-  } catch {
+  } catch (error) {
     if (generation !== playbackGeneration) return;
+    if (shouldRetryPlayback(error) && canRetryPlayback(playbackRetryAttempt)) {
+      playbackRetryAttempt += 1;
+      playerStatus.textContent = `Connection interrupted. Retrying automatically (${playbackRetryAttempt}/3)…`;
+      await new Promise((resolve) => window.setTimeout(resolve, playbackRetryDelayMs(playbackRetryAttempt)));
+      if (generation !== playbackGeneration || playerModal.hidden) return;
+      await startPlaybackAttempt(channel, generation);
+      return;
+    }
     togglePlaybackButton.disabled = false;
     togglePlaybackButton.textContent = "Play";
-    playerError.textContent = "Playback could not start. The stream may use a format unsupported by this browser or TV media engine.";
+    playerError.textContent = "Playback could not start. The stream may use a format unsupported by this TV media engine.";
+  }
+}
+
+function seekPlayback(deltaSeconds: number): void {
+  if (playerModal.hidden) return;
+  try {
+    mediaEngine.seekBy(deltaSeconds);
+    playerError.textContent = "";
+  } catch {
+    playerError.textContent = "This stream cannot seek on the current TV media engine.";
   }
 }
 
@@ -953,6 +1309,8 @@ function stopPlayback(): void {
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;
   activePlayingChannelId = "";
+  activePlayingChannel = null;
+  playbackRetryAttempt = 0;
   mediaEngine.stop();
   resetTrackControls();
   togglePlaybackButton.disabled = false;
@@ -987,8 +1345,13 @@ document.addEventListener("keydown", (event) => {
     stopPlayback();
     return;
   }
-  // LG webOS Back is keyCode 461; Samsung Tizen Back is keyCode 10009.
-  if (event.key === "Escape" || event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009) {
+  if ((event.key === "MediaRewind" || event.key === "MediaFastForward") && !playerModal.hidden) {
+    event.preventDefault();
+    seekPlayback(event.key === "MediaRewind" ? -10 : 10);
+    return;
+  }
+  // LG webOS Back is keyCode 461; Samsung Tizen Back is keyCode 10009; VIDAA/Whale/Titan Back is 461 or Backspace.
+  if (event.key === "Escape" || event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009 || event.keyCode === 8) {
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
@@ -1046,6 +1409,8 @@ window.addEventListener("pagehide", () => {
   if (progressTimer !== null) window.clearInterval(progressTimer);
   progressTimer = null;
   activePlayingChannelId = "";
+  activePlayingChannel = null;
+  playbackRetryAttempt = 0;
   mediaEngine.stop();
   activeCredentials = null;
 });
@@ -1054,26 +1419,6 @@ window.addEventListener("beforeunload", () => {
   mediaEngine.stop();
   activeCredentials = null;
 });
-
-type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
-type DriftWindowsSecureStorage = {
-  Read(key: string): Promise<string | null>;
-  Save(key: string, value: string): Promise<void>;
-  Delete(key: string): Promise<void>;
-};
-declare global {
-  interface Window {
-    DRIFT_RUNTIME_CONFIG?: DriftRuntimeConfig;
-    chrome?: {
-      webview?: {
-        hostObjects?: { driftSecureStorage?: DriftWindowsSecureStorage };
-        postMessage?: (message: string) => void;
-        addEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
-        removeEventListener?: (type: "message", listener: (event: MessageEvent) => void) => void;
-      };
-    };
-  }
-}
 
 /** Windows WebView2 credential operations are request-scoped and use the native allow-listed bridge. */
 async function requestWindowsCredential(
@@ -1115,6 +1460,17 @@ async function restoreWindowsXtreamCredentials(): Promise<void> {
     if (!raw) return;
     const saved = JSON.parse(raw) as { host?: string; username?: string; accountKey?: string };
     if (!saved.host || !saved.username || !saved.accountKey) return;
+    const matching = savedSources.find((source) => source.type === "xtream"
+      && source.host?.toLocaleLowerCase() === saved.host!.toLocaleLowerCase()
+      && source.username === saved.username);
+    if (matching && !matching.accountKey) {
+      matching.accountKey = saved.accountKey;
+      persistSavedSources();
+    }
+    if (savedSources.length > 0) {
+      await applySavedSourceSelection();
+      return;
+    }
     const result = await requestWindowsCredential("read", { accountKey: saved.accountKey });
     if (!result.password) return;
     sourceMode.value = "xtream";
@@ -1139,21 +1495,9 @@ const premiumPair = document.getElementById("create-pairing") as HTMLButtonEleme
 const premiumLink = document.getElementById("premium-activation-link") as HTMLAnchorElement | null;
 const premiumQr = document.getElementById("premium-qr") as HTMLCanvasElement | null;
 const licensingConfig = window.DRIFT_RUNTIME_CONFIG;
-const licensingPlatform = /Tizen/i.test(navigator.userAgent)
-  ? "tizen"
-  : /webOS|web0s/i.test(navigator.userAgent)
-  ? "webos"
-  : /VIDAA/i.test(navigator.userAgent)
-  ? "vidaa"
-  : /Whale/i.test(navigator.userAgent)
-  ? "whale"
-  : /Titan/i.test(navigator.userAgent)
-  ? "titan"
-  : /Windows/i.test(navigator.userAgent)
-  ? "windows"
-  : "web_tv";
+const licensingPlatform = supportedPlayerHost;
 const windowsSecureStorage = window.chrome?.webview?.hostObjects?.driftSecureStorage;
-const licensingStorage: DriftLicensingStorage = /Windows/i.test(navigator.userAgent)
+const licensingStorage: DriftLicensingStorage = supportedPlayerHost === "windows"
   ? windowsSecureStorage
     ? {
       getItem: (key) => windowsSecureStorage.Read(key),
@@ -1163,7 +1507,9 @@ const licensingStorage: DriftLicensingStorage = /Windows/i.test(navigator.userAg
       getItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
       setItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
     }
-  : window.localStorage;
+  : supportedPlayerHost === "tizen"
+    ? createTizenLicensingStorage()
+    : createEncryptedLocalLicensingStorage();
 const licensingClient = licensingConfig?.supabaseUrl && licensingConfig.supabaseAnonKey
   ? new DriftLicensingClient({
     supabaseUrl: licensingConfig.supabaseUrl,
@@ -1263,3 +1609,153 @@ premiumPair?.addEventListener("click", async () => {
     premiumPair.disabled = false;
   }
 });
+
+const SAVED_SOURCES_KEY = "drift:saved-sources";
+
+function loadSavedSources(): SavedSourceRecord[] {
+  try {
+    return parseSavedSources(localStorage.getItem(SAVED_SOURCES_KEY));
+  } catch {
+    return [];
+  }
+}
+
+function persistSavedSources(): void {
+  try {
+    localStorage.setItem(SAVED_SOURCES_KEY, serializeSavedSources(savedSources));
+  } catch {
+    formError.textContent = "This device could not save the source list. The current session can still connect.";
+  }
+}
+
+function renderSavedSources(): void {
+  const selected = savedSourceSelect.value;
+  savedSourceSelect.replaceChildren(new Option("New source", ""));
+  for (const source of savedSources) {
+    savedSourceSelect.add(new Option(source.name, source.id));
+  }
+  if (savedSources.some((source) => source.id === selected)) savedSourceSelect.value = selected;
+}
+
+function createSavedSourceId(): string {
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  return `s${Date.now().toString(16)}${Math.random().toString(16).slice(2, 10)}`;
+}
+
+function defaultSourceName(input: { type: "m3u" | "xtream"; playlistUrl?: string; host?: string; username?: string }): string {
+  const typed = validatedSourceName(sourceNameInput.value);
+  if (typed) return typed;
+  if (input.type === "m3u" && input.playlistUrl) {
+    try {
+      return validatedSourceName(new URL(input.playlistUrl).hostname) ?? "Playlist";
+    } catch {
+      return "Playlist";
+    }
+  }
+  return validatedSourceName(input.username || input.host || "Xtream") ?? "Xtream";
+}
+
+function rememberSavedSource(input: { type: "m3u" | "xtream"; playlistUrl?: string; host?: string; username?: string; accountKey?: string }): void {
+  const existing = savedSources.find((source) => {
+    if (input.type === "m3u") return source.type === "m3u" && source.playlistUrl === input.playlistUrl;
+    return source.type === "xtream"
+      && source.host?.toLocaleLowerCase() === input.host?.toLocaleLowerCase()
+      && source.username === input.username;
+  });
+  const record: SavedSourceRecord = {
+    id: existing?.id ?? createSavedSourceId(),
+    name: defaultSourceName(input),
+    type: input.type,
+    playlistUrl: input.playlistUrl,
+    host: input.host,
+    username: input.username,
+    xmltvUrl: xmltvUrlInput.value.trim() || undefined,
+    accountKey: input.accountKey ?? existing?.accountKey,
+  };
+  savedSources = upsertSavedSource(savedSources, record);
+  persistSavedSources();
+  renderSavedSources();
+  savedSourceSelect.value = record.id;
+  sourceNameInput.value = record.name;
+}
+
+async function applySavedSourceSelection(): Promise<void> {
+  const source = savedSources.find((item) => item.id === savedSourceSelect.value);
+  if (!source) {
+    sourceNameInput.value = "";
+    return;
+  }
+  sourceNameInput.value = source.name;
+  sourceMode.value = source.type;
+  const isXtream = source.type === "xtream";
+  m3uFields.hidden = isXtream;
+  xtreamFields.hidden = !isXtream;
+  if (source.type === "m3u") {
+    playlistUrlInput.value = source.playlistUrl ?? "";
+  } else {
+    serverInput.value = source.host ?? "";
+    usernameInput.value = source.username ?? "";
+    passwordInput.value = "";
+    if (source.accountKey && window.chrome?.webview) {
+      try {
+        const result = await requestWindowsCredential("read", { accountKey: source.accountKey });
+        if (result.password) passwordInput.value = result.password;
+      } catch {
+        formError.textContent = "Windows could not restore the saved Xtream password. Re-enter it to connect.";
+      }
+    } else if (source.accountKey && tizenSecureStorageAvailable()) {
+      try {
+        const raw = await readTizenSecret(`drift.xtream.${source.accountKey}`);
+        const saved = raw ? JSON.parse(raw) as { password?: string } : null;
+        if (saved?.password) passwordInput.value = saved.password;
+      } catch {
+        formError.textContent = "Tizen could not restore the saved Xtream password. Re-enter it to connect.";
+      }
+    } else if (source.accountKey) {
+      try {
+        const raw = await readEncryptedLocalSecret(localStorage, `drift.xtream.${source.accountKey}`);
+        const saved = raw ? JSON.parse(raw) as { password?: string } : null;
+        if (saved?.password) passwordInput.value = saved.password;
+      } catch {
+        formError.textContent = "The saved Xtream password could not be restored. Re-enter it to connect.";
+      }
+    }
+  }
+  xmltvUrlInput.value = source.xmltvUrl ?? "";
+}
+
+async function forgetSelectedSavedSource(): Promise<void> {
+  const selectedId = savedSourceSelect.value;
+  if (!selectedId) return;
+  const selected = savedSources.find((source) => source.id === selectedId);
+  if (selected?.accountKey && window.chrome?.webview) {
+    try {
+      await requestWindowsCredential("delete", { accountKey: selected.accountKey });
+    } catch {
+      formError.textContent = "Windows could not remove the saved credentials. The source was left intact so you can retry.";
+      return;
+    }
+  } else if (selected?.accountKey && tizenSecureStorageAvailable()) {
+    try {
+      await deleteTizenSecret(`drift.xtream.${selected.accountKey}`);
+    } catch {
+      formError.textContent = "Tizen could not remove the saved credentials. The source was left intact so you can retry.";
+      return;
+    }
+  } else if (selected?.accountKey) {
+    localStorage.removeItem(`drift.xtream.${selected.accountKey}`);
+  }
+  savedSources = savedSources.filter((source) => source.id !== selectedId);
+  persistSavedSources();
+  renderSavedSources();
+  savedSourceSelect.value = "";
+  sourceNameInput.value = "";
+}
+
+async function restoreLastSavedSource(): Promise<void> {
+  const source = savedSources[0];
+  if (!source) return;
+  savedSourceSelect.value = source.id;
+  await applySavedSourceSelection();
+}
+}

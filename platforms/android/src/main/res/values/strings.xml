@@ -26,7 +26,7 @@
     <string name="settings_playlist_remove">Remove</string>
     <string name="settings_playlist_name">Name for the new playlist</string>
     <string name="settings_playlist_add">Add playlist</string>
-    <string name="settings_playlist_limit">You can save up to three playlists.</string>
+    <string name="settings_playlist_limit">You can save up to eight playlists.</string>
     <string name="settings_playlist_name_required">Enter a name for this playlist.</string>
     <string name="settings_playlist_add_failed">Could not save this playlist. Please try again.</string>
     <string name="settings_save">Save</string>
@@ -338,7 +338,7 @@
     <string name="settings_pin_title">PIN</string>
     <string name="settings_pin_set">Set</string>
     <string name="settings_pin_unset">Not set</string>
-    <string name="settings_pin_body">Required to open Settings or switch profiles from a kids profile.</string>
+    <string name="settings_pin_body">Use a 6–12 digit PIN. It is required to open Settings or leave a kids profile. Existing 4-digit PINs continue to work until you set a new one.</string>
     <string name="settings_pin_remove">Remove PIN</string>
     <string name="profiles_kids_label">Kids profile</string>
     <string name="profiles_kids_body">Hides adult categories. Switching profiles requires the PIN.</string>

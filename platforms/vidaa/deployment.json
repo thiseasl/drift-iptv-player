@@ -1,9 +1,9 @@
 {
   "platform": "vidaa",
   "application": "DRIFT IPTV Player",
-  "delivery": "hosted-html5",
+  "delivery": "tv-runtime-app",
   "entry": "index.html",
-  "hosting": "https",
-  "manifest": null,
-  "notes": "Deployment descriptor for DRIFT staging only; VIDAA partner onboarding supplies the approved listing metadata."
+  "hosting": "tv-store-runtime",
+  "manifest": "app.json",
+  "notes": "VIDAA launches this bundle only inside the TV app runtime. Desktop and phone browsers are refused by the DRIFT host gate."
 }

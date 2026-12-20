@@ -65,6 +65,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import com.drift.iptvplayer.ui.settings.DriftPremiumSection
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -156,6 +158,11 @@ private fun MobileHome(
     val profilesUi by profilesViewModel.state.collectAsState()
     val activeProfileName = profiles.firstOrNull { it.id == profileId }?.name ?: "Default profile"
     val kidsMode by app.kidsMode.collectAsState()
+    val pinSet by app.settings.parentalPinSet.collectAsState(initial = false)
+    var pinPrompt by remember { mutableStateOf<MobilePinPrompt?>(null) }
+    var pinSetupFollowUp by remember { mutableStateOf<MobilePinPrompt?>(null) }
+    var pendingProfileId by remember { mutableStateOf<String?>(null) }
+    var pinError by remember { mutableStateOf<String?>(null) }
     val favoriteIds by remember(profileId) {
         app.database.channelDao().observeFavoriteIds(profileId)
     }.collectAsState(initial = emptyList())
@@ -292,6 +299,7 @@ private fun MobileHome(
     var showPlaylistMenu by remember { mutableStateOf(false) }
     var showDeletePlaylistConfirmation by remember { mutableStateOf(false) }
     var showRenamePlaylistDialog by remember { mutableStateOf(false) }
+    var showPremiumDialog by remember { mutableStateOf(false) }
     var renamePlaylistName by remember { mutableStateOf("") }
     var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
     var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
@@ -441,6 +449,9 @@ private fun MobileHome(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { showPremiumDialog = true }) {
+                        Text("Premium")
+                    }
                     Box {
                         Button(onClick = { showPlaylistMenu = true }) {
                             Text(savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name?.take(14) ?: "Playlists")
@@ -486,7 +497,7 @@ private fun MobileHome(
                             }
                             DropdownMenuItem(
                                 text = { Text("Add playlist") },
-                                enabled = savedPlaylists.size < 3,
+                                enabled = savedPlaylists.size < 8,
                                 onClick = {
                                     showPlaylistMenu = false
                                     playlistName = ""
@@ -508,7 +519,14 @@ private fun MobileHome(
                                 text = { Text(if (profile.id == profileId) "✓ ${profile.name}" else profile.name) },
                                 onClick = {
                                     showProfileMenu = false
-                                    scope.launch { app.settings.setActiveProfile(profile.id) }
+                                    if (kidsMode && profile.id != profileId) {
+                                        pendingProfileId = profile.id
+                                        pinError = null
+                                        pinSetupFollowUp = if (pinSet) null else MobilePinPrompt.LeaveProfile
+                                        pinPrompt = if (pinSet) MobilePinPrompt.LeaveProfile else MobilePinPrompt.Setup
+                                    } else {
+                                        scope.launch { app.settings.setActiveProfile(profile.id) }
+                                    }
                                 },
                             )
                         }
@@ -521,6 +539,25 @@ private fun MobileHome(
                                 showProfileEditor = true
                             },
                         )
+                        DropdownMenuItem(
+                            text = { Text(if (pinSet) "Change Kids Mode PIN" else "Set Kids Mode PIN") },
+                            onClick = {
+                                showProfileMenu = false
+                                pinError = null
+                                pinSetupFollowUp = null
+                                pinPrompt = if (pinSet) MobilePinPrompt.ConfirmCurrentThenSetup else MobilePinPrompt.Setup
+                            },
+                        )
+                        if (pinSet) {
+                            DropdownMenuItem(
+                                text = { Text("Remove Kids Mode PIN") },
+                                onClick = {
+                                    showProfileMenu = false
+                                    pinError = null
+                                    pinPrompt = MobilePinPrompt.RemovePin
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text("Rename active profile") },
                             modifier = Modifier.testTag("mobile.profile.rename"),
@@ -535,7 +572,13 @@ private fun MobileHome(
                                 text = { Text("Delete active profile", color = MaterialTheme.colorScheme.error) },
                                 onClick = {
                                     showProfileMenu = false
-                                    showDeleteProfileConfirmation = true
+                                    if (kidsMode) {
+                                        pinError = null
+                                        pinSetupFollowUp = if (pinSet) null else MobilePinPrompt.DeleteProfile
+                                        pinPrompt = if (pinSet) MobilePinPrompt.DeleteProfile else MobilePinPrompt.Setup
+                                    } else {
+                                        showDeleteProfileConfirmation = true
+                                    }
                                 },
                             )
                         }
@@ -569,7 +612,18 @@ private fun MobileHome(
                                     Text("Kids profile", modifier = Modifier.testTag("mobile.profile.kids"))
                                     Text("Hide adult categories in this profile.", modifier = Modifier.testTag("mobile.profile.kids.description"), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                 }
-                                Switch(checked = draft.isKids, onCheckedChange = profilesViewModel::updateDraftKids)
+                                Switch(
+                                    checked = draft.isKids,
+                                    onCheckedChange = { enabled ->
+                                        if (!enabled && draft.isKids) {
+                                            pinError = null
+                                            pinSetupFollowUp = if (pinSet) null else MobilePinPrompt.DisableKids
+                                            pinPrompt = if (pinSet) MobilePinPrompt.DisableKids else MobilePinPrompt.Setup
+                                        } else {
+                                            profilesViewModel.updateDraftKids(enabled)
+                                        }
+                                    },
+                                )
                             }
                         }
                     },
@@ -590,6 +644,103 @@ private fun MobileHome(
                         }) { Text("Cancel") }
                     },
                 )
+            }
+            pinPrompt?.let { prompt ->
+                MobilePinDialog(
+                    title = when (prompt) {
+                        MobilePinPrompt.Setup -> "Set Kids Mode PIN"
+                        MobilePinPrompt.ConfirmCurrentThenSetup -> "Enter current Kids Mode PIN"
+                        MobilePinPrompt.RemovePin -> "Enter Kids Mode PIN to remove it"
+                        else -> "Enter Kids Mode PIN"
+                    },
+                    confirmLabel = if (prompt == MobilePinPrompt.Setup) "Save PIN" else "Continue",
+                    requireConfirmation = prompt == MobilePinPrompt.Setup,
+                    error = pinError ?: if (prompt == MobilePinPrompt.Setup && pinSetupFollowUp != null) {
+                        "Set a Kids Mode PIN before turning parental filtering off."
+                    } else {
+                        null
+                    },
+                    onSubmit = { entered ->
+                        scope.launch {
+                            when (prompt) {
+                                MobilePinPrompt.Setup -> {
+                                    app.settings.setParentalPin(entered)
+                                    pinError = null
+                                    pinPrompt = pinSetupFollowUp
+                                    pinSetupFollowUp = null
+                                }
+                                MobilePinPrompt.ConfirmCurrentThenSetup -> {
+                                    if (app.settings.verifyParentalPin(entered)) {
+                                        pinPrompt = MobilePinPrompt.Setup
+                                        pinError = null
+                                    } else {
+                                        pinError = "Incorrect Kids Mode PIN."
+                                    }
+                                }
+                                MobilePinPrompt.RemovePin -> {
+                                    if (app.settings.verifyParentalPin(entered)) {
+                                        app.settings.setParentalPin("")
+                                        pinPrompt = null
+                                        pinError = null
+                                    } else {
+                                        pinError = "Incorrect Kids Mode PIN."
+                                    }
+                                }
+                                MobilePinPrompt.LeaveProfile -> {
+                                    if (app.settings.verifyParentalPin(entered)) {
+                                        pendingProfileId?.let { app.settings.setActiveProfile(it) }
+                                        pendingProfileId = null
+                                        pinPrompt = null
+                                        pinError = null
+                                    } else {
+                                        pinError = "Incorrect Kids Mode PIN."
+                                    }
+                                }
+                                MobilePinPrompt.DisableKids -> {
+                                    if (app.settings.verifyParentalPin(entered)) {
+                                        profilesViewModel.updateDraftKids(false)
+                                        pinPrompt = null
+                                        pinError = null
+                                    } else {
+                                        pinError = "Incorrect Kids Mode PIN."
+                                    }
+                                }
+                                MobilePinPrompt.DeleteProfile -> {
+                                    if (app.settings.verifyParentalPin(entered)) {
+                                        pinPrompt = null
+                                        pinError = null
+                                        showDeleteProfileConfirmation = true
+                                    } else {
+                                        pinError = "Incorrect Kids Mode PIN."
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    onCancel = {
+                        pinPrompt = null
+                        pinSetupFollowUp = null
+                        pendingProfileId = null
+                        pinError = null
+                    },
+                )
+            }
+            if (showPremiumDialog) {
+                Dialog(onDismissRequest = { showPremiumDialog = false }) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(16.dp),
+                        shape = MaterialTheme.shapes.large,
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(20.dp).verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text("DRIFT Premium", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                            DriftPremiumSection()
+                            Button(onClick = { showPremiumDialog = false }) { Text("Close") }
+                        }
+                    }
+                }
             }
             if (showDeleteProfileConfirmation) {
                 AlertDialog(
@@ -730,7 +881,7 @@ private fun MobileHome(
                                     SourceConfig.M3u(playlistUrl.trim())
                                 }
                                 if (playlistName.isNotBlank()) {
-                                    require(savedPlaylists.size < 3) { "DRIFT supports up to three saved playlists." }
+                                    require(savedPlaylists.size < 8) { "DRIFT supports up to eight saved playlists." }
                                     app.settings.addPlaylist(playlistName.trim(), newSource)
                                     playlistName = ""
                                 } else {
@@ -1239,11 +1390,11 @@ private fun SourceSetup(
             label = { Text("Save as a new playlist (optional)") },
             placeholder = { Text("Leave blank to update the active playlist") },
             singleLine = true,
-            enabled = savedPlaylistCount < 3 || playlistName.isNotBlank(),
+            enabled = savedPlaylistCount < 8 || playlistName.isNotBlank(),
             modifier = Modifier.fillMaxWidth(),
         )
         Text(
-            if (savedPlaylistCount >= 3) "You have reached the three-playlist limit. Update or delete a playlist to add another."
+            if (savedPlaylistCount >= 8) "You have reached the eight-playlist limit. Update or delete a playlist to add another."
             else "Source credentials are encrypted on this device. Save a name above to add another playlist.",
             color = IptvPalette.TextSecondary,
             style = MaterialTheme.typography.bodySmall,
@@ -1363,4 +1514,13 @@ private fun SeriesDetailMobile(
             }
         }
     }
+}
+
+private enum class MobilePinPrompt {
+    Setup,
+    ConfirmCurrentThenSetup,
+    LeaveProfile,
+    DisableKids,
+    DeleteProfile,
+    RemovePin,
 }

@@ -1,27 +1,17 @@
-# Titan OS TV client
+# Titan OS
 
-DRIFT targets Titan OS as a hosted HTML5 application using the shared browser-runtime TV client. Titan OS distribution is partner-portal and QA driven; this repository does not pretend a static folder is an installable signed package.
+DRIFT ships a Titan OS TV app bundle staged from `platforms/web-tv-app`. The player starts only when the Titan runtime identifies itself and the Titan SDK returns device information. Desktop and phone browsers are refused.
 
-## Build and stage
+Titan OS distributes store apps as TV-runtime applications. This repository stages an unsigned zip for partner submission. It is not a public website player.
 
-From `platforms/web-tv-app`:
+## Stage the app
 
-```sh
-npm ci
-npm run stage:titan
-```
+From `platforms/web-tv-app` run `npm run package:titan`. This writes `platforms/titan/package/` and `platforms/titan/dist-unsigned/DRIFT-titan.zip`.
 
-The generated `platforms/titan/package/` directory contains the static web app and `deployment.json`. Deploy the bundle to an HTTPS origin and submit the test URL, assets and application information through the Titan OS Partner Portal.
+## Still required
 
-## Runtime integration
+- Titan OS partner onboarding and QA.
+- Physical-device playback, remote and CORS checks.
+- Production licensing configuration.
 
-- Shared functionality includes M3U/M3U8 and Xtream Live/Movies/Series catalogues, XMLTV Now/Next, search, category filtering, favourites, recently watched, Continue Watching and browser HTML media playback.
-- The app uses standard HTML5/DOM remote-key handling. Titan SDK key codes, device information and app-control APIs must be integrated against the current partner documentation once partner access is available; no undocumented global APIs are called.
-- Supported codecs, HLS/DASH playback, Chromium versions and lifecycle behavior vary by TV model/year. Browser playback is a baseline, not a guarantee of stream compatibility.
-- Do not persist IPTV credentials or stream URLs in browser storage.
-
-## Validation still required
-
-Titan partner access and current SDK documentation, model/firmware matrix, remote-key and lifecycle integration, physical-device playback, performance profiling, QA and commercial/store approval.
-
-References: [Titan OS Partner Portal](https://www.titanos.tv/partner-portal)
+A successful static build does not prove playback on a physical Titan OS TV.

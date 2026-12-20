@@ -26,6 +26,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.launch
 import com.drift.iptvplayer.R
 import com.drift.iptvplayer.data.db.ProfileEntity
 import com.drift.iptvplayer.ui.theme.IptvPalette
@@ -52,12 +54,13 @@ fun ProfilePickerScreen(
 ) {
     val profiles by vm.profiles.collectAsState()
     val app = com.drift.iptvplayer.IptvApp.get()
-    val pin by app.settings.parentalPin.collectAsState(initial = "")
+    val pinSet by app.settings.parentalPinSet.collectAsState(initial = false)
     val activeId by app.activeProfileId.collectAsState()
     val kids by app.kidsMode.collectAsState()
     var pendingProfile by remember { mutableStateOf<ProfileEntity?>(null) }
     var pinError by remember { mutableStateOf<String?>(null) }
     val wrongPin = stringResource(R.string.pin_wrong)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -84,7 +87,7 @@ fun ProfilePickerScreen(
                     ProfileTile(
                         profile = profile,
                         onClick = {
-                            if (kids && pin.isNotEmpty() && profile.id != activeId) {
+                            if (kids && pinSet && profile.id != activeId) {
                                 pinError = null
                                 pendingProfile = profile
                             } else {
@@ -107,14 +110,17 @@ fun ProfilePickerScreen(
                 title = stringResource(R.string.pin_enter),
                 error = pinError,
                 onComplete = { entered ->
-                    if (entered == pin) {
-                        pendingProfile = null
-                        vm.onProfileSelected(target, onPicked)
-                    } else {
-                        pinError = wrongPin
+                    scope.launch {
+                        if (app.settings.verifyParentalPin(entered)) {
+                            pendingProfile = null
+                            vm.onProfileSelected(target, onPicked)
+                        } else {
+                            pinError = wrongPin
+                        }
                     }
                 },
                 onCancel = { pendingProfile = null },
+                minLength = com.drift.iptvplayer.ui.parental.PIN_LEGACY_MIN_LENGTH,
             )
         }
     }

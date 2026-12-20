@@ -5,9 +5,10 @@
     "source/**/*",
     "components/**/*"
   ],
-  "stagingFolderPath": "out",
-  "retainStagingFolder": true,
+  "stagingFolderPath": ".roku-staging",
+  "retainStagingFolder": false,
   "createPackage": true,
+  "outFile": "./out/roku.zip",
   "autoImportComponentScript": true,
   "diagnosticFilters": []
 }

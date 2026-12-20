@@ -1,3 +1,5 @@
+import { getResolvedPlayerHost } from "./host-gate.js";
+
 export type MediaTrackKind = "AUDIO" | "TEXT";
 
 export interface MediaTrack {
@@ -17,6 +19,7 @@ export interface MediaEngine {
   stop(): void;
   getPositionSeconds(): number;
   getDurationSeconds(): number;
+  seekBy(deltaSeconds: number): void;
   getTracks(): MediaTrack[];
   selectTrack(kind: MediaTrackKind, index: number): void;
   setAspectRatio(mode: AspectRatioMode): void;
@@ -52,6 +55,11 @@ interface TizenAvPlayApi {
 declare global {
   interface Window {
     webapis?: { avplay?: TizenAvPlayApi };
+    webOSSystem?: {
+      onclose?: () => void;
+      platformBack?: () => void;
+    };
+    PalmSystem?: unknown;
   }
 }
 
@@ -73,7 +81,7 @@ class BrowserMediaEngine implements MediaEngine {
   private cancelResumeWait: (() => void) | null = null;
 
   constructor(
-    private readonly video: HTMLVideoElement,
+    protected readonly video: HTMLVideoElement,
     private readonly onStatus: (status: MediaPlaybackStatus) => void,
   ) {
     this.video.addEventListener("waiting", () => this.onStatus("buffering"));
@@ -159,6 +167,12 @@ class BrowserMediaEngine implements MediaEngine {
   getPositionSeconds(): number { return Number.isFinite(this.video.currentTime) ? this.video.currentTime : 0; }
   getDurationSeconds(): number { return Number.isFinite(this.video.duration) ? this.video.duration : 0; }
 
+  seekBy(deltaSeconds: number): void {
+    const duration = this.getDurationSeconds();
+    const next = Math.max(0, this.getPositionSeconds() + deltaSeconds);
+    this.video.currentTime = duration > 0 ? Math.min(next, duration) : next;
+  }
+
   getTracks(): MediaTrack[] {
     const tracks: MediaTrack[] = [];
     const audioTracks = (this.video as VideoWithAudioTracks).audioTracks;
@@ -203,6 +217,45 @@ class BrowserMediaEngine implements MediaEngine {
 
   setAspectRatio(mode: AspectRatioMode): void {
     this.video.style.objectFit = mode === "fill" ? "fill" : mode === "auto" ? "contain" : "contain";
+  }
+}
+
+function isWebOsRuntime(): boolean {
+  return Boolean(window.webOSSystem || window.PalmSystem);
+}
+
+class WebOsMediaEngine extends BrowserMediaEngine {
+  constructor(
+    video: HTMLVideoElement,
+    onStatus: (status: MediaPlaybackStatus) => void,
+    private readonly onError: (message: string) => void,
+  ) {
+    super(video, onStatus);
+    video.setAttribute("playsinline", "true");
+    video.setAttribute("webkit-playsinline", "true");
+    video.addEventListener("error", () => {
+      const mediaError = video.error;
+      const code = mediaError?.code;
+      const message = code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
+        ? "This LG TV cannot play the selected stream format."
+        : code === MediaError.MEDIA_ERR_NETWORK
+          ? "The LG TV media player lost the network connection."
+          : "The LG TV media player could not play this stream.";
+      onError(message);
+    });
+    const closeHandler = () => {
+      try { video.pause(); } catch { /* The surface may already be released. */ }
+    };
+    if (window.webOSSystem) {
+      window.webOSSystem.onclose = closeHandler;
+    }
+    document.addEventListener("webOSRelaunch", closeHandler);
+  }
+
+  override setAspectRatio(mode: AspectRatioMode): void {
+    this.video.style.objectFit = mode === "fill" ? "fill" : "contain";
+    this.video.style.width = "100%";
+    this.video.style.height = "100%";
   }
 }
 
@@ -357,6 +410,13 @@ class TizenAvPlayEngine implements MediaEngine {
     try { return Math.max(0, this.api.getDuration() / 1000); } catch { return 0; }
   }
 
+  seekBy(deltaSeconds: number): void {
+    const duration = this.getDurationSeconds();
+    const next = Math.max(0, this.getPositionSeconds() + deltaSeconds);
+    const target = duration > 0 ? Math.min(next, duration) : next;
+    this.api.seekTo(Math.round(target * 1000));
+  }
+
   stop(): void {
     // Invalidate pending prepareAsync callbacks so a stopped session cannot start later.
     this.sessionGeneration += 1;
@@ -378,5 +438,17 @@ export function createMediaEngine(
     return new TizenAvPlayEngine(avplay, avPlaySurface, onError, onStatus);
   }
   avPlaySurface.style.display = "none";
-  return new BrowserMediaEngine(video, onStatus);
+  if (isWebOsRuntime()) {
+    return new WebOsMediaEngine(video, onStatus, onError);
+  }
+  const hostname = window.location?.hostname?.toLowerCase() ?? "";
+  const windowsShell = (window as Window & { chrome?: { webview?: unknown } }).chrome?.webview;
+  if (windowsShell && hostname === "drift.local") {
+    return new BrowserMediaEngine(video, onStatus);
+  }
+  const htmlTvHost = getResolvedPlayerHost();
+  if (htmlTvHost === "vidaa" || htmlTvHost === "whale" || htmlTvHost === "titan") {
+    return new BrowserMediaEngine(video, onStatus);
+  }
+  throw new Error("DRIFT playback is available only inside a supported TV or Windows app.");
 }

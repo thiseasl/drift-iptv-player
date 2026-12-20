@@ -4,13 +4,18 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#080b18" />
-  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="./icons/drift.svg" />
     <meta name="description" content="DRIFT IPTV Player" />
     <title>DRIFT IPTV Player</title>
   </head>
   <body>
-    <div id="app">
+    <noscript>
+      <main>
+        <h1>DRIFT IPTV Player</h1>
+        <p>DRIFT is available only as an installed TV or device app.</p>
+      </main>
+    </noscript>
+    <div id="app" hidden>
       <header class="topbar">
         <div>
           <div class="brand">DRIFT</div>
@@ -24,6 +29,13 @@
           <h1>Connect your source</h1>
           <p class="muted">DRIFT is a player only. Add a playlist or provider account you are authorised to use.</p>
           <form id="source-form">
+            <label for="saved-source-select">Saved sources</label>
+            <select id="saved-source-select" aria-label="Saved sources">
+              <option value="">New source</option>
+            </select>
+            <label for="source-name">Source name</label>
+            <input id="source-name" maxlength="24" placeholder="Home playlist" aria-label="Source name" />
+            <button id="forget-saved-source" class="secondary-button" type="button">Forget selected source</button>
             <label for="source-mode">Source type</label>
             <select id="source-mode">
               <option value="m3u">M3U / M3U8 playlist</option>
@@ -47,7 +59,7 @@
             <button id="forget-windows-credentials" class="secondary-button" type="button" hidden>Forget saved Xtream credentials</button>
             <div id="form-error" class="error-message" role="alert" aria-live="polite"></div>
           </form>
-          <p class="privacy-note">On Windows, Xtream credentials are stored in Windows Credential Manager. In browser and TV clients, provider credentials stay in memory for the current app session and are not written to browser storage. Browser-based provider access may be restricted by CORS.</p>
+          <p class="privacy-note">Saved sources keep playlist URLs, Xtream host and username only. Passwords stay in memory for the current session, except on Windows where Xtream credentials are stored in Windows Credential Manager.</p>
         </section>
 
         <section id="catalogue-panel" class="catalogue-panel" hidden>
@@ -64,10 +76,15 @@
             <button id="load-movies" class="secondary-button" type="button" hidden>Load movies</button>
             <button id="load-series" class="secondary-button" type="button" hidden>Load series</button>
             <label class="profile-control" for="profile-select">Profile</label>
-            <select id="profile-select" aria-label="Profile">
-              <option value="default">Main profile</option>
-              <option value="kids">Kids Mode</option>
-            </select>
+            <select id="profile-select" aria-label="Profile"></select>
+            <input id="profile-name" maxlength="24" placeholder="Profile name" aria-label="Profile name" />
+            <button id="add-profile" class="secondary-button" type="button">Add profile</button>
+            <button id="rename-profile" class="secondary-button" type="button">Rename profile</button>
+            <button id="delete-profile" class="secondary-button" type="button">Delete profile</button>
+            <button id="toggle-kids-mode" class="secondary-button" type="button" aria-pressed="false">Kids Mode: Off</button>
+            <button id="set-kids-pin" class="secondary-button" type="button">Set Kids Mode PIN</button>
+            <input id="kids-pin" type="password" inputmode="numeric" maxlength="12" placeholder="Kids Mode PIN" aria-label="Kids Mode PIN" hidden />
+            <button id="kids-pin-submit" class="secondary-button" type="button" hidden>Unlock Kids Mode</button>
             <select id="category-filter" aria-label="Filter by category">
               <option value="">All categories</option>
             </select>
@@ -117,7 +134,9 @@
             <div class="section-kicker">NOW PLAYING</div>
             <h2 id="player-title">Channel</h2>
           </div>
+          <button id="seek-back" class="secondary-button" type="button">-10s</button>
           <button id="toggle-playback" class="secondary-button" type="button">Pause</button>
+          <button id="seek-forward" class="secondary-button" type="button">+10s</button>
           <button id="close-player" class="secondary-button" type="button">Close</button>
         </div>
         <div class="player-options" aria-label="Playback options">

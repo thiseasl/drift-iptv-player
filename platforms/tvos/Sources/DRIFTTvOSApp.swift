@@ -1,8 +1,10 @@
+import AVFoundation
 import AVKit
 import Foundation
 import SwiftUI
 import Security
 import CryptoKit
+import UIKit
 
 private struct TVPlaylistEntry: Identifiable {
     let id: String
@@ -34,6 +36,30 @@ private struct TVXtreamCredentials: Codable {
     let password: String
 }
 
+private struct TVSavedSource: Codable, Identifiable, Equatable {
+    enum Kind: String, Codable {
+        case playlist
+        case xtream
+    }
+
+    let id: String
+    var name: String
+    var kind: Kind
+    var playlistURL: String
+    var xmltvURL: String
+    var serverAddress: String
+    var username: String
+    var password: String
+
+    var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        if kind == .playlist, let host = URL(string: playlistURL)?.host, !host.isEmpty { return host }
+        if !username.isEmpty { return username }
+        return kind == .playlist ? "Playlist" : "Xtream"
+    }
+}
+
 private struct TVProgramme: Sendable {
     let title: String
     let start: Date
@@ -61,6 +87,9 @@ struct TVHomeView: View {
     @State private var xtreamServer = TVPlaylistStore.loadXtreamCredentials()?.serverAddress ?? ""
     @State private var xtreamUsername = TVPlaylistStore.loadXtreamCredentials()?.username ?? ""
     @State private var xtreamPassword = TVPlaylistStore.loadXtreamCredentials()?.password ?? ""
+    @State private var savedSources = TVPlaylistStore.loadSavedSources()
+    @State private var selectedSavedSourceID = TVPlaylistStore.loadSavedSources().first?.id ?? ""
+    @State private var sourceName = TVPlaylistStore.loadSavedSources().first?.name ?? ""
     @State private var activeXtreamCredentials: TVXtreamCredentials?
     @State private var selectedXtreamCatalogue = TVXtreamCatalogue.live
     @State private var searchText = ""
@@ -76,17 +105,40 @@ struct TVHomeView: View {
     @State private var mediaSelectionGeneration = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
-    @State private var favoriteIDs = Set(UserDefaults.standard.stringArray(forKey: "favoriteStreamURLs") ?? [])
+    @State private var playbackError: String?
+    @State private var playbackRetryCount = 0
+    @State private var playbackRetryTask: Task<Void, Never>?
+    @State private var playingEntry: TVPlaylistEntry?
+    @State private var videoGravity = AVLayerVideoGravity.resizeAspect
+    @State private var profiles = TVProfileStore.loadProfiles()
+    @State private var activeProfileID = TVProfileStore.loadActiveProfileID()
+    @State private var kidsProfileIDs = TVProfileStore.loadKidsProfileIDs()
+    @State private var newProfileName = ""
+    @State private var showProfileEditor = false
+    @State private var showKidsPINPrompt = false
+    @State private var kidsPINMode = "setup"
+    @State private var kidsPINValue = ""
+    @State private var kidsPINConfirmation = ""
+    @State private var pendingProfileID: String?
+    @State private var favoriteIDs = TVProfileStore.loadFavoriteIDs(profileID: TVProfileStore.loadActiveProfileID())
     @State private var favoritesOnly = false
-    @State private var recentlyWatchedIDs = UserDefaults.standard.stringArray(forKey: "recentlyWatchedStreamIDs") ?? []
+    @State private var recentlyWatchedIDs = TVProfileStore.loadRecentlyWatched(profileID: TVProfileStore.loadActiveProfileID())
     @State private var recentlyWatchedOnly = false
     @State private var playbackTimeObserver: Any?
     @State private var recordedPlaybackKey: String?
     @State private var activePlaybackKey: String?
-    @State private var watchProgressSeconds = UserDefaults.standard.dictionary(forKey: "watchProgressSeconds") as? [String: Double] ?? [:]
+    @State private var watchProgressSeconds = TVProfileStore.loadWatchProgress(profileID: TVProfileStore.loadActiveProfileID())
     @State private var continueWatchingOnly = false
     @State private var selectedCategory = "All"
     @State private var showPremiumActivation = false
+
+    private var isKidsProfile: Bool {
+        kidsProfileIDs.contains(activeProfileID)
+    }
+
+    private var activeProfileName: String {
+        profiles.first(where: { $0.id == activeProfileID })?.name ?? TVProfileStore.defaultProfile.name
+    }
 
     private var filteredEntries: [TVPlaylistEntry] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -99,7 +151,8 @@ struct TVHomeView: View {
             let matchesFavorites = !favoritesOnly || favoriteIDs.contains(key)
             let matchesRecentlyWatched = !recentlyWatchedOnly || recentlyWatchedIDs.contains(key)
             let matchesContinueWatching = !continueWatchingOnly || watchProgressSeconds[key] != nil
-            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched && matchesContinueWatching
+            let matchesKidsMode = !isKidsProfile || !TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category)
+            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched && matchesContinueWatching && matchesKidsMode
         }
     }
 
@@ -120,8 +173,23 @@ struct TVHomeView: View {
                             .font(.headline)
                             .foregroundStyle(.secondary)
                     }
+                    Button(activeProfileName) { showProfileEditor = true }
                     Button("Premium") { showPremiumActivation = true }
                 }
+                if !savedSources.isEmpty {
+                    Picker("Saved sources", selection: $selectedSavedSourceID) {
+                        ForEach(savedSources) { source in
+                            Text(source.displayName).tag(source.id)
+                        }
+                    }
+                    .onChange(of: selectedSavedSourceID) {
+                        applySavedSource(id: selectedSavedSourceID)
+                    }
+                    Button("Forget saved source", role: .destructive) { forgetSelectedSavedSource() }
+                }
+                TextField("Source name", text: $sourceName)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 Picker("Provider", selection: $sourceMode) {
                     ForEach(TVSourceMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
@@ -202,12 +270,17 @@ struct TVHomeView: View {
                             continueWatchingOnly.toggle()
                             if continueWatchingOnly { favoritesOnly = false; recentlyWatchedOnly = false }
                         }
+                        Button(isKidsProfile ? "Kids Mode: On" : "Kids Mode: Off") {
+                            requestKidsModeToggle()
+                        }
                         Spacer()
                     }
                     List(filteredEntries) { entry in
                         HStack(spacing: 18) {
                             Button {
-                                if let seriesID = entry.seriesID {
+                                if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
+                                    errorMessage = "This item is hidden by Kids Mode."
+                                } else if let seriesID = entry.seriesID {
                                     Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
                                 } else {
                                     play(entry)
@@ -299,16 +372,38 @@ struct TVHomeView: View {
                                 }
                             }
                         }
+                        Button("Fit") { videoGravity = .resizeAspect }
+                        Button("Fill") { videoGravity = .resizeAspectFill }
+                        Button("Stretch") { videoGravity = .resize }
                         Spacer()
                     }
                     if let player {
-                        VideoPlayer(player: player).background(.black)
+                        TVPlayerSurface(player: player, gravity: videoGravity)
+                            .background(.black)
                     } else {
                         ContentUnavailableView("Unable to play stream", systemImage: "exclamationmark.triangle")
+                    }
+                    if let playbackError {
+                        Text(playbackError).foregroundStyle(.orange).font(.callout)
                     }
                 }
                 .padding(28)
                 .background(.black)
+                .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.failedToPlayToEndTimeNotification)) { notification in
+                    guard let item = notification.object as? AVPlayerItem,
+                          item === player?.currentItem else { return }
+                    let error = item.error
+                    guard TVPlaybackRetryPolicy.shouldRetry(error: error) else {
+                        playbackError = error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                        return
+                    }
+                    scheduleTVPlaybackRetry(message: error?.localizedDescription ?? "Playback failed.")
+                }
+                .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
+                    guard let item = notification.object as? AVPlayerItem,
+                          item === player?.currentItem else { return }
+                    scheduleTVPlaybackRetry(message: "The stream stalled. Check your connection or retry playback.")
+                }
             }
             .onChange(of: sourceMode) {
                 entries = []
@@ -328,6 +423,74 @@ struct TVHomeView: View {
             .sheet(isPresented: $showPremiumActivation) {
                 ApplePremiumActivationView(platform: "tvos")
             }
+            .sheet(isPresented: $showProfileEditor) {
+                tvProfileEditor
+            }
+            .sheet(isPresented: $showKidsPINPrompt) {
+                tvKidsPINPrompt
+            }
+        }
+    }
+
+    private func applySavedSource(id: String) {
+        guard let source = savedSources.first(where: { $0.id == id }) else { return }
+        selectedSavedSourceID = source.id
+        sourceName = source.name
+        xmltvURL = source.xmltvURL
+        if source.kind == .playlist {
+            sourceMode = .playlist
+            playlistURL = source.playlistURL
+        } else {
+            sourceMode = .xtream
+            xtreamServer = source.serverAddress
+            xtreamUsername = source.username
+            xtreamPassword = source.password
+        }
+    }
+
+    private func rememberSavedSource(
+        kind: TVSavedSource.Kind,
+        playlistURL: String,
+        xmltvURL: String,
+        serverAddress: String,
+        username: String,
+        password: String
+    ) {
+        let existing = savedSources.first { source in
+            if kind == .playlist { return source.kind == .playlist && source.playlistURL == playlistURL }
+            return source.kind == .xtream
+                && source.serverAddress.caseInsensitiveCompare(serverAddress) == .orderedSame
+                && source.username == username
+        }
+        let trimmedName = String(sourceName.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        let record = TVSavedSource(
+            id: existing?.id ?? UUID().uuidString,
+            name: trimmedName,
+            kind: kind,
+            playlistURL: playlistURL,
+            xmltvURL: xmltvURL,
+            serverAddress: serverAddress,
+            username: username,
+            password: password
+        )
+        savedSources = TVPlaylistStore.saveSavedSource(record)
+        selectedSavedSourceID = record.id
+        sourceName = record.displayName
+    }
+
+    private func forgetSelectedSavedSource() {
+        guard !selectedSavedSourceID.isEmpty else { return }
+        savedSources = TVPlaylistStore.deleteSavedSource(id: selectedSavedSourceID)
+        if let next = savedSources.first {
+            applySavedSource(id: next.id)
+        } else {
+            selectedSavedSourceID = ""
+            sourceName = ""
+            playlistURL = ""
+            xmltvURL = ""
+            xtreamServer = ""
+            xtreamUsername = ""
+            xtreamPassword = ""
         }
     }
 
@@ -419,6 +582,14 @@ struct TVHomeView: View {
                     username: username,
                     password: xtreamPassword
                 )
+            )
+            rememberSavedSource(
+                kind: .xtream,
+                playlistURL: "",
+                xmltvURL: xmltvURL,
+                serverAddress: serverAddress,
+                username: username,
+                password: xtreamPassword
             )
             activeXtreamCredentials = TVXtreamCredentials(
                 serverAddress: serverAddress,
@@ -514,6 +685,14 @@ struct TVHomeView: View {
             guard !parsed.isEmpty else { throw TVPlaylistError.empty }
             entries = parsed
             TVPlaylistStore.save(value)
+            rememberSavedSource(
+                kind: .playlist,
+                playlistURL: value,
+                xmltvURL: xmltvURL,
+                serverAddress: "",
+                username: "",
+                password: ""
+            )
             guideByChannel = [:]
             activeXtreamCredentials = nil
             let guideValue = xmltvURL.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -622,13 +801,22 @@ struct TVHomeView: View {
         } else {
             favoriteIDs.insert(key)
         }
-        UserDefaults.standard.set(Array(favoriteIDs).sorted(), forKey: "favoriteStreamURLs")
+        TVProfileStore.saveFavoriteIDs(favoriteIDs, profileID: activeProfileID)
     }
 
     private func play(_ entry: TVPlaylistEntry) {
         guard let streamURL = entry.streamURL else { return }
+        if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
+            errorMessage = "This item is hidden by Kids Mode."
+            return
+        }
         stopPlayback()
         selectedEntry = entry
+        playingEntry = entry
+        playbackError = nil
+        playbackRetryCount = 0
+        playbackRetryTask?.cancel()
+        playbackRetryTask = nil
         let next = AVPlayer(url: streamURL)
         next.automaticallyWaitsToMinimizeStalling = true
         player = next
@@ -660,7 +848,7 @@ struct TVHomeView: View {
                 } else {
                     watchProgressSeconds[key] = time.seconds
                 }
-                UserDefaults.standard.set(watchProgressSeconds, forKey: "watchProgressSeconds")
+                TVProfileStore.saveWatchProgress(watchProgressSeconds, profileID: activeProfileID)
             }
         }
         playbackTimeObserver = observer
@@ -698,7 +886,7 @@ struct TVHomeView: View {
         if recentlyWatchedIDs.count > 50 {
             recentlyWatchedIDs = Array(recentlyWatchedIDs.prefix(50))
         }
-        UserDefaults.standard.set(recentlyWatchedIDs, forKey: "recentlyWatchedStreamIDs")
+        TVProfileStore.saveRecentlyWatched(recentlyWatchedIDs, profileID: activeProfileID)
     }
 
     private func stopPlayback() {
@@ -712,7 +900,7 @@ struct TVHomeView: View {
                 } else {
                     watchProgressSeconds[key] = position
                 }
-                UserDefaults.standard.set(watchProgressSeconds, forKey: "watchProgressSeconds")
+                TVProfileStore.saveWatchProgress(watchProgressSeconds, profileID: activeProfileID)
             }
         }
         if let token = playbackTimeObserver, let player {
@@ -725,6 +913,270 @@ struct TVHomeView: View {
         audioSelectionGroup = nil
         subtitleSelectionGroup = nil
         activePlaybackKey = nil
+        playbackRetryTask?.cancel()
+        playbackRetryTask = nil
+        playingEntry = nil
+        playbackError = nil
+        playbackRetryCount = 0
+    }
+
+    private func scheduleTVPlaybackRetry(message: String) {
+        guard playbackRetryCount < TVPlaybackRetryPolicy.maximumAttempts else {
+            playbackError = message
+            return
+        }
+        playbackRetryCount += 1
+        let attempt = playbackRetryCount
+        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/\(TVPlaybackRetryPolicy.maximumAttempts))…"
+        let entry = playingEntry
+        playbackRetryTask?.cancel()
+        playbackRetryTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: TVPlaybackRetryPolicy.delayNanoseconds(forAttempt: attempt))
+            guard !Task.isCancelled, let entry else { return }
+            restartTVPlayback(entry)
+        }
+    }
+
+    private func restartTVPlayback(_ entry: TVPlaylistEntry) {
+        guard let streamURL = entry.streamURL else { return }
+        if let token = playbackTimeObserver, let player {
+            player.removeTimeObserver(token)
+            playbackTimeObserver = nil
+        }
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
+        let next = AVPlayer(url: streamURL)
+        next.automaticallyWaitsToMinimizeStalling = true
+        player = next
+        mediaSelectionGeneration += 1
+        let generation = mediaSelectionGeneration
+        Task { await loadMediaSelectionGroups(for: next.currentItem, generation: generation) }
+        let key = favoriteKey(for: entry)
+        if let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
+            next.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
+        }
+        next.play()
+    }
+
+    private var tvProfileEditor: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text("Profiles").font(.title.bold())
+            Text("Each profile keeps its own favourites, recently watched items and resume positions. Kids Mode hides provider-labelled adult titles; it is not a ratings authority.")
+                .foregroundStyle(.secondary)
+            ForEach(profiles) { profile in
+                Button {
+                    requestProfileSwitch(profile.id)
+                } label: {
+                    HStack {
+                        Text(profile.name)
+                        Spacer()
+                        if profile.id == activeProfileID {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+            TextField("New profile name", text: $newProfileName)
+            Button("Add profile") { addProfile() }
+                .disabled(profiles.count >= TVProfileStore.maximumProfiles)
+            Button("Rename current profile") { renameActiveProfile() }
+            Button(isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode") { requestKidsModeToggle() }
+            Button(TVKidsModePINStore.hasPIN ? "Change Kids Mode PIN" : "Set Kids Mode PIN") {
+                beginKidsPINPrompt("setup")
+            }
+            if activeProfileID != TVProfileStore.defaultProfile.id {
+                Button("Delete current profile", role: .destructive) { requestDeleteProfile() }
+            }
+            Button("Close") { showProfileEditor = false }
+        }
+        .padding(48)
+    }
+
+    private var tvKidsPINPrompt: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Text(kidsPINMode == "setup" ? "Set Kids Mode PIN" : "Enter Kids Mode PIN").font(.title.bold())
+            Text(kidsPINMode == "setup"
+                 ? "Create a 6–12 digit PIN. It is stored as a hash in the Keychain and is required to turn Kids Mode off or leave a Kids Mode profile."
+                 : "Kids Mode stays on until the PIN is entered.")
+                .foregroundStyle(.secondary)
+            SecureField("PIN", text: $kidsPINValue)
+            if kidsPINMode == "setup" {
+                SecureField("Confirm PIN", text: $kidsPINConfirmation)
+            }
+            HStack {
+                Button("Cancel") {
+                    showKidsPINPrompt = false
+                    kidsPINValue = ""
+                    kidsPINConfirmation = ""
+                    pendingProfileID = nil
+                }
+                Button(kidsPINMode == "setup" ? "Save PIN" : "Unlock") { submitKidsPIN() }
+            }
+        }
+        .padding(48)
+    }
+
+    private func requestProfileSwitch(_ profileID: String) {
+        guard profiles.contains(where: { $0.id == profileID }), profileID != activeProfileID else { return }
+        if isKidsProfile {
+            pendingProfileID = profileID
+            beginKidsPINPrompt("leave")
+            return
+        }
+        activateProfile(profileID)
+    }
+
+    private func activateProfile(_ profileID: String) {
+        guard profiles.contains(where: { $0.id == profileID }) else { return }
+        stopPlayback()
+        selectedEntry = nil
+        activeProfileID = profileID
+        TVProfileStore.saveActiveProfileID(profileID)
+        favoriteIDs = TVProfileStore.loadFavoriteIDs(profileID: profileID)
+        recentlyWatchedIDs = TVProfileStore.loadRecentlyWatched(profileID: profileID)
+        watchProgressSeconds = TVProfileStore.loadWatchProgress(profileID: profileID)
+        favoritesOnly = false
+        recentlyWatchedOnly = false
+        continueWatchingOnly = false
+        selectedCategory = "All"
+        searchText = ""
+        showProfileEditor = false
+    }
+
+    private func addProfile() {
+        guard let name = TVProfileStore.validatedName(newProfileName) else {
+            errorMessage = "Profile names must be 1–24 characters."
+            return
+        }
+        guard profiles.count < TVProfileStore.maximumProfiles else {
+            errorMessage = "DRIFT supports up to eight profiles on this device."
+            return
+        }
+        guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
+            errorMessage = "A profile with that name already exists."
+            return
+        }
+        let profile = TVProfile(id: UUID().uuidString, name: name)
+        profiles.append(profile)
+        TVProfileStore.saveProfiles(profiles)
+        newProfileName = ""
+        activateProfile(profile.id)
+    }
+
+    private func renameActiveProfile() {
+        guard let name = TVProfileStore.validatedName(newProfileName),
+              let index = profiles.firstIndex(where: { $0.id == activeProfileID }) else {
+            errorMessage = "Profile names must be 1–24 characters."
+            return
+        }
+        guard !profiles.contains(where: {
+            $0.id != activeProfileID && $0.name.caseInsensitiveCompare(name) == .orderedSame
+        }) else {
+            errorMessage = "A profile with that name already exists."
+            return
+        }
+        profiles[index].name = name
+        TVProfileStore.saveProfiles(profiles)
+        newProfileName = ""
+    }
+
+    private func requestDeleteProfile() {
+        guard activeProfileID != TVProfileStore.defaultProfile.id else { return }
+        if isKidsProfile {
+            beginKidsPINPrompt("delete")
+            return
+        }
+        deleteActiveProfile()
+    }
+
+    private func deleteActiveProfile() {
+        guard activeProfileID != TVProfileStore.defaultProfile.id else { return }
+        let deletedID = activeProfileID
+        profiles.removeAll { $0.id == deletedID }
+        TVProfileStore.saveProfiles(profiles)
+        TVProfileStore.deleteProfileData(profileID: deletedID)
+        kidsProfileIDs = TVProfileStore.loadKidsProfileIDs()
+        activateProfile(TVProfileStore.defaultProfile.id)
+    }
+
+    private func requestKidsModeToggle() {
+        if isKidsProfile {
+            beginKidsPINPrompt("disable")
+            return
+        }
+        toggleKidsMode()
+    }
+
+    private func beginKidsPINPrompt(_ mode: String) {
+        kidsPINValue = ""
+        kidsPINConfirmation = ""
+        if mode == "setup", TVKidsModePINStore.hasPIN {
+            kidsPINMode = "confirm"
+            showKidsPINPrompt = true
+            return
+        }
+        if mode != "setup", !TVKidsModePINStore.hasPIN {
+            kidsPINMode = "setup"
+            showKidsPINPrompt = true
+            errorMessage = "Set a Kids Mode PIN before turning parental filtering off."
+            return
+        }
+        kidsPINMode = mode
+        showKidsPINPrompt = true
+    }
+
+    private func submitKidsPIN() {
+        if kidsPINMode == "setup" {
+            guard kidsPINValue == kidsPINConfirmation, TVKidsModePINStore.save(kidsPINValue) else {
+                errorMessage = "Use a matching PIN containing 6–12 digits."
+                return
+            }
+            showKidsPINPrompt = false
+            kidsPINValue = ""
+            kidsPINConfirmation = ""
+            return
+        }
+        guard TVKidsModePINStore.verify(kidsPINValue) else {
+            errorMessage = "Incorrect Kids Mode PIN."
+            return
+        }
+        if kidsPINMode == "confirm" {
+            kidsPINValue = ""
+            kidsPINConfirmation = ""
+            kidsPINMode = "setup"
+            return
+        }
+        showKidsPINPrompt = false
+        kidsPINValue = ""
+        switch kidsPINMode {
+        case "disable":
+            toggleKidsMode()
+        case "leave":
+            if let pendingProfileID { activateProfile(pendingProfileID) }
+        case "delete":
+            deleteActiveProfile()
+        default:
+            break
+        }
+        pendingProfileID = nil
+    }
+
+    private func toggleKidsMode() {
+        let enabled = !isKidsProfile
+        TVProfileStore.setKidsMode(enabled, profileID: activeProfileID)
+        kidsProfileIDs = TVProfileStore.loadKidsProfileIDs()
+        if enabled {
+            if let selectedEntry,
+               TVAdultContentPolicy.isAdultContent(title: selectedEntry.name, category: selectedEntry.category) {
+                self.selectedEntry = nil
+            }
+            if isShowingEpisodes {
+                entries = seriesEntries.filter {
+                    !TVAdultContentPolicy.isAdultContent(title: $0.name, category: $0.category)
+                }
+            }
+        }
+        selectedCategory = "All"
     }
 }
 
@@ -841,6 +1293,88 @@ private enum TVPlaylistStore {
         return value
     }
 
+    static let maximumSavedSources = 8
+    private static let savedSourcesAccount = "saved-sources-v1"
+
+    static func loadSavedSources() -> [TVSavedSource] {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: savedSourcesAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        if SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+           let data = result as? Data,
+           let sources = try? JSONDecoder().decode([TVSavedSource].self, from: data) {
+            return Array(sources.prefix(maximumSavedSources))
+        }
+        var migrated: [TVSavedSource] = []
+        let playlist = load()
+        if !playlist.isEmpty {
+            migrated.append(TVSavedSource(
+                id: UUID().uuidString,
+                name: "",
+                kind: .playlist,
+                playlistURL: playlist,
+                xmltvURL: loadGuideURL(),
+                serverAddress: "",
+                username: "",
+                password: ""
+            ))
+        }
+        if let credentials = loadXtreamCredentials() {
+            migrated.append(TVSavedSource(
+                id: UUID().uuidString,
+                name: "",
+                kind: .xtream,
+                playlistURL: "",
+                xmltvURL: loadGuideURL(),
+                serverAddress: credentials.serverAddress,
+                username: credentials.username,
+                password: credentials.password
+            ))
+        }
+        return migrated
+    }
+
+    static func saveSavedSource(_ source: TVSavedSource) -> [TVSavedSource] {
+        var sources = loadSavedSources().filter { existing in
+            if existing.id == source.id { return false }
+            if source.kind == .playlist {
+                return !(existing.kind == .playlist && existing.playlistURL == source.playlistURL)
+            }
+            return !(existing.kind == .xtream
+                && existing.serverAddress.caseInsensitiveCompare(source.serverAddress) == .orderedSame
+                && existing.username == source.username)
+        }
+        sources.insert(source, at: 0)
+        sources = Array(sources.prefix(maximumSavedSources))
+        persistSavedSources(sources)
+        return sources
+    }
+
+    static func deleteSavedSource(id: String) -> [TVSavedSource] {
+        let sources = loadSavedSources().filter { $0.id != id }
+        persistSavedSources(sources)
+        return sources
+    }
+
+    private static func persistSavedSources(_ sources: [TVSavedSource]) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: savedSourcesAccount
+        ]
+        SecItemDelete(query as CFDictionary)
+        guard let data = try? JSONEncoder().encode(sources) else { return }
+        var item = query
+        item[kSecValueData as String] = data
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        SecItemAdd(item as CFDictionary, nil)
+    }
+
     static func save(_ value: String) {
         guard isSafeHTTPSURL(value), let data = value.data(using: .utf8) else { return }
         let query: [String: Any] = [
@@ -935,4 +1469,26 @@ private enum TVPlaylistError: LocalizedError {
         case .empty: return "No HTTPS playable entries were found in this playlist."
         }
     }
+}
+
+private struct TVPlayerSurface: UIViewRepresentable {
+    let player: AVPlayer
+    let gravity: AVLayerVideoGravity
+
+    func makeUIView(context: Context) -> TVPlayerSurfaceView {
+        let view = TVPlayerSurfaceView()
+        view.playerLayer.player = player
+        view.playerLayer.videoGravity = gravity
+        return view
+    }
+
+    func updateUIView(_ uiView: TVPlayerSurfaceView, context: Context) {
+        uiView.playerLayer.player = player
+        uiView.playerLayer.videoGravity = gravity
+    }
+}
+
+private final class TVPlayerSurfaceView: UIView {
+    override class var layerClass: AnyClass { AVPlayerLayer.self }
+    var playerLayer: AVPlayerLayer { layer as! AVPlayerLayer }
 }

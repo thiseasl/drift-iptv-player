@@ -1,9 +1,9 @@
 {
   "platform": "whale",
   "application": "DRIFT IPTV Player",
-  "delivery": "hosted-html5",
+  "delivery": "tv-runtime-app",
   "entry": "index.html",
-  "hosting": "https",
-  "manifest": null,
-  "notes": "Deployment descriptor for DRIFT staging only; publish the hosted URL through the Whale TV Developer Portal."
+  "hosting": "tv-store-runtime",
+  "manifest": "app.json",
+  "notes": "Whale TV launches this bundle only inside the TV app runtime. Desktop and phone browsers are refused by the DRIFT host gate."
 }

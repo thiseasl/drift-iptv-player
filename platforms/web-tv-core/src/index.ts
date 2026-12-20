@@ -7,5 +7,8 @@ export * from "./xmltv.js";
 export * from "./playback-retry.js";
 export * from "./content-policy.js";
 export * from "./profile-library.js";
+export * from "./profiles.js";
+export * from "./parental-pin.js";
+export * from "./saved-sources.js";
 
 export * from "./licensing.js";

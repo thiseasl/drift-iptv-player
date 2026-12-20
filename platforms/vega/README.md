@@ -19,9 +19,10 @@ A Premium/Device panel is wired into the Vega client. Configure the public Supab
 - Shared playback controls use the Vega media element for play/pause, 10-second seeking and elapsed/duration display where the stream exposes a seekable timeline.
 - HLS manifest URLs ending in `.m3u8` and DASH manifest URLs ending in `.mpd` are routed to Amazon's Vega-patched Shaka Player 4.16.13. Extensionless provider URLs remain on direct URL mode until reliable manifest-type detection is available. HLS sequence mode is enabled for the current IPTV MPEG-TS path.
 - Explicit lifecycle deinitialization when the app is backgrounded.
-- Provider credentials are held in memory only; this foundation does not persist them.
+- Up to eight saved sources restore playlist URLs and Xtream host/username. Provider passwords are held in memory only and are not persisted.
+- Playback retries transient network failures up to three times with bounded backoff.
 - Source-scoped favourites, recently watched IDs and VOD/episode progress are stored with Amazon Vega AsyncStorage; only non-sensitive catalogue IDs and playback positions are persisted.
-- Main and Kids Mode profiles separately scope favourites, recently watched IDs and resume progress. Kids Mode hides provider-labelled adult content in catalogues, series episodes and direct playback.
+- Up to eight named profiles with 24-character names separately scope favourites, recently watched IDs and resume progress. Any profile can enable Kids Mode, which hides provider-labelled adult content; leaving or disabling Kids Mode requires a 6–12 digit salted PIN.
 
 ## Adaptive playback build
 

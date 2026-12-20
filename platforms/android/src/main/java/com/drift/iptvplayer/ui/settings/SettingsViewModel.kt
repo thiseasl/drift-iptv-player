@@ -110,7 +110,7 @@ class SettingsViewModel : ViewModel() {
                     trailersAutoplay = app.settings.trailersAutoplay.first(),
                     hardwareAvSync = app.settings.hardwareAvSync.first(),
                     frameRateMatching = app.settings.frameRateMatching.first(),
-                    parentalPinSet = app.settings.parentalPin.first().isNotEmpty(),
+                    parentalPinSet = app.settings.parentalPinSet.first(),
                     playerAspect = app.settings.playerAspect.first(),
                     audioLanguage = app.settings.preferredAudioLanguage.first(),
                     subtitleLanguage = app.settings.preferredSubtitleLanguage.first(),
@@ -268,7 +268,7 @@ class SettingsViewModel : ViewModel() {
 
     fun addPlaylist() {
         val s = _state.value
-        if (s.savedPlaylists.size >= 3) {
+        if (s.savedPlaylists.size >= 8) {
             _state.update { it.copy(validationError = app.getString(R.string.settings_playlist_limit)) }
             return
         }

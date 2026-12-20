@@ -488,7 +488,7 @@ private fun SourceSection(
         modifier = Modifier.width(720.dp),
     )
 
-    if (state.savedPlaylists.size < 3) {
+    if (state.savedPlaylists.size < 8) {
         OutlinedTextField(
             value = state.playlistName,
             onValueChange = vm::setPlaylistName,
@@ -504,7 +504,7 @@ private fun SourceSection(
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Button(onClick = { vm.save(onSaved) }) { Text(stringResource(R.string.settings_save)) }
-        if (state.savedPlaylists.size < 3) {
+        if (state.savedPlaylists.size < 8) {
             Button(onClick = vm::addPlaylist, enabled = !state.saving) {
                 Text(stringResource(R.string.settings_playlist_add))
             }
@@ -707,7 +707,7 @@ private fun languageLabel(code: String): String = when (code) {
 }
 
 @Composable
-private fun DriftPremiumSection() {
+fun DriftPremiumSection() {
     val context = LocalContext.current
     val client = remember { IptvApp.get().driftLicensing }
     val scope = rememberCoroutineScope()

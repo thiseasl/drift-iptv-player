@@ -15,6 +15,11 @@ platforms/windows/native/bin/
 platforms/windows/native/obj/
 platforms/windows/native/Web/
 platforms/web-tv-app/dist/
+platforms/tizen/dist-unsigned/
+platforms/webos/dist-unsigned/
+platforms/vidaa/dist-unsigned/
+platforms/whale/dist-unsigned/
+platforms/titan/dist-unsigned/
 platforms/web-tv-app/node_modules/
 
 # IDE

@@ -1,6 +1,6 @@
 # Samsung Tizen TV target foundation
 
-This folder contains the initial Tizen TV widget manifest. The shared web client uses Samsung's AVPlay product API when `window.webapis.avplay` is available; other browser runtimes use the HTML video fallback.
+This folder contains the Tizen TV widget manifest. The packaged client uses Samsung's AVPlay product API and refuses to run as a normal browser page.
 
 ## Current state
 
@@ -11,7 +11,7 @@ This folder contains the initial Tizen TV widget manifest. The shared web client
 
 ## Stage the app
 
-From `platforms/web-tv-app` run `npm run stage:tizen`. This builds the shared web client and copies `dist/` plus this manifest into `platforms/tizen/package/`. The staging folder is generated and is not committed.
+From `platforms/web-tv-app` run `npm run stage:tizen`. This builds the shared web client and copies `dist/` plus this manifest into `platforms/tizen/package/`. `npm run package:tizen` also writes an unsigned `DRIFT.wgt` archive. Signing still requires a Samsung certificate profile. The staging and unsigned output folders are generated and are not committed.
 
 ## Still required
 

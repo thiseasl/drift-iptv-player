@@ -44,6 +44,12 @@ struct ContentView: View {
     @State private var showRenameProfile = false
     @State private var renameProfileName = ""
     @State private var showDeleteProfileConfirmation = false
+    @State private var showKidsPINPrompt = false
+    @State private var kidsPINMode: KidsPINPrompt = .setup
+    @State private var kidsPINValue = ""
+    @State private var kidsPINConfirmation = ""
+    @State private var pendingProfileID: String?
+    @State private var pendingDeleteProfile = false
     @State private var favoriteIDs = IOSProfileStore.loadFavoriteIDs(
         profileID: IOSProfileStore.loadActiveProfileID()
     )
@@ -73,6 +79,16 @@ struct ContentView: View {
         IOSAdultContentPolicy.isAdultContent(title: channel.name, category: channel.groupTitle)
     }
 
+    private func requestProfileSwitch(_ profileID: String) {
+        guard profiles.contains(where: { $0.id == profileID }), profileID != activeProfileID else { return }
+        if isKidsProfile {
+            beginKidsPINCheck(.leaveProfile)
+            pendingProfileID = profileID
+            return
+        }
+        activateProfile(profileID)
+    }
+
     private func activateProfile(_ profileID: String) {
         guard profiles.contains(where: { $0.id == profileID }) else { return }
         activeProfileID = profileID
@@ -85,6 +101,78 @@ struct ContentView: View {
         favoritesOnly = false
         selectedGroup = "All"
         resumeEpisodeID = nil
+    }
+
+    private func requestKidsModeToggle() {
+        if isKidsProfile {
+            beginKidsPINCheck(.disable)
+            return
+        }
+        toggleKidsMode()
+    }
+
+    private func beginKidsPINCheck(_ mode: KidsPINPrompt) {
+        kidsPINValue = ""
+        kidsPINConfirmation = ""
+        if mode != .deleteProfile { pendingDeleteProfile = false }
+        if mode == .setup, IOSKidsModePINStore.hasPIN {
+            kidsPINMode = .confirmCurrent
+            showKidsPINPrompt = true
+            return
+        }
+        if mode != .setup, IOSKidsModePINStore.pinIsAvailable() == nil {
+            errorMessage = "The Kids Mode PIN could not be read from the Keychain."
+            pendingProfileID = nil
+            return
+        }
+        if mode != .setup, !IOSKidsModePINStore.hasPIN {
+            kidsPINMode = .setup
+            showKidsPINPrompt = true
+            errorMessage = "Set a Kids Mode PIN before turning parental filtering off."
+            return
+        }
+        kidsPINMode = mode
+        showKidsPINPrompt = true
+    }
+
+    private func submitKidsPIN() {
+        if kidsPINMode == .setup {
+            guard kidsPINValue == kidsPINConfirmation, IOSKidsModePINStore.save(kidsPINValue) else {
+                errorMessage = "Use a matching PIN containing 6–12 digits."
+                return
+            }
+            showKidsPINPrompt = false
+            kidsPINValue = ""
+            kidsPINConfirmation = ""
+            return
+        }
+        guard IOSKidsModePINStore.verify(kidsPINValue) else {
+            errorMessage = "Incorrect Kids Mode PIN."
+            return
+        }
+        if kidsPINMode == .confirmCurrent {
+            kidsPINValue = ""
+            kidsPINConfirmation = ""
+            kidsPINMode = .setup
+            showKidsPINPrompt = true
+            return
+        }
+        showKidsPINPrompt = false
+        kidsPINValue = ""
+        switch kidsPINMode {
+        case .disable:
+            toggleKidsMode()
+        case .leaveProfile:
+            if let pendingProfileID {
+                activateProfile(pendingProfileID)
+            }
+        case .deleteProfile:
+            showDeleteProfileConfirmation = true
+        case .setup, .confirmCurrent:
+            break
+        }
+        pendingProfileID = nil
+        pendingDeleteProfile = false
     }
 
     private func toggleKidsMode() {
@@ -371,7 +459,7 @@ struct ContentView: View {
                     Menu {
                         ForEach(profiles) { profile in
                             Button {
-                                activateProfile(profile.id)
+                                requestProfileSwitch(profile.id)
                             } label: {
                                 if profile.id == activeProfileID {
                                     Label(profile.name, systemImage: "checkmark")
@@ -388,11 +476,20 @@ struct ContentView: View {
                             Label("Add profile", systemImage: "plus")
                         }
                         Button {
-                            toggleKidsMode()
+                            requestKidsModeToggle()
                         } label: {
                             Label(
                                 isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode",
                                 systemImage: "figure.child"
+                            )
+                        }
+                        Button {
+                            pendingProfileID = nil
+                            beginKidsPINCheck(.setup)
+                        } label: {
+                            Label(
+                                IOSKidsModePINStore.hasPIN ? "Change Kids Mode PIN" : "Set Kids Mode PIN",
+                                systemImage: "lock"
                             )
                         }
                         Button {
@@ -402,7 +499,12 @@ struct ContentView: View {
                             Label("Rename current profile", systemImage: "pencil")
                         }
                         Button(role: .destructive) {
-                            showDeleteProfileConfirmation = true
+                            if isKidsProfile {
+                                pendingDeleteProfile = true
+                                beginKidsPINCheck(.deleteProfile)
+                            } else {
+                                showDeleteProfileConfirmation = true
+                            }
                         } label: {
                             Label("Delete current profile", systemImage: "trash")
                         }
@@ -880,6 +982,25 @@ struct ContentView: View {
                 searchText = ""
                 selectedGroup = "All"
                 favoritesOnly = false
+            }
+            .alert(kidsPINMode == .setup ? "Set Kids Mode PIN" : "Enter Kids Mode PIN", isPresented: $showKidsPINPrompt) {
+                SecureField("PIN", text: $kidsPINValue)
+                    .keyboardType(.numberPad)
+                if kidsPINMode == .setup {
+                    SecureField("Confirm PIN", text: $kidsPINConfirmation)
+                        .keyboardType(.numberPad)
+                }
+                Button("Cancel", role: .cancel) {
+                    kidsPINValue = ""
+                    kidsPINConfirmation = ""
+                    pendingProfileID = nil
+                    pendingDeleteProfile = false
+                }
+                Button(kidsPINMode == .setup ? "Save PIN" : "Unlock") { submitKidsPIN() }
+            } message: {
+                Text(kidsPINMode == .setup
+                     ? "Create a 6–12 digit PIN. It is stored as a hash in the Keychain and is required to turn Kids Mode off."
+                     : "Kids Mode stays on until the PIN is entered.")
             }
             .alert("Create profile", isPresented: $showCreateProfile) {
                 TextField("Profile name", text: $newProfileName)
@@ -1476,17 +1597,32 @@ private struct SeriesEpisodesSheet: View {
 private struct NativePlayerSurface: UIViewRepresentable {
     let player: AVPlayer
     let gravity: AVLayerVideoGravity
+    @Binding var pictureInPictureController: AVPictureInPictureController?
 
     func makeUIView(context: Context) -> PlayerSurfaceView {
         let view = PlayerSurfaceView()
         view.playerLayer.player = player
         view.playerLayer.videoGravity = gravity
+        configurePictureInPicture(for: view)
         return view
     }
 
     func updateUIView(_ uiView: PlayerSurfaceView, context: Context) {
         uiView.playerLayer.player = player
         uiView.playerLayer.videoGravity = gravity
+        if pictureInPictureController?.playerLayer !== uiView.playerLayer {
+            configurePictureInPicture(for: uiView)
+        }
+    }
+
+    private func configurePictureInPicture(for view: PlayerSurfaceView) {
+        guard AVPictureInPictureController.isPictureInPictureSupported() else {
+            pictureInPictureController = nil
+            return
+        }
+        let controller = AVPictureInPictureController(playerLayer: view.playerLayer)
+        controller?.canStartPictureInPictureAutomaticallyFromInline = true
+        pictureInPictureController = controller
     }
 }
 
@@ -1527,6 +1663,7 @@ private struct PlayerSheet: View {
     @State private var subtitleOptions: [AVMediaSelectionOption] = []
     @State private var selectedAudioIndex = 0
     @State private var selectedSubtitleIndex: Int?
+    @State private var pictureInPictureController: AVPictureInPictureController?
 
     private var isSeekable: Bool { duration.isFinite && duration > 0 }
 
@@ -1534,7 +1671,11 @@ private struct PlayerSheet: View {
         NavigationStack {
             Group {
                 if let player {
-                    NativePlayerSurface(player: player, gravity: videoGravity)
+                    NativePlayerSurface(
+                        player: player,
+                        gravity: videoGravity,
+                        pictureInPictureController: $pictureInPictureController
+                    )
                         .background(.black)
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
@@ -1662,6 +1803,18 @@ private struct PlayerSheet: View {
                         Image(systemName: "aspectratio")
                     }
                     .accessibilityLabel("Aspect ratio")
+                    if pictureInPictureController != nil {
+                        Button {
+                            if pictureInPictureController?.isPictureInPictureActive == true {
+                                pictureInPictureController?.stopPictureInPicture()
+                            } else {
+                                pictureInPictureController?.startPictureInPicture()
+                            }
+                        } label: {
+                            Image(systemName: "pip")
+                        }
+                        .accessibilityLabel("Picture in Picture")
+                    }
                     if isSeekable {
                         Menu {
                             ForEach([0.5, 0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
@@ -1711,6 +1864,8 @@ private struct PlayerSheet: View {
             retryResetTask?.cancel()
             retryResetTask = nil
             saveCurrentProgress()
+            pictureInPictureController?.stopPictureInPicture()
+            pictureInPictureController = nil
             player?.pause()
             removeTimeObserver()
             player = nil
@@ -1955,4 +2110,12 @@ private struct PlayerSheet: View {
         player?.pause()
         startPlayback(resetRetryBudget: true)
     }
+}
+
+private enum KidsPINPrompt {
+    case setup
+    case confirmCurrent
+    case disable
+    case leaveProfile
+    case deleteProfile
 }
