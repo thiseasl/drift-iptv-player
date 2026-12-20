@@ -62,6 +62,10 @@ android {
             dimension = "device"
             applicationIdSuffix = ".mobile"
         }
+        create("fire") {
+            dimension = "device"
+            applicationIdSuffix = ".firetv"
+        }
     }
 
     buildTypes {

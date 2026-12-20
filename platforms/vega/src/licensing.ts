@@ -3,6 +3,7 @@ import { Crypto } from "@amazon-devices/keplercrypto";
 import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
+import { createKeplerCipher, readEncryptedSecret, writeEncryptedSecret, type VegaCipher, type VegaSecretStore } from "./vega-secure-storage";
 
 type Session = {
   access_token: string;
@@ -34,11 +35,33 @@ async function createInstallationUuid(): Promise<string> {
   });
 }
 
+const secretStore: VegaSecretStore = {
+  getItem: (key) => AsyncStorage.getItem(key),
+  setItem: (key, value) => AsyncStorage.setItem(key, value),
+  removeItem: (key) => AsyncStorage.removeItem(key),
+};
+
+let cipherPromise: Promise<VegaCipher> | null = null;
+
+async function licensingCipher(): Promise<VegaCipher> {
+  cipherPromise ??= createKeplerCipher();
+  return cipherPromise;
+}
+
+async function readLicensingSecret(key: string): Promise<string | null> {
+  return readEncryptedSecret(secretStore, await licensingCipher(), key);
+}
+
+async function writeLicensingSecret(key: string, value: string): Promise<void> {
+  await writeEncryptedSecret(secretStore, await licensingCipher(), key, value);
+}
+
 /**
  * Vega device activation client.
- * AsyncStorage is app-private but is not a hardware-backed secure vault. Do not treat
- * the stored refresh token as production-grade secret storage until a Vega secure-store
- * adapter is integrated and validated on physical Fire TV Vega hardware.
+ * Refresh tokens are stored as AES-GCM ciphertext using Amazon Vega Crypto.
+ * The wrapping key currently lives in app-private storage because Vega has no
+ * React Native KeyVault API. Hardware-backed KeyVault still requires a native
+ * bridge and retail-device validation.
  */
 export class VegaLicensingClient {
   private session: Session | null = null;
@@ -62,7 +85,7 @@ export class VegaLicensingClient {
       throw new Error("DRIFT sign-in returned an incomplete session.");
     }
     const session = data as Session;
-    await AsyncStorage.setItem("drift:licensing:session:v1", JSON.stringify(session));
+    await writeLicensingSecret("drift:licensing:session:v1", JSON.stringify(session));
     this.session = session;
     return session;
   }
@@ -71,7 +94,7 @@ export class VegaLicensingClient {
     if (this.session && (!this.session.expires_at || this.session.expires_at * 1000 > Date.now() + 60_000)) {
       return this.session;
     }
-    const saved = await AsyncStorage.getItem("drift:licensing:session:v1");
+    const saved = await readLicensingSecret("drift:licensing:session:v1");
     if (saved !== null) {
       let previous: Session;
       try {
@@ -83,6 +106,9 @@ export class VegaLicensingClient {
       }
       if (!previous.refresh_token) {
         throw new Error("The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+      }
+      if (!saved.startsWith("v1:")) {
+        await writeLicensingSecret("drift:licensing:session:v1", saved);
       }
       // A transient timeout or rejected refresh must not discard the only durable
       // anonymous identity. Creating a replacement account would orphan a paid licence.

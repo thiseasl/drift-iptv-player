@@ -70,8 +70,8 @@ jobs:
         # workers so parallel flavor tasks cannot read the snapshot while it is being written.
         run: ./gradlew --max-workers=1 test
 
-      - name: Assemble Android debug APK
-        run: ./gradlew --max-workers=1 assembleDebug
+      - name: Assemble Android debug APKs
+        run: ./gradlew --max-workers=1 assembleTvDebug assembleMobileDebug assembleFireDebug
 
       - name: Upload Room schema snapshot
         if: success()

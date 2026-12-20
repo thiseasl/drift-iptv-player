@@ -1,12 +1,14 @@
 import Foundation
 import Security
 
-public struct MacSavedSource: Codable, Equatable {
+public struct MacSavedSource: Codable, Equatable, Identifiable {
     public enum Kind: String, Codable {
         case m3u
         case xtream
     }
 
+    public let id: String
+    public var name: String
     public let kind: Kind
     public let playlistURL: String
     public let epgURL: String
@@ -14,8 +16,10 @@ public struct MacSavedSource: Codable, Equatable {
     public let username: String
     public let password: String
 
-    public init(kind: Kind, playlistURL: String = "", epgURL: String = "",
+    public init(id: String = UUID().uuidString, name: String = "", kind: Kind, playlistURL: String = "", epgURL: String = "",
                 server: String = "", username: String = "", password: String = "") {
+        self.id = id
+        self.name = name
         self.kind = kind
         self.playlistURL = playlistURL
         self.epgURL = epgURL
@@ -23,13 +27,82 @@ public struct MacSavedSource: Codable, Equatable {
         self.username = username
         self.password = password
     }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(String.self, forKey: .id) ?? UUID().uuidString
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        kind = try container.decode(Kind.self, forKey: .kind)
+        playlistURL = try container.decodeIfPresent(String.self, forKey: .playlistURL) ?? ""
+        epgURL = try container.decodeIfPresent(String.self, forKey: .epgURL) ?? ""
+        server = try container.decodeIfPresent(String.self, forKey: .server) ?? ""
+        username = try container.decodeIfPresent(String.self, forKey: .username) ?? ""
+        password = try container.decodeIfPresent(String.self, forKey: .password) ?? ""
+    }
+
+    public var displayName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        if kind == .m3u, let host = URL(string: playlistURL)?.host, !host.isEmpty { return host }
+        if !username.isEmpty { return username }
+        if !server.isEmpty { return server }
+        return kind == .m3u ? "Playlist" : "Xtream"
+    }
+
+    public func matches(_ other: MacSavedSource) -> Bool {
+        if kind != other.kind { return false }
+        if kind == .m3u { return playlistURL == other.playlistURL }
+        return server.caseInsensitiveCompare(other.server) == .orderedSame && username == other.username
+    }
 }
 
 public enum MacCredentialStore {
+    public static let maximumSources = 8
     private static let service = "com.drift.iptvplayer.macos.sources"
     private static let account = "active-source"
+    private static let listAccount = "saved-sources"
 
     public static func load() -> MacSavedSource? {
+        loadAll().first
+    }
+
+    public static func loadAll() -> [MacSavedSource] {
+        if let listed = read([MacSavedSource].self, account: listAccount), !listed.isEmpty {
+            return Array(listed.prefix(maximumSources))
+        }
+        if let legacy = read(MacSavedSource.self, account: account) {
+            return [legacy]
+        }
+        return []
+    }
+
+    public static func save(_ source: MacSavedSource) throws {
+        var sources = loadAll().filter { !$0.matches(source) && $0.id != source.id }
+        sources.insert(source, at: 0)
+        try write(Array(sources.prefix(maximumSources)), account: listAccount)
+        try write(source, account: account)
+    }
+
+    public static func delete() throws {
+        var sources = loadAll()
+        if let active = sources.first {
+            sources.removeAll { $0.id == active.id || $0.matches(active) }
+        }
+        if sources.isEmpty {
+            try deleteAccount(listAccount)
+            try deleteAccount(account)
+            return
+        }
+        try write(sources, account: listAccount)
+        try write(sources[0], account: account)
+    }
+
+    public static func deleteAll() throws {
+        try deleteAccount(listAccount)
+        try deleteAccount(account)
+    }
+
+    private static func read<T: Decodable>(_ type: T.Type, account: String) -> T? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -40,11 +113,11 @@ public enum MacCredentialStore {
         var result: CFTypeRef?
         guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
               let data = result as? Data else { return nil }
-        return try? JSONDecoder().decode(MacSavedSource.self, from: data)
+        return try? JSONDecoder().decode(type, from: data)
     }
 
-    public static func save(_ source: MacSavedSource) throws {
-        let data = try JSONEncoder().encode(source)
+    private static func write<T: Encodable>(_ value: T, account: String) throws {
+        let data = try JSONEncoder().encode(value)
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -65,7 +138,7 @@ public enum MacCredentialStore {
         }
     }
 
-    public static func delete() throws {
+    private static func deleteAccount(_ account: String) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,

@@ -1,4 +1,6 @@
+import AppKit
 import AVKit
+import CryptoKit
 import Security
 import DRIFTmacOSCore
 import SwiftUI
@@ -28,6 +30,9 @@ struct MacContentView: View {
     @State private var xtreamServer = ""
     @State private var xtreamUsername = ""
     @State private var xtreamPassword = ""
+    @State private var savedSources: [MacSavedSource] = MacCredentialStore.loadAll()
+    @State private var selectedSavedSourceID = MacCredentialStore.load()?.id ?? ""
+    @State private var sourceName = MacCredentialStore.load()?.name ?? ""
     @State private var epgByChannel: [String: [MacEPGProgramme]] = [:]
     @State private var channels: [MacChannel] = []
     @State private var seriesCatalogue: [MacXtreamSeriesItem] = []
@@ -140,6 +145,18 @@ struct MacContentView: View {
                     Text("Xtream").tag("Xtream")
                 }
                 .pickerStyle(.segmented)
+                if !savedSources.isEmpty {
+                    Picker("Saved sources", selection: $selectedSavedSourceID) {
+                        ForEach(savedSources) { source in
+                            Text(source.displayName).tag(source.id)
+                        }
+                    }
+                    .onChange(of: selectedSavedSourceID) { _, sourceID in
+                        applySavedSource(id: sourceID)
+                    }
+                }
+                TextField("Source name", text: $sourceName)
+                    .textFieldStyle(.roundedBorder)
                 Button("Forget saved source", role: .destructive) { forgetSavedSource() }
                     .frame(maxWidth: .infinity, alignment: .trailing)
                 Picker("Profile", selection: $activeProfileID) {
@@ -325,6 +342,10 @@ struct MacContentView: View {
                         if selectedChannel?.kind == .episode {
                             Button("Next episode") { stepChannel(by: 1) }
                         }
+                        Button("Fullscreen") {
+                            NSApp.keyWindow?.toggleFullScreen(nil)
+                        }
+                        .keyboardShortcut("f", modifiers: [.command, .control])
                         if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
                             Menu("Audio") {
                                 ForEach(Array(audioSelectionGroup.options.enumerated()), id: \.offset) { entry in
@@ -475,15 +496,27 @@ struct MacContentView: View {
     }
 
     private func restoreSavedSource() {
-        if let saved = MacCredentialStore.load() {
-            sourceMode = saved.kind == .m3u ? "M3U" : "Xtream"
-            playlistAddress = saved.playlistURL
-            epgAddress = saved.epgURL
-            xtreamServer = saved.server
-            xtreamUsername = saved.username
-            xtreamPassword = saved.password
+        savedSources = MacCredentialStore.loadAll()
+        if let saved = savedSources.first {
+            applySavedSource(saved)
         }
         restoreBookmarkedPlaylist()
+    }
+
+    private func applySavedSource(id: String) {
+        guard let saved = savedSources.first(where: { $0.id == id }) else { return }
+        applySavedSource(saved)
+    }
+
+    private func applySavedSource(_ saved: MacSavedSource) {
+        selectedSavedSourceID = saved.id
+        sourceName = saved.name
+        sourceMode = saved.kind == .m3u ? "M3U" : "Xtream"
+        playlistAddress = saved.playlistURL
+        epgAddress = saved.epgURL
+        xtreamServer = saved.server
+        xtreamUsername = saved.username
+        xtreamPassword = saved.password
     }
 
     private func restoreBookmarkedPlaylist() {
@@ -521,7 +554,18 @@ struct MacContentView: View {
     }
 
     private func persistSavedSource(kind: MacSavedSource.Kind) {
+        let existing = savedSources.first { candidate in
+            candidate.matches(MacSavedSource(
+                kind: kind,
+                playlistURL: playlistAddress,
+                server: xtreamServer,
+                username: xtreamUsername
+            ))
+        }
+        let trimmedName = sourceName.trimmingCharacters(in: .whitespacesAndNewlines)
         let saved = MacSavedSource(
+            id: existing?.id ?? UUID().uuidString,
+            name: String(trimmedName.prefix(24)),
             kind: kind,
             playlistURL: playlistAddress,
             epgURL: epgAddress,
@@ -531,6 +575,9 @@ struct MacContentView: View {
         )
         do {
             try MacCredentialStore.save(saved)
+            savedSources = MacCredentialStore.loadAll()
+            selectedSavedSourceID = saved.id
+            sourceName = saved.displayName
         } catch {
             importNote = "Source loaded, but macOS Keychain could not save it. Re-enter the details next time."
         }
@@ -539,12 +586,20 @@ struct MacContentView: View {
     private func forgetSavedSource() {
         do {
             try MacCredentialStore.delete()
+            savedSources = MacCredentialStore.loadAll()
             playlistAddress = ""
             epgAddress = ""
             xtreamServer = ""
             xtreamUsername = ""
             xtreamPassword = ""
-            importNote = "Saved provider details removed from this Mac."
+            sourceName = ""
+            selectedSavedSourceID = ""
+            if let next = savedSources.first {
+                applySavedSource(next)
+                importNote = "Selected saved source removed. Another saved source is ready to connect."
+            } else {
+                importNote = "Saved provider details removed from this Mac."
+            }
         } catch {
             errorMessage = "Could not remove saved provider details: \(error.localizedDescription)"
         }
@@ -993,7 +1048,13 @@ private enum KidsModePINStore {
 
     static func verify(_ pin: String) -> Bool {
         guard let stored = load() else { return false }
-        return stored == pin
+        if stored.hasPrefix("v1:") {
+            return stored == hashed(pin)
+        }
+        // Migrate the earlier plaintext Keychain PIN after a successful check.
+        guard stored == pin else { return false }
+        try? save(pin)
+        return true
     }
 
     static func save(_ pin: String) throws {
@@ -1002,7 +1063,7 @@ private enum KidsModePINStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: account
         ]
-        let data = Data(pin.utf8)
+        let data = Data(hashed(pin).utf8)
         let attributes: [String: Any] = [
             kSecValueData as String: data,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
@@ -1016,6 +1077,11 @@ private enum KidsModePINStore {
         } else if status != errSecSuccess {
             throw PINError.keychain(status)
         }
+    }
+
+    private static func hashed(_ pin: String) -> String {
+        let digest = SHA256.hash(data: Data("drift.macos.kids.\(pin)".utf8))
+        return "v1:" + digest.map { String(format: "%02x", $0) }.joined()
     }
 
     private static func load() -> String? {

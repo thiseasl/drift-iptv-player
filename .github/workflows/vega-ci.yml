@@ -55,3 +55,5 @@ jobs:
         run: npm run test:adaptive-playback
       - name: Test secure installation ID generation
         run: npm run test:installation-id
+      - name: Test encrypted Vega licensing storage
+        run: npm run test:secure-storage

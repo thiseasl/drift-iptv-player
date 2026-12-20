@@ -14,7 +14,8 @@
     "test:playlist-limits": "node --experimental-strip-types --test src/playlist-limits.test.mjs",
     "build:shaka": "node scripts/build-shaka.mjs",
     "test:adaptive-playback": "node --experimental-strip-types --test src/adaptive-playback.test.mjs",
-    "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs"
+    "test:installation-id": "node --experimental-strip-types --test src/installation-id.test.mjs",
+    "test:secure-storage": "node --experimental-strip-types --test src/vega-secure-storage.test.mjs"
   },
   "dependencies": {
     "@amazon-devices/react-native-kepler": "~4.0.0",

@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -162,14 +163,40 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { prefs -> prefs[TRAILERS_AUTOPLAY] = enabled }
     }
 
-    /** Four-digit parental PIN; empty when none is set. */
-    val parentalPin: Flow<String> = context.dataStore.data.map { prefs -> prefs[PARENTAL_PIN_ENCRYPTED]?.let(secretStorage::decrypt) ?: prefs[PARENTAL_PIN].orEmpty() }
+    /** True when a Kids Mode PIN is stored. The raw PIN is never exposed to the UI. */
+    val parentalPinSet: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        !prefs[PARENTAL_PIN_HASH].isNullOrBlank() ||
+            !prefs[PARENTAL_PIN_ENCRYPTED].isNullOrBlank() ||
+            !prefs[PARENTAL_PIN].isNullOrBlank()
+    }
 
     suspend fun setParentalPin(pin: String) {
         context.dataStore.edit { prefs ->
-            if (pin.isBlank()) prefs.remove(PARENTAL_PIN_ENCRYPTED) else prefs[PARENTAL_PIN_ENCRYPTED] = secretStorage.encrypt(pin)
+            if (pin.isBlank()) {
+                prefs.remove(PARENTAL_PIN_HASH)
+                prefs.remove(PARENTAL_PIN_ENCRYPTED)
+            } else if (ParentalPinHasher.isValidNewPin(pin)) {
+                prefs[PARENTAL_PIN_HASH] = ParentalPinHasher.createRecord(pin)
+                prefs.remove(PARENTAL_PIN_ENCRYPTED)
+            }
             prefs.remove(PARENTAL_PIN)
         }
+    }
+
+    suspend fun verifyParentalPin(pin: String): Boolean {
+        val prefs = context.dataStore.data.first()
+        val hashed = prefs[PARENTAL_PIN_HASH]
+        if (!hashed.isNullOrBlank()) return ParentalPinHasher.verify(pin, hashed)
+        val legacy = prefs[PARENTAL_PIN_ENCRYPTED]?.let(secretStorage::decrypt) ?: prefs[PARENTAL_PIN].orEmpty()
+        if (legacy.isEmpty() || pin != legacy) return false
+        if (ParentalPinHasher.isValidNewPin(legacy)) {
+            context.dataStore.edit { stored ->
+                stored[PARENTAL_PIN_HASH] = ParentalPinHasher.createRecord(legacy)
+                stored.remove(PARENTAL_PIN_ENCRYPTED)
+                stored.remove(PARENTAL_PIN)
+            }
+        }
+        return true
     }
 
     /** Tunneled playback: the video hardware keeps audio and video in sync. */
@@ -453,6 +480,7 @@ class SettingsStore(private val context: Context) {
         val HARDWARE_AV_SYNC = booleanPreferencesKey("hardware_av_sync")
         val PARENTAL_PIN = stringPreferencesKey("parental_pin")
         val PARENTAL_PIN_ENCRYPTED = stringPreferencesKey("parental_pin_encrypted_v1")
+        val PARENTAL_PIN_HASH = stringPreferencesKey("parental_pin_hash_v1")
         val FRAME_RATE_MATCHING = booleanPreferencesKey("frame_rate_matching")
         val PLAYER_ASPECT = stringPreferencesKey("player_aspect")
         val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
@@ -466,6 +494,6 @@ class SettingsStore(private val context: Context) {
         const val DEFAULT_PROFILE_ID = "default"
         const val DEFAULT_AUTO_REFRESH_HOUR = 3
         const val DEFAULT_CATEGORY_FILTER = "NL, UK, US, USA, EN"
-        const val MAX_PLAYLISTS = 3
+        const val MAX_PLAYLISTS = 8
     }
 }

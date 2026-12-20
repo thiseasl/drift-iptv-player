@@ -23,6 +23,7 @@ import { ShakaPlayer, type ShakaPlayerSettings } from "./shakaplayer/ShakaPlayer
 import { getAdaptiveStreamType, type AdaptiveStreamType } from "./adaptive-playback";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
+import { createKeplerCipher, readEncryptedSecret, writeEncryptedSecret, type VegaCipher, type VegaSecretStore } from "./vega-secure-storage";
 import { RequestGeneration } from "./request-generation";
 import { exceedsPlaylistByteLimit, MAX_PLAYLIST_BYTES } from "./playlist-limits";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
@@ -35,7 +36,28 @@ import {
   filterAdultContent,
   isAdultContent,
   buildProfileLibraryKey,
+  createParentalPinRecord,
+  createProfileId,
+  DEFAULT_PROFILE,
+  isKidsProfile as profileIsKids,
+  isValidParentalPin,
+  MAX_PROFILES,
+  migrateLegacyProfiles,
+  parseParentalPinRecord,
+  parseProfileList,
+  parseSavedSources,
+  serializeProfileList,
+  serializeSavedSources,
+  upsertSavedSource,
+  validatedProfileName,
+  validatedSourceName,
+  verifyParentalPin,
+  canRetryPlayback,
+  playbackRetryDelayMs,
+  shouldRetryPlayback,
+  type SavedSourceRecord,
   type ProfileId,
+  type TvProfile,
   type PlaylistChannel,
   type XmltvNowNext,
   type XtreamCredentials,
@@ -184,6 +206,39 @@ function parseStoredProgress(value: string | null): Record<string, number> {
   } catch { return {}; }
 }
 
+const vegaSecretStore: VegaSecretStore = {
+  getItem: (key) => AsyncStorage.getItem(key),
+  setItem: (key, value) => AsyncStorage.setItem(key, value),
+  removeItem: (key) => AsyncStorage.removeItem(key),
+};
+
+let vegaCipherPromise: Promise<VegaCipher> | null = null;
+
+async function vegaCipher(): Promise<VegaCipher> {
+  vegaCipherPromise ??= createKeplerCipher();
+  return vegaCipherPromise;
+}
+
+async function writeVegaXtreamPassword(accountKey: string, username: string, password: string): Promise<void> {
+  await writeEncryptedSecret(
+    vegaSecretStore,
+    await vegaCipher(),
+    `drift:xtream:${accountKey}`,
+    JSON.stringify({ username, password }),
+  );
+}
+
+async function restoreVegaXtreamPassword(accountKey: string): Promise<string | null> {
+  const raw = await readEncryptedSecret(vegaSecretStore, await vegaCipher(), `drift:xtream:${accountKey}`);
+  if (!raw) return null;
+  const saved = JSON.parse(raw) as { password?: string };
+  return saved.password ?? null;
+}
+
+async function deleteVegaXtreamPassword(accountKey: string): Promise<void> {
+  await AsyncStorage.removeItem(`drift:xtream:${accountKey}`);
+}
+
 export default function App() {
   const [mode, setMode] = useState<SourceMode>("m3u");
   const [playlistUrl, setPlaylistUrl] = useState("");
@@ -210,9 +265,23 @@ export default function App() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const [watchProgress, setWatchProgress] = useState<Record<string, number>>({});
+  const [profiles, setProfiles] = useState<TvProfile[]>([DEFAULT_PROFILE]);
+  const [profileName, setProfileName] = useState("");
   const [activeProfileId, setActiveProfileId] = useState<ProfileId>("default");
   const [profileReady, setProfileReady] = useState(false);
+  const [kidsPin, setKidsPin] = useState("");
+  const [kidsPinVisible, setKidsPinVisible] = useState(false);
+  const [pendingKidsProfile, setPendingKidsProfile] = useState<ProfileId | null>(null);
+  const [pendingKidsDisable, setPendingKidsDisable] = useState(false);
+  const [pendingKidsDelete, setPendingKidsDelete] = useState(false);
+  const [savingKidsPin, setSavingKidsPin] = useState(false);
+  const [savedSources, setSavedSources] = useState<SavedSourceRecord[]>([]);
+  const [sourceName, setSourceName] = useState("");
+  const [selectedSavedSourceId, setSelectedSavedSourceId] = useState("");
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>("ALL");
+  const [videoScalingMode, setVideoScalingMode] = useState<"fit" | "fill" | "strech">("fit");
+  const [audioTrackIndex, setAudioTrackIndex] = useState(0);
+  const [subtitleTrackIndex, setSubtitleTrackIndex] = useState(-1);
   const [premiumVisible, setPremiumVisible] = useState(false);
   const [premiumDeviceCode, setPremiumDeviceCode] = useState("Not registered");
   const [premiumStatus, setPremiumStatus] = useState("Open to register this installation.");
@@ -231,6 +300,7 @@ export default function App() {
   const watchProgressRef = useRef<Record<string, number>>({});
   const activePlaybackIdRef = useRef<string | null>(null);
   const playbackGenerationRef = useRef(0);
+  const playbackRetryAttemptRef = useRef(0);
   const seriesRequestGenerationRef = useRef(new RequestGeneration());
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const profileLoadGenerationRef = useRef(0);
@@ -273,11 +343,34 @@ export default function App() {
 
   useEffect(() => {
     void initializePlayer();
-    void AsyncStorage.getItem("drift:active-profile")
-      .then((value) => {
-        const profile: ProfileId = value === "kids" ? "kids" : "default";
+    void Promise.all([
+      AsyncStorage.getItem("drift:active-profile"),
+      AsyncStorage.getItem("drift:profiles"),
+      AsyncStorage.getItem("drift:saved-sources"),
+    ])
+      .then(([activeValue, storedProfiles, storedSources]) => {
+        const restoredSources = parseSavedSources(storedSources);
+        setSavedSources(restoredSources);
+        const lastSource = restoredSources[0];
+        if (lastSource) {
+          setSelectedSavedSourceId(lastSource.id);
+          setSourceName(lastSource.name);
+          setMode(lastSource.type);
+          if (lastSource.type === "m3u") setPlaylistUrl(lastSource.playlistUrl ?? "");
+          else {
+            setServer(lastSource.host ?? "");
+            setUsername(lastSource.username ?? "");
+          }
+          if (lastSource.xmltvUrl) setXmltvUrl(lastSource.xmltvUrl);
+        }
+        const restoredProfiles = migrateLegacyProfiles(activeValue, parseProfileList(storedProfiles));
+        const profile: ProfileId = restoredProfiles.some((item) => item.id === activeValue)
+          ? (activeValue as string)
+          : DEFAULT_PROFILE.id;
+        setProfiles(restoredProfiles);
         activeProfileIdRef.current = profile;
         setActiveProfileId(profile);
+        void AsyncStorage.setItem("drift:profiles", serializeProfileList(restoredProfiles));
       })
       .catch(() => setError("The active profile could not be restored on this device."))
       .finally(() => setProfileReady(true));
@@ -329,7 +422,7 @@ export default function App() {
     return () => subscription.remove();
   }, [selectedChannel, selectedSeries]);
 
-  const isKidsProfile = activeProfileId === "kids";
+  const isKidsProfile = profileIsKids(profiles, activeProfileId);
 
   const categories = useMemo(() => {
     const visible = filterAdultContent(
@@ -389,6 +482,77 @@ export default function App() {
     }
   }
 
+  function applySavedSource(source: SavedSourceRecord): void {
+    setSelectedSavedSourceId(source.id);
+    setSourceName(source.name);
+    setMode(source.type);
+    if (source.type === "m3u") {
+      setPlaylistUrl(source.playlistUrl ?? "");
+    } else {
+      setServer(source.host ?? "");
+      setUsername(source.username ?? "");
+      setPassword("");
+      if (source.accountKey) {
+        void restoreVegaXtreamPassword(source.accountKey).then((savedPassword) => {
+          if (savedPassword) setPassword(savedPassword);
+        }).catch(() => {
+          setError("The saved Xtream password could not be restored. Re-enter it to connect.");
+        });
+      }
+    }
+    setXmltvUrl(source.xmltvUrl ?? "");
+  }
+
+  async function rememberSavedSource(input: {
+    type: "m3u" | "xtream";
+    playlistUrl?: string;
+    host?: string;
+    username?: string;
+    password?: string;
+  }): Promise<void> {
+    const existing = savedSources.find((source) => {
+      if (input.type === "m3u") return source.type === "m3u" && source.playlistUrl === input.playlistUrl;
+      return source.type === "xtream"
+        && source.host?.toLowerCase() === input.host?.toLowerCase()
+        && source.username === input.username;
+    });
+    const typedName = validatedSourceName(sourceName);
+    const fallbackName = input.type === "m3u"
+      ? (input.playlistUrl ?? "Playlist")
+      : (input.username || input.host || "Xtream");
+    const accountKey = input.type === "xtream"
+      ? (existing?.accountKey ?? `xt${Date.now().toString(16)}`)
+      : undefined;
+    if (input.type === "xtream" && input.password && accountKey) {
+      await writeVegaXtreamPassword(accountKey, input.username ?? "", input.password);
+    }
+    const record: SavedSourceRecord = {
+      id: existing?.id ?? `s${Date.now().toString(16)}`,
+      name: typedName ?? validatedSourceName(fallbackName.slice(0, 24)) ?? "Source",
+      type: input.type,
+      playlistUrl: input.playlistUrl,
+      host: input.host,
+      username: input.username,
+      xmltvUrl: xmltvUrl.trim() || undefined,
+      accountKey,
+    };
+    const next = upsertSavedSource(savedSources, record);
+    setSavedSources(next);
+    setSelectedSavedSourceId(record.id);
+    setSourceName(record.name);
+    await AsyncStorage.setItem("drift:saved-sources", serializeSavedSources(next));
+  }
+
+  async function forgetSelectedSavedSource(): Promise<void> {
+    if (!selectedSavedSourceId) return;
+    const selected = savedSources.find((source) => source.id === selectedSavedSourceId);
+    if (selected?.accountKey) await deleteVegaXtreamPassword(selected.accountKey);
+    const next = savedSources.filter((source) => source.id !== selectedSavedSourceId);
+    setSavedSources(next);
+    setSelectedSavedSourceId("");
+    await AsyncStorage.setItem("drift:saved-sources", serializeSavedSources(next));
+  }
+
   async function connectSource() {
     if (loading) return;
     setLoading(true);
@@ -409,6 +573,7 @@ export default function App() {
         setChannels(parsed);
         setCredentials(null);
         setCatalogueMode("TV");
+        await rememberSavedSource({ type: "m3u", playlistUrl: url });
         await loadXmltvGuide();
       } else {
         const credentials: XtreamCredentials = {
@@ -446,6 +611,12 @@ export default function App() {
         });
         if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
         setChannels(parsed);
+        await rememberSavedSource({
+          type: "xtream",
+          host: credentials.host,
+          username: credentials.username,
+          password: credentials.password,
+        });
         await loadXmltvGuide();
       }
       const scope = makeSourceScope(sourceIdentity);
@@ -526,6 +697,25 @@ export default function App() {
 
   async function switchProfile(profileId: ProfileId): Promise<void> {
     if (profileId === activeProfileId) return;
+    if (isKidsProfile && !profileIsKids(profiles, profileId)) {
+      const saved = parseParentalPinRecord(await AsyncStorage.getItem("drift:kids-pin"));
+      if (!saved) {
+        setSavingKidsPin(true);
+        setKidsPinVisible(true);
+        setPendingKidsProfile(null);
+        setError("Set a Kids Mode PIN before leaving Kids Mode.");
+        return;
+      }
+      setSavingKidsPin(false);
+      setKidsPinVisible(true);
+      setPendingKidsProfile(profileId);
+      setKidsPin("");
+      return;
+    }
+    await applyProfile(profileId);
+  }
+
+  async function applyProfile(profileId: ProfileId): Promise<void> {
     activeProfileIdRef.current = profileId;
     stopPlayback();
     seriesRequestGenerationRef.current.invalidate();
@@ -551,6 +741,59 @@ export default function App() {
     if (scope && activeProfileIdRef.current === profileId) {
       await loadLibraryForSource(scope, profileId);
     }
+  }
+
+  async function submitKidsPin(): Promise<void> {
+    const pin = kidsPin.trim();
+    const saved = parseParentalPinRecord(await AsyncStorage.getItem("drift:kids-pin"));
+    if (pendingKidsProfile) {
+      if (!(await verifyParentalPin(pin, saved))) {
+        setError("Incorrect Kids Mode PIN.");
+        return;
+      }
+      const next = pendingKidsProfile;
+      const disableKids = pendingKidsDisable;
+      const deleteKids = pendingKidsDelete;
+      setPendingKidsProfile(null);
+      setPendingKidsDisable(false);
+      setPendingKidsDelete(false);
+      setKidsPin("");
+      setKidsPinVisible(false);
+      if (disableKids) {
+        const updated = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, kids: false } : profile);
+        setProfiles(updated);
+        await AsyncStorage.setItem("drift:profiles", serializeProfileList(updated));
+        return;
+      }
+      if (deleteKids) {
+        const updated = profiles.filter((profile) => profile.id !== activeProfileId);
+        setProfiles(updated);
+        await AsyncStorage.setItem("drift:profiles", serializeProfileList(updated));
+        await applyProfile(DEFAULT_PROFILE.id);
+        return;
+      }
+      await applyProfile(next);
+      return;
+    }
+    if (saved && savingKidsPin && !(await verifyParentalPin(pin, saved))) {
+      setError("Enter the current Kids Mode PIN before setting a new one.");
+      return;
+    }
+    if (saved && savingKidsPin) {
+      await AsyncStorage.removeItem("drift:kids-pin");
+      setKidsPin("");
+      setError("Enter a new 6–12 digit Kids Mode PIN.");
+      return;
+    }
+    if (!isValidParentalPin(pin)) {
+      setError("Use a Kids Mode PIN containing 6–12 digits.");
+      return;
+    }
+    await AsyncStorage.setItem("drift:kids-pin", JSON.stringify(await createParentalPinRecord(pin)));
+    setKidsPin("");
+    setKidsPinVisible(false);
+    setSavingKidsPin(false);
+    setError("");
   }
 
   function toggleFavorite(channelId: string): void {
@@ -669,6 +912,15 @@ export default function App() {
     } catch (reason) {
       if (pending.generation === playbackGenerationRef.current) {
         pendingAdaptivePlaybackRef.current = null;
+        if (shouldRetryPlayback(reason) && canRetryPlayback(playbackRetryAttemptRef.current)) {
+          playbackRetryAttemptRef.current += 1;
+          setError(`Connection interrupted. Retrying automatically (${playbackRetryAttemptRef.current}/3)…`);
+          await destroyAdaptivePlayer();
+          await new Promise((resolve) => setTimeout(resolve, playbackRetryDelayMs(playbackRetryAttemptRef.current)));
+          if (pending.generation !== playbackGenerationRef.current) return;
+          await playChannel(pending.channel, true);
+          return;
+        }
         setError(reason instanceof Error
           ? `Adaptive playback failed: ${reason.message}`
           : "Adaptive playback failed on this Vega device.");
@@ -738,6 +990,38 @@ export default function App() {
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Playback could not be resumed.");
     }
+  }
+
+  function cycleVideoScalingMode(): void {
+    setVideoScalingMode((current) => current === "fit" ? "fill" : current === "fill" ? "strech" : "fit");
+  }
+
+  function cycleAudioTrack(): void {
+    const tracks = playerRef.current?.audioTracks as unknown as ArrayLike<{ enabled: boolean }> | undefined;
+    if (!tracks || tracks.length === 0) {
+      setError("This stream does not expose selectable audio tracks.");
+      return;
+    }
+    const next = (audioTrackIndex + 1) % tracks.length;
+    for (let index = 0; index < tracks.length; index += 1) {
+      const track = tracks[index];
+      if (track) track.enabled = index === next;
+    }
+    setAudioTrackIndex(next);
+  }
+
+  function cycleSubtitleTrack(): void {
+    const tracks = playerRef.current?.textTracks as unknown as ArrayLike<{ mode: string }> | undefined;
+    if (!tracks || tracks.length === 0) {
+      setError("This stream does not expose selectable subtitle tracks.");
+      return;
+    }
+    const next = subtitleTrackIndex + 1 >= tracks.length ? -1 : subtitleTrackIndex + 1;
+    for (let index = 0; index < tracks.length; index += 1) {
+      const track = tracks[index];
+      if (track) track.mode = next === index ? "showing" : "disabled";
+    }
+    setSubtitleTrackIndex(next);
   }
 
   function seekBy(seconds: number): void {
@@ -868,7 +1152,7 @@ export default function App() {
       }
     }
   }
-  async function playChannel(channel: PlaylistChannel) {
+  async function playChannel(channel: PlaylistChannel, isRetry = false) {
     if (isKidsProfile && isAdultContent(channel.name, channel.groupTitle)) {
       setError("This item is hidden by Kids Mode.");
       return;
@@ -878,6 +1162,7 @@ export default function App() {
       return;
     }
     stopPlayback();
+    if (!isRetry) playbackRetryAttemptRef.current = 0;
     const generation = ++playbackGenerationRef.current;
     const adaptiveType = getAdaptiveStreamType(channel.streamUrl);
     const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
@@ -935,6 +1220,14 @@ export default function App() {
       }
     } catch (reason) {
       if (generation !== playbackGenerationRef.current) return;
+      if (shouldRetryPlayback(reason) && canRetryPlayback(playbackRetryAttemptRef.current)) {
+        playbackRetryAttemptRef.current += 1;
+        setError(`Connection interrupted. Retrying automatically (${playbackRetryAttemptRef.current}/3)…`);
+        await new Promise((resolve) => setTimeout(resolve, playbackRetryDelayMs(playbackRetryAttemptRef.current)));
+        if (generation !== playbackGenerationRef.current) return;
+        await playChannel(channel, true);
+        return;
+      }
       setError(reason instanceof Error ? reason.message : "Playback could not start on this Vega device.");
     }
   }
@@ -1085,6 +1378,7 @@ export default function App() {
             <View key={selectedChannel.id} style={styles.video}>
               <KeplerVideoSurfaceView
                 style={styles.video}
+                scalingmode={videoScalingMode}
                 onSurfaceViewCreated={onSurfaceViewCreated}
                 onSurfaceViewDestroyed={onSurfaceViewDestroyed}
               />
@@ -1095,7 +1389,12 @@ export default function App() {
               />
             </View>
           ) : (
-            <KeplerVideoView style={styles.video} videoPlayer={playerRef.current as VideoPlayer} />
+            <KeplerVideoView
+              style={styles.video}
+              videoPlayer={playerRef.current as VideoPlayer}
+              scalingmode={videoScalingMode}
+              showCaptions={subtitleTrackIndex >= 0}
+            />
           )}
           <View style={styles.transportRow}>
             <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(-10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
@@ -1107,6 +1406,15 @@ export default function App() {
             <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
               <Text style={styles.buttonText}>+10s</Text>
             </Pressable>
+            <Pressable focusable onPress={cycleAudioTrack} style={styles.transportButton}>
+              <Text style={styles.buttonText}>Audio</Text>
+            </Pressable>
+            <Pressable focusable onPress={cycleSubtitleTrack} style={styles.transportButton}>
+              <Text style={styles.buttonText}>{subtitleTrackIndex < 0 ? "Subtitles" : "Next subtitle"}</Text>
+            </Pressable>
+            <Pressable focusable onPress={cycleVideoScalingMode} style={styles.transportButton}>
+              <Text style={styles.buttonText}>{videoScalingMode === "fit" ? "Fit" : videoScalingMode === "fill" ? "Fill" : "Stretch"}</Text>
+            </Pressable>
             <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : "LIVE"}</Text>
           </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
@@ -1116,6 +1424,33 @@ export default function App() {
           <Text style={styles.eyebrow}>GET STARTED</Text>
           <Text style={styles.title}>Connect your source</Text>
           <Text style={styles.muted}>DRIFT is a player only. Use a playlist or provider account you are authorised to access.</Text>
+          {savedSources.length > 0 && (
+            <View style={styles.modeRow}>
+              {savedSources.map((source) => (
+                <Pressable
+                  key={source.id}
+                  focusable
+                  onPress={() => applySavedSource(source)}
+                  style={[styles.modeButton, selectedSavedSourceId === source.id && styles.modeActive]}
+                >
+                  <Text style={styles.buttonText}>{source.name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          <TextInput
+            value={sourceName}
+            onChangeText={setSourceName}
+            placeholder="Source name"
+            placeholderTextColor="#8793ad"
+            maxLength={24}
+            style={styles.input}
+          />
+          {!!selectedSavedSourceId && (
+            <Pressable focusable onPress={() => void forgetSelectedSavedSource()} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>Forget selected source</Text>
+            </Pressable>
+          )}
           <View style={styles.modeRow}>
             <Pressable focusable onPress={() => setMode("m3u")} style={[styles.modeButton, mode === "m3u" && styles.modeActive]}>
               <Text style={styles.buttonText}>M3U / M3U8</Text>
@@ -1156,7 +1491,7 @@ export default function App() {
             {loading || !profileReady ? <ActivityIndicator color="#ffffff" /> : <Text style={styles.buttonText}>Connect</Text>}
           </Pressable>
           {!!error && <Text style={styles.error}>{error}</Text>}
-          <Text style={styles.privacy}>Provider credentials remain in memory for this session and are not persisted by this foundation.</Text>
+          <Text style={styles.privacy}>Saved sources keep playlist URLs, Xtream host and username only. Passwords stay in memory for this session.</Text>
         </View>
       ) : (
         <View style={styles.catalogue}>
@@ -1184,19 +1519,142 @@ export default function App() {
             </Pressable>
           </View>
           <View style={styles.modeRow}>
-            {([
-              ["default", "Main profile"],
-              ["kids", "Kids Mode"],
-            ] as const).map(([profileId, label]) => (
+            {profiles.map((profile) => (
               <Pressable
-                key={profileId}
+                key={profile.id}
                 focusable
-                onPress={() => void switchProfile(profileId)}
-                style={[styles.modeButton, activeProfileId === profileId && styles.modeActive]}
+                onPress={() => void switchProfile(profile.id)}
+                style={[styles.modeButton, activeProfileId === profile.id && styles.modeActive]}
               >
-                <Text style={styles.buttonText}>{label}</Text>
+                <Text style={styles.buttonText}>{profile.kids ? `${profile.name} · Kids` : profile.name}</Text>
               </Pressable>
             ))}
+          </View>
+          <View style={styles.modeRow}>
+            <TextInput
+              value={profileName}
+              onChangeText={setProfileName}
+              placeholder="Profile name"
+              placeholderTextColor="#8793ad"
+              maxLength={24}
+              style={styles.input}
+            />
+            <Pressable
+              focusable
+              onPress={() => {
+                if (profiles.length >= MAX_PROFILES) {
+                  setError("DRIFT supports up to 8 profiles.");
+                  return;
+                }
+                const name = validatedProfileName(profileName);
+                if (!name) {
+                  setError("Enter a profile name of 1 to 24 characters.");
+                  return;
+                }
+                try {
+                  const next = [...profiles, { id: createProfileId(), name, kids: false }];
+                  setProfiles(next);
+                  void AsyncStorage.setItem("drift:profiles", serializeProfileList(next));
+                  setProfileName("");
+                  setError("");
+                } catch (profileError) {
+                  setError(profileError instanceof Error ? profileError.message : "The profile could not be created.");
+                }
+              }}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.buttonText}>Add profile</Text>
+            </Pressable>
+            <Pressable
+              focusable
+              onPress={() => {
+                const name = validatedProfileName(profileName);
+                if (!name) {
+                  setError("Enter a profile name of 1 to 24 characters.");
+                  return;
+                }
+                const next = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, name } : profile);
+                setProfiles(next);
+                void AsyncStorage.setItem("drift:profiles", serializeProfileList(next));
+                setError("");
+              }}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.buttonText}>Rename</Text>
+            </Pressable>
+            <Pressable
+              focusable
+              onPress={() => {
+                if (activeProfileId === DEFAULT_PROFILE.id) {
+                  setError("The Default profile cannot be deleted.");
+                  return;
+                }
+                if (isKidsProfile) {
+                  setPendingKidsDelete(true);
+                  setPendingKidsProfile(DEFAULT_PROFILE.id);
+                  setSavingKidsPin(false);
+                  setKidsPinVisible(true);
+                  setKidsPin("");
+                  return;
+                }
+                const next = profiles.filter((profile) => profile.id !== activeProfileId);
+                setProfiles(next);
+                void AsyncStorage.setItem("drift:profiles", serializeProfileList(next));
+                void applyProfile(DEFAULT_PROFILE.id);
+              }}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.buttonText}>Delete profile</Text>
+            </Pressable>
+            <Pressable
+              focusable
+              onPress={() => {
+                if (isKidsProfile) {
+                  setPendingKidsDisable(true);
+                  setPendingKidsProfile(activeProfileId);
+                  setSavingKidsPin(false);
+                  setKidsPinVisible(true);
+                  setKidsPin("");
+                  return;
+                }
+                const next = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, kids: true } : profile);
+                setProfiles(next);
+                void AsyncStorage.setItem("drift:profiles", serializeProfileList(next));
+              }}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.buttonText}>{isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode"}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.modeRow}>
+            <Pressable
+              focusable
+              onPress={() => {
+                setSavingKidsPin(true);
+                setKidsPinVisible(true);
+                setPendingKidsProfile(null);
+                setKidsPin("");
+              }}
+              style={styles.secondaryButton}
+            >
+              <Text style={styles.buttonText}>Set Kids Mode PIN</Text>
+            </Pressable>
+            {kidsPinVisible ? (
+              <>
+                <TextInput
+                  value={kidsPin}
+                  onChangeText={setKidsPin}
+                  placeholder="Kids Mode PIN"
+                  placeholderTextColor="#8793ad"
+                  secureTextEntry
+                  keyboardType="number-pad"
+                  style={styles.input}
+                />
+                <Pressable focusable onPress={() => void submitKidsPin()} style={styles.secondaryButton}>
+                  <Text style={styles.buttonText}>{savingKidsPin ? "Save PIN" : "Unlock"}</Text>
+                </Pressable>
+              </>
+            ) : null}
           </View>
           <View style={styles.modeRow}>
             {([

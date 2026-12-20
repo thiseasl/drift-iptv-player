@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="MainScene" extends="Scene">
+    <script type="text/brightscript" uri="pkg:/source/roku-library.brs" />
     <children>
         <Rectangle
             id="background"
@@ -72,8 +73,13 @@
             hintText="XMLTV EPG URL (optional)" />
 
         <Button
-            id="clearSavedSourceButton"
+            id="nextSavedSourceButton"
             translation="[1430,365]"
+            text="Next saved source" />
+
+        <Button
+            id="clearSavedSourceButton"
+            translation="[1680,365]"
             text="Forget saved source" />
 
         <Label
@@ -138,6 +144,27 @@
             id="premiumButton"
             translation="[1430,45]"
             text="Premium / Device" />
+
+        <Button id="profilesButton" translation="[1180,45]" text="Profiles" />
+        <Button id="kidsModeButton" translation="[980,45]" text="Kids Mode: Off" />
+
+        <Group id="profilesPanel" translation="[520,160]" visible="false">
+            <Rectangle width="880" height="760" color="0x111A2BFF" />
+            <Label translation="[35,20]" width="800" height="50" text="Profiles" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label id="profilesSummary" translation="[35,80]" width="800" height="80" text="" color="0xB9C4DEFF" font="font:MediumSystemFont" />
+            <Button id="profilePrevButton" translation="[35,180]" text="Previous profile" />
+            <Button id="profileNextButton" translation="[280,180]" text="Next profile" />
+            <Button id="profileUseButton" translation="[525,180]" text="Use profile" />
+            <TextEditBox id="profileNameField" translation="[35,270]" width="800" height="58" hintText="Profile name (1-24 characters)" />
+            <Button id="profileAddButton" translation="[35,350]" text="Add profile" />
+            <Button id="profileRenameButton" translation="[250,350]" text="Rename" />
+            <Button id="profileDeleteButton" translation="[430,350]" text="Delete" />
+            <Button id="profileKidsButton" translation="[600,350]" text="Toggle Kids Mode" />
+            <TextEditBox id="kidsPinField" translation="[35,440]" width="800" height="58" hintText="Kids Mode PIN (6-12 digits)" secureMode="true" />
+            <Button id="kidsPinSaveButton" translation="[35,520]" text="Save / unlock PIN" />
+            <Button id="profilesCloseButton" translation="[320,520]" text="Close" />
+            <Label id="profilesStatus" translation="[35,600]" width="800" height="120" text="Kids Mode hides provider-labelled adult titles. Leaving Kids Mode requires the PIN." color="0xB9C4DEFF" font="font:SmallSystemFont" />
+        </Group>
 
         <Group
             id="premiumPanel"
@@ -205,6 +232,16 @@
             translation="[0,0]"
             width="1920"
             height="1080"
+            enableUI="true"
+            enableTrickPlay="true"
             visible="false" />
+
+        <Group id="playerControls" translation="[80,980]" visible="false">
+            <Button id="seekBackButton" translation="[0,0]" text="-10s" />
+            <Button id="seekForwardButton" translation="[180,0]" text="+10s" />
+            <Button id="audioTrackButton" translation="[360,0]" text="Audio track" />
+            <Button id="subtitleTrackButton" translation="[620,0]" text="Subtitles" />
+            <Button id="aspectRatioButton" translation="[860,0]" text="Fit" />
+        </Group>
     </children>
 </component>

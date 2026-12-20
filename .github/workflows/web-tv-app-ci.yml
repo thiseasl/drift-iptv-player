@@ -1,6 +1,6 @@
 name: Web TV App CI
 
-# Build and stage the shared browser-runtime client for all HTML5 TV targets.
+# Build and stage the packaged Tizen and webOS apps. The player must not run in a browser.
 
 on:
   pull_request:
@@ -34,7 +34,7 @@ permissions:
 
 jobs:
   web-tv-app:
-    name: Type-check, build and stage browser TV targets
+    name: Type-check, build and stage packaged TV apps
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -53,17 +53,33 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Build static web client
+      - name: Test packaged-host gate
+        run: npm run test:host-gate
+
+      - name: Build packaged TV client
         run: npm run build
 
       - name: Stage Tizen, webOS, VIDAA, Whale TV and Titan OS targets
         run: npm run stage:tv
 
-      - name: Verify all staged entry points
+      - name: Verify packaged TV entry points
         run: |
           for platform in tizen webos vidaa whale titan; do
             test -s "../$platform/package/index.html"
           done
+
+      - name: Create unsigned TV packages
+        run: |
+          node scripts/package-unsigned.mjs tizen
+          node scripts/package-unsigned.mjs webos
+          node scripts/package-unsigned.mjs vidaa
+          node scripts/package-unsigned.mjs whale
+          node scripts/package-unsigned.mjs titan
+          test -s ../tizen/dist-unsigned/DRIFT.wgt
+          test -s ../webos/dist-unsigned/com.drift.iptvplayer.webos_0.1.0_all.ipk
+          test -s ../vidaa/dist-unsigned/DRIFT-vidaa.zip
+          test -s ../whale/dist-unsigned/DRIFT-whale.zip
+          test -s ../titan/dist-unsigned/DRIFT-titan.zip
 
       - name: Validate website activation flow
         run: |

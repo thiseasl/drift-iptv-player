@@ -24,6 +24,7 @@ targets:
         INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
         INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIBackgroundModes: audio
         TARGETED_DEVICE_FAMILY: "1,2"
         'EXCLUDED_ARCHS[sdk=iphonesimulator*]': x86_64
         GENERATE_INFOPLIST_FILE: YES

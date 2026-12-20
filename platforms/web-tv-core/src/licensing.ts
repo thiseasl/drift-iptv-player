@@ -84,22 +84,22 @@ export class DriftLicensingClient {
     }
     const stored = await this.storage.getItem("drift.auth.session.v1");
     if (stored) {
+      let previous: AuthSession;
       try {
-        const previous = JSON.parse(stored) as AuthSession;
-        if (previous.refresh_token) {
-          try {
-            this.session = await this.authRequest(
-              "token?grant_type=refresh_token",
-              { refresh_token: previous.refresh_token },
-            );
-            return this.session;
-          } catch {
-            await this.storage.setItem("drift.auth.session.v1", "");
-          }
-        }
+        previous = JSON.parse(stored) as AuthSession;
       } catch {
-        this.storage.setItem("drift.auth.session.v1", "");
+        throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
       }
+      if (!previous.refresh_token) {
+        throw new Error("The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+      }
+      // A transient timeout or rejected refresh must not discard the only durable
+      // anonymous identity. Creating a replacement account would orphan a paid licence.
+      this.session = await this.authRequest(
+        "token?grant_type=refresh_token",
+        { refresh_token: previous.refresh_token },
+      );
+      return this.session;
     }
     this.session = await this.authRequest("signup", { data: { app: "DRIFT" } });
     return this.session;

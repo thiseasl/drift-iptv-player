@@ -14,16 +14,14 @@ configuration and cross-platform domain libraries remain at the repository root.
 | `vega/` | Fire TV Vega OS |
 | `tizen/` | Samsung Tizen packaging and metadata |
 | `webos/` | LG webOS packaging and metadata |
-| `vidaa/` | Hisense VIDAA hosted HTML5 deployment target |
-| `whale/` | Whale TV hosted HTML5 deployment target |
-| `titan/` | Titan OS hosted HTML5 deployment target |
-| `web-tv-app/` | Shared browser-runtime TV app |
+| `vidaa/` | Hisense VIDAA TV-runtime app bundle |
+| `whale/` | Whale TV TV-runtime app bundle |
+| `titan/` | Titan OS TV-runtime app bundle |
+| `web-tv-app/` | Packaged Tizen/webOS/VIDAA/Whale/Titan runtime and Windows shell bundle |
 | `web-tv-core/` | TypeScript provider, playlist, and content primitives |
 
-The hosted VIDAA, Whale TV and Titan OS targets reuse the browser-runtime TV
-client. Their staging folders are deployment bundles, not vendor-signed
-packages. Each vendor's partner onboarding, runtime validation and store review
-remain separate release gates.
+DRIFT playback is available only as an installed app. There is no browser
+player and no hosted HTML5 website player.
 
 `ios/` contains the iOS app and XcodeGen project used to build both iOS and
 tvOS. The tvOS-specific Swift sources are kept separately in `tvos/`; XcodeGen

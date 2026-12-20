@@ -7,9 +7,9 @@ This repository contains multiple independently built clients and shared service
 - `platforms/android`: Android TV and mobile app (Gradle module `:app`).
 - `platforms/ios`, `platforms/macos`, `platforms/tvos`: native Apple clients and XcodeGen projects.
 - `platforms/roku`, `platforms/vega`: native Roku and Fire TV Vega clients.
-- `platforms/web-tv-app`: browser TV application and vendor staging.
-- `platforms/web-tv-core`: browser-TV domain logic and tests.
-- `platforms/tizen`, `platforms/webos`, `platforms/vidaa`, `platforms/whale`, `platforms/titan`: vendor packaging/deployment metadata.
+- `platforms/web-tv-app`: packaged Tizen/webOS runtime and Windows shell bundle. It must not run in a browser.
+- `platforms/web-tv-core`: shared TypeScript TV domain logic and tests.
+- `platforms/tizen`, `platforms/webos`: packaged TV app metadata.
 - `platforms/windows`: WinUI 3 and WebView2 host.
 - `shared-core`: portable Kotlin Multiplatform domain code.
 - `supabase`, `website`: entitlement backend and customer website.

@@ -1,15 +1,15 @@
 # DRIFT IPTV PLAYER
 
 DRIFT is a multi-platform IPTV player for live channels, movies and series from
-**M3U/M3U8 playlists** and **Xtream Codes** providers. Native and browser-based
-clients are organized under `platforms/`, with shared Kotlin and TypeScript
-modules plus a Supabase entitlement backend and website. Playback uses the
-media capabilities of each target platform; optional EPG and TMDB enrichment
-are supported where implemented.
+**M3U/M3U8 playlists** and **Xtream Codes** providers. It is available only as
+installed apps. The official website is for licence purchase and activation, not
+playback. Native clients and packaged TV apps are organized under `platforms/`,
+with shared Kotlin and TypeScript modules plus a Supabase entitlement backend.
 
 The repository currently contains Android TV/mobile, iOS/iPadOS, tvOS, macOS,
-Windows, Roku, Fire TV Vega, Samsung Tizen, LG webOS and hosted HTML5 targets
-for VIDAA, Whale TV and Titan OS. These targets are at different maturity levels;
+Windows, Roku, Fire TV Vega, Samsung Tizen, LG webOS, Hisense VIDAA, Whale TV
+and Titan OS app targets. These
+targets are at different maturity levels;
 source presence does not imply feature parity or release certification. See the
 [platform readiness matrix](docs/platform-readiness.md) for implementation
 status and remaining device, packaging, certification and store gates.
@@ -138,12 +138,11 @@ CI passes; adaptive HLS/DASH playback, secure source credential storage,
 profiles/Kids Mode, audio/subtitle selection, SDK packaging and physical-device
 QA remain.
 
-The TypeScript web TV core is a tested domain package for M3U parsing,
-category filtering and Xtream URL construction. An initial browser-runtime TV client now supports M3U/Xtream live catalogue
-loading, search, categories, browser playback and keyboard/remote focus
-navigation. It includes a Samsung Tizen AVPlay adapter, a Tizen widget manifest,
-webOS app metadata and automated Tizen/webOS staging. It is not yet signed or
-certified; physical-device QA, vendor certification and store release remain.
+The TypeScript TV core is a tested domain package for M3U parsing,
+category filtering and Xtream URL construction. The packaged Tizen and webOS
+apps, and the Windows native shell, reuse that core. DRIFT does not provide a
+browser player. Tizen/webOS packages are not yet signed or certified;
+physical-device QA, vendor certification and store release remain.
 
 The native iOS/iPadOS client supports M3U and Xtream catalogues, local
 M3U/M3U8 file import, XMLTV EPG, Keychain credential storage, profiles and Kids
@@ -221,7 +220,7 @@ Useful tips:
 - **DataStore (Preferences)** for settings
 - **Coil** for image loading
 
-The Android mobile flavor now supports local M3U/M3U8 imports, up to three saved playlists, and profile creation/rename/deletion with kids profiles, profile-scoped favourites and watch progress. These mobile features are merged; physical-device and release QA remain. See the [platform readiness matrix](docs/platform-readiness.md) for current release gates.
+The Android mobile flavor now supports local M3U/M3U8 imports, up to eight saved playlists, and profile creation/rename/deletion with kids profiles, profile-scoped favourites and watch progress. These mobile features are merged; physical-device and release QA remain. See the [platform readiness matrix](docs/platform-readiness.md) for current release gates.
 
 The Android app intentionally avoids dependency-injection frameworks —
 `IptvApp` doubles as a small service locator.
@@ -238,11 +237,8 @@ platforms/
   vega/                          Fire TV Vega OS React Native application
   tizen/                         Samsung Tizen metadata and packaging
   webos/                         LG webOS metadata and packaging
-  vidaa/                         Hisense VIDAA hosted HTML5 deployment target
-  whale/                         Whale TV hosted HTML5 deployment target
-  titan/                         Titan OS hosted HTML5 deployment target
   windows/                       WinUI 3/WebView2 desktop application
-  web-tv-app/                    Shared browser-runtime TV client
+  web-tv-app/                    Packaged Tizen/webOS runtime and Windows shell bundle
   web-tv-core/                   Shared TypeScript TV domain and parser library
 
 shared-core/
@@ -283,13 +279,12 @@ the Android Gradle project is mapped to `platforms/android` while retaining the
 - **No DRM, no catch-up, no PVR, no Chromecast.** These are deliberately out
   of scope.
 
-## Browser TV hosted-target staging
+## Packaged TV staging
 
 From `platforms/web-tv-app`, run `npm ci` followed by `npm run stage:tv` to build
-and stage Tizen, webOS, VIDAA, Whale TV and Titan OS. The VIDAA/Whale/Titan output
-folders are hosted HTML5 deployment bundles, not signed vendor packages. See each
-platform README and `docs/platform-readiness.md` for partner and device-validation
-gates.
+and stage the Samsung Tizen and LG webOS packages. DRIFT does not ship a browser
+player or a hosted HTML5 website player. The official website is only for licence
+purchase and activation.
 
 ## Contributing
 

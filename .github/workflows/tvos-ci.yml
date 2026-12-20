@@ -6,12 +6,18 @@ on:
     paths:
       - "platforms/tvos/**"
       - "platforms/ios/project.yml"
+      - "platforms/ios/Sources/XMLTVParser.swift"
+      - "platforms/ios/Sources/XtreamService.swift"
+      - "platforms/ios/Sources/XMLTVFeedService.swift"
       - ".github/workflows/tvos-ci.yml"
   push:
     branches: [main]
     paths:
       - "platforms/tvos/**"
       - "platforms/ios/project.yml"
+      - "platforms/ios/Sources/XMLTVParser.swift"
+      - "platforms/ios/Sources/XtreamService.swift"
+      - "platforms/ios/Sources/XMLTVFeedService.swift"
       - ".github/workflows/tvos-ci.yml"
 
 permissions:

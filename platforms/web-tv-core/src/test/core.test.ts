@@ -13,6 +13,25 @@ import {
 } from "../playback-retry.js";
 import { filterAdultContent, isAdultContent } from "../content-policy.js";
 import { buildProfileLibraryKey } from "../profile-library.js";
+import {
+  MAX_PROFILES,
+  createProfileId,
+  migrateLegacyProfiles,
+  parseProfileList,
+  validatedProfileName,
+} from "../profiles.js";
+import {
+  MAX_SAVED_SOURCES,
+  parseSavedSources,
+  upsertSavedSource,
+} from "../saved-sources.js";
+import {
+  createParentalPinRecord,
+  isValidParentalPin,
+  parseParentalPinRecord,
+  verifyParentalPin,
+} from "../parental-pin.js";
+import { DriftLicensingClient } from "../licensing.js";
 
 test("M3U parser handles quoted commas, metadata and EXTGRP fallback", () => {
   const channels = parseM3u([
@@ -347,8 +366,92 @@ test("profile library keys isolate collection state by source and profile", () =
   assert.notEqual(mainKey, buildProfileLibraryKey("recent", "source-1", "default"));
   assert.notEqual(mainKey, buildProfileLibraryKey("favourites", "source-2", "default"));
   assert.throws(() => buildProfileLibraryKey("progress", "", "kids"), /source scope/);
+  assert.throws(() => buildProfileLibraryKey("favourites", "source-1", "bad id"), /profile ID/);
 });
 
+test("named TV profiles are bounded and migrate the legacy Kids Mode profile", () => {
+  assert.equal(validatedProfileName("  Family  "), "Family");
+  assert.equal(validatedProfileName(""), null);
+  assert.equal(validatedProfileName("x".repeat(25)), null);
+  const parsed = parseProfileList(JSON.stringify([
+    { id: "default", name: "Default", kids: false },
+    { id: "family", name: "Family", kids: false },
+  ]));
+  assert.equal(parsed.length, 2);
+  const migrated = migrateLegacyProfiles("kids", parsed);
+  assert.equal(migrated.some((profile) => profile.id === "kids" && profile.kids), true);
+  assert.equal(parseProfileList("not-json")[0]?.id, "default");
+  const generated = createProfileId();
+  assert.match(generated, /^p[0-9a-f]{16}$/);
+  assert.equal(MAX_PROFILES, 8);
+});
+
+test("saved sources keep non-secret metadata and stay bounded", () => {
+  const parsed = parseSavedSources(JSON.stringify([
+    { id: "one", name: "Home", type: "m3u", playlistUrl: "https://provider.example/a.m3u" },
+    { id: "two", name: "Xtream", type: "xtream", host: "https://provider.example", username: "user", accountKey: "acct-1" },
+    { id: "bad", name: "Broken", type: "xtream", host: "https://provider.example" },
+  ]));
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[1]?.accountKey, "acct-1");
+  assert.equal(parseSavedSources(JSON.stringify([
+    { id: "secret", name: "Xtream", type: "xtream", host: "https://provider.example", username: "user", accountKey: "bad/key", password: "nope" },
+  ]))[0]?.accountKey, undefined);
+  const updated = upsertSavedSource(parsed, {
+    id: "three",
+    name: "Backup",
+    type: "m3u",
+    playlistUrl: "https://provider.example/b.m3u",
+  });
+  assert.equal(updated[0]?.id, "three");
+  assert.equal(MAX_SAVED_SOURCES, 8);
+  assert.equal(parseSavedSources("not-json").length, 0);
+});
+
+test("parental PIN hashing accepts only matching 6-12 digit PINs", async () => {
+  assert.equal(isValidParentalPin("12345"), false);
+  assert.equal(isValidParentalPin("123456"), true);
+  const record = await createParentalPinRecord(
+    "246810",
+    async (value) => `hash:${value}`,
+    () => "salt",
+  );
+  assert.equal(record.hash, "hash:salt:246810");
+  assert.equal(await verifyParentalPin("246810", record, async (value) => `hash:${value}`), true);
+  assert.equal(await verifyParentalPin("246811", record, async (value) => `hash:${value}`), false);
+  assert.equal(parseParentalPinRecord(JSON.stringify(record))?.hash, record.hash);
+  assert.equal(parseParentalPinRecord("not-json"), null);
+  const portable = await createParentalPinRecord("135790");
+  assert.equal(await verifyParentalPin("135790", portable), true);
+  assert.equal(await verifyParentalPin("135791", portable), false);
+});
+
+
+test("licensing refresh failure keeps the existing anonymous identity", async () => {
+  const storage = new Map<string, string>([
+    ["drift.auth.session.v1", JSON.stringify({
+      access_token: "old-access",
+      refresh_token: "keep-me",
+      expires_at: 1,
+    })],
+  ]);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () => new Response(JSON.stringify({ msg: "refresh failed" }), { status: 401 })) as typeof fetch;
+  try {
+    const client = new DriftLicensingClient({
+      supabaseUrl: "https://example.supabase.co",
+      anonKey: "anon",
+      platform: "tizen",
+    }, {
+      getItem: (key) => storage.get(key) ?? null,
+      setItem: (key, value) => { storage.set(key, value); },
+    });
+    await assert.rejects(() => client.initialize(), /refresh failed|could not be created|session/i);
+    assert.equal(JSON.parse(storage.get("drift.auth.session.v1") ?? "{}").refresh_token, "keep-me");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("XMLTV parser enforces a programme-count limit and accepts the exact boundary", () => {
   const xml = [

@@ -30,7 +30,7 @@ enum IOSPlaylistStoreError: LocalizedError {
         case .nameRequired: return "Enter a name for this playlist."
         case .nameTooLong: return "Playlist names must be 80 characters or fewer."
         case .duplicateName: return "A playlist with this name already exists."
-        case .limitReached: return "DRIFT supports up to three saved playlists."
+        case .limitReached: return "DRIFT supports up to eight saved playlists."
         case .cannotDeleteLast: return "At least one saved playlist must remain."
         case .playlistNotFound: return "The selected playlist could not be found."
         case .secureSaveFailed: return "DRIFT could not securely save the playlist details."
@@ -44,7 +44,7 @@ enum IOSPlaylistStoreError: LocalizedError {
  * provider credentials and local-file references in Keychain.
  */
 enum IOSPlaylistStore {
-    static let maximumPlaylists = 3
+    static let maximumPlaylists = 8
     private static let recordsKey = "drift.saved.playlists.v1"
     private static let activeIDKey = "drift.active.playlist.id"
     private static let legacyMigrationKey = "drift.saved.playlists.legacy-migrated.v1"

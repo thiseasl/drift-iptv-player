@@ -5,6 +5,18 @@ sub init()
     m.xtreamUsername = m.top.findNode("xtreamUsername")
     m.xtreamPassword = m.top.findNode("xtreamPassword")
     m.clearSavedSourceButton = m.top.findNode("clearSavedSourceButton")
+    m.nextSavedSourceButton = m.top.findNode("nextSavedSourceButton")
+    m.playerControls = m.top.findNode("playerControls")
+    m.seekBackButton = m.top.findNode("seekBackButton")
+    m.seekForwardButton = m.top.findNode("seekForwardButton")
+    m.audioTrackButton = m.top.findNode("audioTrackButton")
+    m.subtitleTrackButton = m.top.findNode("subtitleTrackButton")
+    m.aspectRatioButton = m.top.findNode("aspectRatioButton")
+    m.aspectRatioMode = "fit"
+    m.savedSources = []
+    m.savedSourceIndex = 0
+    m.audioTrackIndex = 0
+    m.subtitleTrackIndex = -1
     m.connectXtreamButton = m.top.findNode("connectXtreamButton")
     m.status = m.top.findNode("status")
     m.xmltvUrl = m.top.findNode("xmltvUrl")
@@ -62,12 +74,40 @@ sub init()
     m.premiumRefreshButton = m.top.findNode("premiumRefreshButton")
     m.premiumCloseButton = m.top.findNode("premiumCloseButton")
     m.premiumTask = invalid
+    m.profilesButton = m.top.findNode("profilesButton")
+    m.kidsModeButton = m.top.findNode("kidsModeButton")
+    m.profilesPanel = m.top.findNode("profilesPanel")
+    m.profilesSummary = m.top.findNode("profilesSummary")
+    m.profilePrevButton = m.top.findNode("profilePrevButton")
+    m.profileNextButton = m.top.findNode("profileNextButton")
+    m.profileUseButton = m.top.findNode("profileUseButton")
+    m.profileNameField = m.top.findNode("profileNameField")
+    m.profileAddButton = m.top.findNode("profileAddButton")
+    m.profileRenameButton = m.top.findNode("profileRenameButton")
+    m.profileDeleteButton = m.top.findNode("profileDeleteButton")
+    m.profileKidsButton = m.top.findNode("profileKidsButton")
+    m.kidsPinField = m.top.findNode("kidsPinField")
+    m.kidsPinSaveButton = m.top.findNode("kidsPinSaveButton")
+    m.profilesCloseButton = m.top.findNode("profilesCloseButton")
+    m.profilesStatus = m.top.findNode("profilesStatus")
+    m.profiles = rokuLoadProfiles()
+    m.activeProfileID = rokuLoadActiveProfileID(m.profiles)
+    m.profileCursor = 0
+    m.pendingProfileAction = ""
+    m.pendingProfileID = ""
+    updateKidsModeButton()
 
     restoreSavedSource()
 
     m.connectButton.observeField("buttonSelected", "onConnect")
     m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
     m.clearSavedSourceButton.observeField("buttonSelected", "onClearSavedSource")
+    m.nextSavedSourceButton.observeField("buttonSelected", "onNextSavedSource")
+    m.seekBackButton.observeField("buttonSelected", "onSeekBack")
+    m.seekForwardButton.observeField("buttonSelected", "onSeekForward")
+    m.audioTrackButton.observeField("buttonSelected", "onCycleAudioTrack")
+    m.subtitleTrackButton.observeField("buttonSelected", "onCycleSubtitleTrack")
+    m.aspectRatioButton.observeField("buttonSelected", "onCycleAspectRatio")
     m.channelList.observeField("itemSelected", "onChannelSelected")
     m.searchField.observeField("text", "onCatalogueFilterChanged")
     m.categoryFilter.observeField("text", "onCatalogueFilterChanged")
@@ -86,15 +126,41 @@ sub init()
     m.premiumCreateQrButton.observeField("buttonSelected", "onPremiumCreateQr")
     m.premiumRefreshButton.observeField("buttonSelected", "onPremiumRefresh")
     m.premiumCloseButton.observeField("buttonSelected", "onPremiumClose")
+    m.profilesButton.observeField("buttonSelected", "onProfilesOpen")
+    m.kidsModeButton.observeField("buttonSelected", "onProfilesOpen")
+    m.profilePrevButton.observeField("buttonSelected", "onProfilePrev")
+    m.profileNextButton.observeField("buttonSelected", "onProfileNext")
+    m.profileUseButton.observeField("buttonSelected", "onProfileUse")
+    m.profileAddButton.observeField("buttonSelected", "onProfileAdd")
+    m.profileRenameButton.observeField("buttonSelected", "onProfileRename")
+    m.profileDeleteButton.observeField("buttonSelected", "onProfileDelete")
+    m.profileKidsButton.observeField("buttonSelected", "onProfileKidsToggle")
+    m.kidsPinSaveButton.observeField("buttonSelected", "onKidsPinSubmit")
+    m.profilesCloseButton.observeField("buttonSelected", "onProfilesClose")
+    m.video.enableUI = true
+    m.video.enableTrickPlay = true
+    m.video.observeField("availableAudioTracks", "onAvailableTracksChanged")
+    m.video.observeField("availableSubtitleTracks", "onAvailableTracksChanged")
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
 end sub
 
 sub restoreSavedSource()
-    saved = loadEncryptedSource()
-    if saved = invalid then return
+    m.savedSources = loadEncryptedSources()
+    if m.savedSources.Count() = 0 then return
+    m.savedSourceIndex = 0
+    applySavedSource(m.savedSources[0])
+    m.status.text = "Saved source details restored. Press Connect to load your catalogue, or Next saved source to switch."
+end sub
 
+sub applySavedSource(saved as Object)
+    if saved = invalid then return
+    m.urlField.text = ""
+    m.xtreamServer.text = ""
+    m.xtreamUsername.text = ""
+    m.xtreamPassword.text = ""
+    m.xmltvUrl.text = ""
     if saved.DoesExist("sourceType") and saved.sourceType = "M3U"
         if saved.DoesExist("playlistUrl") then m.urlField.text = saved.playlistUrl
     else if saved.DoesExist("sourceType") and saved.sourceType = "Xtream"
@@ -103,8 +169,21 @@ sub restoreSavedSource()
         if saved.DoesExist("password") then m.xtreamPassword.text = saved.password
     end if
     if saved.DoesExist("xmltvUrl") then m.xmltvUrl.text = saved.xmltvUrl
-    m.status.text = "Saved source details restored. Press Connect to load your catalogue."
 end sub
+
+function sourceIdentity(source as Object) as String
+    if source = invalid then return ""
+    if source.DoesExist("sourceType") and source.sourceType = "Xtream"
+        server = ""
+        username = ""
+        if source.DoesExist("server") then server = LCase(source.server)
+        if source.DoesExist("username") then username = source.username
+        return "xtream|" + server + "|" + username
+    end if
+    playlistUrl = ""
+    if source.DoesExist("playlistUrl") then playlistUrl = source.playlistUrl
+    return "m3u|" + playlistUrl
+end function
 
 sub persistActiveSource(sourceType as String, playlistUrl as String, server as String, username as String, password as String, xmltvUrl as String)
     payload = {
@@ -115,8 +194,21 @@ sub persistActiveSource(sourceType as String, playlistUrl as String, server as S
         password: password
         xmltvUrl: xmltvUrl
     }
+    identity = sourceIdentity(payload)
+    nextSources = [payload]
+    for each existing in m.savedSources
+        if sourceIdentity(existing) <> identity and nextSources.Count() < 8
+            nextSources.Push(existing)
+        end if
+    end for
+    m.savedSources = nextSources
+    m.savedSourceIndex = 0
+    persistEncryptedSources(m.savedSources)
+end sub
+
+sub persistEncryptedSources(sources as Object)
     bytes = CreateObject("roByteArray")
-    bytes.FromAsciiString(FormatJson(payload))
+    bytes.FromAsciiString(FormatJson({ sources: sources }))
     crypto = CreateObject("roDeviceCrypto")
     if crypto = invalid
         m.status.text = "Connected, but this Roku device does not support encrypted source persistence."
@@ -135,7 +227,23 @@ sub persistActiveSource(sourceType as String, playlistUrl as String, server as S
     section.Flush()
 end sub
 
-function loadEncryptedSource() as Dynamic
+function loadEncryptedSources() as Object
+    payload = loadEncryptedPayload()
+    if payload = invalid then return []
+    if payload.DoesExist("sources") and type(payload.sources) = "roArray"
+        sources = []
+        for each item in payload.sources
+            if item <> invalid and type(item) = "roAssociativeArray" and sources.Count() < 8
+                sources.Push(item)
+            end if
+        end for
+        return sources
+    end if
+    if payload.DoesExist("sourceType") then return [payload]
+    return []
+end function
+
+function loadEncryptedPayload() as Dynamic
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return invalid
     stored = section.Read("activeSourceEncrypted")
@@ -153,11 +261,37 @@ function loadEncryptedSource() as Dynamic
     return payload
 end function
 
+sub onNextSavedSource()
+    if m.savedSources.Count() = 0
+        m.status.text = "No saved sources are stored on this device."
+        return
+    end if
+    m.savedSourceIndex = m.savedSourceIndex + 1
+    if m.savedSourceIndex >= m.savedSources.Count() then m.savedSourceIndex = 0
+    applySavedSource(m.savedSources[m.savedSourceIndex])
+    m.status.text = "Saved source " + StrI(m.savedSourceIndex + 1) + " of " + StrI(m.savedSources.Count()) + " restored. Press Connect to load it."
+end sub
+
 sub onClearSavedSource()
-    section = CreateObject("roRegistrySection", "DRIFT")
-    if section <> invalid
-        section.Write("activeSourceEncrypted", "")
-        section.Flush()
+    if m.savedSources.Count() = 0
+        section = CreateObject("roRegistrySection", "DRIFT")
+        if section <> invalid
+            section.Write("activeSourceEncrypted", "")
+            section.Flush()
+        end if
+    else
+        remaining = []
+        current = invalid
+        if m.savedSourceIndex >= 0 and m.savedSourceIndex < m.savedSources.Count()
+            current = m.savedSources[m.savedSourceIndex]
+        end if
+        identity = sourceIdentity(current)
+        for each existing in m.savedSources
+            if sourceIdentity(existing) <> identity then remaining.Push(existing)
+        end for
+        m.savedSources = remaining
+        persistEncryptedSources(m.savedSources)
+        m.savedSourceIndex = 0
     end if
 
     m.urlField.text = ""
@@ -165,7 +299,110 @@ sub onClearSavedSource()
     m.xtreamUsername.text = ""
     m.xtreamPassword.text = ""
     m.xmltvUrl.text = ""
-    m.status.text = "Saved source details cleared from this device."
+    if m.savedSources.Count() > 0
+        applySavedSource(m.savedSources[0])
+        m.status.text = "Selected saved source removed. Another saved source is ready to connect."
+    else
+        m.status.text = "Saved source details cleared from this device."
+    end if
+end sub
+
+sub showPlayerControls(visible as Boolean)
+    m.playerControls.visible = visible
+end sub
+
+sub onSeekBack()
+    seekPlayback(-10)
+end sub
+
+sub onSeekForward()
+    seekPlayback(10)
+end sub
+
+sub seekPlayback(deltaSeconds as Integer)
+    if not m.video.visible then return
+    position = m.video.position
+    if position = invalid then position = 0
+    nextPosition = position + deltaSeconds
+    if nextPosition < 0 then nextPosition = 0
+    m.video.seek = nextPosition
+end sub
+
+sub onAvailableTracksChanged()
+    audioCount = 0
+    subtitleCount = 0
+    if m.video.availableAudioTracks <> invalid then audioCount = m.video.availableAudioTracks.Count()
+    if m.video.availableSubtitleTracks <> invalid then subtitleCount = m.video.availableSubtitleTracks.Count()
+    m.audioTrackButton.text = "Audio tracks: " + StrI(audioCount)
+    m.subtitleTrackButton.text = "Subtitles: " + StrI(subtitleCount)
+end sub
+
+sub applyAspectRatio()
+    if m.aspectRatioMode = "fill"
+        m.video.translation = [-160, -90]
+        m.video.width = 2240
+        m.video.height = 1260
+        m.aspectRatioButton.text = "Fill"
+    else if m.aspectRatioMode = "stretch"
+        m.video.translation = [0, 0]
+        m.video.width = 1920
+        m.video.height = 1080
+        m.aspectRatioButton.text = "Stretch"
+    else
+        m.video.translation = [0, 0]
+        m.video.width = 1920
+        m.video.height = 1080
+        m.aspectRatioButton.text = "Fit"
+    end if
+end sub
+
+sub onCycleAspectRatio()
+    if m.aspectRatioMode = "fit"
+        m.aspectRatioMode = "fill"
+    else if m.aspectRatioMode = "fill"
+        m.aspectRatioMode = "stretch"
+    else
+        m.aspectRatioMode = "fit"
+    end if
+    applyAspectRatio()
+end sub
+
+sub onCycleAudioTrack()
+    tracks = m.video.availableAudioTracks
+    if tracks = invalid or tracks.Count() = 0
+        m.status.text = "This stream has no selectable audio tracks."
+        return
+    end if
+    m.audioTrackIndex = m.audioTrackIndex + 1
+    if m.audioTrackIndex >= tracks.Count() then m.audioTrackIndex = 0
+    track = tracks[m.audioTrackIndex]
+    if track <> invalid and track.DoesExist("Track")
+        m.video.audioTrack = track.Track
+        m.status.text = "Audio track " + StrI(m.audioTrackIndex + 1) + " of " + StrI(tracks.Count())
+    end if
+end sub
+
+sub onCycleSubtitleTrack()
+    tracks = m.video.availableSubtitleTracks
+    if tracks = invalid or tracks.Count() = 0
+        m.video.globalCaptionMode = "Off"
+        m.status.text = "This stream has no selectable subtitles."
+        return
+    end if
+    m.subtitleTrackIndex = m.subtitleTrackIndex + 1
+    if m.subtitleTrackIndex >= tracks.Count()
+        m.subtitleTrackIndex = -1
+        m.video.subtitleTrack = ""
+        m.video.globalCaptionMode = "Off"
+        m.status.text = "Subtitles off."
+        return
+    end if
+    track = tracks[m.subtitleTrackIndex]
+    if track <> invalid and track.DoesExist("TrackName")
+        m.video.globalCaptionMode = "On"
+        m.video.subtitleTrack = track.TrackName
+        m.status.text = "Subtitle track " + StrI(m.subtitleTrackIndex + 1) + " of " + StrI(tracks.Count())
+    end if
 end sub
 
 sub onConnect()
@@ -365,7 +602,8 @@ sub renderCatalogue()
         isFavoriteForFilter = channelIdForFilter <> "" and m.favorites.DoesExist(channelIdForFilter)
         matchesFavoriteForFilter = not m.showingFavorites or isFavoriteForFilter
         matchesRecentForFilter = not m.showingRecent or (channelIdForFilter <> "" and m.recentIds.Find(channelIdForFilter) >= 0)
-        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter
+        matchesKidsFilter = not rokuIsKidsProfile(m.profiles, m.activeProfileID) or not rokuIsAdultContent(channelName, groupTitle)
+        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter and matchesKidsFilter
             item = content.CreateChild("ContentNode")
             item.title = channelName
             item.description = groupTitle
@@ -525,7 +763,7 @@ sub recordRecentlyWatched(channelId as String)
     m.recentIds = updated
     section = CreateObject("roRegistrySection", "DRIFT")
     if section <> invalid
-        section.Write("recentIds." + m.favoriteSourceKey, FormatJson(m.recentIds))
+        section.Write(rokuLibraryKey("recentIds", m.favoriteSourceKey, m.activeProfileID), FormatJson(m.recentIds))
         section.Flush()
     end if
 end sub
@@ -535,7 +773,14 @@ function loadWatchProgress(sourceKey as String) as Object
     if sourceKey = "" then return result
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return result
-    stored = section.Read("watchProgress." + sourceKey)
+    stored = section.Read(rokuLibraryKey("watchProgress", sourceKey, m.activeProfileID))
+    if (stored = invalid or stored = "") and m.activeProfileID = "default"
+        stored = section.Read("watchProgress." + sourceKey)
+        if stored <> invalid and stored <> ""
+            section.Write(rokuLibraryKey("watchProgress", sourceKey, "default"), stored)
+            section.Flush()
+        end if
+    end if
     if stored = invalid or stored = "" then return result
     parsed = ParseJson(stored)
     if parsed <> invalid and type(parsed) = "roAssociativeArray"
@@ -553,7 +798,7 @@ sub persistWatchProgress()
     if m.favoriteSourceKey = "" then return
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return
-    section.Write("watchProgress." + m.favoriteSourceKey, FormatJson(m.watchProgress))
+    section.Write(rokuLibraryKey("watchProgress", m.favoriteSourceKey, m.activeProfileID), FormatJson(m.watchProgress))
     section.Flush()
 end sub
 
@@ -579,7 +824,14 @@ function loadRecentIds(sourceKey as String) as Object
     if sourceKey = "" then return result
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return result
-    stored = section.Read("recentIds." + sourceKey)
+    stored = section.Read(rokuLibraryKey("recentIds", sourceKey, m.activeProfileID))
+    if (stored = invalid or stored = "") and m.activeProfileID = "default"
+        stored = section.Read("recentIds." + sourceKey)
+        if stored <> invalid and stored <> ""
+            section.Write(rokuLibraryKey("recentIds", sourceKey, "default"), stored)
+            section.Flush()
+        end if
+    end if
     if stored = invalid or stored = "" then return result
     parsed = ParseJson(stored)
     if parsed <> invalid and type(parsed) = "roArray"
@@ -650,7 +902,14 @@ function loadFavoriteIds(sourceKey as String) as Object
         section.Flush()
     end if
 
-    stored = section.Read("favoriteIds." + sourceKey)
+    stored = section.Read(rokuLibraryKey("favoriteIds", sourceKey, m.activeProfileID))
+    if (stored = invalid or stored = "") and m.activeProfileID = "default"
+        stored = section.Read("favoriteIds." + sourceKey)
+        if stored <> invalid and stored <> ""
+            section.Write(rokuLibraryKey("favoriteIds", sourceKey, "default"), stored)
+            section.Flush()
+        end if
+    end if
     if stored = invalid or stored = "" then return result
     parsed = ParseJson(stored)
     if parsed <> invalid and type(parsed) = "roArray"
@@ -668,7 +927,7 @@ sub saveFavoriteIds(favorites as Object, sourceKey as String)
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then return
     channelIds = favorites.GetFields()
-    section.Write("favoriteIds." + sourceKey, FormatJson(channelIds))
+    section.Write(rokuLibraryKey("favoriteIds", sourceKey, m.activeProfileID), FormatJson(channelIds))
     section.Flush()
 end sub
 
@@ -723,6 +982,11 @@ sub onChannelSelected()
         return
     end if
 
+    if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description)
+        m.status.text = "This item is hidden by Kids Mode."
+        return
+    end if
+
     if contentType = "TV" then loadEpgForItem(item)
     streamUrl = item.url
     path = LCase(streamUrl)
@@ -760,11 +1024,15 @@ sub onChannelSelected()
 
     m.playbackRetryTimer.control = "stop"
     m.playbackRetryCount = 0
+    applyAspectRatio()
     m.currentVideoContent = videoContent
     m.video.content = videoContent
     m.video.visible = true
     m.video.control = "play"
     m.video.SetFocus(true)
+    showPlayerControls(true)
+    m.audioTrackIndex = 0
+    m.subtitleTrackIndex = -1
 end sub
 
 sub loadEpgGuide()
@@ -843,6 +1111,7 @@ sub onVideoStateChanged()
         else
             m.pendingRecentId = ""
             m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
+            showPlayerControls(false)
         end if
     else if m.video.state = "finished"
         saveCurrentWatchProgress()
@@ -851,6 +1120,7 @@ sub onVideoStateChanged()
         m.playbackRetryTimer.control = "stop"
         m.video.visible = false
         m.currentVideoContent = invalid
+        showPlayerControls(false)
         m.channelList.SetFocus(true)
     end if
 end sub
@@ -862,6 +1132,10 @@ sub onPlaybackRetry()
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
+    if press and key = "back" and m.profilesPanel.visible
+        onProfilesClose()
+        return true
+    end if
     if press and key = "back" and m.video.visible
         saveCurrentWatchProgress()
         m.currentProgressId = ""
@@ -871,6 +1145,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.currentVideoContent = invalid
         m.pendingRecentId = ""
         m.playbackRetryCount = 0
+        showPlayerControls(false)
         m.channelList.SetFocus(true)
         return true
     end if
@@ -1009,6 +1284,238 @@ sub onPremiumTaskDone()
         m.premiumQr.visible = true
         m.premiumActivationUrl.text = result.activationUrl
         m.premiumStatus.text = "Scan this QR code with your phone. The pairing link expires in ten minutes."
+    end if
+end sub
+
+sub updateKidsModeButton()
+    if rokuIsKidsProfile(m.profiles, m.activeProfileID)
+        m.kidsModeButton.text = "Kids Mode: On"
+    else
+        m.kidsModeButton.text = "Kids Mode: Off"
+    end if
+end sub
+
+sub refreshProfilesSummary()
+    profile = rokuFindProfile(m.profiles, m.profiles[m.profileCursor].id)
+    if profile = invalid then profile = m.profiles[0]
+    kidsLabel = "off"
+    if profile.kids = true then kidsLabel = "on"
+    activeLabel = ""
+    if profile.id = m.activeProfileID then activeLabel = " (active)"
+    m.profilesSummary.text = profile.name + activeLabel + " · Kids Mode " + kidsLabel + " · " + StrI(m.profiles.Count()) + "/8 profiles"
+    m.profileNameField.text = profile.name
+end sub
+
+sub reloadActiveLibrary()
+    if m.favoriteSourceKey = "" then return
+    m.favorites = loadFavoriteIds(m.favoriteSourceKey)
+    m.recentIds = loadRecentIds(m.favoriteSourceKey)
+    m.watchProgress = loadWatchProgress(m.favoriteSourceKey)
+    m.showingFavorites = false
+    m.showingRecent = false
+    m.showingContinue = false
+    updateKidsModeButton()
+    if m.allChannels <> invalid and m.allChannels.Count() > 0 then renderCatalogue()
+end sub
+
+sub onProfilesOpen()
+    m.profilesPanel.visible = true
+    m.profileCursor = 0
+    for i = 0 to m.profiles.Count() - 1
+        if m.profiles[i].id = m.activeProfileID then m.profileCursor = i
+    end for
+    m.pendingProfileAction = ""
+    m.pendingProfileID = ""
+    m.kidsPinField.text = ""
+    refreshProfilesSummary()
+    m.profilesStatus.text = "Kids Mode hides provider-labelled adult titles. Leaving Kids Mode requires the PIN."
+    m.profileUseButton.setFocus(true)
+end sub
+
+sub onProfilesClose()
+    m.profilesPanel.visible = false
+    m.pendingProfileAction = ""
+    m.profilesButton.setFocus(true)
+end sub
+
+sub onProfilePrev()
+    if m.profiles.Count() = 0 then return
+    m.profileCursor = m.profileCursor - 1
+    if m.profileCursor < 0 then m.profileCursor = m.profiles.Count() - 1
+    refreshProfilesSummary()
+end sub
+
+sub onProfileNext()
+    if m.profiles.Count() = 0 then return
+    m.profileCursor = (m.profileCursor + 1) mod m.profiles.Count()
+    refreshProfilesSummary()
+end sub
+
+sub applyActiveProfile(profileId as String)
+    m.activeProfileID = profileId
+    rokuSaveActiveProfileID(profileId)
+    reloadActiveLibrary()
+    refreshProfilesSummary()
+    m.status.text = "Switched profile."
+end sub
+
+function selectedCursorProfile() as Object
+    if m.profileCursor < 0 or m.profileCursor >= m.profiles.Count() then return m.profiles[0]
+    return m.profiles[m.profileCursor]
+end function
+
+sub requireKidsPin(action as String, profileId as String)
+    if rokuLoadPinRecord() = invalid
+        m.profilesStatus.text = "Set a Kids Mode PIN before leaving Kids Mode."
+        m.pendingProfileAction = "savePin"
+        return
+    end if
+    m.pendingProfileAction = action
+    m.pendingProfileID = profileId
+    m.profilesStatus.text = "Enter the Kids Mode PIN to continue."
+    m.kidsPinField.setFocus(true)
+end sub
+
+sub onProfileUse()
+    profile = selectedCursorProfile()
+    if profile.id = m.activeProfileID then return
+    if rokuIsKidsProfile(m.profiles, m.activeProfileID) and not rokuIsKidsProfile(m.profiles, profile.id)
+        requireKidsPin("switch", profile.id)
+        return
+    end if
+    applyActiveProfile(profile.id)
+end sub
+
+sub onProfileAdd()
+    if m.profiles.Count() >= 8
+        m.profilesStatus.text = "DRIFT supports up to 8 profiles."
+        return
+    end if
+    name = rokuValidatedProfileName(m.profileNameField.text)
+    if name = ""
+        m.profilesStatus.text = "Enter a profile name of 1 to 24 characters."
+        return
+    end if
+    profile = { id: rokuNewProfileId(), name: name, kids: false }
+    m.profiles.Push(profile)
+    rokuSaveProfiles(m.profiles)
+    m.profileCursor = m.profiles.Count() - 1
+    applyActiveProfile(profile.id)
+    m.profilesStatus.text = "Profile added."
+end sub
+
+sub onProfileRename()
+    name = rokuValidatedProfileName(m.profileNameField.text)
+    if name = ""
+        m.profilesStatus.text = "Enter a profile name of 1 to 24 characters."
+        return
+    end if
+    profile = selectedCursorProfile()
+    profile.name = name
+    m.profiles[m.profileCursor] = profile
+    rokuSaveProfiles(m.profiles)
+    refreshProfilesSummary()
+    m.profilesStatus.text = "Profile renamed."
+end sub
+
+sub onProfileDelete()
+    profile = selectedCursorProfile()
+    if profile.id = "default"
+        m.profilesStatus.text = "The Default profile cannot be deleted."
+        return
+    end if
+    if rokuIsKidsProfile(m.profiles, profile.id)
+        requireKidsPin("delete", profile.id)
+        return
+    end if
+    deleteProfileById(profile.id)
+end sub
+
+sub deleteProfileById(profileId as String)
+    updated = []
+    for each profile in m.profiles
+        if profile.id <> profileId then updated.Push(profile)
+    end for
+    m.profiles = updated
+    rokuSaveProfiles(m.profiles)
+    if m.activeProfileID = profileId then applyActiveProfile("default")
+    m.profileCursor = 0
+    refreshProfilesSummary()
+    m.profilesStatus.text = "Profile deleted."
+end sub
+
+sub onProfileKidsToggle()
+    profile = selectedCursorProfile()
+    if profile.kids = true
+        requireKidsPin("disableKids", profile.id)
+        return
+    end if
+    profile.kids = true
+    m.profiles[m.profileCursor] = profile
+    rokuSaveProfiles(m.profiles)
+    if profile.id = m.activeProfileID then reloadActiveLibrary()
+    refreshProfilesSummary()
+    m.profilesStatus.text = "Kids Mode enabled for this profile."
+end sub
+
+sub onKidsPinSubmit()
+    pin = trimWhitespace(m.kidsPinField.text)
+    if m.pendingProfileAction = "" or m.pendingProfileAction = "savePin"
+        existing = rokuLoadPinRecord()
+        if existing <> invalid
+            if not rokuVerifyPin(pin)
+                m.profilesStatus.text = "Enter the current Kids Mode PIN before setting a new one."
+                return
+            end if
+            m.pendingProfileAction = "savePinConfirmed"
+            m.kidsPinField.text = ""
+            m.profilesStatus.text = "Enter a new 6-12 digit Kids Mode PIN."
+            return
+        end if
+        if not rokuSavePinRecord(pin)
+            m.profilesStatus.text = "Use a Kids Mode PIN containing 6-12 digits."
+            return
+        end if
+        m.kidsPinField.text = ""
+        m.pendingProfileAction = ""
+        m.profilesStatus.text = "Kids Mode PIN saved."
+        return
+    end if
+    if m.pendingProfileAction = "savePinConfirmed"
+        if not rokuSavePinRecord(pin)
+            m.profilesStatus.text = "Use a Kids Mode PIN containing 6-12 digits."
+            return
+        end if
+        m.kidsPinField.text = ""
+        m.pendingProfileAction = ""
+        m.profilesStatus.text = "Kids Mode PIN saved."
+        return
+    end if
+    if not rokuVerifyPin(pin)
+        m.profilesStatus.text = "Incorrect Kids Mode PIN."
+        return
+    end if
+    action = m.pendingProfileAction
+    profileId = m.pendingProfileID
+    m.pendingProfileAction = ""
+    m.pendingProfileID = ""
+    m.kidsPinField.text = ""
+    if action = "switch"
+        applyActiveProfile(profileId)
+    else if action = "delete"
+        deleteProfileById(profileId)
+    else if action = "disableKids"
+        for i = 0 to m.profiles.Count() - 1
+            if m.profiles[i].id = profileId
+                profile = m.profiles[i]
+                profile.kids = false
+                m.profiles[i] = profile
+            end if
+        end for
+        rokuSaveProfiles(m.profiles)
+        if profileId = m.activeProfileID then reloadActiveLibrary()
+        refreshProfilesSummary()
+        m.profilesStatus.text = "Kids Mode disabled."
     end if
 end sub
 

@@ -39,11 +39,20 @@ import com.drift.iptvplayer.ui.theme.FocusStyle
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.tvFocus
 
-const val PIN_LENGTH = 4
+const val PIN_MIN_LENGTH = 6
+const val PIN_MAX_LENGTH = 12
+const val PIN_LEGACY_MIN_LENGTH = 4
+
+fun isValidNewParentalPin(pin: String): Boolean =
+    pin.length in PIN_MIN_LENGTH..PIN_MAX_LENGTH && pin.all(Char::isDigit)
+
+fun isValidExistingParentalPin(pin: String): Boolean =
+    pin.length in PIN_LEGACY_MIN_LENGTH..PIN_MAX_LENGTH && pin.all(Char::isDigit)
 
 /**
- * Four-digit PIN entry: an on-screen keypad plus the remote's number keys. Calls
- * [onComplete] once four digits are entered; the caller shows [error] and the pad clears.
+ * Parental PIN entry for 6–12 digit PINs. Existing 4-digit PINs remain valid until
+ * the household sets a new PIN. Digits are entered with the on-screen keypad or
+ * remote number keys; Confirm submits once the minimum length is reached.
  */
 @Composable
 fun PinPad(
@@ -52,6 +61,8 @@ fun PinPad(
     onComplete: (String) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
+    minLength: Int = PIN_MIN_LENGTH,
+    maxLength: Int = PIN_MAX_LENGTH,
 ) {
     var digits by remember { mutableStateOf("") }
     val firstKey = remember { FocusRequester() }
@@ -60,16 +71,17 @@ fun PinPad(
     BackHandler(onBack = onCancel)
 
     fun type(d: Char) {
-        if (digits.length >= PIN_LENGTH) return
+        if (digits.length >= maxLength) return
         digits += d
-        if (digits.length == PIN_LENGTH) {
-            val pin = digits
-            digits = ""
-            onComplete(pin)
-        }
     }
     fun erase() {
         digits = digits.dropLast(1)
+    }
+    fun submit() {
+        if (digits.length < minLength) return
+        val pin = digits
+        digits = ""
+        onComplete(pin)
     }
 
     Box(
@@ -84,6 +96,9 @@ fun PinPad(
                         type('0' + (code - KeyEvent.KEYCODE_0)); true
                     }
                     code == KeyEvent.KEYCODE_DEL -> { erase(); true }
+                    code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER -> {
+                        submit(); true
+                    }
                     else -> false
                 }
             },
@@ -96,11 +111,11 @@ fun PinPad(
                 color = IptvPalette.TextPrimary,
             )
             Spacer(Modifier.height(18.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                repeat(PIN_LENGTH) { i ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                repeat(maxLength) { i ->
                     Box(
                         Modifier
-                            .size(18.dp)
+                            .size(if (i < minLength) 16.dp else 12.dp)
                             .background(if (i < digits.length) IptvPalette.Accent else Color.Transparent, CircleShape)
                             .border(2.dp, IptvPalette.TextSecondary, CircleShape),
                     )
@@ -108,25 +123,27 @@ fun PinPad(
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                text = error ?: " ",
+                text = error ?: "Use $minLength–$maxLength digits, then Confirm.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = IptvPalette.AccentSoft,
             )
             Spacer(Modifier.height(10.dp))
-            val rows = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf(null, '0', '⌫'))
+            val rows = listOf(listOf('1', '2', '3'), listOf('4', '5', '6'), listOf('7', '8', '9'), listOf('⌫', '0', '✓'))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 rows.forEachIndexed { r, row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEachIndexed { c, key ->
-                            if (key == null) {
-                                Spacer(Modifier.size(72.dp))
-                            } else {
-                                PadKey(
-                                    label = key.toString(),
-                                    modifier = if (r == 0 && c == 0) Modifier.focusRequester(firstKey) else Modifier,
-                                    onClick = { if (key == '⌫') erase() else type(key) },
-                                )
-                            }
+                            PadKey(
+                                label = key.toString(),
+                                modifier = if (r == 0 && c == 0) Modifier.focusRequester(firstKey) else Modifier,
+                                onClick = {
+                                    when (key) {
+                                        '⌫' -> erase()
+                                        '✓' -> submit()
+                                        else -> type(key)
+                                    }
+                                },
+                            )
                         }
                     }
                 }
