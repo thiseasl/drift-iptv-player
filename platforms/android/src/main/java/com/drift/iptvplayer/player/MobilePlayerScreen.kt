@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +61,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.drift.iptvplayer.R
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import kotlinx.coroutines.delay
 
@@ -242,7 +244,7 @@ fun MobilePlayerScreen(
                         Text("-${formatClock((durationMs - positionMs).coerceAtLeast(0L))}", color = Color.White.copy(alpha = 0.72f), style = MaterialTheme.typography.labelSmall)
                     }
                 } else if (controls?.isLive == true) {
-                    Text("LIVE", color = IptvPalette.Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.player_live), color = IptvPalette.Accent, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelMedium)
                 }
 
                 Row(
@@ -252,52 +254,56 @@ fun MobilePlayerScreen(
                 ) {
                     if (controls?.isLive != true) {
                         IconButton(onClick = { onSeekBy(-10_000L); onControlsInteraction() }) {
-                            Icon(Icons.Filled.FastRewind, contentDescription = "Back 10 seconds", tint = Color.White)
+                            Icon(Icons.Filled.FastRewind, contentDescription = stringResource(R.string.mobile_back_10), tint = Color.White)
                         }
                     }
                     IconButton(onClick = { onPlayPause(); onControlsInteraction() }, modifier = Modifier.size(56.dp)) {
                         Icon(
                             if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            contentDescription = if (isPlaying) "Pause" else "Play",
+                            contentDescription = stringResource(if (isPlaying) R.string.player_pause else R.string.player_play),
                             tint = Color.White,
                             modifier = Modifier.size(36.dp),
                         )
                     }
                     if (controls?.isLive != true) {
                         IconButton(onClick = { onSeekBy(30_000L); onControlsInteraction() }) {
-                            Icon(Icons.Filled.FastForward, contentDescription = "Forward 30 seconds", tint = Color.White)
+                            Icon(Icons.Filled.FastForward, contentDescription = stringResource(R.string.mobile_forward_30), tint = Color.White)
                         }
                     }
                     IconButton(onClick = { onOpenTracks(); onControlsInteraction() }) {
-                        Icon(Icons.Filled.Subtitles, contentDescription = "Audio and subtitles", tint = Color.White)
+                        Icon(Icons.Filled.Subtitles, contentDescription = stringResource(R.string.player_tracks), tint = Color.White)
                     }
                     if (controls?.isLive == true) {
                         TextButton(onClick = { onOpenChannelList(); onControlsInteraction() }) {
-                            Text("Channels")
+                            Text(stringResource(R.string.mobile_channels))
                         }
                         if (controls.hasPreviousChannel) {
                             TextButton(onClick = { onPreviousChannel(); onControlsInteraction() }) {
-                                Text("Last")
+                                Text(stringResource(R.string.mobile_last))
                             }
                         }
                         if (controls.canStartOver) {
                             TextButton(onClick = { onStartOver(); onControlsInteraction() }) {
-                                Text("Start over")
+                                Text(stringResource(R.string.player_start_over))
                             }
                         }
                     } else if (controls?.hasNextEpisode == true) {
                         TextButton(onClick = { onNextEpisode(); onControlsInteraction() }) {
-                            Text("Next episode")
+                            Text(stringResource(R.string.player_next_episode))
                         }
                     }
                     Box {
                         TextButton(onClick = { aspectMenuExpanded = true; onControlsInteraction() }) {
-                            Text("Aspect")
+                            Text(stringResource(R.string.player_aspect_title))
                         }
                         DropdownMenu(expanded = aspectMenuExpanded, onDismissRequest = { aspectMenuExpanded = false }) {
                             AspectMode.entries.forEach { mode ->
                                 DropdownMenuItem(
-                                    text = { Text(mode.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                                    text = { Text(stringResource(when (mode) {
+                                        AspectMode.FILL -> R.string.player_aspect_fill
+                                        AspectMode.ZOOM -> R.string.player_aspect_zoom
+                                        else -> R.string.player_aspect_fit
+                                    })) },
                                     onClick = {
                                         onSelectAspect(mode)
                                         aspectMenuExpanded = false
@@ -329,10 +335,10 @@ fun MobilePlayerScreen(
         if (statsOverlayVisible && statsSnapshot != null) {
             Card(modifier = Modifier.align(Alignment.TopEnd).padding(16.dp)) {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Playback statistics", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.player_stats_title), fontWeight = FontWeight.Bold)
                     Text("${statsSnapshot.resolution} · ${statsSnapshot.codec}")
-                    Text("Bitrate: ${statsSnapshot.bitrate}")
-                    Text("Buffer: ${statsSnapshot.bufferMs} ms · Dropped: ${statsSnapshot.droppedFrames}")
+                    Text(stringResource(R.string.player_stats_bitrate, statsSnapshot.bitrate))
+                    Text("${stringResource(R.string.player_stats_buffer, "${statsSnapshot.bufferMs} ms")} · ${stringResource(R.string.player_stats_dropped, statsSnapshot.droppedFrames)}")
                 }
             }
         }
@@ -340,11 +346,11 @@ fun MobilePlayerScreen(
         nextEpisode?.let { next ->
             Card(modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = if (controllerVisible) 205.dp else 24.dp).padding(horizontal = 16.dp)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Up next: ${next.nextName}", fontWeight = FontWeight.Bold)
-                    Text("Playing next episode in ${next.secondsRemaining}s")
+                    Text("${stringResource(R.string.player_next_episode_title)}: ${next.nextName}", fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.player_next_episode_in, next.secondsRemaining))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onPlayNextEpisodeNow) { Text("Play now") }
-                        TextButton(onClick = onCancelNextEpisode) { Text("Cancel") }
+                        Button(onClick = onPlayNextEpisodeNow) { Text(stringResource(R.string.player_next_episode_now)) }
+                        TextButton(onClick = onCancelNextEpisode) { Text(stringResource(R.string.mobile_cancel)) }
                     }
                 }
             }
@@ -375,15 +381,15 @@ fun MobilePlayerScreen(
     errorState?.let { error ->
         AlertDialog(
             onDismissRequest = onExitOnError,
-            title = { Text("Playback problem") },
+            title = { Text(stringResource(R.string.player_error_title)) },
             text = { Text(error.channelName + "\n" + error.message) },
             confirmButton = {
-                Button(onClick = onRetryStream) { Text("Retry") }
+                Button(onClick = onRetryStream) { Text(stringResource(R.string.player_error_retry)) }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (error.canSkip) TextButton(onClick = onSkipError) { Text("Next") }
-                    TextButton(onClick = onExitOnError) { Text("Close") }
+                    if (error.canSkip) TextButton(onClick = onSkipError) { Text(stringResource(R.string.player_error_next)) }
+                    TextButton(onClick = onExitOnError) { Text(stringResource(R.string.mobile_close)) }
                 }
             },
         )
@@ -406,49 +412,49 @@ private fun MobileTracksSheet(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { Text("Audio", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            item { Text(stringResource(R.string.player_audio_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             if (snapshot.audioGroups.isEmpty()) {
-                item { Text("No alternate audio tracks are available.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(stringResource(R.string.player_audio_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
             snapshot.audioGroups.forEachIndexed { groupIndex, group ->
                 itemsIndexed(group.formats) { trackIndex, format ->
-                    val label = format.language ?: format.label ?: "Audio track"
+                    val label = format.language ?: format.label ?: stringResource(R.string.player_audio_title)
                     val details = listOfNotNull(
                         format.codecs,
-                        format.channelCount.takeIf { it > 0 }?.let { "${it} channels" },
+                        format.channelCount.takeIf { it > 0 }?.let { stringResource(R.string.mobile_channels_n, it) },
                     ).joinToString(" · ")
                     ListItem(
                         headlineContent = { Text(label) },
                         supportingContent = { if (details.isNotBlank()) Text(details) },
-                        trailingContent = { if (group.selectedIndex == trackIndex) Text("Selected") },
+                        trailingContent = { if (group.selectedIndex == trackIndex) Text(stringResource(R.string.mobile_selected)) },
                         modifier = Modifier.clickable { onSelectAudio(trackIndex, groupIndex) },
                     )
                 }
             }
-            item { Text("Subtitles", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            item { Text(stringResource(R.string.player_subtitle_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             item {
                 ListItem(
-                    headlineContent = { Text("Off") },
-                    trailingContent = { if (!snapshot.subtitlesEnabled) Text("Selected") },
+                    headlineContent = { Text(stringResource(R.string.player_subtitle_off)) },
+                    trailingContent = { if (!snapshot.subtitlesEnabled) Text(stringResource(R.string.mobile_selected)) },
                     modifier = Modifier.clickable { onSelectSubtitle(null, null) },
                 )
             }
             snapshot.subtitleGroups.forEachIndexed { groupIndex, group ->
                 itemsIndexed(group.formats) { trackIndex, format ->
                     ListItem(
-                        headlineContent = { Text(format.language ?: format.label ?: "Subtitle track") },
+                        headlineContent = { Text(format.language ?: format.label ?: stringResource(R.string.player_subtitle_title)) },
                         supportingContent = { format.codecs?.let { Text(it) } },
-                        trailingContent = { if (group.selectedIndex == trackIndex) Text("Selected") },
+                        trailingContent = { if (group.selectedIndex == trackIndex) Text(stringResource(R.string.mobile_selected)) },
                         modifier = Modifier.clickable { onSelectSubtitle(trackIndex, groupIndex) },
                     )
                 }
             }
             item {
-                Button(onClick = onLoadSubtitleFile) { Text("Load subtitle file") }
+                Button(onClick = onLoadSubtitleFile) { Text(stringResource(R.string.player_load_subtitle)) }
             }
-            item { Text("Subtitle delay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
+            item { Text(stringResource(R.string.player_subtitle_delay), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             item {
-                Text("${(subtitleDelayMs / 1000.0).let { "%.1f".format(it) }} seconds")
+                Text(stringResource(R.string.mobile_seconds, (subtitleDelayMs / 1000.0).let { "%.1f".format(it) }))
                 Slider(
                     value = subtitleDelayMs.toFloat(),
                     onValueChange = { onChangeSubtitleDelay(it.toLong()) },

@@ -15,7 +15,14 @@ runtime-module = "/com.amazon.kepler.runtime.react_native_kepler_4@IReactNativeK
 launch-type = "singleton"
 categories = ["com.amazon.category.main"]
 
+[needs]
+[[needs.privilege]]
+id = "com.amazon.keyvault.privilege.access"
+
 [wants]
+[[wants.service]]
+id = "com.amazon.kepler.keyvault.service.main"
+
 [[wants.service]]
 id = "com.amazon.mediametrics.service"
 

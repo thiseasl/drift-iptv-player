@@ -149,13 +149,13 @@ struct MacContentView: View {
     var body: some View {
         NavigationSplitView {
             VStack(spacing: 12) {
-                Picker("Library", selection: $section) {
+                Picker(DriftUILanguage.text("library"), selection: $section) {
                     Text(DriftUILanguage.text("live")).tag("Live")
                     Text(DriftUILanguage.text("movies")).tag("Movies")
                     Text(DriftUILanguage.text("series")).tag("Series")
                 }
                 .pickerStyle(.segmented)
-                Picker("Source", selection: $sourceMode) {
+                Picker(DriftUILanguage.text("source"), selection: $sourceMode) {
                     Text("M3U").tag("M3U")
                     Text("Xtream").tag("Xtream")
                 }
@@ -170,67 +170,67 @@ struct MacContentView: View {
                         applySavedSource(id: sourceID)
                     }
                 }
-                TextField("Source name", text: $sourceName)
+                TextField(DriftUILanguage.text("sourceName"), text: $sourceName)
                     .textFieldStyle(.roundedBorder)
-                Button("Forget saved source", role: .destructive) { forgetSavedSource() }
+                Button(DriftUILanguage.text("forgetSource"), role: .destructive) { forgetSavedSource() }
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                Picker("Profile", selection: $activeProfileID) {
+                Picker(DriftUILanguage.text("profile"), selection: $activeProfileID) {
                     ForEach(profiles, id: \.self) { profile in
                         Text(profile.capitalized).tag(profile)
                     }
                 }
                 HStack {
-                    TextField("New profile name", text: $newProfileName)
+                    TextField(DriftUILanguage.text("newProfile"), text: $newProfileName)
                         .textFieldStyle(.roundedBorder)
-                    Button("Add") { addProfile() }
+                    Button(DriftUILanguage.text("add")) { addProfile() }
                         .disabled(profiles.count >= 8 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     if profiles.count >= 8 {
-                        Text("Maximum of eight profiles on this Mac.")
+                        Text(DriftUILanguage.text("profileLimit"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
                 }
                 HStack {
-                    Button("Rename") { renameActiveProfile() }
+                    Button(DriftUILanguage.text("rename")) { renameActiveProfile() }
                         .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button("Remove", role: .destructive) { deleteActiveProfile() }
+                    Button(DriftUILanguage.text("remove"), role: .destructive) { deleteActiveProfile() }
                         .disabled(profiles.count <= 1)
                 }
                 if sourceMode == "M3U" {
                     HStack {
-                        TextField("M3U playlist URL", text: $playlistAddress)
+                        TextField(DriftUILanguage.text("playlistUrlMac"), text: $playlistAddress)
                             .textFieldStyle(.roundedBorder)
-                        Button("Load") { Task { await loadRemotePlaylist() } }
+                        Button(DriftUILanguage.text("load")) { Task { await loadRemotePlaylist() } }
                             .disabled(isLoading || playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    Button("Import M3U File…") { showImporter = true }
+                    Button(DriftUILanguage.text("importFile")) { showImporter = true }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     if UserDefaults.standard.data(forKey: "drift.macos.localPlaylistBookmark") != nil {
-                        Button("Forget saved local playlist", role: .destructive) {
+                        Button(DriftUILanguage.text("forgetLocal"), role: .destructive) {
                             UserDefaults.standard.removeObject(forKey: "drift.macos.localPlaylistBookmark")
-                            importNote = "Saved local playlist access removed."
+                            importNote = DriftUILanguage.text("localRemoved")
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     HStack {
-                        TextField("XMLTV guide URL", text: $epgAddress)
+                        TextField(DriftUILanguage.text("guideUrl"), text: $epgAddress)
                             .textFieldStyle(.roundedBorder)
-                        Button("Guide") { Task { await loadGuide(from: epgAddress) } }
+                        Button(DriftUILanguage.text("guide")) { Task { await loadGuide(from: epgAddress) } }
                             .disabled(isLoading || epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 } else {
-                    TextField("Xtream server URL", text: $xtreamServer)
+                    TextField(DriftUILanguage.text("serverUrl"), text: $xtreamServer)
                         .textFieldStyle(.roundedBorder)
-                    TextField("Username", text: $xtreamUsername)
+                    TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
                         .textFieldStyle(.roundedBorder)
-                    SecureField("Password", text: $xtreamPassword)
+                    SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
                         .textFieldStyle(.roundedBorder)
-                    Button("Connect Xtream") { Task { await loadXtream() } }
+                    Button(DriftUILanguage.text("connectXtream")) { Task { await loadXtream() } }
                         .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 HStack {
-                    Button(isTestingConnection ? "Testing…" : DriftUILanguage.text("test")) {
+                    Button(isTestingConnection ? DriftUILanguage.text("testing") : DriftUILanguage.text("test")) {
                         Task { await testCurrentConnection() }
                     }
                     .disabled(isTestingConnection || isLoading)
@@ -258,15 +258,15 @@ struct MacContentView: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit { rememberSearch() }
                 if !searchHistory.isEmpty {
-                    Picker("Recent searches", selection: $searchText) {
-                        Text("Recent searches").tag("")
+                    Picker(DriftUILanguage.text("recentSearches"), selection: $searchText) {
+                        Text(DriftUILanguage.text("recentSearches")).tag("")
                         ForEach(searchHistory, id: \.self) { query in
                             Text(query).tag(query)
                         }
                     }
                 }
                 if categories.count > 1 {
-                    Picker("Category", selection: $category) {
+                    Picker(DriftUILanguage.text("category"), selection: $category) {
                         ForEach(categories, id: \.self) { Text($0).tag($0) }
                     }
                 }
@@ -279,17 +279,17 @@ struct MacContentView: View {
                         continueOnly.toggle()
                         if continueOnly { favouritesOnly = false }
                     }
-                    Button(kidsModeEnabled ? "Kids Mode: On" : "Kids Mode: Off") {
+                    Button(kidsModeEnabled ? DriftUILanguage.text("kidsOn") : DriftUILanguage.text("kidsOff")) {
                         requestKidsModeToggle()
                     }
                     if !KidsModePINStore.hasPIN {
-                        Button("Set Kids Mode PIN") { kidsPINAction = .setup }
+                        Button(DriftUILanguage.text("setKidsPin")) { kidsPINAction = .setup }
                     }
                 }
                 .buttonStyle(.bordered)
                 if isLoading { ProgressView().controlSize(.small) }
                 if let openSeries {
-                    Button("Back to series") { self.openSeries = nil }
+                    Button(DriftUILanguage.text("backToSeries")) { self.openSeries = nil }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     Text(openSeries.name).font(.headline).lineLimit(1)
                 }
@@ -311,7 +311,7 @@ struct MacContentView: View {
                     .listStyle(.sidebar)
                 } else {
                     if filteredChannels.isEmpty {
-                        Text(searchText.isEmpty ? "No items in this catalogue." : "No matching results.")
+                        Text(searchText.isEmpty ? DriftUILanguage.text("emptyCatalogue") : DriftUILanguage.text("noResults"))
                             .foregroundStyle(.secondary)
                             .padding()
                     }
@@ -374,7 +374,7 @@ struct MacContentView: View {
                         }
                     }
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(selectedChannel?.name ?? "Choose a title")
+                    Text(selectedChannel?.name ?? DriftUILanguage.text("chooseTitle"))
                         .font(.headline)
                     if let channel = selectedChannel, let metadata = metadataSummary(for: channel) {
                         Text(metadata).font(.caption).foregroundStyle(.secondary).lineLimit(2)
@@ -386,14 +386,14 @@ struct MacContentView: View {
                             .lineLimit(2)
                     }
                     HStack {
-                        Picker("Aspect", selection: $aspectMode) {
-                            Text("Fit").tag(ContentMode.fit)
-                            Text("Fill").tag(ContentMode.fill)
+                        Picker(DriftUILanguage.text("aspect"), selection: $aspectMode) {
+                            Text(DriftUILanguage.text("fit")).tag(ContentMode.fit)
+                            Text(DriftUILanguage.text("fill")).tag(ContentMode.fill)
                         }
                         .frame(width: 125)
                         if selectedChannel?.kind == .live {
-                            Button("Previous") { stepChannel(by: -1) }
-                            Button("Next") { stepChannel(by: 1) }
+                            Button(DriftUILanguage.text("previous")) { stepChannel(by: -1) }
+                            Button(DriftUILanguage.text("next")) { stepChannel(by: 1) }
                         }
                         Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
                             Image(systemName: "gobackward.15")
@@ -401,11 +401,11 @@ struct MacContentView: View {
                         Button { player.rate == 0 ? player.playImmediately(atRate: Float(playbackRate)) : player.pause() } label: {
                             Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
                         }
-                        Button("Restart") {
+                        Button(DriftUILanguage.text("restart")) {
                             player.seek(to: .zero)
                             player.playImmediately(atRate: Float(playbackRate))
                         }
-                        Menu("Speed \(playbackRate, specifier: "%.2g")x") {
+                        Menu("\(DriftUILanguage.text("speed")) \(playbackRate, specifier: "%.2g")x") {
                             ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
                                 Button("\(rate, specifier: "%.2g")x") {
                                     playbackRate = rate
@@ -417,14 +417,14 @@ struct MacContentView: View {
                             Image(systemName: "goforward.15")
                         }
                         if selectedChannel?.kind == .episode {
-                            Button("Next episode") { stepChannel(by: 1) }
+                            Button(DriftUILanguage.text("nextEpisode")) { stepChannel(by: 1) }
                         }
-                        Button("Fullscreen") {
+                        Button(DriftUILanguage.text("fullscreen")) {
                             NSApp.keyWindow?.toggleFullScreen(nil)
                         }
                         .keyboardShortcut("f", modifiers: [.command, .control])
                         if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
-                            Menu("Audio") {
+                            Menu(DriftUILanguage.text("audio")) {
                                 ForEach(Array(audioSelectionGroup.options.enumerated()), id: \.offset) { entry in
                                     Button(entry.element.displayName) {
                                         player.currentItem?.select(entry.element, in: audioSelectionGroup)
@@ -433,8 +433,8 @@ struct MacContentView: View {
                             }
                         }
                         if let subtitleSelectionGroup {
-                            Menu("Subtitles") {
-                                Button("Off") { player.currentItem?.select(nil, in: subtitleSelectionGroup) }
+                            Menu(DriftUILanguage.text("subtitles")) {
+                                Button(DriftUILanguage.text("off")) { player.currentItem?.select(nil, in: subtitleSelectionGroup) }
                                 ForEach(Array(subtitleSelectionGroup.options.enumerated()), id: \.offset) { entry in
                                     Button(entry.element.displayName) {
                                         player.currentItem?.select(entry.element, in: subtitleSelectionGroup)
@@ -449,7 +449,7 @@ struct MacContentView: View {
                 .buttonStyle(.bordered)
                 .padding()
             }
-            .navigationTitle("Player")
+            .navigationTitle(DriftUILanguage.text("player"))
         }
         .onAppear(perform: restoreSavedSource)
         .toolbar {
@@ -472,7 +472,7 @@ struct MacContentView: View {
         }
         .sheet(isPresented: $showGuide) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(selectedChannel?.name ?? "TV guide").font(.title2.bold())
+                Text(selectedChannel?.name ?? DriftUILanguage.text("guide")).font(.title2.bold())
                 List(selectedChannel.flatMap { channel in channel.epgChannelID.flatMap { epgByChannel[$0] } } ?? []) { programme in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(programme.title).font(.headline)
@@ -488,9 +488,9 @@ struct MacContentView: View {
         }
         .sheet(isPresented: $showSourceExporter) {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Source backup").font(.title2.bold())
+                Text(DriftUILanguage.text("backupTitle")).font(.title2.bold())
                 TextEditor(text: .constant(exportedBackup)).font(.system(.footnote, design: .monospaced))
-                Button("Close") { showSourceExporter = false }
+                Button(DriftUILanguage.text("close")) { showSourceExporter = false }
             }
             .padding(24)
             .frame(minWidth: 480, minHeight: 360)
@@ -517,11 +517,11 @@ struct MacContentView: View {
             kidsPINError = nil
         }) { action in
             VStack(alignment: .leading, spacing: 14) {
-                Text(action == .setup ? "Set Kids Mode PIN" : "Disable Kids Mode")
+                Text(action == .setup ? DriftUILanguage.text("setKidsPin") : DriftUILanguage.text("disableKids"))
                     .font(.title2.bold())
                 Text(action == .setup
-                     ? "Create a 6–12 digit PIN. You will need it to turn Kids Mode off."
-                     : "Enter the Kids Mode PIN to turn parental filtering off.")
+                     ? DriftUILanguage.text("pinHintSetup")
+                     : DriftUILanguage.text("pinHintUnlock"))
                     .foregroundStyle(.secondary)
                 SecureField("PIN", text: $kidsPINValue)
                     .textFieldStyle(.roundedBorder)
@@ -529,7 +529,7 @@ struct MacContentView: View {
                         kidsPINValue = String(value.filter(\.isNumber).prefix(12))
                     }
                 if action == .setup {
-                    SecureField("Confirm PIN", text: $kidsPINConfirmation)
+                    SecureField(DriftUILanguage.text("confirmPin"), text: $kidsPINConfirmation)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: kidsPINConfirmation) { _, value in
                             kidsPINConfirmation = String(value.filter(\.isNumber).prefix(12))
@@ -539,24 +539,24 @@ struct MacContentView: View {
                     Text(kidsPINError).font(.caption).foregroundStyle(.red)
                 }
                 HStack {
-                    Button("Cancel", role: .cancel) { kidsPINAction = nil }
+                    Button(DriftUILanguage.text("cancel"), role: .cancel) { kidsPINAction = nil }
                     Spacer()
-                    Button(action == .setup ? "Save PIN" : "Unlock") {
+                    Button(action == .setup ? DriftUILanguage.text("savePin") : DriftUILanguage.text("unlock")) {
                         if action == .setup {
                             guard (6...12).contains(kidsPINValue.count),
                                   kidsPINValue == kidsPINConfirmation else {
-                                kidsPINError = "Use a matching PIN containing 6–12 digits."
+                                kidsPINError = DriftUILanguage.text("pinInvalid")
                                 return
                             }
                             do {
                                 try KidsModePINStore.save(kidsPINValue)
                                 kidsPINAction = nil
                             } catch {
-                                kidsPINError = "Could not securely save the PIN. Try again."
+                                kidsPINError = DriftUILanguage.text("pinSaveFailed")
                             }
                         } else {
                             guard KidsModePINStore.verify(kidsPINValue) else {
-                                kidsPINError = "Incorrect PIN."
+                                kidsPINError = DriftUILanguage.text("pinIncorrect")
                                 return
                             }
                             toggleKidsMode()
@@ -591,13 +591,13 @@ struct MacContentView: View {
                 errorMessage = error.localizedDescription
             }
         }
-        .alert("Unable to load playlist", isPresented: Binding(
+        .alert(DriftUILanguage.text("loadFailed"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
             Button("OK", role: .cancel) { errorMessage = nil }
         } message: {
-            Text(errorMessage ?? "Unknown error")
+            Text(errorMessage ?? DriftUILanguage.text("unknownError"))
         }
         .onReceive(NotificationCenter.default.publisher(for: .AVPlayerItemPlaybackStalled)) { notification in
             retryPlaybackIfNeeded(notification, stalled: true)
@@ -680,12 +680,12 @@ struct MacContentView: View {
 
     private func importSavedSources(from url: URL) {
         guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
-            errorMessage = "Could not read this source backup."
+            errorMessage = DriftUILanguage.text("backupUnreadable")
             return
         }
         let imported = DriftSourceBackup.parse(raw)
         guard !imported.isEmpty else {
-            errorMessage = "This file is not a valid DRIFT source backup."
+            errorMessage = DriftUILanguage.text("backupInvalid")
             return
         }
         for source in imported {
@@ -737,7 +737,7 @@ struct MacContentView: View {
                               relativeTo: nil,
                               bookmarkDataIsStale: &stale)
             guard url.startAccessingSecurityScopedResource() else {
-                importNote = "The saved local playlist is unavailable. Re-import the file to restore access."
+                importNote = DriftUILanguage.text("localUnavailable")
                 return
             }
             defer { url.stopAccessingSecurityScopedResource() }
@@ -755,10 +755,10 @@ struct MacContentView: View {
                let guide = installed.epgURL {
                 epgAddress = guide.absoluteString
             }
-            importNote = "Restored saved local playlist."
+            importNote = DriftUILanguage.text("localRestored")
             Task { await loadGuide(from: epgAddress) }
         } catch {
-            importNote = "Could not restore the saved local playlist: \(error.localizedDescription). Re-import the file to continue."
+            importNote = "\(DriftUILanguage.text("localRestoreFailed")): \(error.localizedDescription)"
         }
     }
 
@@ -788,7 +788,7 @@ struct MacContentView: View {
             selectedSavedSourceID = saved.id
             sourceName = saved.displayName
         } catch {
-            importNote = "Source loaded, but macOS Keychain could not save it. Re-enter the details next time."
+            importNote = DriftUILanguage.text("keychainSaveFailed")
         }
     }
 
@@ -805,12 +805,12 @@ struct MacContentView: View {
             selectedSavedSourceID = ""
             if let next = savedSources.first {
                 applySavedSource(next)
-                importNote = "Selected saved source removed. Another saved source is ready to connect."
+                importNote = DriftUILanguage.text("sourceRemovedNext")
             } else {
-                importNote = "Saved provider details removed from this Mac."
+                importNote = DriftUILanguage.text("sourceRemoved")
             }
         } catch {
-            errorMessage = "Could not remove saved provider details: \(error.localizedDescription)"
+            errorMessage = "\(DriftUILanguage.text("sourceRemoveFailed")): \(error.localizedDescription)"
         }
     }
 
@@ -830,7 +830,7 @@ struct MacContentView: View {
     private func requestKidsModeToggle() {
         if kidsModeEnabled {
             guard KidsModePINStore.hasPIN else {
-                kidsPINError = "Set a Kids Mode PIN before disabling parental filtering."
+                kidsPINError = DriftUILanguage.text("kidsPinRequired")
                 kidsPINAction = .setup
                 return
             }
@@ -1033,10 +1033,10 @@ struct MacContentView: View {
 
     private func metadataSummary(for channel: MacChannel) -> String? {
         let labels = [
-            ("tvg-name", "EPG name"),
-            ("tvg-language", "Language"),
-            ("tvg-country", "Country"),
-            ("tvg-url", "Guide")
+            ("tvg-name", DriftUILanguage.text("epgName")),
+            ("tvg-language", DriftUILanguage.text("languageLabel")),
+            ("tvg-country", DriftUILanguage.text("country")),
+            ("tvg-url", DriftUILanguage.text("guide"))
         ]
         let values = labels.compactMap { key, label -> String? in
             guard let value = channel.metadata[key], !value.isEmpty else { return nil }
@@ -1139,7 +1139,7 @@ struct MacContentView: View {
                     NSURLErrorNotConnectedToInternet,
                     NSURLErrorDNSLookupFailed
                   ].contains(error.code) else {
-                errorMessage = "Playback could not continue. Try another stream or check your provider."
+                errorMessage = DriftUILanguage.text("playbackFailed")
                 return
             }
         }
@@ -1230,9 +1230,9 @@ private enum PlaylistError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: "Enter a valid HTTP or HTTPS address without embedded credentials."
-        case .badResponse: "The server returned an unsuccessful response."
-        case .tooLarge: "The download exceeds the import limit."
+        case .invalidURL: DriftUILanguage.text("invalidUrl")
+        case .badResponse: DriftUILanguage.text("badResponse")
+        case .tooLarge: DriftUILanguage.text("tooLarge")
         }
     }
 }

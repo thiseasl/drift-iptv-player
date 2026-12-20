@@ -426,7 +426,7 @@ struct ContentView: View {
                             .accessibilityIdentifier("home.brand")
                             .font(.system(size: 34, weight: .bold, design: .rounded))
                             .tracking(2)
-                        Text("Your entertainment, organised.")
+                        Text(DriftUILanguage.text("tagline"))
                             .foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
@@ -448,12 +448,12 @@ struct ContentView: View {
                                 renamePlaylistName = activePlaylistName
                                 showRenamePlaylist = true
                             } label: {
-                                Label("Rename active playlist", systemImage: "pencil")
+                                Label(DriftUILanguage.text("renamePlaylist"), systemImage: "pencil")
                             }
                             Button(role: .destructive) {
                                 showDeletePlaylistConfirmation = true
                             } label: {
-                                Label("Delete active playlist", systemImage: "trash")
+                                Label(DriftUILanguage.text("deletePlaylist"), systemImage: "trash")
                             }
                             .disabled(savedPlaylists.count <= 1)
                         }
@@ -463,7 +463,7 @@ struct ContentView: View {
                             .frame(maxWidth: 112)
                             .font(.subheadline.weight(.semibold))
                     }
-                    .accessibilityLabel("Active playlist: \(activePlaylistName)")
+                    .accessibilityLabel("\(DriftUILanguage.text("activePlaylist")): \(activePlaylistName)")
                     .accessibilityIdentifier("playlist.menu")
 
                     Menu {
@@ -483,13 +483,13 @@ struct ContentView: View {
                             newProfileName = ""
                             showCreateProfile = true
                         } label: {
-                            Label("Add profile", systemImage: "plus")
+                            Label(DriftUILanguage.text("addProfile"), systemImage: "plus")
                         }
                         Button {
                             requestKidsModeToggle()
                         } label: {
                             Label(
-                                isKidsProfile ? "Disable Kids Mode" : "Enable Kids Mode",
+                                isKidsProfile ? DriftUILanguage.text("disableKids") : DriftUILanguage.text("enableKids"),
                                 systemImage: "figure.child"
                             )
                         }
@@ -498,7 +498,7 @@ struct ContentView: View {
                             beginKidsPINCheck(.setup)
                         } label: {
                             Label(
-                                IOSKidsModePINStore.hasPIN ? "Change Kids Mode PIN" : "Set Kids Mode PIN",
+                                IOSKidsModePINStore.hasPIN ? DriftUILanguage.text("changeKidsPin") : DriftUILanguage.text("setKidsPin"),
                                 systemImage: "lock"
                             )
                         }
@@ -506,7 +506,7 @@ struct ContentView: View {
                             renameProfileName = activeProfileName
                             showRenameProfile = true
                         } label: {
-                            Label("Rename current profile", systemImage: "pencil")
+                            Label(DriftUILanguage.text("renameProfile"), systemImage: "pencil")
                         }
                         Button(role: .destructive) {
                             if isKidsProfile {
@@ -516,7 +516,7 @@ struct ContentView: View {
                                 showDeleteProfileConfirmation = true
                             }
                         } label: {
-                            Label("Delete current profile", systemImage: "trash")
+                            Label(DriftUILanguage.text("deleteProfile"), systemImage: "trash")
                         }
                         .disabled(activeProfileID == IOSProfileStore.defaultProfile.id)
                     } label: {
@@ -525,7 +525,7 @@ struct ContentView: View {
                             .frame(maxWidth: 112)
                             .font(.subheadline.weight(.semibold))
                     }
-                    .accessibilityLabel("Active profile: \(activeProfileName)")
+                    .accessibilityLabel("\(DriftUILanguage.text("activeProfile")): \(activeProfileName)")
                     .accessibilityIdentifier("profile.menu")
 
                     Button {
@@ -547,9 +547,9 @@ struct ContentView: View {
                 }
 
                 Picker(DriftUILanguage.text("sourceType"), selection: $sourceType) {
-                    Text("M3U URL").tag("M3U")
-                    Text("M3U file").tag("M3UFile")
-                    Text("Xtream Codes").tag("Xtream")
+                    Text(DriftUILanguage.text("m3uUrl")).tag("M3U")
+                    Text(DriftUILanguage.text("m3uFile")).tag("M3UFile")
+                    Text(DriftUILanguage.text("xtreamCodes")).tag("Xtream")
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("source.type.picker")
@@ -568,7 +568,7 @@ struct ContentView: View {
                                 showPlaylistFileImporter = true
                             } label: {
                                 Label(
-                                    localPlaylistFileName.isEmpty ? "Choose M3U / M3U8 file" : "Selected: " + localPlaylistFileName,
+                                    localPlaylistFileName.isEmpty ? DriftUILanguage.text("chooseM3uFile") : DriftUILanguage.text("selectedFile") + ": " + localPlaylistFileName,
                                     systemImage: "doc.badge.plus"
                                 )
                                 .frame(maxWidth: .infinity)
@@ -587,7 +587,7 @@ struct ContentView: View {
                         } label: {
                             HStack {
                                 if isLoading { ProgressView().tint(.white) }
-                                Text(isLoading ? "Connecting…" : DriftUILanguage.text("connect"))
+                                Text(isLoading ? DriftUILanguage.text("connecting") : DriftUILanguage.text("connect"))
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -620,7 +620,7 @@ struct ContentView: View {
                         } label: {
                             HStack {
                                 if isLoading { ProgressView().tint(.white) }
-                                Text(isLoading ? "Connecting…" : "Connect live TV")
+                                Text(isLoading ? DriftUILanguage.text("connecting") : DriftUILanguage.text("connectLive"))
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -639,7 +639,7 @@ struct ContentView: View {
                     }
                 }
 
-                TextField("Save as a new playlist (optional)", text: $playlistName)
+                TextField(DriftUILanguage.text("saveAsNew"), text: $playlistName)
                     .textFieldStyle(.roundedBorder)
                     .disabled(savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists && playlistName.isEmpty)
                 Text(
@@ -651,7 +651,7 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
 
                 HStack(spacing: 8) {
-                    Button(isTestingConnection ? "Testing…" : DriftUILanguage.text("test")) {
+                    Button(isTestingConnection ? DriftUILanguage.text("testing") : DriftUILanguage.text("test")) {
                         Task { await testCurrentConnection() }
                     }
                     .disabled(isTestingConnection || isLoading)
@@ -691,9 +691,9 @@ struct ContentView: View {
                     if searchText.isEmpty && !recentSearches.isEmpty {
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("Recent searches").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Text(DriftUILanguage.text("recentSearches")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 Spacer()
-                                Button("Clear") {
+                                Button(DriftUILanguage.text("clear")) {
                                     IOSRecentSearchStore.clear(profileID: activeProfileID)
                                     recentSearches = []
                                 }
@@ -710,12 +710,12 @@ struct ContentView: View {
                         }
                     }
 
-                    Toggle("Favourites only", isOn: $favoritesOnly)
+                    Toggle(DriftUILanguage.text("favouritesOnly"), isOn: $favoritesOnly)
                         .tint(.orange)
 
                     if catalogueMode == "Playlist" {
-                        Picker("Content type", selection: $selectedPlaylistType) {
-                            Text("All").tag("All")
+                        Picker(DriftUILanguage.text("contentType"), selection: $selectedPlaylistType) {
+                            Text(DriftUILanguage.text("all")).tag("All")
                             Text(DriftUILanguage.text("live")).tag("TV")
                             Text(DriftUILanguage.text("movies")).tag("MOVIE")
                             Text(DriftUILanguage.text("series")).tag("SERIES")
@@ -724,8 +724,8 @@ struct ContentView: View {
                     }
 
                     if !availableGroups.isEmpty {
-                        Picker("Category", selection: $selectedGroup) {
-                            Text("All categories").tag("All")
+                        Picker(DriftUILanguage.text("categoryLabel"), selection: $selectedGroup) {
+                            Text(DriftUILanguage.text("allCategories")).tag("All")
                             ForEach(availableGroups, id: \.self) { group in
                                 Text(group).tag(group)
                             }
@@ -742,7 +742,7 @@ struct ContentView: View {
                             } label: {
                                 HStack(spacing: 8) {
                                     if isLoadingEPG { ProgressView().controlSize(.small) }
-                                    Text(isLoadingEPG ? "Loading TV guide…" : "Refresh TV guide")
+                                    Text(isLoadingEPG ? DriftUILanguage.text("loadingGuide") : DriftUILanguage.text("refreshGuide"))
                                 }
                             }
                             .disabled(isLoadingEPG)
@@ -768,7 +768,7 @@ struct ContentView: View {
 
                     if !recentlyWatchedChannels.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("RECENTLY WATCHED")
+                            Text(DriftUILanguage.text("recent"))
                                 .font(.caption.weight(.semibold))
                                 .tracking(1.2)
                                 .foregroundStyle(.secondary)
@@ -782,7 +782,7 @@ struct ContentView: View {
                                             Text(channel.groupTitle ?? channel.contentType)
                                                 .font(.caption)
                                                 .foregroundStyle(.secondary)
-                                            Button("Watch") {
+                                            Button(DriftUILanguage.text("watch")) {
                                                 if channel.contentType == "SERIES" {
                                                     selectedSeries = XtreamSeriesItem(
                                                         id: channel.id,
@@ -807,7 +807,7 @@ struct ContentView: View {
 
                     if !continueWatchingEpisodes.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("CONTINUE SERIES")
+                            Text(DriftUILanguage.text("continueSeries"))
                                 .font(.caption.weight(.semibold))
                                 .tracking(1.2)
                                 .foregroundStyle(.secondary)
@@ -823,7 +823,7 @@ struct ContentView: View {
                                                 .foregroundStyle(.secondary)
                                                 .lineLimit(2)
                                             if let season = progress.season, let episode = progress.episodeNumber {
-                                                Text("Season \(season) · Episode \(episode)")
+                                                Text(String(format: DriftUILanguage.text("seasonEpisode"), season, episode))
                                                     .font(.caption2)
                                                     .foregroundStyle(.secondary)
                                             }
@@ -833,7 +833,7 @@ struct ContentView: View {
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
-                                            Button("Continue") {
+                                            Button(DriftUILanguage.text("continue")) {
                                                 guard let seriesID = progress.seriesID else { return }
                                                 let channel = channels.first { $0.id == seriesID }
                                                 resumeEpisodeID = progress.id
@@ -856,7 +856,7 @@ struct ContentView: View {
                     }
                     if !continueWatchingChannels.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            Text("CONTINUE WATCHING")
+                            Text(DriftUILanguage.text("continue"))
                                 .font(.caption.weight(.semibold))
                                 .tracking(1.2)
                                 .foregroundStyle(.secondary)
@@ -874,7 +874,7 @@ struct ContentView: View {
                                                     .font(.caption)
                                                     .foregroundStyle(.secondary)
                                             }
-                                            Button("Continue") { selectedChannel = channel }
+                                            Button(DriftUILanguage.text("continue")) { selectedChannel = channel }
                                                 .buttonStyle(.borderedProminent)
                                         }
                                         .padding(12)
@@ -888,9 +888,9 @@ struct ContentView: View {
 
                     if filteredChannels.isEmpty {
                         ContentUnavailableView(
-                            searchText.isEmpty ? "No items in this catalogue" : "No matching results",
+                            searchText.isEmpty ? DriftUILanguage.text("emptyCatalogueIos") : DriftUILanguage.text("noResultsIos"),
                             systemImage: "magnifyingglass",
-                            description: Text(searchText.isEmpty ? "Connect a source or change the current filters." : "Try a different search or clear the current filters.")
+                            description: Text(searchText.isEmpty ? DriftUILanguage.text("connectOrFilter") : DriftUILanguage.text("trySearch"))
                         )
                     }
                     List(filteredChannels) { channel in
@@ -926,7 +926,7 @@ struct ContentView: View {
                                             let next = schedule.filter { $0.start > now }.min { $0.start < $1.start }
                                             VStack(alignment: .leading, spacing: 3) {
                                                 if let current {
-                                                    Text("NOW · \(current.title)")
+                                                    Text("\(DriftUILanguage.text("nowPrefix")) · \(current.title)")
                                                         .foregroundStyle(.orange)
                                                         .lineLimit(1)
                                                     if let description = current.description, !description.isEmpty {
@@ -936,7 +936,7 @@ struct ContentView: View {
                                                     }
                                                 }
                                                 if let next {
-                                                    Text("NEXT · \(next.title)")
+                                                    Text("\(DriftUILanguage.text("nextPrefix")) · \(next.title)")
                                                         .foregroundStyle(.secondary)
                                                         .lineLimit(1)
                                                 }
@@ -958,7 +958,7 @@ struct ContentView: View {
                                     Image(systemName: "calendar")
                                 }
                                 .buttonStyle(.borderless)
-                                .accessibilityLabel("TV guide")
+                                .accessibilityLabel(DriftUILanguage.text("guide"))
                             }
                             Button {
                                 toggleFavorite(channel.id)
@@ -967,16 +967,16 @@ struct ContentView: View {
                                     .foregroundStyle(favoriteIDs.contains(channel.id) ? .orange : .secondary)
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityLabel(favoriteIDs.contains(channel.id) ? "Remove favourite" : "Add favourite")
+                            .accessibilityLabel(favoriteIDs.contains(channel.id) ? DriftUILanguage.text("removeFavourite") : DriftUILanguage.text("addFavourite"))
                         }
                         .listRowBackground(Color.white.opacity(0.04))
                     }
                     .listStyle(.plain)
                 } else {
                     ContentUnavailableView(
-                        "Connect your playlist",
+                        DriftUILanguage.text("connectPlaylist"),
                         systemImage: "play.rectangle.on.rectangle",
-                        description: Text("DRIFT is a player only. Add an M3U playlist you are authorised to use.")
+                        description: Text(DriftUILanguage.text("playerOnlyIos"))
                     )
                     .frame(maxHeight: .infinity)
                 }
@@ -1061,68 +1061,68 @@ struct ContentView: View {
                 selectedGroup = "All"
                 favoritesOnly = false
             }
-            .alert(kidsPINMode == .setup ? "Set Kids Mode PIN" : "Enter Kids Mode PIN", isPresented: $showKidsPINPrompt) {
+            .alert(kidsPINMode == .setup ? DriftUILanguage.text("setKidsPin") : DriftUILanguage.text("enterKidsPin"), isPresented: $showKidsPINPrompt) {
                 SecureField("PIN", text: $kidsPINValue)
                     .keyboardType(.numberPad)
                 if kidsPINMode == .setup {
-                    SecureField("Confirm PIN", text: $kidsPINConfirmation)
+                    SecureField(DriftUILanguage.text("confirmPin"), text: $kidsPINConfirmation)
                         .keyboardType(.numberPad)
                 }
-                Button("Cancel", role: .cancel) {
+                Button(DriftUILanguage.text("cancel"), role: .cancel) {
                     kidsPINValue = ""
                     kidsPINConfirmation = ""
                     pendingProfileID = nil
                     pendingDeleteProfile = false
                 }
-                Button(kidsPINMode == .setup ? "Save PIN" : "Unlock") { submitKidsPIN() }
+                Button(kidsPINMode == .setup ? DriftUILanguage.text("savePin") : DriftUILanguage.text("unlock")) { submitKidsPIN() }
             } message: {
                 Text(kidsPINMode == .setup
-                     ? "Create a 6–12 digit PIN. It is stored as a hash in the Keychain and is required to turn Kids Mode off."
-                     : "Kids Mode stays on until the PIN is entered.")
+                     ? DriftUILanguage.text("pinKeychainHint")
+                     : DriftUILanguage.text("kidsStayOn"))
             }
-            .alert("Create profile", isPresented: $showCreateProfile) {
-                TextField("Profile name", text: $newProfileName)
+            .alert(DriftUILanguage.text("createProfile"), isPresented: $showCreateProfile) {
+                TextField(DriftUILanguage.text("profileName"), text: $newProfileName)
                     .accessibilityIdentifier("profile.create.name")
-                Button("Cancel", role: .cancel) { }
-                Button("Create") { createProfile() }
+                Button(DriftUILanguage.text("cancel"), role: .cancel) { }
+                Button(DriftUILanguage.text("create")) { createProfile() }
             } message: {
-                Text("Favourites and watch progress are stored separately on this device for each profile.")
+                Text(DriftUILanguage.text("profileStorageHint"))
             }
-            .alert("Rename profile", isPresented: $showRenameProfile) {
-                TextField("Profile name", text: $renameProfileName)
-                Button("Cancel", role: .cancel) { }
-                Button("Save") { renameActiveProfile() }
+            .alert(DriftUILanguage.text("renameProfileTitle"), isPresented: $showRenameProfile) {
+                TextField(DriftUILanguage.text("profileName"), text: $renameProfileName)
+                Button(DriftUILanguage.text("cancel"), role: .cancel) { }
+                Button(DriftUILanguage.text("save")) { renameActiveProfile() }
             } message: {
-                Text("Choose a name for this profile.")
+                Text(DriftUILanguage.text("chooseProfileName"))
             }
             .confirmationDialog(
                 "Delete \(activeProfileName)?",
                 isPresented: $showDeleteProfileConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Delete profile and its local data", role: .destructive) {
+                Button(DriftUILanguage.text("deleteProfileData"), role: .destructive) {
                     deleteActiveProfile()
                 }
             } message: {
-                Text("This permanently deletes this profile's favourites and watch progress from this device. The Default profile cannot be deleted.")
+                Text(DriftUILanguage.text("deleteProfileBody"))
             }
-            .alert("Rename playlist", isPresented: $showRenamePlaylist) {
-                TextField("Playlist name", text: $renamePlaylistName)
-                Button("Cancel", role: .cancel) { }
-                Button("Save") { renameActivePlaylist() }
+            .alert(DriftUILanguage.text("renamePlaylistTitle"), isPresented: $showRenamePlaylist) {
+                TextField(DriftUILanguage.text("playlistName"), text: $renamePlaylistName)
+                Button(DriftUILanguage.text("cancel"), role: .cancel) { }
+                Button(DriftUILanguage.text("save")) { renameActivePlaylist() }
             } message: {
-                Text("Choose a name for this saved playlist.")
+                Text(DriftUILanguage.text("choosePlaylistName"))
             }
             .confirmationDialog(
                 "Delete \(activePlaylistName)?",
                 isPresented: $showDeletePlaylistConfirmation,
                 titleVisibility: .visible
             ) {
-                Button("Delete playlist", role: .destructive) {
+                Button(DriftUILanguage.text("deletePlaylist"), role: .destructive) {
                     deleteActivePlaylist()
                 }
             } message: {
-                Text("This removes the saved source from this device. The imported local file is deleted only when no other saved playlist uses it.")
+                Text(DriftUILanguage.text("deletePlaylistBody"))
             }
             .sheet(item: $selectedChannel) { channel in
                 if let url = channel.streamURL {
@@ -1153,7 +1153,7 @@ struct ContentView: View {
                             .padding()
                     }
                     .navigationTitle(DriftUILanguage.text("help"))
-                    .toolbar { Button("Done") { showHelp = false } }
+                    .toolbar { Button(DriftUILanguage.text("done")) { showHelp = false } }
                 }
             }
             .sheet(item: $selectedGuideChannel) { channel in
@@ -1170,7 +1170,7 @@ struct ContentView: View {
                         }
                     }
                     .navigationTitle(channel.name)
-                    .toolbar { Button("Done") { selectedGuideChannel = nil } }
+                    .toolbar { Button(DriftUILanguage.text("done")) { selectedGuideChannel = nil } }
                 }
             }
             .fileImporter(isPresented: $showSourceImporter, allowedContentTypes: [.json]) { result in
@@ -1189,8 +1189,8 @@ struct ContentView: View {
                             .textSelection(.enabled)
                             .padding()
                     }
-                    .navigationTitle("Source backup")
-                    .toolbar { Button("Done") { showSourceExporter = false } }
+                    .navigationTitle(DriftUILanguage.text("backupTitle"))
+                    .toolbar { Button(DriftUILanguage.text("done")) { showSourceExporter = false } }
                 }
             }
             .sheet(isPresented: $showPremiumActivation) {
@@ -1785,9 +1785,9 @@ private struct SeriesEpisodesSheet: View {
                         episodeNumber: selectedEpisode.episodeNumber
                     )
                 } else if isLoading {
-                    ProgressView("Loading episodes…")
+                    ProgressView(DriftUILanguage.text("loadingEpisodes"))
                 } else if let errorMessage {
-                    ContentUnavailableView("Unable to load episodes", systemImage: "exclamationmark.triangle", description: Text(errorMessage))
+                    ContentUnavailableView(DriftUILanguage.text("unableEpisodes"), systemImage: "exclamationmark.triangle", description: Text(errorMessage))
                 } else {
                     List(episodes) { episode in
                         Button {
@@ -1795,11 +1795,11 @@ private struct SeriesEpisodesSheet: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(episode.name)
-                                Text("Season \(episode.season) · Episode \(episode.episodeNumber)")
+                                Text(String(format: DriftUILanguage.text("seasonEpisode"), episode.season, episode.episodeNumber))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 if let progress = watchProgress[episode.id], progress.duration > 0 {
-                                    Text("Continue · \(Int((progress.position / progress.duration * 100).rounded()))% watched")
+                                    Text("\(DriftUILanguage.text("continue")) · \(String(format: DriftUILanguage.text("watchedPercent"), Int((progress.position / progress.duration * 100).rounded())))")
                                         .font(.caption2)
                                         .foregroundStyle(.orange)
                                 }
@@ -1812,7 +1812,7 @@ private struct SeriesEpisodesSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button(selectedEpisode == nil ? "Done" : "Episodes") {
+                    Button(selectedEpisode == nil ? DriftUILanguage.text("done") : DriftUILanguage.text("episodes")) {
                         if selectedEpisode != nil { selectedEpisode = nil } else { dismiss() }
                     }
                 }
@@ -1940,7 +1940,7 @@ private struct PlayerSheet: View {
                                         Text(playbackError)
                                             .font(.footnote)
                                             .multilineTextAlignment(.center)
-                                        Button("Retry playback", action: retryPlayback)
+                                        Button(DriftUILanguage.text("retry"), action: retryPlayback)
                                             .buttonStyle(.borderedProminent)
                                     }
                                     .padding()
@@ -1960,7 +1960,7 @@ private struct PlayerSheet: View {
                                                 }
                                             }
                                         )
-                                        .accessibilityLabel("Playback position")
+                                        .accessibilityLabel(DriftUILanguage.text("playbackPosition"))
                                         .accessibilityValue(clock(position))
                                         HStack {
                                             Text(clock(position))
@@ -1972,12 +1972,12 @@ private struct PlayerSheet: View {
                                             Button { seek(by: -10) } label: {
                                                 Image(systemName: "gobackward.10").font(.title2)
                                             }
-                                            .accessibilityLabel("Rewind 10 seconds")
+                                            .accessibilityLabel(DriftUILanguage.text("rewind10"))
                                             transportButton(player)
                                             Button { seek(by: 30) } label: {
                                                 Image(systemName: "goforward.30").font(.title2)
                                             }
-                                            .accessibilityLabel("Forward 30 seconds")
+                                            .accessibilityLabel(DriftUILanguage.text("forward30"))
                                         }
                                         .buttonStyle(.plain)
                                         .foregroundStyle(.white)
@@ -2020,23 +2020,23 @@ private struct PlayerSheet: View {
                         } label: {
                             Image(systemName: "speaker.wave.2")
                         }
-                        .accessibilityLabel("Audio track")
+                        .accessibilityLabel(DriftUILanguage.text("audio"))
                     }
                     Button {
                         showSubtitleImporter = true
                     } label: {
                         Image(systemName: "captions.bubble.fill")
                     }
-                    .accessibilityLabel("Load subtitle file")
+                    .accessibilityLabel(DriftUILanguage.text("subtitle"))
                     if !subtitleOptions.isEmpty {
                         Menu {
                             Button {
                                 selectSubtitle(nil)
                             } label: {
                                 if selectedSubtitleIndex == nil {
-                                    Label("Off", systemImage: "checkmark")
+                                    Label(DriftUILanguage.text("off"), systemImage: "checkmark")
                                 } else {
-                                    Text("Off")
+                                    Text(DriftUILanguage.text("off"))
                                 }
                             }
                             ForEach(Array(subtitleOptions.enumerated()), id: \.offset) { index, option in
@@ -2053,18 +2053,18 @@ private struct PlayerSheet: View {
                         } label: {
                             Image(systemName: "captions.bubble")
                         }
-                        .accessibilityLabel("Subtitles")
+                        .accessibilityLabel(DriftUILanguage.text("subtitles"))
                     }
                 }
                 ToolbarItemGroup(placement: .topBarTrailing) {
                     Menu {
-                        Button("Fit") { videoGravity = .resizeAspect }
-                        Button("Fill") { videoGravity = .resizeAspectFill }
-                        Button("Stretch") { videoGravity = .resize }
+                        Button(DriftUILanguage.text("fit")) { videoGravity = .resizeAspect }
+                        Button(DriftUILanguage.text("fill")) { videoGravity = .resizeAspectFill }
+                        Button(DriftUILanguage.text("stretch")) { videoGravity = .resize }
                     } label: {
                         Image(systemName: "aspectratio")
                     }
-                    .accessibilityLabel("Aspect ratio")
+                    .accessibilityLabel(DriftUILanguage.text("aspect"))
                     if pictureInPictureController != nil {
                         Button {
                             if pictureInPictureController?.isPictureInPictureActive == true {
@@ -2075,7 +2075,7 @@ private struct PlayerSheet: View {
                         } label: {
                             Image(systemName: "pip")
                         }
-                        .accessibilityLabel("Picture in Picture")
+                        .accessibilityLabel(DriftUILanguage.text("pip"))
                     }
                     if isSeekable {
                         Menu {
@@ -2086,14 +2086,14 @@ private struct PlayerSheet: View {
                             Text(rateLabel(playbackRate))
                                 .font(.caption.weight(.semibold))
                         }
-                        .accessibilityLabel("Playback speed")
+                        .accessibilityLabel(DriftUILanguage.text("speed"))
                     }
-                    Button("Restart") {
+                    Button(DriftUILanguage.text("restart")) {
                         player?.seek(to: .zero)
                         player?.playImmediately(atRate: Float(playbackRate))
                     }
-                    .accessibilityLabel("Restart playback")
-                    Button("Done") {
+                    .accessibilityLabel(DriftUILanguage.text("restartPlayback"))
+                    Button(DriftUILanguage.text("done")) {
                         saveCurrentProgress()
                         player?.pause()
                         dismiss()

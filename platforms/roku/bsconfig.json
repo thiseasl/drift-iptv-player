@@ -3,7 +3,8 @@
   "files": [
     "manifest",
     "source/**/*",
-    "components/**/*"
+    "components/**/*",
+    "data/**/*"
   ],
   "stagingFolderPath": ".roku-staging",
   "retainStagingFolder": false,

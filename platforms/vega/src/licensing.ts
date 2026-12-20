@@ -3,7 +3,8 @@ import { Crypto } from "@amazon-devices/keplercrypto";
 import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
-import { createKeplerCipher, readEncryptedSecret, writeEncryptedSecret, type VegaCipher, type VegaSecretStore } from "./vega-secure-storage";
+import { readProtectedSecret, writeProtectedSecret } from "./vega-keyvault";
+import type { VegaSecretStore } from "./vega-secure-storage";
 
 type Session = {
   access_token: string;
@@ -41,27 +42,20 @@ const secretStore: VegaSecretStore = {
   removeItem: (key) => AsyncStorage.removeItem(key),
 };
 
-let cipherPromise: Promise<VegaCipher> | null = null;
-
-async function licensingCipher(): Promise<VegaCipher> {
-  cipherPromise ??= createKeplerCipher();
-  return cipherPromise;
-}
-
 async function readLicensingSecret(key: string): Promise<string | null> {
-  return readEncryptedSecret(secretStore, await licensingCipher(), key);
+  return readProtectedSecret(secretStore, key);
 }
 
 async function writeLicensingSecret(key: string, value: string): Promise<void> {
-  await writeEncryptedSecret(secretStore, await licensingCipher(), key, value);
+  await writeProtectedSecret(secretStore, key, value);
 }
 
 /**
  * Vega device activation client.
- * Refresh tokens are stored as AES-GCM ciphertext using Amazon Vega Crypto.
- * The wrapping key currently lives in app-private storage because Vega has no
- * React Native KeyVault API. Hardware-backed KeyVault still requires a native
- * bridge and retail-device validation.
+ * Refresh tokens are stored as AES-GCM ciphertext. The wrapping key is a
+ * non-exportable KeyVault key reached through the native DriftKeyVault TurboModule.
+ * Persistence fails closed unless KeyVault reports TEE protection. Vega Virtual
+ * Device TEE reports are not proof of retail hardware backing.
  */
 export class VegaLicensingClient {
   private session: Session | null = null;
@@ -71,7 +65,8 @@ export class VegaLicensingClient {
   get isConfigured(): boolean {
     return this.baseUrl.startsWith("https://") &&
       !this.baseUrl.includes("YOUR_PROJECT_REF") &&
-      ANON_KEY.length > 0;
+      ANON_KEY.length > 0 &&
+      ANON_KEY !== "YOUR_SUPABASE_ANON_KEY";
   }
 
   private async auth(path: string, payload: unknown): Promise<Session> {
