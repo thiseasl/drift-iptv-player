@@ -1,10 +1,14 @@
 import {
+  buildXtreamAccountUrl,
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
   parseM3u,
+  parseXtreamAccountStatus,
   parseXtreamSeriesEpisodes,
   stableJavaHashHex,
   parseXmltvNowNext,
+  parseXmltvSchedule,
+  xtreamAccountError,
   filterAdultContent,
   isAdultContent,
   buildProfileLibraryKey,
@@ -18,9 +22,14 @@ import {
   parseParentalPinRecord,
   parseProfileList,
   parseSavedSources,
+  parseSourceBackup,
   serializeProfileList,
   serializeSavedSources,
+  serializeSourceBackup,
   upsertSavedSource,
+  UI_LANGUAGE_STORAGE_KEY,
+  normalizeUiLanguage,
+  uiText,
   validatedProfileName,
   validatedSourceName,
   verifyParentalPin,
@@ -30,6 +39,7 @@ import {
   type SavedSourceRecord,
   type TvProfile,
   type XmltvNowNext,
+  type XmltvProgramme,
   type PlaylistChannel,
   type XtreamCredentials,
 } from "../../web-tv-core/src/index.js";
@@ -263,6 +273,33 @@ const avPlaySurface = element<HTMLElement>("av-player");
 const audioTrackSelect = element<HTMLSelectElement>("audio-track");
 const subtitleTrackSelect = element<HTMLSelectElement>("subtitle-track");
 const aspectRatioSelect = element<HTMLSelectElement>("aspect-ratio");
+const playbackSpeedSelect = element<HTMLSelectElement>("playback-speed");
+const previousChannelButton = element<HTMLButtonElement>("previous-channel");
+const nextChannelButton = element<HTMLButtonElement>("next-channel");
+const restartPlaybackButton = element<HTMLButtonElement>("restart-playback");
+const playerProgramme = element<HTMLParagraphElement>("player-programme");
+const testConnectionButton = element<HTMLButtonElement>("test-connection");
+const renameSavedSourceButton = element<HTMLButtonElement>("rename-saved-source");
+const refreshCatalogueButton = element<HTMLButtonElement>("refresh-catalogue");
+const refreshGuideButton = element<HTMLButtonElement>("refresh-guide");
+const openGuideButton = element<HTMLButtonElement>("open-guide");
+const closeGuideButton = element<HTMLButtonElement>("close-guide");
+const guidePanel = element<HTMLElement>("guide-panel");
+const guideGrid = element<HTMLDivElement>("guide-grid");
+const openSettingsButton = element<HTMLButtonElement>("open-settings");
+const closeSettingsButton = element<HTMLButtonElement>("close-settings");
+const settingsPanel = element<HTMLElement>("settings-panel");
+const toggleAutoRefreshButton = element<HTMLButtonElement>("toggle-auto-refresh");
+const searchHistorySelect = element<HTMLSelectElement>("search-history");
+const exportSourcesButton = element<HTMLButtonElement>("export-sources");
+const importSourcesButton = element<HTMLButtonElement>("import-sources");
+const importSourcesFile = element<HTMLInputElement>("import-sources-file");
+const sourceBackupText = element<HTMLTextAreaElement>("source-backup-text");
+const uiLanguageSelect = element<HTMLSelectElement>("ui-language");
+const helpCopy = element<HTMLParagraphElement>("help-copy");
+const loadSubtitleFileButton = element<HTMLButtonElement>("load-subtitle-file");
+const subtitleFileInput = element<HTMLInputElement>("subtitle-file");
+let uiLanguage = normalizeUiLanguage(localStorage.getItem(UI_LANGUAGE_STORAGE_KEY));
 const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
   playerError.textContent = message;
   playerStatus.textContent = "";
@@ -292,7 +329,11 @@ let playbackRetryAttempt = 0;
 let activePlayingChannel: PlaylistChannel | null = null;
 let savedSources: SavedSourceRecord[] = loadSavedSources();
 let epgNowNext = new Map<string, XmltvNowNext>();
+let epgSchedule = new Map<string, XmltvProgramme[]>();
 let epgRequestGeneration = 0;
+let searchHistory: string[] = loadSearchHistory();
+let autoRefreshEnabled = localStorage.getItem("drift:auto-refresh") === "on";
+let autoRefreshTimer: number | null = null;
 
 sourceMode.addEventListener("change", () => {
   const isXtream = sourceMode.value === "xtream";
@@ -340,32 +381,38 @@ forgetWindowsCredentialsButton.addEventListener("click", () => {
 });
 
 searchInput.addEventListener("input", renderCatalogue);
+searchInput.addEventListener("change", rememberSearchQuery);
+searchHistorySelect.addEventListener("change", () => {
+  if (!searchHistorySelect.value) return;
+  searchInput.value = searchHistorySelect.value;
+  renderCatalogue();
+});
 categoryFilter.addEventListener("change", renderCatalogue);
 favoritesFilterButton.addEventListener("click", () => {
   favoritesOnly = !favoritesOnly;
-  favoritesFilterButton.textContent = favoritesOnly ? "Favourites: On" : "Favourites: Off";
+  favoritesFilterButton.textContent = favoritesOnly ? uiText(uiLanguage, "favouritesOn") : uiText(uiLanguage, "favouritesOff");
   favoritesFilterButton.setAttribute("aria-pressed", String(favoritesOnly));
   renderCatalogue();
 });
 recentFilterButton.addEventListener("click", () => {
   recentlyWatchedOnly = !recentlyWatchedOnly;
   if (recentlyWatchedOnly) { favoritesOnly = false; continueWatchingOnly = false; }
-  recentFilterButton.textContent = recentlyWatchedOnly ? "Recently watched: On" : "Recently watched: Off";
+  recentFilterButton.textContent = recentlyWatchedOnly ? uiText(uiLanguage, "recentOn") : uiText(uiLanguage, "recentOff");
   recentFilterButton.setAttribute("aria-pressed", String(recentlyWatchedOnly));
-  favoritesFilterButton.textContent = "Favourites: Off";
+  favoritesFilterButton.textContent = uiText(uiLanguage, "favouritesOff");
   favoritesFilterButton.setAttribute("aria-pressed", "false");
-  continueFilterButton.textContent = "Continue Watching: Off";
+  continueFilterButton.textContent = uiText(uiLanguage, "continueOff");
   continueFilterButton.setAttribute("aria-pressed", "false");
   renderCatalogue();
 });
 continueFilterButton.addEventListener("click", () => {
   continueWatchingOnly = !continueWatchingOnly;
   if (continueWatchingOnly) { favoritesOnly = false; recentlyWatchedOnly = false; }
-  continueFilterButton.textContent = continueWatchingOnly ? "Continue Watching: On" : "Continue Watching: Off";
+  continueFilterButton.textContent = continueWatchingOnly ? uiText(uiLanguage, "continueOn") : uiText(uiLanguage, "continueOff");
   continueFilterButton.setAttribute("aria-pressed", String(continueWatchingOnly));
-  favoritesFilterButton.textContent = "Favourites: Off";
+  favoritesFilterButton.textContent = uiText(uiLanguage, "favouritesOff");
   favoritesFilterButton.setAttribute("aria-pressed", "false");
-  recentFilterButton.textContent = "Recently watched: Off";
+  recentFilterButton.textContent = uiText(uiLanguage, "recentOff");
   recentFilterButton.setAttribute("aria-pressed", "false");
   renderCatalogue();
 });
@@ -402,8 +449,11 @@ closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; }
 changeSourceButton.addEventListener("click", () => {
   epgRequestGeneration += 1;
   epgNowNext.clear();
+  epgSchedule = new Map();
   stopPlayback();
   cataloguePanel.hidden = true;
+  guidePanel.hidden = true;
+  settingsPanel.hidden = true;
   setupPanel.hidden = false;
 });
 closePlayerButton.addEventListener("click", stopPlayback);
@@ -412,6 +462,41 @@ seekBackButton.addEventListener("click", () => seekPlayback(-10));
 seekForwardButton.addEventListener("click", () => seekPlayback(10));
 savedSourceSelect.addEventListener("change", () => { void applySavedSourceSelection(); });
 forgetSavedSourceButton.addEventListener("click", () => { void forgetSelectedSavedSource(); });
+renameSavedSourceButton.addEventListener("click", renameSelectedSavedSource);
+testConnectionButton.addEventListener("click", () => { void testSourceConnection(); });
+refreshCatalogueButton.addEventListener("click", () => { void connectSource(); });
+refreshGuideButton.addEventListener("click", () => { void loadXmltvGuide(++epgRequestGeneration); });
+openGuideButton.addEventListener("click", renderGuidePanel);
+closeGuideButton.addEventListener("click", () => { guidePanel.hidden = true; });
+openSettingsButton.addEventListener("click", () => { settingsPanel.hidden = false; });
+closeSettingsButton.addEventListener("click", () => { settingsPanel.hidden = true; });
+toggleAutoRefreshButton.addEventListener("click", toggleAutoRefresh);
+exportSourcesButton.addEventListener("click", exportSavedSources);
+importSourcesButton.addEventListener("click", () => {
+  sourceBackupText.hidden = false;
+  sourceBackupText.focus();
+  importSourcesFile.click();
+});
+importSourcesFile.addEventListener("change", () => { void importSavedSourcesFromFile(); });
+sourceBackupText.addEventListener("change", importSavedSourcesFromText);
+uiLanguageSelect.value = uiLanguage;
+uiLanguageSelect.addEventListener("change", () => {
+  uiLanguage = normalizeUiLanguage(uiLanguageSelect.value);
+  localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, uiLanguage);
+  applyUiLanguage();
+});
+loadSubtitleFileButton.addEventListener("click", () => subtitleFileInput.click());
+subtitleFileInput.addEventListener("change", () => { void loadExternalSubtitleFile(); });
+applyUiLanguage();
+previousChannelButton.addEventListener("click", () => { void stepLiveChannel(-1); });
+nextChannelButton.addEventListener("click", () => { void stepLiveChannel(1); });
+restartPlaybackButton.addEventListener("click", restartPlayback);
+playbackSpeedSelect.addEventListener("change", () => {
+  mediaEngine.setPlaybackRate(Number(playbackSpeedSelect.value) || 1);
+});
+renderSearchHistory();
+syncAutoRefreshButton();
+scheduleAutoRefresh();
 renderSavedSources();
 void restoreLastSavedSource();
 audioTrackSelect.addEventListener("change", () => selectTrack("AUDIO", audioTrackSelect.value));
@@ -446,8 +531,8 @@ async function connectSource(): Promise<void> {
   let sourceIdentity = "";
 
   try {
-    cataloguePanel.querySelector("h1")!.textContent = "Live catalogue";
-    searchInput.placeholder = "Search channels";
+    cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "liveTv");
+    searchInput.placeholder = uiText(uiLanguage, "search");
     loadMoviesButton.hidden = true;
     loadSeriesButton.hidden = true;
     if (sourceMode.value === "xtream") {
@@ -461,6 +546,10 @@ async function connectSource(): Promise<void> {
       }
 
       sourceIdentity = `xtream|${credentials.host.toLocaleLowerCase()}|${credentials.username}`;
+      const accountResponse = await fetchWithTimeout(buildXtreamAccountUrl(credentials));
+      if (!accountResponse.ok) throw new Error(`Provider request failed (HTTP ${accountResponse.status}).`);
+      const accountError = xtreamAccountError(parseXtreamAccountStatus(await accountResponse.json()));
+      if (accountError) throw new Error(accountError);
       const [response, categoriesResponse] = await Promise.all([
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_streams")),
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_categories")),
@@ -541,11 +630,11 @@ async function connectSource(): Promise<void> {
     favoritesOnly = false;
     recentlyWatchedOnly = false;
     continueWatchingOnly = false;
-    favoritesFilterButton.textContent = "Favourites: Off";
-    recentFilterButton.textContent = "Recently watched: Off";
+    favoritesFilterButton.textContent = uiText(uiLanguage, "favouritesOff");
+    recentFilterButton.textContent = uiText(uiLanguage, "recentOff");
     favoritesFilterButton.setAttribute("aria-pressed", "false");
     recentFilterButton.setAttribute("aria-pressed", "false");
-    continueFilterButton.textContent = "Continue Watching: Off";
+    continueFilterButton.textContent = uiText(uiLanguage, "continueOff");
     continueFilterButton.setAttribute("aria-pressed", "false");
     populateCategories();
     setupPanel.hidden = true;
@@ -577,8 +666,10 @@ async function loadXmltvGuide(generation: number): Promise<void> {
   try {
     const xml = await downloadPlaylist(url);
     const parsed = parseXmltvNowNext(xml);
+    const schedule = parseXmltvSchedule(xml);
     if (generation !== epgRequestGeneration) return;
     epgNowNext = parsed;
+    epgSchedule = schedule;
     if (parsed.size === 0) {
       catalogueError.textContent = "The XMLTV guide loaded, but no valid programme entries were found.";
     }
@@ -629,14 +720,14 @@ async function loadXtreamMovies(): Promise<void> {
     searchInput.value = "";
     categoryFilter.value = "";
     renderCatalogue();
-    cataloguePanel.querySelector("h1")!.textContent = "Movies catalogue";
-    searchInput.placeholder = "Search movies";
+    cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "movies");
+    searchInput.placeholder = uiText(uiLanguage, "search");
   } catch (error) {
     catalogueError.textContent = error instanceof Error ? error.message : "Could not load movies.";
   } finally {
     loading = false;
     loadMoviesButton.disabled = false;
-    loadMoviesButton.textContent = "Load movies";
+    loadMoviesButton.textContent = uiText(uiLanguage, "loadMovies");
   }
 }
 
@@ -677,14 +768,14 @@ async function loadXtreamSeries(): Promise<void> {
     searchInput.value = "";
     categoryFilter.value = "";
     renderCatalogue();
-    cataloguePanel.querySelector("h1")!.textContent = "Series catalogue";
-    searchInput.placeholder = "Search series";
+    cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "series");
+    searchInput.placeholder = uiText(uiLanguage, "search");
   } catch (error) {
     catalogueError.textContent = error instanceof Error ? error.message : "Could not load series.";
   } finally {
     loading = false;
     loadSeriesButton.disabled = false;
-    loadSeriesButton.textContent = "Load series";
+    loadSeriesButton.textContent = uiText(uiLanguage, "loadSeries");
   }
 }
 
@@ -739,7 +830,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       const play = document.createElement("button");
       play.className = "play-button";
       play.type = "button";
-      play.textContent = "Play";
+      play.textContent = uiText(uiLanguage, "play");
       play.addEventListener("click", () => {
         seriesModal.hidden = true;
         void startPlayback({
@@ -791,7 +882,7 @@ function renderProfileControls(): void {
   profileSelect.value = activeProfileId;
   profileNameInput.value = profiles.find((profile) => profile.id === activeProfileId)?.name ?? "";
   const kidsEnabled = isActiveKidsProfile();
-  toggleKidsModeButton.textContent = kidsEnabled ? "Kids Mode: On" : "Kids Mode: Off";
+  toggleKidsModeButton.textContent = kidsEnabled ? uiText(uiLanguage, "kidsModeOn") : uiText(uiLanguage, "kidsModeOff");
   toggleKidsModeButton.setAttribute("aria-pressed", String(kidsEnabled));
   deleteProfileButton.disabled = activeProfileId === DEFAULT_PROFILE.id;
   addProfileButton.disabled = profiles.length >= MAX_PROFILES;
@@ -1091,7 +1182,7 @@ function populateCategories(): void {
     (channel) => channel.groupTitle,
   );
   const categories = [...new Set(visibleChannels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
-  categoryFilter.replaceChildren(new Option("All categories", ""));
+  categoryFilter.replaceChildren(new Option(uiText(uiLanguage, "allCategories"), ""));
   for (const category of categories) categoryFilter.add(new Option(category, category));
 }
 
@@ -1157,6 +1248,12 @@ function renderCatalogue(): void {
         nowLabel.className = "programme-now";
         nowLabel.textContent = `Now: ${schedule.now.title}`;
         details.append(nowLabel);
+        if (schedule.now.description) {
+          const nowDescription = document.createElement("p");
+          nowDescription.className = "programme-description";
+          nowDescription.textContent = schedule.now.description;
+          details.append(nowDescription);
+        }
       }
       if (schedule?.next) {
         const nextLabel = document.createElement("p");
@@ -1177,7 +1274,7 @@ function renderCatalogue(): void {
     const play = document.createElement("button");
     play.className = "play-button";
     play.type = "button";
-    play.textContent = channel.type === "SERIES" ? "Episodes" : "Play";
+    play.textContent = channel.type === "SERIES" ? uiText(uiLanguage, "episodes") : uiText(uiLanguage, "play");
     play.addEventListener("click", () => {
       if (channel.type === "SERIES") void openSeries(channel);
       else void startPlayback(channel);
@@ -1238,7 +1335,7 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   resetTrackControls();
   playerError.textContent = "";
   playerModal.hidden = false;
-  togglePlaybackButton.textContent = "Pause";
+  togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
   togglePlaybackButton.disabled = true;
   await startPlaybackAttempt(channel, generation);
 }
@@ -1261,6 +1358,8 @@ async function startPlaybackAttempt(channel: PlaylistChannel, generation: number
     }
     populateTrackControls();
     mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto");
+    mediaEngine.setPlaybackRate(Number(playbackSpeedSelect.value) || 1);
+    updatePlayerProgramme(channel);
   } catch (error) {
     if (generation !== playbackGeneration) return;
     if (shouldRetryPlayback(error) && canRetryPlayback(playbackRetryAttempt)) {
@@ -1272,7 +1371,7 @@ async function startPlaybackAttempt(channel: PlaylistChannel, generation: number
       return;
     }
     togglePlaybackButton.disabled = false;
-    togglePlaybackButton.textContent = "Play";
+    togglePlaybackButton.textContent = uiText(uiLanguage, "play");
     playerError.textContent = "Playback could not start. The stream may use a format unsupported by this TV media engine.";
   }
 }
@@ -1289,14 +1388,14 @@ function seekPlayback(deltaSeconds: number): void {
 
 async function togglePlayback(): Promise<void> {
   if (playerModal.hidden) return;
-  if (togglePlaybackButton.textContent === "Pause") {
+  if (togglePlaybackButton.textContent === uiText(uiLanguage, "pause")) {
     mediaEngine.pause();
-    togglePlaybackButton.textContent = "Play";
+    togglePlaybackButton.textContent = uiText(uiLanguage, "play");
     return;
   }
   try {
     await mediaEngine.resume();
-    togglePlaybackButton.textContent = "Pause";
+    togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
     playerError.textContent = "";
   } catch {
     playerError.textContent = "Playback could not resume on this TV.";
@@ -1314,7 +1413,7 @@ function stopPlayback(): void {
   mediaEngine.stop();
   resetTrackControls();
   togglePlaybackButton.disabled = false;
-  togglePlaybackButton.textContent = "Pause";
+  togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
   playerModal.hidden = true;
   playerError.textContent = "";
   playerStatus.textContent = "";
@@ -1331,13 +1430,13 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "MediaPause") {
     event.preventDefault();
     mediaEngine.pause();
-    togglePlaybackButton.textContent = "Play";
+    togglePlaybackButton.textContent = uiText(uiLanguage, "play");
     return;
   }
   if (event.key === "MediaPlay") {
     if (playerModal.hidden) return;
     event.preventDefault();
-    void mediaEngine.resume().then(() => { togglePlaybackButton.textContent = "Pause"; });
+    void mediaEngine.resume().then(() => { togglePlaybackButton.textContent = uiText(uiLanguage, "pause"); });
     return;
   }
   if (event.key === "MediaStop" && !playerModal.hidden) {
@@ -1630,7 +1729,7 @@ function persistSavedSources(): void {
 
 function renderSavedSources(): void {
   const selected = savedSourceSelect.value;
-  savedSourceSelect.replaceChildren(new Option("New source", ""));
+  savedSourceSelect.replaceChildren(new Option(uiText(uiLanguage, "newSource"), ""));
   for (const source of savedSources) {
     savedSourceSelect.add(new Option(source.name, source.id));
   }
@@ -1757,5 +1856,252 @@ async function restoreLastSavedSource(): Promise<void> {
   if (!source) return;
   savedSourceSelect.value = source.id;
   await applySavedSourceSelection();
+}
+
+function loadSearchHistory(): string[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem("drift:search-history") || "[]") as unknown;
+    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string" && item.trim().length > 0).slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function renderSearchHistory(): void {
+  searchHistorySelect.replaceChildren(new Option(uiText(uiLanguage, "recentSearches"), ""));
+  for (const query of searchHistory) searchHistorySelect.add(new Option(query, query));
+}
+
+function rememberSearchQuery(): void {
+  const query = searchInput.value.trim();
+  if (!query) return;
+  searchHistory = [query, ...searchHistory.filter((item) => item.toLocaleLowerCase() !== query.toLocaleLowerCase())].slice(0, 8);
+  localStorage.setItem("drift:search-history", JSON.stringify(searchHistory));
+  renderSearchHistory();
+}
+
+function renameSelectedSavedSource(): void {
+  const selected = savedSources.find((source) => source.id === savedSourceSelect.value);
+  const name = validatedSourceName(sourceNameInput.value);
+  if (!selected) {
+    formError.textContent = "Select a saved source to rename.";
+    return;
+  }
+  if (!name) {
+    formError.textContent = "Enter a source name of up to 24 characters.";
+    return;
+  }
+  savedSources = savedSources.map((source) => source.id === selected.id ? { ...source, name } : source);
+  persistSavedSources();
+  renderSavedSources();
+  savedSourceSelect.value = selected.id;
+  formError.textContent = "";
+}
+
+async function testSourceConnection(): Promise<void> {
+  formError.textContent = "";
+  testConnectionButton.disabled = true;
+  testConnectionButton.textContent = "Testing…";
+  try {
+    if (sourceMode.value === "xtream") {
+      const credentials: XtreamCredentials = {
+        host: serverInput.value.trim(),
+        username: usernameInput.value.trim(),
+        password: passwordInput.value,
+      };
+      if (!credentials.host || !credentials.username || !credentials.password) {
+        throw new Error("Enter the server URL, username and password.");
+      }
+      const response = await fetchWithTimeout(buildXtreamAccountUrl(credentials));
+      if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
+      const accountError = xtreamAccountError(parseXtreamAccountStatus(await response.json()));
+      if (accountError) throw new Error(accountError);
+      formError.textContent = "Connection succeeded. This Xtream account is active.";
+    } else {
+      const url = playlistUrlInput.value.trim();
+      if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
+      const parsed = parseM3u(await downloadPlaylist(url));
+      if (parsed.length === 0) throw new Error("The playlist downloaded, but no channels were found.");
+      formError.textContent = `Connection succeeded. ${parsed.length} channels are available.`;
+    }
+  } catch (error) {
+    formError.textContent = error instanceof Error ? error.message : "The connection test failed.";
+  } finally {
+    testConnectionButton.disabled = false;
+    testConnectionButton.textContent = "Test connection";
+  }
+}
+
+function renderGuidePanel(): void {
+  guideGrid.replaceChildren();
+  const liveChannels = filterAdultContent(channels, isActiveKidsProfile(), (channel) => channel.name, (channel) => channel.groupTitle)
+    .filter((channel) => channel.type === "TV");
+  if (liveChannels.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "Load a live catalogue and XMLTV guide to see the programme schedule.";
+    guideGrid.append(empty);
+  }
+  for (const channel of liveChannels.slice(0, 80)) {
+    const card = document.createElement("article");
+    card.className = "channel-card";
+    const details = document.createElement("div");
+    details.className = "channel-details";
+    const name = document.createElement("h3");
+    name.textContent = channel.name;
+    details.append(name);
+    const programmes = channel.epgChannelId ? epgSchedule.get(channel.epgChannelId) ?? [] : [];
+    const upcoming = programmes.filter((programme) => programme.stop > Date.now()).slice(0, 6);
+    if (upcoming.length === 0) {
+      const missing = document.createElement("p");
+      missing.textContent = "No guide data for this channel.";
+      details.append(missing);
+    }
+    for (const programme of upcoming) {
+      const line = document.createElement("p");
+      const start = new Date(programme.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      line.textContent = `${start}  ${programme.title}${programme.description ? ` — ${programme.description}` : ""}`;
+      details.append(line);
+    }
+    card.append(details);
+    guideGrid.append(card);
+  }
+  guidePanel.hidden = false;
+}
+
+function updatePlayerProgramme(channel: PlaylistChannel): void {
+  const schedule = channel.epgChannelId ? epgNowNext.get(channel.epgChannelId) : undefined;
+  playerProgramme.textContent = schedule?.now
+    ? `Now: ${schedule.now.title}${schedule.now.description ? ` — ${schedule.now.description}` : ""}`
+    : "";
+}
+
+async function stepLiveChannel(delta: number): Promise<void> {
+  if (!activePlayingChannel || activePlayingChannel.type !== "TV") return;
+  const live = filterAdultContent(channels, isActiveKidsProfile(), (channel) => channel.name, (channel) => channel.groupTitle)
+    .filter((channel) => channel.type === "TV");
+  const index = live.findIndex((channel) => channel.id === activePlayingChannel?.id);
+  if (index < 0 || live.length === 0) return;
+  const next = live[(index + delta + live.length) % live.length];
+  if (next) await startPlayback(next);
+}
+
+function restartPlayback(): void {
+  if (playerModal.hidden) return;
+  try {
+    mediaEngine.seekTo(0);
+    void mediaEngine.resume();
+    togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
+    playerError.textContent = "";
+  } catch {
+    playerError.textContent = "This stream cannot restart on the current TV media engine.";
+  }
+}
+
+function syncAutoRefreshButton(): void {
+  toggleAutoRefreshButton.textContent = autoRefreshEnabled ? uiText(uiLanguage, "autoRefreshOn") : uiText(uiLanguage, "autoRefreshOff");
+  toggleAutoRefreshButton.setAttribute("aria-pressed", String(autoRefreshEnabled));
+}
+
+function toggleAutoRefresh(): void {
+  autoRefreshEnabled = !autoRefreshEnabled;
+  localStorage.setItem("drift:auto-refresh", autoRefreshEnabled ? "on" : "off");
+  syncAutoRefreshButton();
+  scheduleAutoRefresh();
+}
+
+function applyUiLanguage(): void {
+  document.documentElement.lang = uiLanguage;
+  document.querySelectorAll<HTMLElement>("[data-i18n]").forEach((node) => {
+    const key = node.dataset.i18n;
+    if (key) node.textContent = uiText(uiLanguage, key);
+  });
+  document.querySelectorAll<HTMLInputElement>("[data-i18n-placeholder]").forEach((node) => {
+    const key = node.dataset.i18nPlaceholder;
+    if (key) node.placeholder = uiText(uiLanguage, key);
+  });
+  helpCopy.textContent = uiText(uiLanguage, "helpBody");
+  exportSourcesButton.textContent = uiText(uiLanguage, "exportSources");
+  importSourcesButton.textContent = uiText(uiLanguage, "importSources");
+  testConnectionButton.textContent = uiText(uiLanguage, "testConnection");
+  loadSubtitleFileButton.textContent = uiText(uiLanguage, "loadSubtitle");
+  openSettingsButton.textContent = uiText(uiLanguage, "settings");
+  closeSettingsButton.textContent = uiText(uiLanguage, "close");
+  syncAutoRefreshButton();
+  favoritesFilterButton.textContent = favoritesOnly ? uiText(uiLanguage, "favouritesOn") : uiText(uiLanguage, "favouritesOff");
+  recentFilterButton.textContent = recentlyWatchedOnly ? uiText(uiLanguage, "recentOn") : uiText(uiLanguage, "recentOff");
+  continueFilterButton.textContent = continueWatchingOnly ? uiText(uiLanguage, "continueOn") : uiText(uiLanguage, "continueOff");
+  toggleKidsModeButton.textContent = isActiveKidsProfile() ? uiText(uiLanguage, "kidsModeOn") : uiText(uiLanguage, "kidsModeOff");
+}
+
+function exportSavedSources(): void {
+  const backup = serializeSourceBackup(savedSources);
+  sourceBackupText.hidden = false;
+  sourceBackupText.value = backup;
+  sourceBackupText.select();
+  try {
+    const blob = new Blob([backup], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "drift-source-backup.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  } catch {
+    formError.textContent = uiText(uiLanguage, "exportHint");
+  }
+}
+
+async function importSavedSourcesFromFile(): Promise<void> {
+  const file = importSourcesFile.files?.[0];
+  importSourcesFile.value = "";
+  if (!file) return;
+  sourceBackupText.value = await file.text();
+  importSavedSourcesFromText();
+}
+
+function importSavedSourcesFromText(): void {
+  const imported = parseSourceBackup(sourceBackupText.value);
+  if (imported.length === 0) {
+    formError.textContent = uiText(uiLanguage, "importFailed");
+    return;
+  }
+  for (const source of imported) {
+    const record: SavedSourceRecord = {
+      id: createSavedSourceId(),
+      name: source.name,
+      type: source.type,
+      playlistUrl: source.playlistUrl,
+      host: source.host,
+      username: source.username,
+      xmltvUrl: source.xmltvUrl,
+    };
+    savedSources = upsertSavedSource(savedSources, record);
+  }
+  persistSavedSources();
+  renderSavedSources();
+  formError.textContent = uiText(uiLanguage, "importSucceeded", { count: imported.length });
+}
+
+async function loadExternalSubtitleFile(): Promise<void> {
+  const file = subtitleFileInput.files?.[0];
+  subtitleFileInput.value = "";
+  if (!file) return;
+  try {
+    mediaEngine.addExternalSubtitle(file.name, await file.text());
+    playerStatus.textContent = uiText(uiLanguage, "subtitleLoaded");
+    playerError.textContent = "";
+  } catch (error) {
+    playerError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "subtitleFailed");
+  }
+}
+
+function scheduleAutoRefresh(): void {
+  if (autoRefreshTimer !== null) window.clearInterval(autoRefreshTimer);
+  autoRefreshTimer = null;
+  if (!autoRefreshEnabled) return;
+  autoRefreshTimer = window.setInterval(() => {
+    if (!cataloguePanel.hidden && !loading) void connectSource();
+  }, 6 * 60 * 60 * 1000);
 }
 }

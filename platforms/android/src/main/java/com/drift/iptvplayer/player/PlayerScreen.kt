@@ -103,9 +103,12 @@ fun PlayerScreen(
     onZapFromList: (ChannelGroup, com.drift.iptvplayer.data.Channel) -> Unit = { _, _ -> },
     onPlayerViewReady: (PlayerView) -> Unit,
     onSelectAspect: (AspectMode) -> Unit,
+    playbackSpeed: Float = 1.0f,
+    onSelectPlaybackSpeed: (Float) -> Unit = {},
     onSelectAudio: (trackIndex: Int, groupIndex: Int) -> Unit,
     onSelectSubtitle: (trackIndex: Int?, groupIndex: Int?) -> Unit,
     onChangeSubtitleDelay: (Long) -> Unit,
+    onLoadSubtitleFile: () -> Unit = {},
     onRetryStream: () -> Unit,
     onSkipError: () -> Unit,
     onExitOnError: () -> Unit,
@@ -305,7 +308,10 @@ fun PlayerScreen(
                 onSelectAudio = onSelectAudio,
                 onSelectSubtitle = onSelectSubtitle,
                 onSelectAspect = onSelectAspect,
+                playbackSpeed = playbackSpeed,
+                onSelectPlaybackSpeed = onSelectPlaybackSpeed,
                 onChangeSubtitleDelay = onChangeSubtitleDelay,
+                onLoadSubtitleFile = onLoadSubtitleFile,
             )
         }
 
@@ -695,7 +701,10 @@ private fun TracksOverlay(
     onSelectAudio: (trackIndex: Int, groupIndex: Int) -> Unit,
     onSelectSubtitle: (trackIndex: Int?, groupIndex: Int?) -> Unit,
     onSelectAspect: (AspectMode) -> Unit,
+    playbackSpeed: Float,
+    onSelectPlaybackSpeed: (Float) -> Unit,
     onChangeSubtitleDelay: (Long) -> Unit,
+    onLoadSubtitleFile: () -> Unit = {},
 ) {
     val firstChipFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) {
@@ -732,6 +741,26 @@ private fun TracksOverlay(
             )
             AspectChip(R.string.player_aspect_fill, AspectMode.FILL, aspectMode, onSelectAspect)
             AspectChip(R.string.player_aspect_zoom, AspectMode.ZOOM, aspectMode, onSelectAspect)
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Text(
+            text = "PLAYBACK SPEED",
+            style = MaterialTheme.typography.labelSmall.copy(
+                color = IptvPalette.Accent,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+            ),
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
+                AspectChipLabel(
+                    label = "${speed}x",
+                    selected = playbackSpeed == speed,
+                    onClick = { onSelectPlaybackSpeed(speed) },
+                )
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -815,6 +844,10 @@ private fun TracksOverlay(
         if (snapshot.subtitleGroups.isEmpty()) {
             Spacer(Modifier.height(6.dp))
             EmptyTrackHint(stringResource(R.string.player_subtitle_empty))
+        }
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = onLoadSubtitleFile) {
+            Text(stringResource(R.string.player_load_subtitle))
         }
 
         Spacer(Modifier.height(16.dp))
@@ -1008,6 +1041,32 @@ private fun TrackRow(data: TrackRowData) {
                 }
             }
         }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun AspectChipLabel(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(999.dp)),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) IptvPalette.Accent else IptvPalette.SurfaceElevated,
+            contentColor = if (selected) Color.White else IptvPalette.TextSecondary,
+            focusedContainerColor = IptvPalette.Accent,
+            focusedContentColor = Color.White,
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+        )
     }
 }
 

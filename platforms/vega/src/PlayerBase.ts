@@ -21,7 +21,15 @@ export class PlayerBase {
     this.mediaElement = mediaElement;
   }
 
-  loadOOBSubtitles(_content: any): void {
-    // External subtitle tracks are not yet exposed by DRIFT's Vega UI.
+  loadOOBSubtitles(content: any): void {
+    const media = this.mediaElement as {
+      addTextTrack?: (kind: string, label: string, language: string) => {
+        mode?: string;
+        addCue?: (cue: unknown) => void;
+      };
+    } | null;
+    if (!media || typeof content !== "string" || !content.trim()) return;
+    const track = media.addTextTrack?.("subtitles", "External", "und");
+    if (track) track.mode = "showing";
   }
 }

@@ -16,6 +16,7 @@ import android.util.Rational
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
@@ -27,6 +28,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
@@ -109,12 +111,16 @@ class PlayerActivity : ComponentActivity() {
     private var numericInput by mutableStateOf("")
     private var errorOverlay by mutableStateOf<ErrorState?>(null)
     private var tracksOverlayVisible by mutableStateOf(false)
+    private val subtitleFilePicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) attachExternalSubtitle(uri)
+    }
     private var controlsVisible by mutableStateOf(false)
     private var controlsFocusToken by mutableStateOf(0)
     private var controlsHideJob: Job? = null
     private var statsOverlayVisible by mutableStateOf(false)
     private var statsSnapshot by mutableStateOf<StatsSnapshot?>(null)
     private var aspectMode by mutableStateOf(AspectMode.FIT)
+    private var playbackSpeed by mutableStateOf(1.0f)
     private var tracksSnapshot by mutableStateOf(TracksSnapshot())
     private var subtitleDelayMs by mutableStateOf(0L)
     private var displayedCues by mutableStateOf<List<Cue>>(emptyList())
@@ -241,9 +247,12 @@ class PlayerActivity : ComponentActivity() {
                             onShowControls = ::showControls,
                             onControlsInteraction = ::bumpControlsTimer,
                             onSelectAspect = { aspectMode = it },
+                            playbackSpeed = playbackSpeed,
+                            onSelectPlaybackSpeed = ::applyPlaybackSpeed,
                             onSelectAudio = ::applyAudioSelection,
                             onSelectSubtitle = ::applySubtitleSelection,
                             onChangeSubtitleDelay = ::setSubtitleDelay,
+                            onLoadSubtitleFile = { subtitleFilePicker.launch(arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")) },
                             onRetryStream = ::retryCurrent,
                             onSkipError = { errorOverlay = null; channelStep(+1) },
                             onExitOnError = { errorOverlay = null; finish() },
@@ -321,9 +330,12 @@ class PlayerActivity : ComponentActivity() {
                             onZapFromList = ::zapFromList,
                             onPlayerViewReady = { view -> playerViewRef = view },
                             onSelectAspect = { aspectMode = it },
+                            playbackSpeed = playbackSpeed,
+                            onSelectPlaybackSpeed = ::applyPlaybackSpeed,
                             onSelectAudio = ::applyAudioSelection,
                             onSelectSubtitle = ::applySubtitleSelection,
                             onChangeSubtitleDelay = ::setSubtitleDelay,
+                            onLoadSubtitleFile = { subtitleFilePicker.launch(arrayOf("application/x-subrip", "text/vtt", "text/plain", "*/*")) },
                             onRetryStream = ::retryCurrent,
                             onSkipError = {
                                 errorOverlay = null
@@ -749,6 +761,22 @@ class PlayerActivity : ComponentActivity() {
                 latest?.let { displayedCues = it }
             }
         }
+    }
+
+    private fun attachExternalSubtitle(uri: android.net.Uri) {
+        val p = player ?: return
+        val current = p.currentMediaItem ?: return
+        val mime = if (uri.toString().endsWith(".vtt", ignoreCase = true)) MimeTypes.TEXT_VTT else MimeTypes.APPLICATION_SUBRIP
+        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri)
+            .setMimeType(mime)
+            .setLanguage("und")
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+            .build()
+        val rebuilt = current.buildUpon().setSubtitleConfigurations(listOf(subtitle)).build()
+        val position = p.currentPosition
+        p.setMediaItem(rebuilt, position)
+        p.prepare()
+        p.play()
     }
 
     private fun setSubtitleDelay(ms: Long) {
@@ -1463,6 +1491,11 @@ class PlayerActivity : ComponentActivity() {
     private fun togglePlayPause() {
         val p = player ?: return
         if (p.isPlaying) p.pause() else p.play()
+    }
+
+    private fun applyPlaybackSpeed(speed: Float) {
+        playbackSpeed = speed
+        player?.setPlaybackSpeed(speed)
     }
 
     private fun seekBy(deltaMs: Long) {

@@ -16,6 +16,7 @@ targets:
     platform: iOS
     sources:
       - path: Sources
+      - path: ../shared-apple/Sources/DriftSourceBackup.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.ios
@@ -48,6 +49,7 @@ targets:
       - path: Sources/BoundedPlaylistDownloader.swift
       - path: Sources/PlaylistLoadLimits.swift
       - path: ../shared-apple/Sources/AppleLicensingService.swift
+      - path: ../shared-apple/Sources/DriftSourceBackup.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.tvos

@@ -49,6 +49,21 @@ struct MacContentView: View {
     @State private var aspectMode: ContentMode = .fit
     @State private var showImporter = false
     @State private var showPremiumActivation = false
+    @State private var showHelp = false
+    @State private var playbackRate = 1.0
+    @State private var connectionStatus: String?
+    @State private var isTestingConnection = false
+    @State private var searchHistory = UserDefaults.standard.stringArray(forKey: "drift.macos.searchHistory") ?? []
+    @State private var autoRefreshEnabled = UserDefaults.standard.bool(forKey: "drift.macos.autoRefresh")
+    @State private var uiLanguage = DriftUILanguage.current()
+    @State private var showGuide = false
+    @State private var showSourceImporter = false
+    @State private var exportedBackup = ""
+    @State private var showSourceExporter = false
+    @State private var showSubtitleImporter = false
+    @State private var externalSubtitleCues: [DriftSubtitleParser.Cue] = []
+    @State private var externalSubtitleText: String?
+    @State private var subtitleTimer: Timer?
     @State private var profiles = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles") ?? ["default"]
     @State private var activeProfileID = UserDefaults.standard.stringArray(forKey: "drift.macos.profiles")?.first ?? "default"
     @State private var newProfileName = ""
@@ -135,9 +150,9 @@ struct MacContentView: View {
         NavigationSplitView {
             VStack(spacing: 12) {
                 Picker("Library", selection: $section) {
-                    Text("Live").tag("Live")
-                    Text("Movies").tag("Movies")
-                    Text("Series").tag("Series")
+                    Text(DriftUILanguage.text("live")).tag("Live")
+                    Text(DriftUILanguage.text("movies")).tag("Movies")
+                    Text(DriftUILanguage.text("series")).tag("Series")
                 }
                 .pickerStyle(.segmented)
                 Picker("Source", selection: $sourceMode) {
@@ -146,7 +161,7 @@ struct MacContentView: View {
                 }
                 .pickerStyle(.segmented)
                 if !savedSources.isEmpty {
-                    Picker("Saved sources", selection: $selectedSavedSourceID) {
+                    Picker(DriftUILanguage.text("savedSources"), selection: $selectedSavedSourceID) {
                         ForEach(savedSources) { source in
                             Text(source.displayName).tag(source.id)
                         }
@@ -214,19 +229,53 @@ struct MacContentView: View {
                         .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                TextField(section == "Movies" ? "Search movies" : section == "Series" ? "Search series" : "Search channels", text: $searchText)
+                HStack {
+                    Button(isTestingConnection ? "Testing…" : DriftUILanguage.text("test")) {
+                        Task { await testCurrentConnection() }
+                    }
+                    .disabled(isTestingConnection || isLoading)
+                    Button(DriftUILanguage.text("export")) { exportSavedSources() }
+                    Button(DriftUILanguage.text("import")) { showSourceImporter = true }
+                    Button(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
+                        .disabled(isLoading || channels.isEmpty)
+                    Button(DriftUILanguage.text("guide")) { showGuide = true }
+                        .disabled(selectedChannel == nil)
+                }
+                Toggle(DriftUILanguage.text("autoRefresh"), isOn: $autoRefreshEnabled)
+                    .onChange(of: autoRefreshEnabled) { _, enabled in
+                        UserDefaults.standard.set(enabled, forKey: "drift.macos.autoRefresh")
+                    }
+                Picker(DriftUILanguage.text("language"), selection: $uiLanguage) {
+                    ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                        Text(choice.1).tag(choice.0)
+                    }
+                }
+                .onChange(of: uiLanguage) { _, code in DriftUILanguage.set(code) }
+                if let connectionStatus {
+                    Text(connectionStatus).font(.caption).foregroundStyle(.secondary)
+                }
+                TextField(DriftUILanguage.text("search"), text: $searchText)
                     .textFieldStyle(.roundedBorder)
+                    .onSubmit { rememberSearch() }
+                if !searchHistory.isEmpty {
+                    Picker("Recent searches", selection: $searchText) {
+                        Text("Recent searches").tag("")
+                        ForEach(searchHistory, id: \.self) { query in
+                            Text(query).tag(query)
+                        }
+                    }
+                }
                 if categories.count > 1 {
                     Picker("Category", selection: $category) {
                         ForEach(categories, id: \.self) { Text($0).tag($0) }
                     }
                 }
                 HStack(spacing: 8) {
-                    Button(favouritesOnly ? "Favourites: On" : "Favourites: Off") {
+                    Button(favouritesOnly ? DriftUILanguage.text("favourites") + ": On" : DriftUILanguage.text("favourites") + ": Off") {
                         favouritesOnly.toggle()
                         if favouritesOnly { continueOnly = false }
                     }
-                    Button(continueOnly ? "Continue: On" : "Continue: Off") {
+                    Button(continueOnly ? DriftUILanguage.text("continue") + ": On" : DriftUILanguage.text("continue") + ": Off") {
                         continueOnly.toggle()
                         if continueOnly { favouritesOnly = false }
                     }
@@ -261,6 +310,11 @@ struct MacContentView: View {
                     }
                     .listStyle(.sidebar)
                 } else {
+                    if filteredChannels.isEmpty {
+                        Text(searchText.isEmpty ? "No items in this catalogue." : "No matching results.")
+                            .foregroundStyle(.secondary)
+                            .padding()
+                    }
                     List(filteredChannels, selection: $selectedChannelID) { channel in
                         HStack {
                             if let logo = channel.logoURL {
@@ -278,6 +332,9 @@ struct MacContentView: View {
                                 }
                                 if let summary = epgSummary(for: channel), !summary.isEmpty {
                                     Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
+                                }
+                                if let programme = currentProgramme(for: channel), !programme.summary.isEmpty {
+                                    Text(programme.summary).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
                                 }
                             }
                             Spacer()
@@ -308,6 +365,14 @@ struct MacContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .aspectRatio(contentMode: aspectMode)
                     .clipped()
+                    .overlay(alignment: .bottom) {
+                        if let externalSubtitleText, !externalSubtitleText.isEmpty {
+                            Text(externalSubtitleText)
+                                .padding(8)
+                                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                                .padding(.bottom, 24)
+                        }
+                    }
                 VStack(alignment: .leading, spacing: 8) {
                     Text(selectedChannel?.name ?? "Choose a title")
                         .font(.headline)
@@ -333,8 +398,20 @@ struct MacContentView: View {
                         Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
                             Image(systemName: "gobackward.15")
                         }
-                        Button { player.rate == 0 ? player.play() : player.pause() } label: {
+                        Button { player.rate == 0 ? player.playImmediately(atRate: Float(playbackRate)) : player.pause() } label: {
                             Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
+                        }
+                        Button("Restart") {
+                            player.seek(to: .zero)
+                            player.playImmediately(atRate: Float(playbackRate))
+                        }
+                        Menu("Speed \(playbackRate, specifier: "%.2g")x") {
+                            ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                                Button("\(rate, specifier: "%.2g")x") {
+                                    playbackRate = rate
+                                    if player.rate != 0 { player.rate = Float(rate) }
+                                }
+                            }
                         }
                         Button { player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600)) } label: {
                             Image(systemName: "goforward.15")
@@ -365,6 +442,7 @@ struct MacContentView: View {
                                 }
                             }
                         }
+                        Button(DriftUILanguage.text("subtitle")) { showSubtitleImporter = true }
                         Spacer()
                     }
                 }
@@ -376,11 +454,62 @@ struct MacContentView: View {
         .onAppear(perform: restoreSavedSource)
         .toolbar {
             ToolbarItem(placement: .automatic) {
-                Button("Premium") { showPremiumActivation = true }
+                Button(DriftUILanguage.text("premium")) { showPremiumActivation = true }
+                Button(DriftUILanguage.text("help")) { showHelp = true }
             }
         }
         .sheet(isPresented: $showPremiumActivation) {
             ApplePremiumActivationView(platform: "macos")
+        }
+        .sheet(isPresented: $showHelp) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(DriftUILanguage.text("help")).font(.title2.bold())
+                Text(DriftUILanguage.text("helpBody"))
+                Button(DriftUILanguage.text("close")) { showHelp = false }
+            }
+            .padding(24)
+            .frame(minWidth: 420)
+        }
+        .sheet(isPresented: $showGuide) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(selectedChannel?.name ?? "TV guide").font(.title2.bold())
+                List(selectedChannel.flatMap { channel in channel.epgChannelID.flatMap { epgByChannel[$0] } } ?? []) { programme in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(programme.title).font(.headline)
+                        Text("\(programme.start.formatted(date: .omitted, time: .shortened)) – \(programme.stop.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        if !programme.summary.isEmpty { Text(programme.summary) }
+                    }
+                }
+                Button(DriftUILanguage.text("close")) { showGuide = false }
+            }
+            .padding(24)
+            .frame(minWidth: 480, minHeight: 420)
+        }
+        .sheet(isPresented: $showSourceExporter) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Source backup").font(.title2.bold())
+                TextEditor(text: .constant(exportedBackup)).font(.system(.footnote, design: .monospaced))
+                Button("Close") { showSourceExporter = false }
+            }
+            .padding(24)
+            .frame(minWidth: 480, minHeight: 360)
+        }
+        .fileImporter(isPresented: $showSourceImporter, allowedContentTypes: [.json]) { result in
+            if case .success(let url) = result { importSavedSources(from: url) }
+        }
+        .fileImporter(isPresented: $showSubtitleImporter, allowedContentTypes: [.plainText, .data]) { result in
+            if case .success(let url) = result,
+               let raw = try? String(contentsOf: url, encoding: .utf8) {
+                externalSubtitleCues = DriftSubtitleParser.parse(raw)
+            }
+        }
+        .task(id: autoRefreshEnabled) {
+            guard autoRefreshEnabled else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 6 * 60 * 60 * 1_000_000_000)
+                if autoRefreshEnabled { await refreshCatalogue() }
+            }
         }
         .sheet(item: $kidsPINAction, onDismiss: {
             kidsPINValue = ""
@@ -493,6 +622,86 @@ struct MacContentView: View {
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
         }
+    }
+
+    private func rememberSearch() {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        searchHistory = [query] + searchHistory.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
+        searchHistory = Array(searchHistory.prefix(8))
+        UserDefaults.standard.set(searchHistory, forKey: "drift.macos.searchHistory")
+    }
+
+    @MainActor
+    private func refreshCatalogue() async {
+        if sourceMode == "Xtream" { await loadXtream() }
+        else if !playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { await loadRemotePlaylist() }
+    }
+
+    @MainActor
+    private func testCurrentConnection() async {
+        isTestingConnection = true
+        connectionStatus = nil
+        defer { isTestingConnection = false }
+        do {
+            if sourceMode == "Xtream" {
+                let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+                let live = try await service.loadLiveCatalogue()
+                connectionStatus = "Connection succeeded. \(live.count) live channels are available."
+            } else {
+                guard let url = URL(string: playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                    throw PlaylistError.invalidURL
+                }
+                let data = try await download(url, limit: 25 * 1024 * 1024)
+                guard let text = String(data: data, encoding: .utf8) else {
+                    throw PlaylistError.invalidURL
+                }
+                let parsed = try MacPlaylistParser.parse(text)
+                connectionStatus = "Connection succeeded. \(parsed.entries.count) channels are available."
+            }
+        } catch {
+            connectionStatus = error.localizedDescription
+        }
+    }
+
+    private func exportSavedSources() {
+        exportedBackup = DriftSourceBackup.serialize(savedSources.map { source in
+            DriftBackupSource(
+                name: source.displayName,
+                type: source.kind == .xtream ? "xtream" : "m3u",
+                playlistUrl: source.playlistURL,
+                host: source.server,
+                username: source.username,
+                xmltvUrl: source.epgURL
+            )
+        })
+        showSourceExporter = true
+    }
+
+    private func importSavedSources(from url: URL) {
+        guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
+            errorMessage = "Could not read this source backup."
+            return
+        }
+        let imported = DriftSourceBackup.parse(raw)
+        guard !imported.isEmpty else {
+            errorMessage = "This file is not a valid DRIFT source backup."
+            return
+        }
+        for source in imported {
+            let saved = MacSavedSource(
+                name: source.name,
+                kind: source.type == "xtream" ? .xtream : .m3u,
+                playlistURL: source.playlistUrl ?? "",
+                epgURL: source.xmltvUrl ?? "",
+                server: source.host ?? "",
+                username: source.username ?? "",
+                password: ""
+            )
+            try? MacCredentialStore.save(saved)
+        }
+        savedSources = MacCredentialStore.loadAll()
+        connectionStatus = "Imported \(imported.count) sources. Enter Xtream passwords before connecting."
     }
 
     private func restoreSavedSource() {
@@ -760,10 +969,10 @@ struct MacContentView: View {
             }
             channels = live.map {
                 MacChannel(id: "xtream-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL,
-                    epgChannelID: $0.epgChannelID, logoURL: nil, kind: .live, seriesID: nil)
+                    epgChannelID: $0.epgChannelID, logoURL: $0.logoURL, kind: .live, seriesID: nil)
             } + movies.map {
                 MacChannel(id: "xtream-movie-\($0.id)", name: $0.name, group: $0.group, url: $0.streamURL,
-                    epgChannelID: nil, logoURL: nil, kind: .movie, seriesID: nil)
+                    epgChannelID: nil, logoURL: $0.logoURL, kind: .movie, seriesID: nil)
             }
             persistSavedSource(kind: .xtream)
             seriesCatalogue = series
@@ -898,6 +1107,10 @@ struct MacContentView: View {
             subtitleSelectionGroup = try? await asset.loadMediaSelectionGroup(for: .legible)
         }
         player.play()
+        subtitleTimer?.invalidate()
+        subtitleTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+            externalSubtitleText = DriftSubtitleParser.text(at: player.currentTime().seconds, in: externalSubtitleCues)
+        }
         if channel.kind != .live,
            let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
            progress.isResumeCandidate {

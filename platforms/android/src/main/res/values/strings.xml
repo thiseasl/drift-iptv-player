@@ -342,4 +342,11 @@
     <string name="settings_pin_remove">Remove PIN</string>
     <string name="profiles_kids_label">Kids profile</string>
     <string name="profiles_kids_body">Hides adult categories. Switching profiles requires the PIN.</string>
+    <string name="settings_help_title">Help</string>
+    <string name="settings_help_body">Add an authorised M3U or Xtream source, then browse Live TV, Movies and Series. Use Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID. DRIFT does not sell channels or playlists.</string>
+    <string name="settings_ui_language">App language</string>
+    <string name="settings_export_sources">Export sources</string>
+    <string name="settings_import_sources">Import sources</string>
+    <string name="settings_backup_hint">Exports playlist URLs, Xtream hosts and usernames. Passwords are never included.</string>
+    <string name="player_load_subtitle">Load subtitle file</string>
 </resources>

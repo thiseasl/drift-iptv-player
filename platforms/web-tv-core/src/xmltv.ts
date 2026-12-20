@@ -1,6 +1,7 @@
 export interface XmltvProgramme {
   readonly channelId: string;
   readonly title: string;
+  readonly description: string;
   readonly start: number;
   readonly stop: number;
 }
@@ -75,19 +76,17 @@ export function parseXmltvTimestamp(value: string): number | null {
 }
 
 /**
- * Parse XMLTV programmes and return the current and next programme for each
- * channel. Provider XML is treated as untrusted text; no HTML is injected.
+ * Parse XMLTV programmes into a per-channel schedule. Provider XML is treated as
+ * untrusted text; no HTML is injected.
  */
-export function parseXmltvNowNext(
+export function parseXmltvSchedule(
   xml: string,
-  now: number | Date = Date.now(),
   maximumProgrammes = 250_000,
-): Map<string, XmltvNowNext> {
+): Map<string, XmltvProgramme[]> {
   if (!Number.isSafeInteger(maximumProgrammes) || maximumProgrammes <= 0) {
     throw new RangeError("Maximum XMLTV programmes must be a positive safe integer.");
   }
   let parsedProgrammeCount = 0;
-  const nowMs = now instanceof Date ? now.getTime() : now;
   const programmes = new Map<string, XmltvProgramme[]>();
   const pattern = /<programme\b([^>]*)>([\s\S]*?)<\/programme\s*>/gi;
 
@@ -96,8 +95,11 @@ export function parseXmltvNowNext(
     const channelId = attrs.get("channel")?.trim() ?? "";
     const start = attrs.get("start");
     const stop = attrs.get("stop");
-    const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(match[2] ?? "");
+    const body = match[2] ?? "";
+    const titleMatch = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(body);
     const title = titleMatch ? decodeXmlText(titleMatch[1] ?? "") : "";
+    const descriptionMatch = /<desc\b[^>]*>([\s\S]*?)<\/desc\s*>/i.exec(body);
+    const description = descriptionMatch ? decodeXmlText(descriptionMatch[1] ?? "") : "";
     if (!channelId || !start || !stop || !title) continue;
 
     const startMs = parseXmltvTimestamp(start);
@@ -109,13 +111,29 @@ export function parseXmltvNowNext(
     }
     parsedProgrammeCount += 1;
     const entries = programmes.get(channelId) ?? [];
-    entries.push({ channelId, title, start: startMs, stop: stopMs });
+    entries.push({ channelId, title, description, start: startMs, stop: stopMs });
     programmes.set(channelId, entries);
   }
 
+  for (const entries of programmes.values()) {
+    entries.sort((left, right) => left.start - right.start);
+  }
+  return programmes;
+}
+
+/**
+ * Parse XMLTV programmes and return the current and next programme for each
+ * channel. Provider XML is treated as untrusted text; no HTML is injected.
+ */
+export function parseXmltvNowNext(
+  xml: string,
+  now: number | Date = Date.now(),
+  maximumProgrammes = 250_000,
+): Map<string, XmltvNowNext> {
+  const nowMs = now instanceof Date ? now.getTime() : now;
+  const programmes = parseXmltvSchedule(xml, maximumProgrammes);
   const result = new Map<string, XmltvNowNext>();
   for (const [channelId, entries] of programmes) {
-    entries.sort((left, right) => left.start - right.start);
     const currentIndex = entries.findIndex((entry) => entry.start <= nowMs && nowMs < entry.stop);
     const current = currentIndex >= 0 ? entries[currentIndex] ?? null : null;
     const next = currentIndex >= 0

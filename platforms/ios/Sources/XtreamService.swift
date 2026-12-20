@@ -41,6 +41,7 @@ struct XtreamLiveChannel: Identifiable {
     let groupTitle: String?
     let epgChannelId: String?
     let streamURL: URL
+    let logoURL: URL?
 }
 
 struct XtreamVodMovie: Identifiable {
@@ -48,12 +49,14 @@ struct XtreamVodMovie: Identifiable {
     let name: String
     let groupTitle: String?
     let streamURL: URL
+    let logoURL: URL?
 }
 
 struct XtreamSeriesItem: Identifiable {
     let id: String
     let name: String
     let groupTitle: String?
+    let logoURL: URL?
 }
 
 struct XtreamEpisode: Identifiable {
@@ -143,7 +146,8 @@ struct XtreamService {
                 name: name,
                 groupTitle: categoryID.flatMap { categoryNames[$0] },
                 epgChannelId: Self.string(stream["epg_channel_id"]),
-                streamURL: url
+                streamURL: url,
+                logoURL: Self.string(stream["stream_icon"]).flatMap(URL.init(string:))
             )
         }
 
@@ -179,7 +183,8 @@ struct XtreamService {
                 id: id,
                 name: name,
                 groupTitle: categoryID.flatMap { categoryNames[$0] },
-                streamURL: url
+                streamURL: url,
+                logoURL: Self.string(stream["stream_icon"]).flatMap(URL.init(string:))
             )
         }
 
@@ -206,7 +211,12 @@ struct XtreamService {
             guard let id = Self.string(row["series_id"]),
                   let name = Self.string(row["name"]) else { return nil }
             let categoryID = Self.string(row["category_id"])
-            return XtreamSeriesItem(id: id, name: name, groupTitle: categoryID.flatMap { categoryNames[$0] })
+            return XtreamSeriesItem(
+                id: id,
+                name: name,
+                groupTitle: categoryID.flatMap { categoryNames[$0] },
+                logoURL: Self.string(row["cover"]).flatMap(URL.init(string:))
+            )
         }
         guard !result.isEmpty else { throw XtreamServiceError.emptySeriesCatalogue }
         return result

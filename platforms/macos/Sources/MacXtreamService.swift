@@ -24,6 +24,7 @@ public struct MacXtreamChannel: Identifiable {
     public let group: String
     public let epgChannelID: String?
     public let streamURL: URL
+    public let logoURL: URL?
 }
 
 public struct MacXtreamService {
@@ -78,7 +79,8 @@ public struct MacXtreamService {
                   let url = streamURL(id: id) else { return nil }
             let categoryID = Self.string(row["category_id"])
             return MacXtreamChannel(id: id, name: name, group: categoryID.flatMap { categoryNames[$0] } ?? "",
-                epgChannelID: Self.string(row["epg_channel_id"]), streamURL: url)
+                epgChannelID: Self.string(row["epg_channel_id"]), streamURL: url,
+                logoURL: Self.string(row["stream_icon"]).flatMap(URL.init(string:)))
         }
         guard !channels.isEmpty else { throw MacXtreamError.emptyCatalogue }
         return channels
@@ -90,7 +92,13 @@ public struct MacXtreamService {
             guard let id = Self.pathToken(Self.string(row["stream_id"])),
                   let name = Self.string(row["name"]),
                   let url = mediaURL(kind: "movie", id: id, container: Self.string(row["container_extension"])) else { return nil }
-            return MacXtreamMovie(id: id, name: name, group: categories[Self.string(row["category_id"]) ?? ""] ?? "", streamURL: url)
+            return MacXtreamMovie(
+                id: id,
+                name: name,
+                group: categories[Self.string(row["category_id"]) ?? ""] ?? "",
+                streamURL: url,
+                logoURL: Self.string(row["stream_icon"]).flatMap(URL.init(string:))
+            )
         }
         guard !movies.isEmpty else { throw MacXtreamError.emptyVodCatalogue }
         return movies
@@ -246,6 +254,7 @@ public struct MacXtreamMovie: Identifiable, Equatable {
     public let name: String
     public let group: String
     public let streamURL: URL
+    public let logoURL: URL?
 }
 
 public struct MacXtreamSeriesItem: Identifiable, Equatable {

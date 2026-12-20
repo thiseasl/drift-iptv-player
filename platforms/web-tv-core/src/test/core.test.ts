@@ -4,7 +4,8 @@ import { CategoryFilter, prefixCode } from "../category-filter.js";
 import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
-import { parseXmltvNowNext, parseXmltvTimestamp } from "../xmltv.js";
+import { parseXmltvNowNext, parseXmltvSchedule, parseXmltvTimestamp } from "../xmltv.js";
+import { parseXtreamAccountStatus, xtreamAccountError } from "../xtream-account.js";
 import {
   canRetryPlayback,
   classifyPlaybackError,
@@ -25,6 +26,8 @@ import {
   parseSavedSources,
   upsertSavedSource,
 } from "../saved-sources.js";
+import { parseSourceBackup, serializeSourceBackup } from "../source-backup.js";
+import { normalizeUiLanguage, uiText } from "../ui-language.js";
 import {
   createParentalPinRecord,
   isValidParentalPin,
@@ -279,6 +282,10 @@ test("XMLTV parser returns Now and Next per channel and decodes programme titles
 
   assert.equal(guide.get("news")?.now?.title, "News & Weather");
   assert.equal(guide.get("news")?.next?.title, "Evening <Report>");
+  assert.equal(parseXmltvSchedule([
+    '<programme start="20261217200000 +0000" stop="20261217210000 +0000" channel="news">',
+    "<title>News</title><desc>Headlines &amp; weather</desc></programme>",
+  ].join(""), 10).get("news")?.[0]?.description, "Headlines & weather");
   assert.equal(guide.get("sports")?.now, null);
   assert.equal(guide.get("sports")?.next?.title, "Late Match");
 });
@@ -461,4 +468,34 @@ test("XMLTV parser enforces a programme-count limit and accepts the exact bounda
   assert.equal(parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30), 2).get("news")?.next?.title, "Two");
   assert.throws(() => parseXmltvNowNext(xml, Date.UTC(2026, 11, 17, 20, 30), 1), /maximum of 1 programmes/);
   assert.throws(() => parseXmltvNowNext(xml, Date.now(), 0), /positive safe integer/);
+});
+
+test("source backup exports non-secret playlist locations and rejects passwords", () => {
+  const raw = serializeSourceBackup([
+    { id: "1", name: "Home", type: "m3u", playlistUrl: "https://provider.example/list.m3u", xmltvUrl: "https://provider.example/guide.xml" },
+    { id: "2", name: "Xtream", type: "xtream", host: "https://provider.example:8080", username: "viewer", xmltvUrl: undefined, accountKey: "secret-locator" },
+  ]);
+  assert.equal(raw.includes("password"), false);
+  assert.equal(raw.includes("secret-locator"), false);
+  const parsed = parseSourceBackup(raw);
+  assert.equal(parsed.length, 2);
+  assert.equal(parsed[0]?.playlistUrl, "https://provider.example/list.m3u");
+  assert.equal(parsed[1]?.username, "viewer");
+  assert.deepEqual(parseSourceBackup("{\"format\":\"other\",\"version\":1,\"sources\":[]}"), []);
+});
+
+test("UI language packs fall back to English and interpolate counts", () => {
+  assert.equal(normalizeUiLanguage("el-GR"), "el");
+  assert.equal(normalizeUiLanguage("zz"), "en");
+  assert.equal(uiText("es", "help"), "Ayuda");
+  assert.match(uiText("en", "importSucceeded", { count: 2 }), /2 sources/);
+});
+
+test("Xtream account parser rejects unauthenticated and expired providers", () => {
+  assert.equal(xtreamAccountError(parseXtreamAccountStatus({ user_info: { auth: 0 } })), "The Xtream username or password was rejected.");
+  const expired = parseXtreamAccountStatus({ user_info: { auth: "1", status: "Expired", exp_date: "1" } }, 2_000);
+  assert.equal(expired.expired, true);
+  assert.match(xtreamAccountError(expired) ?? "", /expired/);
+  const active = parseXtreamAccountStatus({ user_info: { auth: "1", status: "Active", exp_date: "4102444800" } }, Date.UTC(2026, 0, 1));
+  assert.equal(xtreamAccountError(active), null);
 });

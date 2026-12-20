@@ -51,6 +51,8 @@ data class SettingsUiState(
     val playerAspect: String = "FIT",
     val audioLanguage: String = "",
     val subtitleLanguage: String = "",
+    val uiLanguage: String = "en",
+    val backupMessage: String? = null,
     val testing: Boolean = false,
     val testResult: SourceTestResult? = null,
     /** Set when a phone just sent the form, so the screen can say so. */
@@ -114,6 +116,7 @@ class SettingsViewModel : ViewModel() {
                     playerAspect = app.settings.playerAspect.first(),
                     audioLanguage = app.settings.preferredAudioLanguage.first(),
                     subtitleLanguage = app.settings.preferredSubtitleLanguage.first(),
+                    uiLanguage = app.settings.uiLanguage.first(),
                 )
             }
             app.settings.savedPlaylists.combine(app.settings.activePlaylistId) { playlists, activeId ->
@@ -239,6 +242,33 @@ class SettingsViewModel : ViewModel() {
     fun setSubtitleLanguage(code: String) {
         _state.update { it.copy(subtitleLanguage = code) }
         viewModelScope.launch { app.settings.setPreferredSubtitleLanguage(code) }
+    }
+
+    fun setUiLanguage(code: String) {
+        _state.update { it.copy(uiLanguage = code) }
+        viewModelScope.launch { app.settings.setUiLanguage(code) }
+    }
+
+    fun exportSources(): String = com.drift.iptvplayer.data.settings.SourceBackup.serialize(_state.value.savedPlaylists)
+
+    fun importSources(raw: String) {
+        val imported = com.drift.iptvplayer.data.settings.SourceBackup.parse(raw)
+        if (imported.isEmpty()) {
+            _state.update { it.copy(backupMessage = "This file is not a valid DRIFT source backup.") }
+            return
+        }
+        viewModelScope.launch {
+            imported.forEach { record ->
+                if (app.settings.savedPlaylists.first().size >= com.drift.iptvplayer.data.settings.SettingsStore.MAX_PLAYLISTS) return@forEach
+                when (record.type) {
+                    "m3u" -> app.settings.addPlaylist(record.name, SourceConfig.M3u(record.playlistUrl.orEmpty()))
+                    "xtream" -> _state.update {
+                        it.copy(backupMessage = "Imported ${record.name}. Enter the Xtream password, then save.")
+                    }
+                }
+            }
+            _state.update { it.copy(backupMessage = "Imported source backup. Enter Xtream passwords before connecting.") }
+        }
     }
 
     fun save(onDone: () -> Unit) {

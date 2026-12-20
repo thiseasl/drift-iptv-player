@@ -108,6 +108,15 @@ sub init()
     m.audioTrackButton.observeField("buttonSelected", "onCycleAudioTrack")
     m.subtitleTrackButton.observeField("buttonSelected", "onCycleSubtitleTrack")
     m.aspectRatioButton.observeField("buttonSelected", "onCycleAspectRatio")
+    m.previousChannelButton = m.top.findNode("previousChannelButton")
+    m.nextChannelButton = m.top.findNode("nextChannelButton")
+    m.playbackSpeedButton = m.top.findNode("playbackSpeedButton")
+    m.restartPlaybackButton = m.top.findNode("restartPlaybackButton")
+    m.playbackSpeed = 1.0
+    m.previousChannelButton.observeField("buttonSelected", "onPreviousChannel")
+    m.nextChannelButton.observeField("buttonSelected", "onNextChannel")
+    m.playbackSpeedButton.observeField("buttonSelected", "onCyclePlaybackSpeed")
+    m.restartPlaybackButton.observeField("buttonSelected", "onRestartPlayback")
     m.channelList.observeField("itemSelected", "onChannelSelected")
     m.searchField.observeField("text", "onCatalogueFilterChanged")
     m.categoryFilter.observeField("text", "onCatalogueFilterChanged")
@@ -141,6 +150,37 @@ sub init()
     m.video.enableTrickPlay = true
     m.video.observeField("availableAudioTracks", "onAvailableTracksChanged")
     m.video.observeField("availableSubtitleTracks", "onAvailableTracksChanged")
+
+    m.helpButton = m.top.findNode("helpButton")
+    m.languageButton = m.top.findNode("languageButton")
+    m.testConnectionButton = m.top.findNode("testConnectionButton")
+    m.exportSourcesButton = m.top.findNode("exportSourcesButton")
+    m.importSourcesButton = m.top.findNode("importSourcesButton")
+    m.guideButton = m.top.findNode("guideButton")
+    m.autoRefreshButton = m.top.findNode("autoRefreshButton")
+    m.loadSubtitleButton = m.top.findNode("loadSubtitleButton")
+    m.backupField = m.top.findNode("backupField")
+    m.subtitleUrl = m.top.findNode("subtitleUrl")
+    m.externalSubtitleLabel = m.top.findNode("externalSubtitleLabel")
+    m.autoRefreshTimer = m.top.findNode("autoRefreshTimer")
+    m.subtitleCueTimer = m.top.findNode("subtitleCueTimer")
+    m.uiLanguage = rokuLoadUiLanguage()
+    m.autoRefreshEnabled = rokuLoadAutoRefresh()
+    m.searchHistory = rokuLoadSearchHistory()
+    m.subtitleCues = []
+    applyUiLanguage()
+    updateAutoRefreshButton()
+    m.helpButton.observeField("buttonSelected", "onHelp")
+    m.languageButton.observeField("buttonSelected", "onCycleLanguage")
+    m.testConnectionButton.observeField("buttonSelected", "onTestConnection")
+    m.exportSourcesButton.observeField("buttonSelected", "onExportSources")
+    m.importSourcesButton.observeField("buttonSelected", "onImportSources")
+    m.guideButton.observeField("buttonSelected", "onShowGuide")
+    m.autoRefreshButton.observeField("buttonSelected", "onToggleAutoRefresh")
+    m.loadSubtitleButton.observeField("buttonSelected", "onLoadExternalSubtitle")
+    m.autoRefreshTimer.observeField("fire", "onAutoRefresh")
+    m.subtitleCueTimer.observeField("fire", "onSubtitleCueTick")
+    if m.autoRefreshEnabled then m.autoRefreshTimer.control = "start"
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
@@ -579,6 +619,7 @@ sub showChannels(channels as Dynamic, sourceName as String)
 end sub
 
 sub onCatalogueFilterChanged()
+    rememberSearch(trimWhitespace(m.searchField.text))
     if not m.showingEpisodes then renderCatalogue()
 end sub
 
@@ -637,17 +678,17 @@ sub renderCatalogue()
     if m.showingFavorites
         m.favoritesButton.text = "All Channels"
     else
-        m.favoritesButton.text = "Favourites"
+        m.favoritesButton.text = rokuUiText("favourites")
     end if
     if m.showingRecent
         m.recentlyWatchedButton.text = "All Channels"
     else
-        m.recentlyWatchedButton.text = "Recently Watched"
+        m.recentlyWatchedButton.text = rokuUiText("recent")
     end if
     if m.showingContinue
         m.continueWatchingButton.text = "All Videos"
     else
-        m.continueWatchingButton.text = "Continue Watching"
+        m.continueWatchingButton.text = rokuUiText("continue")
     end if
     updateFavoriteButton()
     if filteredCount = 0
@@ -1025,6 +1066,10 @@ sub onChannelSelected()
     m.playbackRetryTimer.control = "stop"
     m.playbackRetryCount = 0
     applyAspectRatio()
+    subtitleUrl = trimWhitespace(m.subtitleUrl.text)
+    if isHttpUrl(subtitleUrl)
+        videoContent.subtitleTracks = [{ Language: "und", Description: "External", TrackName: subtitleUrl }]
+    end if
     m.currentVideoContent = videoContent
     m.video.content = videoContent
     m.video.visible = true
@@ -1079,11 +1124,17 @@ sub displayEpgForChannel(channelId as String)
         m.epgNow.text = "Now: No current programme found."
     else
         m.epgNow.text = "Now: " + entry.currentTitle
+        if entry.currentDescription <> invalid and entry.currentDescription <> ""
+            m.epgNow.text = m.epgNow.text + " — " + entry.currentDescription
+        end if
     end if
     if entry.nextTitle = ""
         m.epgNext.text = "Next: No upcoming programme found."
     else
         m.epgNext.text = "Next: " + entry.nextTitle
+        if entry.nextDescription <> invalid and entry.nextDescription <> ""
+            m.epgNext.text = m.epgNext.text + " — " + entry.nextDescription
+        end if
     end if
 end sub
 
@@ -1128,6 +1179,54 @@ end sub
 sub onPlaybackRetry()
     if m.currentVideoContent = invalid or not m.video.visible then return
     m.video.content = m.currentVideoContent
+    m.video.control = "play"
+end sub
+
+sub onPreviousChannel()
+    stepLiveChannel(-1)
+end sub
+
+sub onNextChannel()
+    stepLiveChannel(1)
+end sub
+
+sub stepLiveChannel(delta as Integer)
+    if not m.video.visible or m.channelList.content = invalid then return
+    count = m.channelList.content.GetChildCount()
+    if count <= 0 then return
+    current = m.channelList.itemSelected
+    if current < 0 then current = 0
+    nextIndex = current + delta
+    if nextIndex < 0 then nextIndex = count - 1
+    if nextIndex >= count then nextIndex = 0
+    m.channelList.jumpToItem = nextIndex
+    m.channelList.itemSelected = nextIndex
+    onChannelSelected()
+end sub
+
+sub onCyclePlaybackSpeed()
+    if m.playbackSpeed = 1.0
+        m.playbackSpeed = 1.25
+    else if m.playbackSpeed = 1.25
+        m.playbackSpeed = 1.5
+    else if m.playbackSpeed = 1.5
+        m.playbackSpeed = 2.0
+    else if m.playbackSpeed = 2.0
+        m.playbackSpeed = 0.75
+    else
+        m.playbackSpeed = 1.0
+    end if
+    m.playbackSpeedButton.text = Str(m.playbackSpeed).Trim() + "x"
+    if m.video.hasField("playbackSpeed")
+        m.video.playbackSpeed = m.playbackSpeed
+    else
+        m.status.text = "This Roku firmware does not expose playback speed. Playback continues at the default rate."
+    end if
+end sub
+
+sub onRestartPlayback()
+    if not m.video.visible then return
+    m.video.seek = 0
     m.video.control = "play"
 end sub
 
@@ -1289,9 +1388,9 @@ end sub
 
 sub updateKidsModeButton()
     if rokuIsKidsProfile(m.profiles, m.activeProfileID)
-        m.kidsModeButton.text = "Kids Mode: On"
+        m.kidsModeButton.text = rokuUiText("kidsOn")
     else
-        m.kidsModeButton.text = "Kids Mode: Off"
+        m.kidsModeButton.text = rokuUiText("kidsOff")
     end if
 end sub
 
@@ -1517,6 +1616,372 @@ sub onKidsPinSubmit()
         refreshProfilesSummary()
         m.profilesStatus.text = "Kids Mode disabled."
     end if
+end sub
+
+function rokuLoadUiLanguage() as String
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return "en"
+    stored = LCase(rokuTrimWhitespace(section.Read("uiLanguage")))
+    if stored = "el" or stored = "es" or stored = "fr" or stored = "de" then return stored
+    return "en"
+end function
+
+sub rokuSaveUiLanguage(code as String)
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    section.Write("uiLanguage", code)
+    section.Flush()
+end sub
+
+function rokuLoadAutoRefresh() as Boolean
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return false
+    return section.Read("autoRefresh") = "on"
+end function
+
+sub rokuSaveAutoRefresh(enabled as Boolean)
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    if enabled
+        section.Write("autoRefresh", "on")
+    else
+        section.Write("autoRefresh", "off")
+    end if
+    section.Flush()
+end sub
+
+function rokuLoadSearchHistory() as Object
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return []
+    stored = section.Read("searchHistory")
+    if stored = invalid or stored = "" then return []
+    parsed = ParseJson(stored)
+    if parsed = invalid or type(parsed) <> "roArray" then return []
+    return parsed
+end function
+
+sub rememberSearch(query as String)
+    if query = "" then return
+    nextHistory = [query]
+    for each item in m.searchHistory
+        if item <> invalid and LCase(item) <> LCase(query) and nextHistory.Count() < 8
+            nextHistory.Push(item)
+        end if
+    end for
+    m.searchHistory = nextHistory
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    section.Write("searchHistory", FormatJson(m.searchHistory))
+    section.Flush()
+end sub
+
+function rokuUiText(key as String) as String
+    packs = {
+        en: { help: "Help", test: "Test connection", export: "Export sources", import: "Import sources", guide: "TV guide", subtitle: "Load subtitle", live: "Live TV", movies: "Movies", series: "Series", favourites: "Favourites", recent: "Recently Watched", continue: "Continue Watching", profiles: "Profiles", premium: "Premium / Device", connectM3u: "Connect M3U", connectXtream: "Connect Xtream", nextSource: "Next saved source", forgetSource: "Forget saved source", addFavourite: "Add Favourite", kidsOn: "Kids Mode: On", kidsOff: "Kids Mode: Off", autoOn: "Auto refresh: On", autoOff: "Auto refresh: Off", previous: "Previous", next: "Next", restart: "Restart", audio: "Audio track", subtitles: "Subtitles", helpBody: "Add an authorised M3U or Xtream source, then browse Live TV, Movies and Series. Use Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID. DRIFT does not sell channels or playlists." }
+        el: { help: "Βοήθεια", test: "Δοκιμή σύνδεσης", export: "Εξαγωγή πηγών", import: "Εισαγωγή πηγών", guide: "Οδηγός TV", subtitle: "Φόρτωση υποτίτλων", live: "Ζωντανή TV", movies: "Ταινίες", series: "Σειρές", favourites: "Αγαπημένα", recent: "Πρόσφατα", continue: "Συνέχιση", profiles: "Προφίλ", premium: "Premium / Συσκευή", connectM3u: "Σύνδεση M3U", connectXtream: "Σύνδεση Xtream", nextSource: "Επόμενη πηγή", forgetSource: "Διαγραφή πηγής", addFavourite: "Προσθήκη αγαπημένου", kidsOn: "Παιδική λειτουργία: Ναι", kidsOff: "Παιδική λειτουργία: Όχι", autoOn: "Αυτόματη ανανέωση: Ναι", autoOff: "Αυτόματη ανανέωση: Όχι", previous: "Προηγούμενο", next: "Επόμενο", restart: "Επανεκκίνηση", audio: "Ήχος", subtitles: "Υπότιτλοι", helpBody: "Προσθέστε μια εξουσιοδοτημένη πηγή M3U ή Xtream και περιηγηθείτε σε Ζωντανή TV, Ταινίες και Σειρές. Η ενεργοποίηση Premium χρησιμοποιεί το DRIFT Device ID. Το DRIFT δεν πουλά κανάλια ή λίστες." }
+        es: { help: "Ayuda", test: "Probar conexión", export: "Exportar fuentes", import: "Importar fuentes", guide: "Guía de TV", subtitle: "Cargar subtítulos", live: "TV en directo", movies: "Películas", series: "Series", favourites: "Favoritos", recent: "Recientes", continue: "Continuar viendo", profiles: "Perfiles", premium: "Premium / Dispositivo", connectM3u: "Conectar M3U", connectXtream: "Conectar Xtream", nextSource: "Siguiente fuente", forgetSource: "Olvidar fuente", addFavourite: "Añadir favorito", kidsOn: "Modo infantil: Sí", kidsOff: "Modo infantil: No", autoOn: "Actualización automática: Sí", autoOff: "Actualización automática: No", previous: "Anterior", next: "Siguiente", restart: "Reiniciar", audio: "Audio", subtitles: "Subtítulos", helpBody: "Añada una fuente M3U o Xtream autorizada y explore TV en directo, películas y series. La activación Premium usa el ID de dispositivo DRIFT. DRIFT no vende canales ni listas." }
+        fr: { help: "Aide", test: "Tester la connexion", export: "Exporter les sources", import: "Importer les sources", guide: "Guide TV", subtitle: "Charger les sous-titres", live: "TV en direct", movies: "Films", series: "Séries", favourites: "Favoris", recent: "Récents", continue: "Reprendre", profiles: "Profils", premium: "Premium / Appareil", connectM3u: "Connecter M3U", connectXtream: "Connecter Xtream", nextSource: "Source suivante", forgetSource: "Oublier la source", addFavourite: "Ajouter aux favoris", kidsOn: "Mode enfants : Oui", kidsOff: "Mode enfants : Non", autoOn: "Actualisation auto : Oui", autoOff: "Actualisation auto : Non", previous: "Précédent", next: "Suivant", restart: "Recommencer", audio: "Audio", subtitles: "Sous-titres", helpBody: "Ajoutez une source M3U ou Xtream autorisée, puis parcourez la TV en direct, les films et les séries. L’activation Premium utilise l’identifiant DRIFT. DRIFT ne vend pas de chaînes ni de listes." }
+        de: { help: "Hilfe", test: "Verbindung testen", export: "Quellen exportieren", import: "Quellen importieren", guide: "TV-Guide", subtitle: "Untertitel laden", live: "Live-TV", movies: "Filme", series: "Serien", favourites: "Favoriten", recent: "Zuletzt gesehen", continue: "Weiterschauen", profiles: "Profile", premium: "Premium / Gerät", connectM3u: "M3U verbinden", connectXtream: "Xtream verbinden", nextSource: "Nächste Quelle", forgetSource: "Quelle vergessen", addFavourite: "Favorit hinzufügen", kidsOn: "Kindermodus: Ein", kidsOff: "Kindermodus: Aus", autoOn: "Auto-Aktualisierung: Ein", autoOff: "Auto-Aktualisierung: Aus", previous: "Zurück", next: "Als Nächstes", restart: "Neu starten", audio: "Audio", subtitles: "Untertitel", helpBody: "Fügen Sie eine autorisierte M3U- oder Xtream-Quelle hinzu und durchsuchen Sie Live-TV, Filme und Serien. Die Premium-Aktivierung verwendet die DRIFT-Geräte-ID. DRIFT verkauft keine Sender oder Listen." }
+    }
+    language = m.uiLanguage
+    if language = invalid or language = "" then language = "en"
+    pack = packs[language]
+    if pack = invalid then pack = packs.en
+    if pack.DoesExist(key) then return pack[key]
+    return packs.en[key]
+end function
+
+sub applyUiLanguage()
+    m.helpButton.text = rokuUiText("help")
+    m.languageButton.text = "Language: " + m.uiLanguage
+    m.testConnectionButton.text = rokuUiText("test")
+    m.exportSourcesButton.text = rokuUiText("export")
+    m.importSourcesButton.text = rokuUiText("import")
+    m.guideButton.text = rokuUiText("guide")
+    m.loadSubtitleButton.text = rokuUiText("subtitle")
+    m.liveCatalogueButton.text = rokuUiText("live")
+    m.moviesCatalogueButton.text = rokuUiText("movies")
+    m.seriesCatalogueButton.text = rokuUiText("series")
+    m.connectButton.text = rokuUiText("connectM3u")
+    m.connectXtreamButton.text = rokuUiText("connectXtream")
+    m.nextSavedSourceButton.text = rokuUiText("nextSource")
+    m.clearSavedSourceButton.text = rokuUiText("forgetSource")
+    m.favoritesButton.text = rokuUiText("favourites")
+    m.recentlyWatchedButton.text = rokuUiText("recent")
+    m.continueWatchingButton.text = rokuUiText("continue")
+    m.profilesButton.text = rokuUiText("profiles")
+    m.premiumButton.text = rokuUiText("premium")
+    m.previousChannelButton.text = rokuUiText("previous")
+    m.nextChannelButton.text = rokuUiText("next")
+    m.restartPlaybackButton.text = rokuUiText("restart")
+    m.audioTrackButton.text = rokuUiText("audio")
+    m.subtitleTrackButton.text = rokuUiText("subtitles")
+    updateAutoRefreshButton()
+    updateKidsModeButton()
+end sub
+
+sub updateAutoRefreshButton()
+    if m.autoRefreshEnabled
+        m.autoRefreshButton.text = rokuUiText("autoOn")
+    else
+        m.autoRefreshButton.text = rokuUiText("autoOff")
+    end if
+end sub
+
+sub onHelp()
+    m.status.text = rokuUiText("helpBody")
+end sub
+
+sub onCycleLanguage()
+    if m.uiLanguage = "en"
+        m.uiLanguage = "el"
+    else if m.uiLanguage = "el"
+        m.uiLanguage = "es"
+    else if m.uiLanguage = "es"
+        m.uiLanguage = "fr"
+    else if m.uiLanguage = "fr"
+        m.uiLanguage = "de"
+    else
+        m.uiLanguage = "en"
+    end if
+    rokuSaveUiLanguage(m.uiLanguage)
+    applyUiLanguage()
+end sub
+
+sub onTestConnection()
+    playlistUrl = trimWhitespace(m.urlField.text)
+    server = trimWhitespace(m.xtreamServer.text)
+    if isHttpUrl(playlistUrl)
+        transfer = CreateObject("roUrlTransfer")
+        transfer.SetUrl(playlistUrl)
+        transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        body = transfer.GetToString()
+        code = transfer.GetResponseCode()
+        if body = invalid or body = "" or code < 200 or code >= 300
+            m.status.text = "Connection test failed. Check the playlist URL and network."
+        else if Instr(1, body, "#EXTM3U") = 0 and Instr(1, LCase(body), "#extinf") = 0
+            m.status.text = "This address did not return a usable playlist."
+        else
+            m.status.text = "Connection works. The playlist URL responded successfully."
+        end if
+        return
+    end if
+    if isHttpUrl(server)
+        username = trimWhitespace(m.xtreamUsername.text)
+        password = m.xtreamPassword.text
+        if username = "" or password = ""
+            m.status.text = "Enter both your Xtream username and password."
+            return
+        end if
+        transfer = CreateObject("roUrlTransfer")
+        transfer.SetUrl(server + "/player_api.php?username=" + transfer.Escape(username) + "&password=" + transfer.Escape(password) + "&action=get_live_streams")
+        transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+        body = transfer.GetToString()
+        code = transfer.GetResponseCode()
+        if body = invalid or code < 200 or code >= 300
+            m.status.text = "Xtream connection test failed. Check the server, username and password."
+        else
+            m.status.text = "Connection works. The Xtream server responded successfully."
+        end if
+        return
+    end if
+    m.status.text = "Enter a playlist URL or Xtream server before testing the connection."
+end sub
+
+sub onExportSources()
+    exported = []
+    for each source in m.savedSources
+        record = { name: "Saved source", type: "m3u" }
+        if source.DoesExist("sourceType") and source.sourceType = "Xtream"
+            record = {
+                name: "Xtream source"
+                type: "xtream"
+                host: source.server
+                username: source.username
+            }
+        else
+            record.playlistUrl = source.playlistUrl
+        end if
+        if source.DoesExist("xmltvUrl") then record.xmltvUrl = source.xmltvUrl
+        exported.Push(record)
+    end for
+    m.backupField.text = FormatJson({ format: "drift-source-backup", version: 1, sources: exported })
+    m.status.text = "Source backup ready. Passwords are not included."
+end sub
+
+sub onImportSources()
+    parsed = ParseJson(m.backupField.text)
+    if parsed = invalid or type(parsed) <> "roAssociativeArray" or parsed.format <> "drift-source-backup"
+        m.status.text = "This file is not a valid DRIFT source backup."
+        return
+    end if
+    if parsed.sources = invalid or type(parsed.sources) <> "roArray" or parsed.sources.Count() = 0
+        m.status.text = "This file is not a valid DRIFT source backup."
+        return
+    end if
+    importedCount = 0
+    for each item in parsed.sources
+        if item <> invalid and m.savedSources.Count() < 8
+            payload = invalid
+            if item.type = "m3u" and item.playlistUrl <> invalid and item.playlistUrl <> ""
+                payload = { sourceType: "M3U", playlistUrl: item.playlistUrl, server: "", username: "", password: "", xmltvUrl: "" }
+            else if item.type = "xtream" and item.host <> invalid and item.username <> invalid
+                payload = { sourceType: "Xtream", playlistUrl: "", server: item.host, username: item.username, password: "", xmltvUrl: "" }
+            end if
+            if payload <> invalid
+                if item.xmltvUrl <> invalid then payload.xmltvUrl = item.xmltvUrl
+                identity = sourceIdentity(payload)
+                exists = false
+                for each existing in m.savedSources
+                    if sourceIdentity(existing) = identity then exists = true
+                end for
+                if not exists
+                    m.savedSources.Push(payload)
+                    importedCount = importedCount + 1
+                end if
+            end if
+        end if
+    end for
+    persistEncryptedSources(m.savedSources)
+    m.status.text = "Imported " + StrI(importedCount) + " sources. Enter Xtream passwords before connecting."
+end sub
+
+sub onShowGuide()
+    if m.selectedEpgChannelId = "" or m.epgGuide = invalid or not m.epgGuide.DoesExist(m.selectedEpgChannelId)
+        m.status.text = "Select a live channel with TV guide data first."
+        return
+    end if
+    upcoming = m.epgGuide[m.selectedEpgChannelId].upcoming
+    if upcoming = invalid or upcoming.Count() = 0
+        m.status.text = "No upcoming programmes were found for this channel."
+        return
+    end if
+    lines = []
+    for each programme in upcoming
+        line = programme.title
+        if programme.description <> invalid and programme.description <> ""
+            line = line + " — " + programme.description
+        end if
+        lines.Push(line)
+    end for
+    m.status.text = "TV guide: " + lines.Join(" | ")
+end sub
+
+sub onToggleAutoRefresh()
+    m.autoRefreshEnabled = not m.autoRefreshEnabled
+    rokuSaveAutoRefresh(m.autoRefreshEnabled)
+    updateAutoRefreshButton()
+    if m.autoRefreshEnabled
+        m.autoRefreshTimer.control = "start"
+        m.status.text = "Automatic catalogue refresh is on."
+    else
+        m.autoRefreshTimer.control = "stop"
+        m.status.text = "Automatic catalogue refresh is off."
+    end if
+end sub
+
+sub onAutoRefresh()
+    if not m.autoRefreshEnabled then return
+    if trimWhitespace(m.urlField.text) <> ""
+        onConnect()
+    else if trimWhitespace(m.xtreamServer.text) <> ""
+        onXtreamConnect()
+    end if
+end sub
+
+function parseSubtitleTimestamp(raw as String) as Dynamic
+    cleaned = rokuTrimWhitespace(raw.Replace(",", "."))
+    space = Instr(1, cleaned, " ")
+    if space > 0 then cleaned = Left(cleaned, space - 1)
+    parts = cleaned.Tokenize(":")
+    if parts.Count() <> 2 and parts.Count() <> 3 then return invalid
+    seconds = Val(parts[parts.Count() - 1])
+    minutes = Val(parts[parts.Count() - 2])
+    hours = 0
+    if parts.Count() = 3 then hours = Val(parts[0])
+    return hours * 3600 + minutes * 60 + seconds
+end function
+
+function parseSubtitleCues(raw as String) as Object
+    cues = []
+    normalized = raw.Replace(Chr(13), "")
+    blocks = normalized.Tokenize(Chr(10) + Chr(10))
+    if blocks.Count() <= 1
+        blocks = []
+        current = ""
+        lines = normalized.Tokenize(Chr(10))
+        for each line in lines
+            if rokuTrimWhitespace(line) = ""
+                if current <> "" then blocks.Push(current)
+                current = ""
+            else
+                if current <> "" then current = current + Chr(10)
+                current = current + line
+            end if
+        end for
+        if current <> "" then blocks.Push(current)
+    end if
+    for each block in blocks
+        lines = block.Tokenize(Chr(10))
+        timeLine = ""
+        textLines = []
+        for each line in lines
+            trimmed = rokuTrimWhitespace(line)
+            if Instr(1, trimmed, "-->") > 0
+                timeLine = trimmed
+            else if trimmed <> "" and trimmed <> "WEBVTT" and trimmed <> StrI(Val(trimmed)).Trim()
+                textLines.Push(trimmed)
+            end if
+        end for
+        if timeLine <> ""
+            arrow = Instr(1, timeLine, "-->")
+            startValue = parseSubtitleTimestamp(Left(timeLine, arrow - 1))
+            endValue = parseSubtitleTimestamp(Mid(timeLine, arrow + 3))
+            if startValue <> invalid and endValue <> invalid and endValue > startValue and textLines.Count() > 0
+                cues.Push({ start: startValue, stop: endValue, text: textLines.Join(" ") })
+            end if
+        end if
+    end for
+    return cues
+end function
+
+sub onLoadExternalSubtitle()
+    url = trimWhitespace(m.subtitleUrl.text)
+    if not isHttpUrl(url)
+        m.status.text = "Enter an HTTP or HTTPS subtitle URL first."
+        return
+    end if
+    transfer = CreateObject("roUrlTransfer")
+    transfer.SetUrl(url)
+    transfer.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    body = transfer.GetToString()
+    code = transfer.GetResponseCode()
+    if body = invalid or body = "" or code < 200 or code >= 300
+        m.status.text = "Could not load this subtitle file."
+        return
+    end if
+    m.subtitleCues = parseSubtitleCues(body)
+    if m.subtitleCues.Count() = 0
+        m.status.text = "Could not load this subtitle file."
+        return
+    end if
+    m.subtitleCueTimer.control = "start"
+    m.externalSubtitleLabel.visible = true
+    m.status.text = "External subtitle file loaded."
+end sub
+
+sub onSubtitleCueTick()
+    if m.subtitleCues = invalid or m.subtitleCues.Count() = 0 then return
+    position = m.video.position
+    text = ""
+    for each cue in m.subtitleCues
+        if position >= cue.start and position < cue.stop
+            text = cue.text
+            exit for
+        end if
+    end for
+    m.externalSubtitleLabel.text = text
+    m.externalSubtitleLabel.visible = text <> ""
 end sub
 
 function getDriftSupabaseConfig() as Object

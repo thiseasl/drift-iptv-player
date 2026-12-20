@@ -34,6 +34,7 @@ targets:
           - MacXtreamService.swift
           - MacCredentialStore.swift
       - path: ../shared-apple/Sources/AppleLicensingService.swift
+      - path: ../shared-apple/Sources/DriftSourceBackup.swift
     dependencies:
       - target: DRIFTmacOSCore
     settings:

@@ -23,6 +23,9 @@ export interface MediaEngine {
   getTracks(): MediaTrack[];
   selectTrack(kind: MediaTrackKind, index: number): void;
   setAspectRatio(mode: AspectRatioMode): void;
+  setPlaybackRate(rate: number): void;
+  seekTo(seconds: number): void;
+  addExternalSubtitle(label: string, contents: string): void;
 }
 
 interface AvPlayListener {
@@ -43,7 +46,9 @@ interface TizenAvPlayApi {
   getTotalTrackInfo(): Array<{ type?: string; index?: number; extra_info?: string | Record<string, unknown> }>;
   setSelectTrack(type: string, index: number): void;
   setSilentSubtitle(enabled: boolean): void;
+  setExternalSubtitlePath?(path: string): void;
   setDisplayMethod(mode: string): void;
+  setSpeed?(speed: number): void;
   getCurrentTime(): number;
   getDuration(): number;
   seekTo(milliseconds: number): void;
@@ -218,6 +223,43 @@ class BrowserMediaEngine implements MediaEngine {
   setAspectRatio(mode: AspectRatioMode): void {
     this.video.style.objectFit = mode === "fill" ? "fill" : mode === "auto" ? "contain" : "contain";
   }
+
+  setPlaybackRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    this.video.playbackRate = rate;
+  }
+
+  seekTo(seconds: number): void {
+    const duration = this.getDurationSeconds();
+    const next = Math.max(0, seconds);
+    this.video.currentTime = duration > 0 ? Math.min(next, duration) : next;
+  }
+
+  addExternalSubtitle(label: string, contents: string): void {
+    const vtt = subtitleFileToVtt(contents);
+    const blob = new Blob([vtt], { type: "text/vtt" });
+    const url = URL.createObjectURL(blob);
+    const track = document.createElement("track");
+    track.kind = "subtitles";
+    track.label = label;
+    track.srclang = "und";
+    track.src = url;
+    track.default = true;
+    this.video.appendChild(track);
+    const enable = () => {
+      const last = this.video.textTracks[this.video.textTracks.length - 1];
+      if (last) last.mode = "showing";
+    };
+    track.addEventListener("load", enable, { once: true });
+    window.setTimeout(enable, 250);
+  }
+}
+
+export function subtitleFileToVtt(contents: string): string {
+  const normalized = contents.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+  if (normalized.startsWith("WEBVTT")) return normalized;
+  const body = normalized.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+  return `WEBVTT\n\n${body}\n`;
 }
 
 function isWebOsRuntime(): boolean {
@@ -411,10 +453,31 @@ class TizenAvPlayEngine implements MediaEngine {
   }
 
   seekBy(deltaSeconds: number): void {
+    this.seekTo(this.getPositionSeconds() + deltaSeconds);
+  }
+
+  seekTo(seconds: number): void {
     const duration = this.getDurationSeconds();
-    const next = Math.max(0, this.getPositionSeconds() + deltaSeconds);
+    const next = Math.max(0, seconds);
     const target = duration > 0 ? Math.min(next, duration) : next;
     this.api.seekTo(Math.round(target * 1000));
+  }
+
+  addExternalSubtitle(label: string, contents: string): void {
+    if (typeof this.api.setExternalSubtitlePath !== "function") {
+      throw new Error("This Samsung TV media engine does not accept external subtitle files.");
+    }
+    const blob = new Blob([subtitleFileToVtt(contents)], { type: "text/vtt" });
+    const url = URL.createObjectURL(blob);
+    this.api.setExternalSubtitlePath(url);
+    this.api.setSilentSubtitle(false);
+    void label;
+  }
+
+  setPlaybackRate(rate: number): void {
+    if (!Number.isFinite(rate) || rate <= 0) return;
+    const api = this.api as TizenAvPlayApi & { setSpeed?: (speed: number) => void };
+    if (typeof api.setSpeed === "function") api.setSpeed(rate);
   }
 
   stop(): void {
