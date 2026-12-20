@@ -11,6 +11,7 @@ Windows, Roku, Fire TV Vega, Samsung Tizen, LG webOS, Hisense VIDAA, Whale TV
 and Titan OS app targets. These
 targets are at different maturity levels;
 source presence does not imply feature parity or release certification. See the
+[feature parity matrix](docs/feature-parity-matrix.md) and the
 [platform readiness matrix](docs/platform-readiness.md) for implementation
 status and remaining device, packaging, certification and store gates.
 The parallel TV delivery sequence and platform-specific completion gates are in the

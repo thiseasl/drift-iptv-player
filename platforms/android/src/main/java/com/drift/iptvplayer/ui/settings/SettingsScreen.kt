@@ -252,6 +252,55 @@ fun SettingsScreen(
 
             // About + required attributions. The TMDB disclaimer wording is dictated by
             // their API terms of use.
+            SettingsSection(title = stringResource(R.string.settings_help_title)) {
+                val context = LocalContext.current
+                Text(
+                    stringResource(R.string.settings_help_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = IptvPalette.TextSecondary,
+                )
+                ChoiceRow(
+                    title = stringResource(R.string.settings_ui_language),
+                    value = state.uiLanguage,
+                    onClick = {
+                        val next = when (state.uiLanguage) {
+                            "en" -> "el"
+                            "el" -> "es"
+                            "es" -> "fr"
+                            "fr" -> "de"
+                            else -> "en"
+                        }
+                        vm.setUiLanguage(next)
+                        (context as? android.app.Activity)?.recreate()
+                    },
+                )
+                Text(
+                    stringResource(R.string.settings_backup_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = IptvPalette.TextSecondary,
+                )
+                var backupDraft by remember { mutableStateOf("") }
+                Button(onClick = {
+                    backupDraft = vm.exportSources()
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("DRIFT source backup", backupDraft))
+                }) {
+                    Text(stringResource(R.string.settings_export_sources), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
+                OutlinedTextField(
+                    value = backupDraft,
+                    onValueChange = { backupDraft = it },
+                    label = { Text(stringResource(R.string.settings_import_sources)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(onClick = { vm.importSources(backupDraft) }) {
+                    Text(stringResource(R.string.settings_import_sources), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
+                state.backupMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = IptvPalette.TextSecondary)
+                }
+            }
+
             SettingsSection(title = stringResource(R.string.about_title)) {
                 listOf(
                     R.string.about_open_source,

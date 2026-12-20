@@ -552,7 +552,12 @@ class ChannelsViewModel : ViewModel() {
         }
         nowTicker
             .flatMapLatest { now -> dao.observeNowPlaying(now) }
-            .map { list -> list.associate { it.channelKey to it.title } }
+            .map { list ->
+                list.associate { programme ->
+                    val description = programme.description?.takeIf { it.isNotBlank() }
+                    programme.channelKey to listOfNotNull(programme.title, description).joinToString(" — ")
+                }
+            }
             .flowOn(Dispatchers.Default)
             .onEach { map -> _state.update { it.copy(nowPlayingByEpgId = map) } }
             .launchIn(viewModelScope)

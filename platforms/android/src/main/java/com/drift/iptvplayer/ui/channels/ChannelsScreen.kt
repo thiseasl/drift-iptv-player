@@ -1312,7 +1312,7 @@ private fun ChannelListRow(
                         text = stringResource(R.string.epg_now_prefix, it),
                         style = MaterialTheme.typography.labelSmall,
                         color = IptvPalette.AccentSoft,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -2485,7 +2485,7 @@ internal fun LogoCard(
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = IptvPalette.AccentSoft,
                         ),
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -3135,7 +3135,7 @@ private fun CompactTvHero(
                     text = stringResource(R.string.epg_now_prefix, nowPlaying),
                     style = MaterialTheme.typography.bodyMedium,
                     color = IptvPalette.AccentSoft,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }

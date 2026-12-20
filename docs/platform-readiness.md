@@ -1,7 +1,7 @@
 # DRIFT platform readiness
 
-**Review date:** 20 December 2026  
-**Overall status:** Active development; no platform is release-certified.
+**Review date:** 21 December 2026  
+**Overall status:** Installed-app development is implemented across the native and packaged TV targets; no platform is release-certified. Physical-device QA, store signing, production secrets and legal identity remain outstanding.
 
 ## Current development state
 
@@ -23,7 +23,7 @@
 - Provider source details, including Xtream credentials, are persisted through the macOS Keychain store. The client can keep up to eight named saved sources and switch among them. Local M3U imports retain a security-scoped bookmark and reload the selected file on launch; users can revoke the bookmark. The bookmark is saved only after a successful import. Users can create, rename, delete and switch between up to eight profile-scoped libraries (24-character names); Kids Mode hides provider-labelled adult content and stops an already-playing item when it is classified as adult. A 6–12 digit PIN stored in the macOS Keychain is required to disable Kids Mode. This remains a content-label filter rather than a full content-rating or provider-independent parental boundary. Bookmark relaunch, sandbox entitlement and PIN flows still require physical macOS validation.
 - AVKit playback includes play/pause, 15-second seeking, live-channel navigation, episode navigation, audio/subtitle track menus, Fit/Fill aspect controls, fullscreen and up to three bounded retries for transient playback stalls/network failures. The Kids Mode PIN is stored as a Keychain hash.
 - Kotlin Multiplatform is configured for `macosX64` (Intel) and `macosArm64` (Apple Silicon), with dedicated macOS CI compiling both shared targets and building the native app.
-- Recent implementation commits add the eight-profile limit, Keychain-backed PIN protection for disabling Kids Mode, and security-scoped local-playlist bookmark persistence. The macOS CI workflows for these commits completed successfully. Remaining work includes richer player diagnostics, accessibility/localization, packaging/signing/notarization, and full Intel/Apple Silicon provider/device QA. CI does not validate sandbox bookmark relaunch, Keychain interaction on physical hardware, or real-provider playback.
+- Recent implementation commits add the eight-profile limit, Keychain-backed PIN protection for disabling Kids Mode, and security-scoped local-playlist bookmark persistence. The macOS CI workflows for these commits completed successfully. Remaining work includes richer player diagnostics, packaging/signing/notarization, and full Intel/Apple Silicon provider/device QA. CI does not validate sandbox bookmark relaunch, Keychain interaction on physical hardware, or real-provider playback.
 
 ### Fire TV Vega OS
 - Separate React Native/Vega client; this is not the Android APK.
@@ -65,7 +65,7 @@
 ### Commercial entitlement infrastructure
 - Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented. Entitlement resolution handles verified active, grace-period, billing-retry, expiry and revocation states; backend CI passed after the grace-period correction (PR #193).
 - **Merged:** PR #236 gives website activation, checkout, pairing-status and billing-portal calls 15-second request/body timeouts, with regression tests for network stalls and invalid/server-error responses.
-- Google Play Billing, Apple StoreKit purchases/restores, Amazon billing, storefront product configuration, receipt/token verification, webhook processing, trial eligibility, auth UX, licensing UI and production secret provisioning are not complete. Purchases must remain disabled until these are implemented and tested.
+- Premium is purchased only on the official DRIFT website. Native store billing (Google Play, StoreKit, Amazon IAP) is intentionally unused. Website checkout, QR activation, trial eligibility, licensing UI and production Stripe/Supabase secret provisioning still require production configuration and end-to-end device testing. Purchases must remain disabled until those gates are completed.
 
 ## Cross-platform engineering principles
 

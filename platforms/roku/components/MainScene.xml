@@ -82,61 +82,98 @@
             translation="[1680,365]"
             text="Forget saved source" />
 
+        <Button id="helpButton" translation="[80,430]" text="Help" />
+        <Button id="languageButton" translation="[200,430]" text="Language: en" />
+        <Button id="testConnectionButton" translation="[400,430]" text="Test connection" />
+        <Button id="exportSourcesButton" translation="[620,430]" text="Export sources" />
+        <Button id="importSourcesButton" translation="[840,430]" text="Import sources" />
+        <Button id="guideButton" translation="[1060,430]" text="TV guide" />
+        <Button id="autoRefreshButton" translation="[1220,430]" text="Auto refresh: Off" />
+        <Button id="loadSubtitleButton" translation="[1460,430]" text="Load subtitle" />
+
+        <TextEditBox
+            id="backupField"
+            translation="[80,490]"
+            width="900"
+            height="50"
+            hintText="Paste source backup JSON (passwords are never exported)" />
+
+        <TextEditBox
+            id="subtitleUrl"
+            translation="[1000,490]"
+            width="840"
+            height="50"
+            hintText="HTTPS subtitle URL (.srt or .vtt)" />
+
         <Label
             id="status"
-            translation="[80,435]"
-            width="680"
-            height="55"
+            translation="[80,545]"
+            width="1760"
+            height="40"
             text="DRIFT is a player only. Add an M3U playlist or Xtream account you are authorised to use."
             color="0xB9C4DEFF"
             font="font:MediumSystemFont" />
 
-        <Button id="liveCatalogueButton" translation="[80,505]" text="Live TV" visible="false" />
-        <Button id="moviesCatalogueButton" translation="[300,505]" text="Movies" visible="false" />
-        <Button id="seriesCatalogueButton" translation="[520,505]" text="Series" visible="false" />
-        <Button id="favoritesButton" translation="[740,505]" text="Favourites" visible="false" />
-        <Button id="toggleFavoriteButton" translation="[920,505]" text="Add Favourite" visible="false" />
-        <Button id="recentlyWatchedButton" translation="[1160,505]" text="Recently Watched" visible="false" />
-        <Button id="continueWatchingButton" translation="[1430,505]" text="Continue Watching" visible="false" />
+        <Button id="liveCatalogueButton" translation="[80,590]" text="Live TV" visible="false" />
+        <Button id="moviesCatalogueButton" translation="[300,590]" text="Movies" visible="false" />
+        <Button id="seriesCatalogueButton" translation="[520,590]" text="Series" visible="false" />
+        <Button id="favoritesButton" translation="[740,590]" text="Favourites" visible="false" />
+        <Button id="toggleFavoriteButton" translation="[920,590]" text="Add Favourite" visible="false" />
+        <Button id="recentlyWatchedButton" translation="[1160,590]" text="Recently Watched" visible="false" />
+        <Button id="continueWatchingButton" translation="[1430,590]" text="Continue Watching" visible="false" />
 
         <TextEditBox
             id="catalogueSearch"
-            translation="[80,590]"
+            translation="[80,655]"
             width="800"
-            height="58"
+            height="50"
             hintText="Search channels, movies or series" />
 
         <TextEditBox
             id="categoryFilter"
-            translation="[920,590]"
+            translation="[920,655]"
             width="800"
-            height="58"
+            height="50"
             hintText="Filter by category" />
 
         <LabelList
             id="channelList"
-            translation="[80,670]"
-            itemSize="[1680,72]"
-            numRows="5"
+            translation="[80,715]"
+            itemSize="[1680,64]"
+            numRows="4"
             visible="true" />
 
         <Label
             id="epgNow"
-            translation="[800,435]"
+            translation="[800,545]"
             width="1040"
-            height="45"
+            height="22"
             text=""
             color="0xFFFFFFFF"
-            font="font:MediumSystemFont" />
+            font="font:SmallSystemFont" />
 
         <Label
             id="epgNext"
-            translation="[800,470]"
+            translation="[800,567]"
             width="1040"
-            height="45"
+            height="22"
             text=""
             color="0x9DA8C6FF"
-            font="font:MediumSystemFont" />
+            font="font:SmallSystemFont" />
+
+        <Label
+            id="externalSubtitleLabel"
+            translation="[240,860]"
+            width="1440"
+            height="80"
+            text=""
+            color="0xFFFFFFFF"
+            horizAlign="center"
+            font="font:MediumBoldSystemFont"
+            visible="false" />
+
+        <Timer id="autoRefreshTimer" duration="21600" repeat="true" />
+        <Timer id="subtitleCueTimer" duration="0.4" repeat="true" />
 
         <Timer id="playbackRetryTimer" duration="2.0" repeat="false" />
 
@@ -242,6 +279,10 @@
             <Button id="audioTrackButton" translation="[360,0]" text="Audio track" />
             <Button id="subtitleTrackButton" translation="[620,0]" text="Subtitles" />
             <Button id="aspectRatioButton" translation="[860,0]" text="Fit" />
+            <Button id="previousChannelButton" translation="[1040,0]" text="Previous" />
+            <Button id="nextChannelButton" translation="[1220,0]" text="Next" />
+            <Button id="playbackSpeedButton" translation="[1380,0]" text="1x" />
+            <Button id="restartPlaybackButton" translation="[1520,0]" text="Restart" />
         </Group>
     </children>
 </component>

@@ -233,6 +233,12 @@ class SettingsStore(private val context: Context) {
         context.dataStore.edit { prefs -> prefs[SUBTITLE_LANGUAGE] = value }
     }
 
+    val uiLanguage: Flow<String> = context.dataStore.data.map { it[UI_LANGUAGE] ?: "en" }
+
+    suspend fun setUiLanguage(value: String) {
+        context.dataStore.edit { prefs -> prefs[UI_LANGUAGE] = value }
+    }
+
     suspend fun setAutoRefreshEnabled(enabled: Boolean) {
         context.dataStore.edit { prefs -> prefs[AUTO_REFRESH_ENABLED] = enabled }
     }
@@ -485,6 +491,7 @@ class SettingsStore(private val context: Context) {
         val PLAYER_ASPECT = stringPreferencesKey("player_aspect")
         val AUDIO_LANGUAGE = stringPreferencesKey("audio_language")
         val SUBTITLE_LANGUAGE = stringPreferencesKey("subtitle_language")
+        val UI_LANGUAGE = stringPreferencesKey("ui_language")
         val AUTO_REFRESH_HOUR = intPreferencesKey("auto_refresh_hour")
         val CATEGORY_FILTER = stringPreferencesKey("category_filter")
         const val TYPE_M3U = "m3u"

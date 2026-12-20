@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,6 +86,9 @@ import com.drift.iptvplayer.data.db.ProgrammeEntity
 import com.drift.iptvplayer.data.db.toDomain
 import com.drift.iptvplayer.data.settings.SourceConfig
 import com.drift.iptvplayer.data.settings.MobileSourceValidator
+import com.drift.iptvplayer.data.settings.SourceBackup
+import com.drift.iptvplayer.data.settings.SourceTester
+import com.drift.iptvplayer.data.settings.SourceTestResult
 import com.drift.iptvplayer.player.PlayerActivity
 import com.drift.iptvplayer.ui.seriesdetail.Episode
 import com.drift.iptvplayer.ui.seriesdetail.SeriesDetailState
@@ -300,6 +305,34 @@ private fun MobileHome(
     var showDeletePlaylistConfirmation by remember { mutableStateOf(false) }
     var showRenamePlaylistDialog by remember { mutableStateOf(false) }
     var showPremiumDialog by remember { mutableStateOf(false) }
+    var showHelpDialog by remember { mutableStateOf(false) }
+    var connectionStatus by remember { mutableStateOf<String?>(null) }
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val backupImportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val raw = withContext(Dispatchers.IO) {
+                context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+            }.orEmpty()
+            val imported = SourceBackup.parse(raw)
+            if (imported.isEmpty()) {
+                backupMessage = "This file is not a valid DRIFT source backup."
+                return@launch
+            }
+            var added = 0
+            imported.forEach { record ->
+                if (savedPlaylists.size + added >= 8) return@forEach
+                runCatching {
+                    when (record.type) {
+                        "m3u" -> app.settings.addPlaylist(record.name, SourceConfig.M3u(record.playlistUrl.orEmpty()))
+                        "xtream" -> backupMessage = "Imported ${record.name}. Enter the Xtream password, then save the playlist."
+                    }
+                    if (record.type == "m3u") added += 1
+                }
+            }
+            backupMessage = "Imported $added M3U sources. Xtream backups keep host and username only; enter the password to finish."
+        }
+    }
     var renamePlaylistName by remember { mutableStateOf("") }
     var importedFileName by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.fileName) }
     var importedFileLabel by remember(source) { mutableStateOf((source as? SourceConfig.M3uFile)?.displayName) }
@@ -451,6 +484,9 @@ private fun MobileHome(
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = { showPremiumDialog = true }) {
                         Text("Premium")
+                    }
+                    Button(onClick = { showHelpDialog = true }) {
+                        Text("Help")
                     }
                     Box {
                         Button(onClick = { showPlaylistMenu = true }) {
@@ -725,6 +761,14 @@ private fun MobileHome(
                     },
                 )
             }
+            if (showHelpDialog) {
+                AlertDialog(
+                    onDismissRequest = { showHelpDialog = false },
+                    title = { Text("DRIFT Help") },
+                    text = { Text("Add an authorised M3U or Xtream source, then browse Live TV, Movies and Series. Use Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID. DRIFT does not sell channels or playlists.") },
+                    confirmButton = { Button(onClick = { showHelpDialog = false }) { Text("Close") } },
+                )
+            }
             if (showPremiumDialog) {
                 Dialog(onDismissRequest = { showPremiumDialog = false }) {
                     Surface(
@@ -920,6 +964,45 @@ private fun MobileHome(
                         Text("Source settings")
                     }
                 }
+                val uiLanguage by app.settings.uiLanguage.collectAsState(initial = "en")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = {
+                        scope.launch {
+                            val next = when (uiLanguage) {
+                                "en" -> "el"
+                                "el" -> "es"
+                                "es" -> "fr"
+                                "fr" -> "de"
+                                else -> "en"
+                            }
+                            app.settings.setUiLanguage(next)
+                            (context as? android.app.Activity)?.recreate()
+                        }
+                    }) { Text("Language: $uiLanguage") }
+                    Button(onClick = {
+                        scope.launch {
+                            val current = source ?: return@launch
+                            connectionStatus = when (val result = SourceTester.test(current)) {
+                                is SourceTestResult.Ok -> "Connection works: ${result.live} channels, ${result.movies} movies, ${result.series} series."
+                                is SourceTestResult.Failed -> result.detail ?: result.reason.name
+                            }
+                        }
+                    }) { Text("Test connection") }
+                    Button(onClick = {
+                        val backup = SourceBackup.serialize(savedPlaylists)
+                        context.startActivity(
+                            Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_TEXT, backup)
+                            },
+                        )
+                    }) { Text("Export sources") }
+                    Button(onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/plain")) }) {
+                        Text("Import sources")
+                    }
+                }
+                connectionStatus?.let { Text(it, color = IptvPalette.TextSecondary) }
+                backupMessage?.let { Text(it, color = IptvPalette.TextSecondary) }
 
                 if (refreshing) {
                     val stageLabel = when (refreshProgress?.stage) {
@@ -1257,7 +1340,17 @@ private fun MobileHome(
                                         .padding(14.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(channel.name, fontWeight = FontWeight.SemiBold)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        channel.logoUrl?.takeIf { it.isNotBlank() }?.let { logo ->
+                                            AsyncImage(
+                                                model = logo,
+                                                contentDescription = null,
+                                                contentScale = ContentScale.Fit,
+                                                modifier = Modifier.width(42.dp).height(42.dp),
+                                            )
+                                        }
+                                        Text(channel.name, fontWeight = FontWeight.SemiBold)
+                                    }
                                     channel.groupTitle?.let {
                                         Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
                                     }
@@ -1273,6 +1366,14 @@ private fun MobileHome(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
                                             )
+                                            it.description?.takeIf { text -> text.isNotBlank() }?.let { description ->
+                                                Text(
+                                                    description,
+                                                    color = IptvPalette.TextSecondary,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    maxLines = 2,
+                                                )
+                                            }
                                         }
                                         next?.let {
                                             Text(

@@ -98,9 +98,12 @@ fun MobilePlayerScreen(
     onShowControls: () -> Unit,
     onControlsInteraction: () -> Unit,
     onSelectAspect: (AspectMode) -> Unit,
+    playbackSpeed: Float = 1.0f,
+    onSelectPlaybackSpeed: (Float) -> Unit = {},
     onSelectAudio: (trackIndex: Int, groupIndex: Int) -> Unit,
     onSelectSubtitle: (trackIndex: Int?, groupIndex: Int?) -> Unit,
     onChangeSubtitleDelay: (Long) -> Unit,
+    onLoadSubtitleFile: () -> Unit = {},
     onRetryStream: () -> Unit,
     onSkipError: () -> Unit,
     onExitOnError: () -> Unit,
@@ -115,6 +118,7 @@ fun MobilePlayerScreen(
     var isPlaying by remember { mutableStateOf(false) }
     var isSeeking by remember { mutableStateOf(false) }
     var aspectMenuExpanded by remember { mutableStateOf(false) }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -302,6 +306,22 @@ fun MobilePlayerScreen(
                             }
                         }
                     }
+                    Box {
+                        TextButton(onClick = { speedMenuExpanded = true; onControlsInteraction() }) {
+                            Text("${playbackSpeed}x")
+                        }
+                        DropdownMenu(expanded = speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
+                            listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f).forEach { speed ->
+                                DropdownMenuItem(
+                                    text = { Text("${speed}x") },
+                                    onClick = {
+                                        onSelectPlaybackSpeed(speed)
+                                        speedMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -338,6 +358,7 @@ fun MobilePlayerScreen(
             onSelectAudio = onSelectAudio,
             onSelectSubtitle = onSelectSubtitle,
             onChangeSubtitleDelay = onChangeSubtitleDelay,
+            onLoadSubtitleFile = onLoadSubtitleFile,
             onDismiss = onCloseTracks,
         )
     }
@@ -377,6 +398,7 @@ private fun MobileTracksSheet(
     onSelectAudio: (Int, Int) -> Unit,
     onSelectSubtitle: (Int?, Int?) -> Unit,
     onChangeSubtitleDelay: (Long) -> Unit,
+    onLoadSubtitleFile: () -> Unit = {},
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -420,6 +442,9 @@ private fun MobileTracksSheet(
                         modifier = Modifier.clickable { onSelectSubtitle(trackIndex, groupIndex) },
                     )
                 }
+            }
+            item {
+                Button(onClick = onLoadSubtitleFile) { Text("Load subtitle file") }
             }
             item { Text("Subtitle delay", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold) }
             item {

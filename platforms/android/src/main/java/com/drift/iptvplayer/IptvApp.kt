@@ -88,6 +88,22 @@ class IptvApp : Application(), ImageLoaderFactory {
         // HttpClient.okHttp for Retrofit construction, and Coil below reuses the same
         // instance so connection pools aren't fragmented.
         HttpClient.init(this)
+        appScope.launch {
+            settings.uiLanguage.distinctUntilChanged().collect { code ->
+                val tag = code.ifBlank { "en" }
+                val locale = java.util.Locale.forLanguageTag(tag)
+                java.util.Locale.setDefault(locale)
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    getSystemService(android.app.LocaleManager::class.java)
+                        ?.applicationLocales = android.os.LocaleList.forLanguageTags(tag)
+                } else {
+                    val config = android.content.res.Configuration(resources.configuration)
+                    config.setLocale(locale)
+                    @Suppress("DEPRECATION")
+                    resources.updateConfiguration(config, resources.displayMetrics)
+                }
+            }
+        }
 
         // Apply the nightly-refresh schedule on every app start AND reapply whenever the
         // user toggles the switch or changes the hour. Distinct-until-changed means that

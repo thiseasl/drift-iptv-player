@@ -21,41 +21,47 @@
           <div class="brand">DRIFT</div>
           <div class="tagline">Your entertainment, organised.</div>
         </div>
-        <div class="topbar-actions"><div class="product-label">IPTV PLAYER</div><button id="premium-button" class="secondary-button" type="button">Premium / Device</button></div>
+        <div class="topbar-actions"><div class="product-label">IPTV PLAYER</div><button id="premium-button" class="secondary-button" type="button" data-i18n="premium">Premium / Device</button></div>
       </header>
       <main>
         <section id="setup-panel" class="panel setup-panel">
-          <div class="section-kicker">GET STARTED</div>
-          <h1>Connect your source</h1>
-          <p class="muted">DRIFT is a player only. Add a playlist or provider account you are authorised to use.</p>
+          <div class="section-kicker" data-i18n="getStarted">GET STARTED</div>
+          <h1 data-i18n="connectSource">Connect your source</h1>
+          <p class="muted" data-i18n="playerOnly">DRIFT is a player only. Add a playlist or provider account you are authorised to use.</p>
           <form id="source-form">
-            <label for="saved-source-select">Saved sources</label>
+            <label for="saved-source-select" data-i18n="savedSources">Saved sources</label>
             <select id="saved-source-select" aria-label="Saved sources">
-              <option value="">New source</option>
+              <option value="" data-i18n="newSource">New source</option>
             </select>
-            <label for="source-name">Source name</label>
-            <input id="source-name" maxlength="24" placeholder="Home playlist" aria-label="Source name" />
-            <button id="forget-saved-source" class="secondary-button" type="button">Forget selected source</button>
-            <label for="source-mode">Source type</label>
+            <label for="source-name" data-i18n="sourceName">Source name</label>
+            <input id="source-name" maxlength="24" placeholder="Home playlist" aria-label="Source name" data-i18n-placeholder="sourceName" />
+            <button id="forget-saved-source" class="secondary-button" type="button" data-i18n="forgetSource">Forget selected source</button>
+            <button id="rename-saved-source" class="secondary-button" type="button" data-i18n="renameSource">Rename selected source</button>
+            <button id="test-connection" class="secondary-button" type="button" data-i18n="testConnection">Test connection</button>
+            <button id="export-sources" class="secondary-button" type="button" data-i18n="exportSources">Export sources</button>
+            <button id="import-sources" class="secondary-button" type="button" data-i18n="importSources">Import sources</button>
+            <input id="import-sources-file" type="file" accept="application/json,.json" hidden />
+            <textarea id="source-backup-text" rows="4" hidden aria-label="Source backup JSON"></textarea>
+            <label for="source-mode" data-i18n="sourceType">Source type</label>
             <select id="source-mode">
-              <option value="m3u">M3U / M3U8 playlist</option>
-              <option value="xtream">Xtream Codes</option>
+              <option value="m3u" data-i18n="m3uPlaylist">M3U / M3U8 playlist</option>
+              <option value="xtream" data-i18n="xtreamCodes">Xtream Codes</option>
             </select>
             <div id="m3u-fields">
-              <label for="playlist-url">Playlist URL</label>
+              <label for="playlist-url" data-i18n="playlistUrl">Playlist URL</label>
               <input id="playlist-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example/playlist.m3u" />
             </div>
             <div id="xtream-fields" hidden>
-              <label for="server-url">Server URL</label>
+              <label for="server-url" data-i18n="serverUrl">Server URL</label>
               <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example:8080" />
-              <label for="username">Username</label>
+              <label for="username" data-i18n="username">Username</label>
               <input id="username" type="text" autocomplete="off" spellcheck="false" />
-              <label for="password">Password</label>
+              <label for="password" data-i18n="password">Password</label>
               <input id="password" type="password" autocomplete="new-password" />
             </div>
-            <label for="xmltv-url">XMLTV EPG URL (optional)</label>
+            <label for="xmltv-url" data-i18n="xmltvUrl">XMLTV EPG URL (optional)</label>
             <input id="xmltv-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example/guide.xml" />
-            <button id="connect-button" class="primary-button" type="submit">Save and connect</button>
+            <button id="connect-button" class="primary-button" type="submit" data-i18n="saveAndConnect">Save and connect</button>
             <button id="forget-windows-credentials" class="secondary-button" type="button" hidden>Forget saved Xtream credentials</button>
             <div id="form-error" class="error-message" role="alert" aria-live="polite"></div>
           </form>
@@ -65,28 +71,35 @@
         <section id="catalogue-panel" class="catalogue-panel" hidden>
           <div class="catalogue-heading">
             <div>
-              <div class="section-kicker">YOUR LIBRARY</div>
-              <h1>Live catalogue</h1>
+              <div class="section-kicker" data-i18n="yourLibrary">YOUR LIBRARY</div>
+              <h1 data-i18n="liveTv">Live catalogue</h1>
               <p id="catalogue-count" class="muted"></p>
             </div>
-            <button id="change-source" class="secondary-button" type="button">Change source</button>
+            <button id="refresh-catalogue" class="secondary-button" type="button" data-i18n="refreshCatalogue">Refresh catalogue</button>
+            <button id="refresh-guide" class="secondary-button" type="button" data-i18n="refreshGuide">Refresh guide</button>
+            <button id="open-guide" class="secondary-button" type="button" data-i18n="guide">TV guide</button>
+            <button id="open-settings" class="secondary-button" type="button" data-i18n="settings">Settings</button>
+            <button id="change-source" class="secondary-button" type="button" data-i18n="changeSource">Change source</button>
           </div>
           <div class="toolbar">
-            <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" />
-            <button id="load-movies" class="secondary-button" type="button" hidden>Load movies</button>
-            <button id="load-series" class="secondary-button" type="button" hidden>Load series</button>
-            <label class="profile-control" for="profile-select">Profile</label>
+            <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" data-i18n-placeholder="search" />
+            <select id="search-history" aria-label="Recent searches">
+              <option value="" data-i18n="recentSearches">Recent searches</option>
+            </select>
+            <button id="load-movies" class="secondary-button" type="button" hidden data-i18n="loadMovies">Load movies</button>
+            <button id="load-series" class="secondary-button" type="button" hidden data-i18n="loadSeries">Load series</button>
+            <label class="profile-control" for="profile-select" data-i18n="profile">Profile</label>
             <select id="profile-select" aria-label="Profile"></select>
-            <input id="profile-name" maxlength="24" placeholder="Profile name" aria-label="Profile name" />
-            <button id="add-profile" class="secondary-button" type="button">Add profile</button>
-            <button id="rename-profile" class="secondary-button" type="button">Rename profile</button>
-            <button id="delete-profile" class="secondary-button" type="button">Delete profile</button>
+            <input id="profile-name" maxlength="24" placeholder="Profile name" aria-label="Profile name" data-i18n-placeholder="profileName" />
+            <button id="add-profile" class="secondary-button" type="button" data-i18n="addProfile">Add profile</button>
+            <button id="rename-profile" class="secondary-button" type="button" data-i18n="renameProfile">Rename profile</button>
+            <button id="delete-profile" class="secondary-button" type="button" data-i18n="deleteProfile">Delete profile</button>
             <button id="toggle-kids-mode" class="secondary-button" type="button" aria-pressed="false">Kids Mode: Off</button>
-            <button id="set-kids-pin" class="secondary-button" type="button">Set Kids Mode PIN</button>
-            <input id="kids-pin" type="password" inputmode="numeric" maxlength="12" placeholder="Kids Mode PIN" aria-label="Kids Mode PIN" hidden />
-            <button id="kids-pin-submit" class="secondary-button" type="button" hidden>Unlock Kids Mode</button>
+            <button id="set-kids-pin" class="secondary-button" type="button" data-i18n="setKidsPin">Set Kids Mode PIN</button>
+            <input id="kids-pin" type="password" inputmode="numeric" maxlength="12" placeholder="Kids Mode PIN" aria-label="Kids Mode PIN" hidden data-i18n-placeholder="kidsPin" />
+            <button id="kids-pin-submit" class="secondary-button" type="button" hidden data-i18n="unlockKids">Unlock Kids Mode</button>
             <select id="category-filter" aria-label="Filter by category">
-              <option value="">All categories</option>
+              <option value="" data-i18n="allCategories">All categories</option>
             </select>
             <button id="favorites-filter" class="secondary-button" type="button" aria-pressed="false">Favourites: Off</button>
             <button id="recent-filter" class="secondary-button" type="button" aria-pressed="false">Recently watched: Off</button>
@@ -99,30 +112,57 @@
 
       <section id="premium-panel" class="panel premium-panel" hidden aria-labelledby="premium-title">
         <div class="player-header">
-          <div><div class="section-kicker">DRIFT LICENCE</div><h2 id="premium-title">Device & Premium</h2></div>
-          <button id="premium-close" class="secondary-button" type="button">Close</button>
+          <div><div class="section-kicker">DRIFT LICENCE</div><h2 id="premium-title" data-i18n="devicePremium">Device & Premium</h2></div>
+          <button id="premium-close" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
         <p class="muted">DRIFT Premium unlocks the player software only. It does not include playlists, channels or streaming content.</p>
         <p id="premium-device" class="device-id">Registering this installation…</p>
         <div class="premium-actions">
-          <button id="copy-device-id" class="secondary-button" type="button" disabled>Copy Device ID</button>
+          <button id="copy-device-id" class="secondary-button" type="button" disabled data-i18n="copyDeviceId">Copy Device ID</button>
           <button id="refresh-licence" class="secondary-button" type="button" disabled>Refresh licence</button>
-          <button id="create-pairing" class="primary-button" type="button" disabled>Get website activation link</button>
+          <button id="create-pairing" class="primary-button" type="button" disabled data-i18n="activationLink">Get website activation link</button>
         </div>
         <p id="premium-status" class="player-status" role="status" aria-live="polite"></p>
         <canvas id="premium-qr" class="premium-qr" width="320" height="320" hidden aria-label="DRIFT activation QR code"></canvas>
-        <a id="premium-activation-link" class="activation-link" href="#" target="_blank" rel="noopener" hidden>Open official DRIFT website</a>
+        <a id="premium-activation-link" class="activation-link" href="#" target="_blank" rel="noopener" hidden data-i18n="openWebsite">Open official DRIFT website</a>
         <p class="privacy-note">Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</p>
         <p class="privacy-note">Each licence is permanently bound to this DRIFT installation. Hardware MAC addresses are not collected or used.</p>
+      </section>
+
+      <section id="guide-panel" class="panel" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker">PROGRAMME GUIDE</div><h2 data-i18n="guide">TV guide</h2></div>
+          <button id="close-guide" class="secondary-button" type="button" data-i18n="close">Close</button>
+        </div>
+        <div id="guide-grid" class="channel-grid"></div>
+      </section>
+
+      <section id="settings-panel" class="panel" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker" data-i18n="settings">SETTINGS</div><h2 data-i18n="playerSettings">Player settings</h2></div>
+          <button id="close-settings" class="secondary-button" type="button" data-i18n="close">Close</button>
+        </div>
+        <p class="muted">DRIFT is an installed player. Playlists and provider credentials stay on this device.</p>
+        <p data-i18n="automaticRefresh">Automatic catalogue refresh</p>
+        <button id="toggle-auto-refresh" class="secondary-button" type="button" aria-pressed="false">Auto refresh: Off</button>
+        <label for="ui-language" data-i18n="language">App language</label>
+        <select id="ui-language" aria-label="App language">
+          <option value="en">English</option>
+          <option value="el">Ελληνικά</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="de">Deutsch</option>
+        </select>
+        <p id="help-copy" class="privacy-note">Help: add an authorised M3U or Xtream source, then use Live TV, Movies, Series, Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID shown in Premium / Device. DRIFT does not sell channels or playlists.</p>
       </section>
 
       <div id="series-modal" class="player-modal" hidden>
         <div class="player-header">
           <div>
-            <div class="section-kicker">SERIES</div>
+            <div class="section-kicker" data-i18n="series">SERIES</div>
             <h2 id="series-title">Episodes</h2>
           </div>
-          <button id="close-series" class="secondary-button" type="button">Close</button>
+          <button id="close-series" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
         <div id="series-episodes" class="channel-grid"></div>
         <p id="series-error" class="error-message" role="alert"></p>
@@ -131,26 +171,40 @@
       <div id="player-modal" class="player-modal" hidden>
         <div class="player-header">
           <div>
-            <div class="section-kicker">NOW PLAYING</div>
+            <div class="section-kicker" data-i18n="nowPlaying">NOW PLAYING</div>
             <h2 id="player-title">Channel</h2>
           </div>
+          <button id="previous-channel" class="secondary-button" type="button" data-i18n="previous">Previous</button>
           <button id="seek-back" class="secondary-button" type="button">-10s</button>
           <button id="toggle-playback" class="secondary-button" type="button">Pause</button>
           <button id="seek-forward" class="secondary-button" type="button">+10s</button>
-          <button id="close-player" class="secondary-button" type="button">Close</button>
+          <button id="next-channel" class="secondary-button" type="button" data-i18n="next">Next</button>
+          <button id="restart-playback" class="secondary-button" type="button" data-i18n="restart">Restart</button>
+          <button id="close-player" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
         <div class="player-options" aria-label="Playback options">
-          <label for="audio-track">Audio track</label>
-          <select id="audio-track" disabled><option value="">Default</option></select>
-          <label for="subtitle-track">Subtitles</label>
-          <select id="subtitle-track" disabled><option value="">Off</option></select>
-          <label for="aspect-ratio">Aspect ratio</label>
+          <label for="audio-track" data-i18n="audioTrack">Audio track</label>
+          <select id="audio-track" disabled><option value="" data-i18n="defaultTrack">Default</option></select>
+          <label for="subtitle-track" data-i18n="subtitles">Subtitles</label>
+          <select id="subtitle-track" disabled><option value="" data-i18n="off">Off</option></select>
+          <button id="load-subtitle-file" class="secondary-button" type="button" data-i18n="loadSubtitle">Load subtitle file</button>
+          <input id="subtitle-file" type="file" accept=".srt,.vtt,text/vtt,application/x-subrip" hidden />
+          <label for="aspect-ratio" data-i18n="aspectRatio">Aspect ratio</label>
           <select id="aspect-ratio">
-            <option value="fit">Fit</option>
-            <option value="fill">Fill</option>
-            <option value="auto">Auto</option>
+            <option value="fit" data-i18n="fit">Fit</option>
+            <option value="fill" data-i18n="fill">Fill</option>
+            <option value="auto" data-i18n="auto">Auto</option>
+          </select>
+          <label for="playback-speed" data-i18n="speed">Speed</label>
+          <select id="playback-speed">
+            <option value="0.75">0.75x</option>
+            <option value="1" selected>1x</option>
+            <option value="1.25">1.25x</option>
+            <option value="1.5">1.5x</option>
+            <option value="2">2x</option>
           </select>
         </div>
+        <p id="player-programme" class="muted"></p>
         <object id="av-player" type="application/avplayer" aria-label="Tizen AVPlay surface"></object>
     <video id="video-player" controls playsinline></video>
         <p id="player-status" class="player-status" role="status" aria-live="polite"></p>

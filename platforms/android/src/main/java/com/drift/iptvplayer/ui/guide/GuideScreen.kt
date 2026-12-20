@@ -67,6 +67,7 @@ fun GuideScreen(
     onPlayItem: (Channel) -> Unit,
     vm: GuideViewModel = viewModel(),
 ) {
+    var focusedProgramme by remember { mutableStateOf<ProgrammeEntity?>(null) }
     LaunchedEffect(Unit) { vm.load() }
     LaunchedEffect(Unit) { vm.playRequests.collect { onPlayItem(it) } }
     val state by vm.state.collectAsState()
@@ -121,6 +122,16 @@ fun GuideScreen(
                     }
                 }
             }
+            focusedProgramme?.let { programme ->
+                Text(
+                    text = listOfNotNull(programme.title, programme.description?.takeIf { it.isNotBlank() }).joinToString(" — "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = IptvPalette.TextPrimary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                )
+            }
             Spacer(Modifier.height(10.dp))
             val group = state.group ?: return@Column
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -156,6 +167,7 @@ fun GuideScreen(
                                 onPast = { p -> vm.openPast(ch, p) },
                                 onFuture = { p -> vm.toggleReminder(ch, p) },
                                 reminderKeys = state.reminderKeys,
+                                onFocused = { focusedProgramme = it },
                             )
                         }
                     }
@@ -263,6 +275,7 @@ private fun GuideRow(
     onPast: (ProgrammeEntity) -> Unit,
     onFuture: (ProgrammeEntity) -> Unit,
     reminderKeys: Set<String>,
+    onFocused: (ProgrammeEntity) -> Unit,
 ) {
     Row(modifier = Modifier.height(ROW_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
         Column(modifier = Modifier.width(CHANNEL_CELL_WIDTH).padding(end = 10.dp)) {
@@ -314,6 +327,7 @@ private fun GuideRow(
                                 else -> onFuture(p)
                             }
                         },
+                        onFocused = { onFocused(p) },
                     )
                 }
             }
@@ -329,6 +343,7 @@ private fun GuideCell(
     modifier: Modifier,
     onClick: () -> Unit,
     dimmed: Boolean = false,
+    onFocused: (() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(6.dp)
@@ -348,7 +363,10 @@ private fun GuideCell(
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = modifier
             .fillMaxHeight()
-            .onFocusChanged { focused = it.isFocused }
+            .onFocusChanged {
+                focused = it.isFocused
+                if (it.isFocused) onFocused?.invoke()
+            }
             .tvFocus(focused, shape, focusedScale = 1f),
     ) {
         Text(

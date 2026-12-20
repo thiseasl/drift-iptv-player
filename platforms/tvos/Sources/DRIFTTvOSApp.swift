@@ -13,6 +13,7 @@ private struct TVPlaylistEntry: Identifiable {
     let epgChannelId: String?
     let streamURL: URL?
     let seriesID: String?
+    let logoURL: URL?
 }
 
 private enum TVSourceMode: String, CaseIterable, Identifiable {
@@ -64,11 +65,13 @@ private struct TVProgramme: Sendable {
     let title: String
     let start: Date
     let stop: Date
+    let description: String?
 }
 
 private struct TVProgrammeSchedule: Sendable {
     let now: TVProgramme?
     let next: TVProgramme?
+    let programmes: [TVProgramme]
 }
 
 @main
@@ -93,6 +96,9 @@ struct TVHomeView: View {
     @State private var activeXtreamCredentials: TVXtreamCredentials?
     @State private var selectedXtreamCatalogue = TVXtreamCatalogue.live
     @State private var searchText = ""
+    @State private var searchHistory = UserDefaults.standard.stringArray(forKey: "drift.tvos.searchHistory") ?? []
+    @State private var autoRefreshEnabled = UserDefaults.standard.bool(forKey: "drift.tvos.autoRefresh")
+    @State private var selectedGuideEntry: TVPlaylistEntry?
     @State private var entries: [TVPlaylistEntry] = []
     @State private var seriesEntries: [TVPlaylistEntry] = []
     @State private var isShowingEpisodes = false
@@ -105,6 +111,13 @@ struct TVHomeView: View {
     @State private var mediaSelectionGeneration = 0
     @State private var isLoading = false
     @State private var errorMessage: String?
+    @State private var showHelp = false
+    @State private var connectionStatus: String?
+    @State private var backupText = ""
+    @State private var uiLanguage = DriftUILanguage.current()
+    @State private var subtitleURL = ""
+    @State private var externalSubtitleCues: [DriftSubtitleParser.Cue] = []
+    @State private var externalSubtitleText: String?
     @State private var playbackError: String?
     @State private var playbackRetryCount = 0
     @State private var playbackRetryTask: Task<Void, Never>?
@@ -174,10 +187,11 @@ struct TVHomeView: View {
                             .foregroundStyle(.secondary)
                     }
                     Button(activeProfileName) { showProfileEditor = true }
-                    Button("Premium") { showPremiumActivation = true }
+                    Button(DriftUILanguage.text("premium")) { showPremiumActivation = true }
+                    Button(DriftUILanguage.text("help")) { showHelp = true }
                 }
                 if !savedSources.isEmpty {
-                    Picker("Saved sources", selection: $selectedSavedSourceID) {
+                    Picker(DriftUILanguage.text("savedSources"), selection: $selectedSavedSourceID) {
                         ForEach(savedSources) { source in
                             Text(source.displayName).tag(source.id)
                         }
@@ -185,11 +199,30 @@ struct TVHomeView: View {
                     .onChange(of: selectedSavedSourceID) {
                         applySavedSource(id: selectedSavedSourceID)
                     }
-                    Button("Forget saved source", role: .destructive) { forgetSelectedSavedSource() }
+                    Button(DriftUILanguage.text("forgetSource"), role: .destructive) { forgetSelectedSavedSource() }
                 }
-                TextField("Source name", text: $sourceName)
+                TextField(DriftUILanguage.text("sourceName"), text: $sourceName)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                HStack(spacing: 16) {
+                    Button(DriftUILanguage.text("test")) { Task { await testCurrentConnection() } }
+                    Button(DriftUILanguage.text("export")) { exportSavedSources() }
+                    Button(DriftUILanguage.text("import")) { importSavedSources() }
+                }
+                TextField("Paste source backup JSON to import, or review an export", text: $backupText)
+                Toggle(DriftUILanguage.text("autoRefresh"), isOn: $autoRefreshEnabled)
+                    .onChange(of: autoRefreshEnabled) { _, enabled in
+                        UserDefaults.standard.set(enabled, forKey: "drift.tvos.autoRefresh")
+                    }
+                Picker(DriftUILanguage.text("language"), selection: $uiLanguage) {
+                    ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                        Text(choice.1).tag(choice.0)
+                    }
+                }
+                .onChange(of: uiLanguage) { _, code in DriftUILanguage.set(code) }
+                if let connectionStatus {
+                    Text(connectionStatus).foregroundStyle(.secondary)
+                }
                 Picker("Provider", selection: $sourceMode) {
                     ForEach(TVSourceMode.allCases) { mode in
                         Text(mode.rawValue).tag(mode)
@@ -206,7 +239,7 @@ struct TVHomeView: View {
                             Task { await loadSelectedSource() }
                         } label: {
                             if isLoading { ProgressView() }
-                            else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                            else { Label(DriftUILanguage.text("connect"), systemImage: "arrow.down.circle.fill") }
                         }
                         .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
@@ -218,10 +251,10 @@ struct TVHomeView: View {
                         TextField("HTTPS Xtream server address", text: $xtreamServer)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        TextField("Username", text: $xtreamUsername)
+                        TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
-                        SecureField("Password", text: $xtreamPassword)
+                        SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
                     }
                     HStack(spacing: 16) {
                         Picker("Catalogue", selection: $selectedXtreamCatalogue) {
@@ -235,7 +268,7 @@ struct TVHomeView: View {
                             Task { await loadSelectedSource() }
                         } label: {
                             if isLoading { ProgressView() }
-                            else { Label("Connect", systemImage: "arrow.down.circle.fill") }
+                            else { Label(DriftUILanguage.text("connect"), systemImage: "arrow.down.circle.fill") }
                         }
                         .disabled(isLoading || xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                             || xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -243,7 +276,15 @@ struct TVHomeView: View {
                     }
                 }
                 if !entries.isEmpty {
-                    TextField("Search catalogue and categories", text: $searchText)
+                    TextField(DriftUILanguage.text("search"), text: $searchText)
+                        .onSubmit { rememberSearch(searchText) }
+                    if searchText.isEmpty && !searchHistory.isEmpty {
+                        HStack(spacing: 12) {
+                            ForEach(searchHistory, id: \.self) { query in
+                                Button(query) { searchText = query }
+                            }
+                        }
+                    }
                     HStack(spacing: 18) {
                         if isShowingEpisodes {
                             Button("Back to Series: \(selectedSeriesName)") {
@@ -287,9 +328,20 @@ struct TVHomeView: View {
                                 }
                             } label: {
                                 HStack(spacing: 18) {
-                                    Image(systemName: "play.rectangle.fill")
-                                        .font(.title2)
-                                        .foregroundStyle(.cyan)
+                                    if let logoURL = entry.logoURL {
+                                        AsyncImage(url: logoURL) { image in
+                                            image.resizable().scaledToFit()
+                                        } placeholder: {
+                                            Image(systemName: "play.rectangle.fill")
+                                                .font(.title2)
+                                                .foregroundStyle(.cyan)
+                                        }
+                                        .frame(width: 54, height: 54)
+                                    } else {
+                                        Image(systemName: "play.rectangle.fill")
+                                            .font(.title2)
+                                            .foregroundStyle(.cyan)
+                                    }
                                     VStack(alignment: .leading, spacing: 4) {
                                         Text(entry.name).font(.headline)
                                         if !entry.category.isEmpty {
@@ -303,6 +355,12 @@ struct TVHomeView: View {
                                                 Text("Now: \(current.title)")
                                                     .font(.caption)
                                                     .foregroundStyle(.cyan)
+                                                if let description = current.description, !description.isEmpty {
+                                                    Text(description)
+                                                        .font(.caption2)
+                                                        .foregroundStyle(.secondary)
+                                                        .lineLimit(2)
+                                                }
                                             }
                                             if let next = schedule.next {
                                                 Text("Next: \(next.title)")
@@ -318,6 +376,11 @@ struct TVHomeView: View {
                                 .padding(.vertical, 8)
                             }
                             Spacer()
+                            if entry.epgChannelId != nil {
+                                Button(DriftUILanguage.text("guide")) {
+                                    selectedGuideEntry = entry
+                                }
+                            }
                             Button {
                                 toggleFavorite(entry)
                             } label: {
@@ -372,14 +435,46 @@ struct TVHomeView: View {
                                 }
                             }
                         }
+                        TextField("Subtitle URL", text: $subtitleURL)
+                        Button(DriftUILanguage.text("subtitle")) { Task { await loadExternalSubtitle() } }
                         Button("Fit") { videoGravity = .resizeAspect }
                         Button("Fill") { videoGravity = .resizeAspectFill }
                         Button("Stretch") { videoGravity = .resize }
+                        Button(player?.rate == 0 ? "Play" : "Pause") {
+                            if player?.rate == 0 { player?.play() } else { player?.pause() }
+                        }
+                        Button("-15s") {
+                            guard let player else { return }
+                            player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600))
+                        }
+                        Button("+15s") {
+                            guard let player else { return }
+                            player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600))
+                        }
+                        Button("Restart") {
+                            player?.seek(to: .zero)
+                            player?.play()
+                        }
+                        Menu("Speed") {
+                            ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                                Button("\(rate, specifier: "%.2g")x") {
+                                    player?.rate = Float(rate)
+                                }
+                            }
+                        }
                         Spacer()
                     }
                     if let player {
                         TVPlayerSurface(player: player, gravity: videoGravity)
                             .background(.black)
+                            .overlay(alignment: .bottom) {
+                                if let externalSubtitleText, !externalSubtitleText.isEmpty {
+                                    Text(externalSubtitleText)
+                                        .padding(12)
+                                        .background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 8))
+                                        .padding(.bottom, 24)
+                                }
+                            }
                     } else {
                         ContentUnavailableView("Unable to play stream", systemImage: "exclamationmark.triangle")
                     }
@@ -422,6 +517,46 @@ struct TVHomeView: View {
             }
             .sheet(isPresented: $showPremiumActivation) {
                 ApplePremiumActivationView(platform: "tvos")
+            }
+            .sheet(isPresented: $showHelp) {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(DriftUILanguage.text("help")).font(.title)
+                    Text(DriftUILanguage.text("helpBody"))
+                    Button(DriftUILanguage.text("close")) { showHelp = false }
+                }
+                .padding(40)
+            }
+            .sheet(item: $selectedGuideEntry) { entry in
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(entry.name).font(.title)
+                    let programmes = entry.epgChannelId.flatMap { guideByChannel[$0]?.programmes } ?? []
+                    if programmes.isEmpty {
+                        Text("No programme data")
+                    } else {
+                        List(programmes.indices, id: \.self) { index in
+                            let programme = programmes[index]
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(programme.title).font(.headline)
+                                Text("\(programme.start.formatted(date: .omitted, time: .shortened)) – \(programme.stop.formatted(date: .omitted, time: .shortened))")
+                                    .foregroundStyle(.secondary)
+                                if let description = programme.description, !description.isEmpty {
+                                    Text(description)
+                                }
+                            }
+                        }
+                    }
+                    Button("Close") { selectedGuideEntry = nil }
+                }
+                .padding(40)
+            }
+            .task(id: autoRefreshEnabled) {
+                guard autoRefreshEnabled else { return }
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(6 * 60 * 60))
+                    if autoRefreshEnabled, !entries.isEmpty {
+                        await loadSelectedSource()
+                    }
+                }
             }
             .sheet(isPresented: $showProfileEditor) {
                 tvProfileEditor
@@ -495,6 +630,14 @@ struct TVHomeView: View {
     }
 
     @MainActor
+    private func rememberSearch(_ raw: String) {
+        let query = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return }
+        searchHistory = [query] + searchHistory.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
+        searchHistory = Array(searchHistory.prefix(8))
+        UserDefaults.standard.set(searchHistory, forKey: "drift.tvos.searchHistory")
+    }
+
     private func loadSelectedSource() async {
         switch sourceMode {
         case .playlist:
@@ -538,7 +681,8 @@ struct TVHomeView: View {
                         category: $0.groupTitle ?? "",
                         epgChannelId: $0.epgChannelId,
                         streamURL: $0.streamURL,
-                        seriesID: nil
+                        seriesID: nil,
+                        logoURL: $0.logoURL
                     )
                 }
                 let channelIDs = Set(channels.compactMap(\.epgChannelId))
@@ -561,7 +705,8 @@ struct TVHomeView: View {
                         category: $0.groupTitle ?? "",
                         epgChannelId: nil,
                         streamURL: $0.streamURL,
-                        seriesID: nil
+                        seriesID: nil,
+                        logoURL: $0.logoURL
                     )
                 }
             case .series:
@@ -572,7 +717,8 @@ struct TVHomeView: View {
                         category: $0.groupTitle ?? "",
                         epgChannelId: nil,
                         streamURL: nil,
-                        seriesID: $0.id
+                        seriesID: $0.id,
+                        logoURL: $0.logoURL
                     )
                 }
             }
@@ -638,7 +784,8 @@ struct TVHomeView: View {
                     category: "Season \($0.season)",
                     epgChannelId: nil,
                     streamURL: $0.streamURL,
-                    seriesID: nil
+                    seriesID: nil,
+                    logoURL: nil
                 )
             }
             isShowingEpisodes = true
@@ -770,7 +917,8 @@ struct TVHomeView: View {
                     category: pendingCategory,
                     epgChannelId: Self.attribute("tvg-id", in: pendingLine),
                     streamURL: url,
-                    seriesID: nil
+                    seriesID: nil,
+                    logoURL: Self.attribute("tvg-logo", in: pendingLine).flatMap(URL.init(string:))
                 ))
                 pendingName = nil
                 pendingCategory = ""
@@ -778,6 +926,87 @@ struct TVHomeView: View {
             }
         }
         return result
+    }
+
+    @MainActor
+    private func testCurrentConnection() async {
+        connectionStatus = nil
+        do {
+            if sourceMode == .xtream {
+                let service = try XtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+                let live = try await service.loadLiveCatalogue()
+                connectionStatus = "Connection succeeded. \(live.count) live channels are available."
+            } else {
+                guard TVPlaylistStore.isSafeHTTPSURL(playlistURL), let url = URL(string: playlistURL) else {
+                    connectionStatus = "Enter a valid HTTPS playlist URL."
+                    return
+                }
+                let (data, response) = try await URLSession.shared.data(from: url)
+                guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+                      let text = String(data: data, encoding: .utf8) else {
+                    connectionStatus = "The playlist server returned an unsuccessful response."
+                    return
+                }
+                let count = parseM3U(text).count
+                connectionStatus = count == 0 ? "The playlist downloaded, but no channels were found." : "Connection succeeded. \(count) channels are available."
+            }
+        } catch {
+            connectionStatus = error.localizedDescription
+        }
+    }
+
+    private func exportSavedSources() {
+        backupText = DriftSourceBackup.serialize(savedSources.map { source in
+            DriftBackupSource(
+                name: source.displayName,
+                type: source.kind == .xtream ? "xtream" : "m3u",
+                playlistUrl: source.playlistURL,
+                host: source.serverAddress,
+                username: source.username,
+                xmltvUrl: source.xmltvURL
+            )
+        })
+        connectionStatus = "Source backup is shown above. Passwords are not included."
+    }
+
+    private func importSavedSources() {
+        let imported = DriftSourceBackup.parse(backupText)
+        guard !imported.isEmpty else {
+            connectionStatus = "Paste a valid DRIFT source backup first."
+            return
+        }
+        for source in imported {
+            savedSources = TVPlaylistStore.saveSavedSource(TVSavedSource(
+                id: UUID().uuidString,
+                name: source.name,
+                kind: source.type == "xtream" ? .xtream : .playlist,
+                playlistURL: source.playlistUrl ?? "",
+                xmltvURL: source.xmltvUrl ?? "",
+                serverAddress: source.host ?? "",
+                username: source.username ?? "",
+                password: ""
+            ))
+        }
+        connectionStatus = "Imported \(imported.count) sources. Enter Xtream passwords before connecting."
+    }
+
+    @MainActor
+    private func loadExternalSubtitle() async {
+        guard TVPlaylistStore.isSafeHTTPSURL(subtitleURL), let url = URL(string: subtitleURL) else {
+            playbackError = "Enter a valid HTTPS subtitle URL."
+            return
+        }
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            guard let text = String(data: data, encoding: .utf8) else {
+                playbackError = "The subtitle file is not valid UTF-8."
+                return
+            }
+            externalSubtitleCues = DriftSubtitleParser.parse(text)
+            playbackError = nil
+        } catch {
+            playbackError = error.localizedDescription
+        }
     }
 
     private static func attribute(_ name: String, in line: String) -> String? {
@@ -830,6 +1059,12 @@ struct TVHomeView: View {
         activePlaybackKey = key
         if let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
             next.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
+        }
+        _ = next.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.25, preferredTimescale: 600),
+            queue: .main
+        ) { time in
+            externalSubtitleText = DriftSubtitleParser.text(at: time.seconds, in: externalSubtitleCues)
         }
         let observer = next.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 10, preferredTimescale: 600),
@@ -1234,7 +1469,8 @@ private enum TVPlaylistStore {
 
     static func isSafeHTTPSURL(_ value: String) -> Bool {
         guard let components = URLComponents(string: value),
-              components.scheme?.lowercased() == "https",
+              let scheme = components.scheme?.lowercased(),
+              scheme == "https" || scheme == "http",
               let host = components.host, !host.isEmpty,
               components.user == nil,
               components.password == nil,
@@ -1434,8 +1670,9 @@ private enum TVGuideParser {
                 next = sorted.first { $0.start > now }
             }
             return TVProgrammeSchedule(
-                now: current.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) },
-                next: next.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop) }
+                now: current.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop, description: $0.description) },
+                next: next.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop, description: $0.description) },
+                programmes: sorted.map { TVProgramme(title: $0.title, start: $0.start, stop: $0.stop, description: $0.description) }
             )
         }
     }

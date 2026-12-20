@@ -45,6 +45,15 @@
     setDevice(result.deviceId);
     document.getElementById("manage-subscription-plans").hidden = !result.hasYearlyPurchase;
     document.querySelector('[data-product="drift_premium_yearly"]').hidden = Boolean(result.hasYearlyPurchase);
+    const licenceStatus = document.getElementById("licence-status");
+    if (licenceStatus) {
+      licenceStatus.hidden = false;
+      licenceStatus.textContent = result.hasLifetimePurchase
+        ? "Licence status: Lifetime Premium is active on this device."
+        : result.hasYearlyPurchase
+          ? "Licence status: Yearly Premium is linked to this device. Refresh the licence in the app after any billing change."
+          : "Licence status: No paid Premium purchase is linked yet. The seven-day trial starts when the app first registers this device.";
+    }
     if (result.hasLifetimePurchase) {
       checkoutDisabled.hidden = true;
       plans.hidden = true;

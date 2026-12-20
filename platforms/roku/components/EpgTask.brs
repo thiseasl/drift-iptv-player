@@ -54,6 +54,7 @@ sub loadEpg()
                             currentDescription: ""
                             nextTitle: ""
                             nextDescription: ""
+                            upcoming: []
                         }
                     end if
 
@@ -68,6 +69,14 @@ sub loadEpg()
                         entry.nextTitle = title
                         entry.nextDescription = description
                     end if
+                    if stopSeconds > now and entry.upcoming.Count() < 12
+                        entry.upcoming.Push({
+                            start: startSeconds
+                            stop: stopSeconds
+                            title: title
+                            description: description
+                        })
+                    end if
                     guide[channelId] = entry
                 end if
             end if
@@ -78,6 +87,29 @@ sub loadEpg()
         m.top.error = "The XMLTV feed contained no usable programme entries."
         return
     end if
+    for each channelId in guide
+        upcoming = guide[channelId].upcoming
+        if upcoming <> invalid and upcoming.Count() > 1
+            for i = 0 to upcoming.Count() - 2
+                for j = i + 1 to upcoming.Count() - 1
+                    if upcoming[j].start < upcoming[i].start
+                        swap = upcoming[i]
+                        upcoming[i] = upcoming[j]
+                        upcoming[j] = swap
+                    end if
+                end for
+            end for
+            if upcoming.Count() > 8
+                trimmed = []
+                for i = 0 to 7
+                    trimmed.Push(upcoming[i])
+                end for
+                guide[channelId].upcoming = trimmed
+            else
+                guide[channelId].upcoming = upcoming
+            end if
+        end if
+    end for
     m.top.guide = guide
     m.top.error = ""
 end sub

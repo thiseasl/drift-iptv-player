@@ -23,6 +23,15 @@ function parsedBaseUrl(host: string): URL {
   return base;
 }
 
+export function buildXtreamAccountUrl(credentials: XtreamCredentials): URL {
+  validateCredentials(credentials);
+  const base = parsedBaseUrl(credentials.host);
+  const endpoint = new URL("player_api.php", base);
+  endpoint.searchParams.set("username", credentials.username);
+  endpoint.searchParams.set("password", credentials.password);
+  return endpoint;
+}
+
 export function buildXtreamApiUrl(
   credentials: XtreamCredentials,
   action: string,
