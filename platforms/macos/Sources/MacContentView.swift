@@ -496,7 +496,9 @@ struct MacContentView: View {
                             .font(.title3.bold())
                             .multilineTextAlignment(.center)
                             .frame(width: 180, height: 180)
-                            .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                            .background(Circle().fill(Color.white.opacity(0.001)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -547,40 +549,59 @@ struct MacContentView: View {
     }
 
     private func macActionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(title, action: action)
-            .buttonStyle(.plain)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        Button(action: action) {
+            Text(title)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
     }
 
     private var macPowerButton: some View {
         Button { showExitConfirm = true } label: {
-            Image(systemName: "power").frame(width: 42, height: 36)
+            Image(systemName: "power")
+                .frame(width: 42, height: 36)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
-        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private func macFilledButton(
+        _ title: String,
+        fill: Color = Color.white.opacity(0.08),
+        foreground: Color = .white,
+        expands: Bool = true,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Text(title)
+                .frame(maxWidth: expands ? .infinity : nil)
+                .padding(.horizontal, expands ? 0 : 16)
+                .padding(.vertical, expands ? 10 : 8)
+                .background(fill, in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(foreground)
+                .contentShape(RoundedRectangle(cornerRadius: 8))
+        }
+        .buttonStyle(.plain)
     }
 
     private var macLanguageModal: some View {
         macModal(title: "Change the language") {
             ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                Button(choice.1) {
+                macFilledButton(
+                    choice.1,
+                    fill: uiLanguage == choice.0 ? driftCyan : Color.white.opacity(0.08),
+                    foreground: uiLanguage == choice.0 ? Color.black : Color.white
+                ) {
                     uiLanguage = choice.0
                     DriftUILanguage.set(choice.0)
                     showLanguageSheet = false
                 }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(uiLanguage == choice.0 ? driftCyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
             }
-            Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            macFilledButton(DriftUILanguage.text("close")) { showLanguageSheet = false }
         }
     }
 
@@ -589,17 +610,8 @@ struct MacContentView: View {
             Text("Are you sure you want to close this application?")
                 .frame(maxWidth: .infinity)
             HStack {
-                Button("Stay in the App") { showExitConfirm = false }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(.black)
-                Button("Exit") { NSApplication.shared.terminate(nil) }
-                    .buttonStyle(.plain)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                macFilledButton("Stay in the App", fill: driftCyan, foreground: .black) { showExitConfirm = false }
+                macFilledButton("Exit") { NSApplication.shared.terminate(nil) }
             }
         }
     }
@@ -704,13 +716,9 @@ struct MacContentView: View {
                     Image(systemName: "key.fill")
                         .font(.system(size: 42))
                         .foregroundStyle(.white)
-                    Button("Change your PIN") {
+                    macFilledButton("Change your PIN", expands: false) {
                         kidsPINAction = KidsModePINStore.hasPIN ? .disable : .setup
                     }
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 8)
-                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                     Text("Kids Mode uses a 6–12 digit PIN stored on this Mac.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -718,11 +726,7 @@ struct MacContentView: View {
                 }
                 .frame(width: 180)
             }
-            Button(DriftUILanguage.text("close")) { showSettingsModal = false }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            macFilledButton(DriftUILanguage.text("close")) { showSettingsModal = false }
         }
     }
 
@@ -762,11 +766,7 @@ struct MacContentView: View {
                 }
                 .frame(width: 180)
             }
-            Button(DriftUILanguage.text("close")) { showInfoModal = false }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            macFilledButton(DriftUILanguage.text("close")) { showInfoModal = false }
         }
     }
 
@@ -782,11 +782,7 @@ struct MacContentView: View {
             TextField(DriftUILanguage.text("search"), text: $searchText)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { rememberSearch(); showSearchModal = false }
-            Button(DriftUILanguage.text("close")) { showSearchModal = false }
-                .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            macFilledButton(DriftUILanguage.text("close")) { showSearchModal = false }
         }
     }
 
@@ -854,10 +850,12 @@ struct MacContentView: View {
                 macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 macActionButton(DriftUILanguage.text("settings")) { showSettingsModal = true }
                 Button { showInfoModal = true } label: {
-                    Image(systemName: "info.circle").frame(width: 42, height: 36)
+                    Image(systemName: "info.circle")
+                        .frame(width: 42, height: 36)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                        .contentShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
-                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                 macPowerButton
             }
             Spacer()
@@ -889,6 +887,7 @@ struct MacContentView: View {
             .frame(maxWidth: .infinity, minHeight: 150)
             .background(driftPanel, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
     }
@@ -945,6 +944,7 @@ struct MacContentView: View {
                 .frame(width: 40, height: 40)
                 .background(selected ? driftCyan.opacity(0.25) : Color.white.opacity(0.08), in: Circle())
                 .overlay(Circle().stroke(selected ? driftCyan : Color.white.opacity(0.18)))
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -975,6 +975,9 @@ struct MacContentView: View {
             Button { showInfoModal = true } label: {
                 Label("About App", systemImage: "checkmark.shield")
                     .font(.caption)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
@@ -1014,6 +1017,7 @@ struct MacContentView: View {
                         .padding(12)
                         .background(selected ? driftCyan : driftPanel, in: RoundedRectangle(cornerRadius: 10))
                         .foregroundStyle(selected ? Color.black : Color.white)
+                        .contentShape(RoundedRectangle(cornerRadius: 10))
                     }
                     .buttonStyle(.plain)
                 }
@@ -1050,6 +1054,7 @@ struct MacContentView: View {
                         .padding(8)
                         .background(selected ? driftCyan : driftPanel, in: RoundedRectangle(cornerRadius: 8))
                         .foregroundStyle(selected ? Color.black : Color.white)
+                        .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
                     .simultaneousGesture(TapGesture(count: 2).onEnded {
@@ -1104,14 +1109,17 @@ struct MacContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(driftPanel, in: RoundedRectangle(cornerRadius: 10))
                 }
-                Button("Play") {
+                Button {
                     play(channel)
                     showPlayerOverlay = true
+                } label: {
+                    Text("Play")
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(driftBlue, in: RoundedRectangle(cornerRadius: 8))
+                        .contentShape(RoundedRectangle(cornerRadius: 8))
                 }
                 .buttonStyle(.plain)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 10)
-                .background(driftBlue, in: RoundedRectangle(cornerRadius: 8))
             } else {
                 Text("TV Programs").font(.title3.bold())
                 Text("Select a channel").foregroundStyle(.secondary)
@@ -1132,6 +1140,7 @@ struct MacContentView: View {
                             Task { await loadEpisodes(for: series) }
                         } label: {
                             macPosterCard(title: series.name, logo: nil, favouriteID: "xtream-series-\(series.id)")
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1152,6 +1161,7 @@ struct MacContentView: View {
                             showPlayerOverlay = true
                         } label: {
                             macPosterCard(title: channel.name, logo: channel.logoURL, favouriteID: channel.id)
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
                     }
@@ -1197,8 +1207,13 @@ struct MacContentView: View {
             Color.black.ignoresSafeArea()
             VStack(spacing: 0) {
                 HStack {
-                    Button("Close") {
+                    Button {
                         showPlayerOverlay = false
+                    } label: {
+                        Text("Close")
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     Text(selectedChannel?.name ?? DriftUILanguage.text("player")).font(.headline)
@@ -1565,6 +1580,8 @@ struct MacContentView: View {
             libraryRevision &+= 1
         } label: {
             Image(systemName: library.favouriteIDs(profileID: activeProfileID).contains(id) ? "star.fill" : "star")
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.borderless)
     }

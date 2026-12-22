@@ -4,7 +4,8 @@
     "manifest",
     "source/**/*",
     "components/**/*",
-    "data/**/*"
+    "data/**/*",
+    "images/**/*"
   ],
   "stagingFolderPath": ".roku-staging",
   "retainStagingFolder": false,

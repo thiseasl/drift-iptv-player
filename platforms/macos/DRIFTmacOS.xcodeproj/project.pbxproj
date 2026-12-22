@@ -17,6 +17,7 @@
 		37BA035EAC8ECCAA6CC1DFDE /* MacXtreamService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15267C4E5AA9BB3D984993D /* MacXtreamService.swift */; };
 		4D47986CD8CAB93875433DAF /* MacCoreCheckMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1827BFAB9A3BD4972129B815 /* MacCoreCheckMain.swift */; };
 		51FDB8B4046E07EB2AF84E48 /* MacXtreamServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD4422150E8AEF1924CB7EE /* MacXtreamServiceTests.swift */; };
+		5CBC704C9979B7FAD889458A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9847749B49658A117D32CA20 /* Assets.xcassets */; };
 		6079F2A93983A8229E46949D /* MacContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD9D7EAF66C7EE48BD2C331 /* MacContentView.swift */; };
 		62B12D4E11F6452F69C77699 /* MacLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB082918586C4D508D37C1B8 /* MacLibraryStore.swift */; };
 		C135201E40BDC55905450669 /* drift-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 8E4F22CC603515A22C326553 /* drift-logo.png */; };
@@ -79,6 +80,7 @@
 		426CCA36EE41E6824AC9C91F /* DRIFTMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRIFTMacApp.swift; sourceTree = "<group>"; };
 		598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = DRIFTmacOSCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		8E4F22CC603515A22C326553 /* drift-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "drift-logo.png"; sourceTree = "<group>"; };
+		9847749B49658A117D32CA20 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A868B53B2689BCFF255955A7 /* MacPlaylistParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPlaylistParserTests.swift; sourceTree = "<group>"; };
 		B0DB879EAA5B295B4466A006 /* MacLibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLibraryStoreTests.swift; sourceTree = "<group>"; };
 		C15267C4E5AA9BB3D984993D /* MacXtreamService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXtreamService.swift; sourceTree = "<group>"; };
@@ -181,6 +183,7 @@
 		A24A59CB18D633FDBB4D9E7C /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				9847749B49658A117D32CA20 /* Assets.xcassets */,
 				8E4F22CC603515A22C326553 /* drift-logo.png */,
 			);
 			path = Resources;
@@ -284,6 +287,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5CBC704C9979B7FAD889458A /* Assets.xcassets in Resources */,
 				C135201E40BDC55905450669 /* drift-logo.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

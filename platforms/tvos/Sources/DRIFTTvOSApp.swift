@@ -209,11 +209,17 @@ struct TVHomeView: View {
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
     }
 
+    private func tvLibraryNavButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .frame(maxWidth: .infinity)
+    }
+
     private func tvHomeTile(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.title2.bold()).frame(width: 220, height: 160)
                 .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
                 .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+                .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
     }
@@ -723,7 +729,9 @@ struct TVHomeView: View {
                         Text(source.displayName)
                             .font(.title3.bold())
                             .frame(width: 180, height: 180)
-                            .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                            .background(Circle().fill(Color.white.opacity(0.001)))
+                            .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -759,24 +767,24 @@ struct TVHomeView: View {
         let categories = Array(Set(tvLibraryEntries.map(\.category).filter { !$0.isEmpty })).sorted()
         return HStack(alignment: .top, spacing: 16) {
             VStack(spacing: 12) {
-                Button("Movies") { openTVLibrary(section: "Movies", radios: false) }
-                Button("Series") { openTVLibrary(section: "Series", radios: false) }
-                Button("Live TV") { openTVLibrary(section: "Live", radios: false) }
-                Button("Radios") { openTVLibrary(section: "Live", radios: true) }
-                Button("Favourites") { favoritesOnly.toggle() }
-                Button("Settings") { showPremiumActivation = true }
-                Button("Home") { showHome = true }
-                Button("Language") { showLanguageSheet = true }
-                Button("Information") { showHelp = true }
+                tvLibraryNavButton("Movies") { openTVLibrary(section: "Movies", radios: false) }
+                tvLibraryNavButton("Series") { openTVLibrary(section: "Series", radios: false) }
+                tvLibraryNavButton("Live TV") { openTVLibrary(section: "Live", radios: false) }
+                tvLibraryNavButton("Radios") { openTVLibrary(section: "Live", radios: true) }
+                tvLibraryNavButton("Favourites") { favoritesOnly.toggle() }
+                tvLibraryNavButton("Settings") { showPremiumActivation = true }
+                tvLibraryNavButton("Home") { showHome = true }
+                tvLibraryNavButton("Language") { showLanguageSheet = true }
+                tvLibraryNavButton("Information") { showHelp = true }
                 Spacer()
-                Button("Power") { showExitConfirm = true }
+                tvLibraryNavButton("Power") { showExitConfirm = true }
             }
             .frame(width: 160)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
-                    Button("All  Total: \(tvLibraryEntries.count)") { selectedCategory = "All" }
+                    tvLibraryNavButton("All  Total: \(tvLibraryEntries.count)") { selectedCategory = "All" }
                     ForEach(categories, id: \.self) { category in
-                        Button("\(category)  Total: \(tvLibraryEntries.filter { $0.category == category }.count)") {
+                        tvLibraryNavButton("\(category)  Total: \(tvLibraryEntries.filter { $0.category == category }.count)") {
                             selectedCategory = category
                         }
                     }
@@ -801,6 +809,7 @@ struct TVHomeView: View {
                                 .padding(10)
                                 .background(preview?.id == entry.id ? cyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                                 .foregroundStyle(preview?.id == entry.id ? Color.black : Color.white)
+                                .contentShape(RoundedRectangle(cornerRadius: 10))
                             }
                             .buttonStyle(.plain)
                         }
@@ -842,6 +851,7 @@ struct TVHomeView: View {
                                     .frame(height: 220).clipped()
                                     Text(entry.name).lineLimit(2)
                                 }
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }

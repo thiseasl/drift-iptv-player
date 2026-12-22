@@ -2,5 +2,6 @@
   "id": "com.drift.iptvplayer.vidaa",
   "title": "DRIFT IPTV Player",
   "version": "0.1.0",
-  "main": "index.html"
+  "main": "index.html",
+  "icon": "icon.png"
 }

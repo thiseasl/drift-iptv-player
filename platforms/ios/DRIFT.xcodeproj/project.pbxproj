@@ -10,6 +10,7 @@
 		00319C52827279ED6C214A1E /* TVPlaybackRetryPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5946AE000FE3B90A6616BD28 /* TVPlaybackRetryPolicy.swift */; };
 		0C19DF7AE05D72A2DE0DE492 /* IOSAdultContentPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65AAE9B6B48C6A97E6B61DEE /* IOSAdultContentPolicyTests.swift */; };
 		115B6291925908844768316D /* IOSKeychainStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EBC4408F22A84B47DEF5261 /* IOSKeychainStoreTests.swift */; };
+		142EA3ED13D0F280DAB24A7F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B2F51F9E02685F123DCB50ED /* Assets.xcassets */; };
 		1473A425F602EF6A9F1A0ECE /* IOSKidsModePINStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F139036735431BB73E67B418 /* IOSKidsModePINStore.swift */; };
 		177CB2F4059E4DAB9A411A52 /* XMLTVFeedService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8149CC5D6086BC23346980A /* XMLTVFeedService.swift */; };
 		1B72CBC97D48D4095263BB96 /* IOSXMLTVParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C960ABF015148B920B246C2 /* IOSXMLTVParserTests.swift */; };
@@ -18,6 +19,7 @@
 		270DE01D7BB6B1AA41409591 /* TVAdultContentPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FDCB94DE4F07368EAD9086F /* TVAdultContentPolicy.swift */; };
 		2985F8AB05AB7DF4590C2A37 /* BoundedPlaylistDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F64E57F3F062055593EC72C /* BoundedPlaylistDownloader.swift */; };
 		2C5F8895A6E65DD1614955E8 /* IOSPlaybackRetryPolicyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A975A6B5748E66117942EB90 /* IOSPlaybackRetryPolicyTests.swift */; };
+		3E1F331836CD64A3DE064B5F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F1E2DBD743F36D9967E27D49 /* Assets.xcassets */; };
 		40812E941C8AA534B37CED94 /* IOSPlaylistStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B8AFEF6991F5CD4C22279BB /* IOSPlaylistStore.swift */; };
 		431582EC542EAD29B0F9BE52 /* XtreamService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31E2263B4406C70976763E3D /* XtreamService.swift */; };
 		4355215951BC24660D21B91A /* IOSPlaylistLoadLimitsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6A7DD30C66BE3BBE0E52093 /* IOSPlaylistLoadLimitsTests.swift */; };
@@ -108,6 +110,7 @@
 		A90B6A157DC086826024D056 /* IOSRecentWatchStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRecentWatchStoreTests.swift; sourceTree = "<group>"; };
 		A975A6B5748E66117942EB90 /* IOSPlaybackRetryPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPlaybackRetryPolicyTests.swift; sourceTree = "<group>"; };
 		B212869BB0A95DE8F73829A2 /* IOSWatchProgressStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSWatchProgressStoreTests.swift; sourceTree = "<group>"; };
+		B2F51F9E02685F123DCB50ED /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B621DD958174734A4666C674 /* AppleLicensingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleLicensingService.swift; sourceTree = "<group>"; };
 		B6A61D89AEDBD68EF311A66B /* DRIFTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DRIFTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C80AD1CA34E481532BC6032D /* XMLTVParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLTVParser.swift; sourceTree = "<group>"; };
@@ -116,6 +119,7 @@
 		F032BEE8094476276AFE9867 /* IOSProfileStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSProfileStore.swift; sourceTree = "<group>"; };
 		F139036735431BB73E67B418 /* IOSKidsModePINStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSKidsModePINStore.swift; sourceTree = "<group>"; };
 		F1DE924DF5FC2FD6C7CCB7C3 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		F1E2DBD743F36D9967E27D49 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F2480F53E570A47D27D2E2CE /* IOSRecentWatchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRecentWatchStore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -132,6 +136,7 @@
 		0B4C3E22608A990879997D9E /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				F1E2DBD743F36D9967E27D49 /* Assets.xcassets */,
 				6BD6DE7E5660FB303BA9CE80 /* drift-logo.png */,
 			);
 			path = Resources;
@@ -235,6 +240,7 @@
 		B92F10BC9D933671B5A57B55 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				B2F51F9E02685F123DCB50ED /* Assets.xcassets */,
 				564EDEF5312006F7F29FAE82 /* drift-logo.png */,
 			);
 			path = Resources;
@@ -376,6 +382,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				142EA3ED13D0F280DAB24A7F /* Assets.xcassets in Resources */,
 				25365FCE8730DB0C777C6268 /* drift-logo.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -384,6 +391,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3E1F331836CD64A3DE064B5F /* Assets.xcassets in Resources */,
 				71AF3A419E38DBAA5681BDF5 /* drift-logo.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b18">
+  <title>DRIFT — Activation</title>
+  <link rel="icon" type="image/png" href="./drift-logo.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+  <script src="./activation-api.js"></script>
+  <script defer src="./site.js"></script>
+  <script defer src="./activate.js"></script>
+</head>
+<body data-page="activation">
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="brand" href="./index.html">
+        <img src="./drift-logo.png" alt="DRIFT IPTV Player">
+        <span>DRIFT <em>Player</em></span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a data-nav="home" href="./index.html">Home</a>
+        <a data-nav="upload" href="./upload.html">Upload List</a>
+        <a data-nav="activation" href="./activation.html">Activation</a>
+      </nav>
+      <div class="header-tools">
+        <a class="tool-link" href="./faq.html"><span class="tool-text">FAQ</span></a>
+        <a class="tool-link" href="./contact.html"><span class="tool-text">Support</span></a>
+      </div>
+    </div>
+    <div class="nav-wrap">
+      <nav class="nav" aria-label="Primary">
+        <a data-nav="home" href="./index.html">Home</a>
+        <a data-nav="upload" href="./upload.html">Upload List</a>
+        <a data-nav="activation" href="./activation.html">Activation</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flow-wrap activation" id="activation-panel">
+    <div class="flow-hero">
+      <div class="page-icon">ID</div>
+      <h1>Activate your device</h1>
+    </div>
+    <div class="flow-card">
+      <div class="steps"><span class="on"><i class="step-num">1</i> Your device</span><span><i class="step-num">2</i> Payment</span></div>
+      <div class="flow-body">
+        <div id="device-entry">
+          <form id="device-form">
+            <label for="device-id">DRIFT Device ID</label>
+            <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34" required>
+            <p class="hint">Shown in the DRIFT app under Settings → Device / Activation. Hardware MAC addresses are not used.</p>
+            <label class="agree"><input type="checkbox" required> I agree that DRIFT is a media player and no content is provided with the activation.</label>
+            <div class="flow-actions"><button type="submit" id="connect-device">Next</button></div>
+          </form>
+        </div>
+        <div id="plans" hidden>
+          <div class="device-chip">DEVICE <strong id="device-label"></strong></div>
+          <p id="licence-status" class="muted" hidden></p>
+          <h2>Choose your licence</h2>
+          <p class="muted">This purchase is permanently linked to the device shown above. It cannot be transferred to another device.</p>
+          <div class="plans">
+            <article class="plan">
+              <p class="eyebrow">FLEXIBLE</p><h3>Yearly</h3><p class="price">€9.99<span> / year</span></p>
+              <p class="muted">Recurring annual subscription. Cancel renewal through the website.</p>
+              <button data-product="drift_premium_yearly">Choose yearly</button>
+            </article>
+            <article class="plan featured">
+              <p class="eyebrow">ONE-TIME PAYMENT</p><h3>Lifetime</h3><p class="price">€24.99</p>
+              <p class="muted">One payment for a non-expiring DRIFT Premium licence on this device.</p>
+              <button data-product="drift_premium_lifetime">Choose lifetime</button>
+            </article>
+          </div>
+        </div>
+        <div id="checkout-disabled" hidden>
+          <h2>Website purchases are not enabled</h2>
+          <p>New website purchases are temporarily unavailable for this DRIFT distribution. Your free trial and existing licences continue to work.</p>
+        </div>
+        <button id="manage-subscription-plans" class="secondary" type="button" hidden>Manage yearly subscription</button>
+        <div id="success" hidden>
+          <h2>Payment submitted</h2>
+          <p id="activation-status">We are waiting for secure payment confirmation. Keep DRIFT open and refresh your licence in the app.</p>
+          <p class="muted">Your app will unlock Premium only after our payment provider confirms the purchase.</p>
+          <button id="manage-subscription" class="secondary" type="button" hidden>Manage yearly subscription</button>
+        </div>
+        <p class="error" id="error" role="alert" hidden></p>
+      </div>
+    </div>
+    <p class="notice"><strong>DRIFT is a media player only.</strong> Premium unlocks DRIFT software features. It does not include IPTV playlists, channels, provider credentials, films, series or streaming content. You must provide your own authorised content source.</p>
+  </main>
+
+  <footer class="site-footer">
+    <nav>
+      <a href="./index.html">DRIFT</a>
+      <a href="./terms.html">Terms</a>
+      <a href="./privacy.html">Privacy</a>
+      <a href="./refunds.html">Refunds</a>
+      <a href="./faq.html">FAQ</a>
+    </nav>
+    <p>© DRIFT IPTV Player · Media player, no content included</p>
+  </footer>
+</body>
+</html>

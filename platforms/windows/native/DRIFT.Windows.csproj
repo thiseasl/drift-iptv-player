@@ -9,6 +9,7 @@
     <WindowsPackageType>None</WindowsPackageType>
     <Platforms>x64;ARM64</Platforms>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <ApplicationIcon>Assets\drift.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,5 +18,6 @@
 
   <ItemGroup>
     <Content Include="Web/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

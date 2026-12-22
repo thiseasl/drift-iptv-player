@@ -4,6 +4,8 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>DRIFT</string>
+	<key>CFBundleIconName</key>
+	<string>App Icon &amp; Top Shelf Image</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

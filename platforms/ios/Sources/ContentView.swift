@@ -471,6 +471,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, minHeight: 120)
             .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)
@@ -546,7 +547,9 @@ struct ContentView: View {
                                 .font(.headline)
                                 .multilineTextAlignment(.center)
                                 .frame(width: 150, height: 150)
-                                .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                                .background(Circle().fill(Color.white.opacity(0.001)))
+                                .overlay(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                                .contentShape(Circle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -642,6 +645,7 @@ struct ContentView: View {
                                         .padding(8)
                                         .background(preview?.id == channel.id ? cyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                                         .foregroundStyle(preview?.id == channel.id ? Color.black : Color.white)
+                                        .contentShape(RoundedRectangle(cornerRadius: 8))
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -690,6 +694,7 @@ struct ContentView: View {
                                             .clipped()
                                             Text(channel.name).font(.caption).lineLimit(2)
                                         }
+                                        .contentShape(Rectangle())
                                     }
                                     .buttonStyle(.plain)
                                 }
@@ -721,6 +726,7 @@ struct ContentView: View {
             .padding(10)
             .background(selected ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
             .foregroundStyle(selected ? Color.black : Color.white)
+            .contentShape(RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(.plain)
     }
@@ -730,6 +736,7 @@ struct ContentView: View {
             Image(systemName: icon)
                 .frame(width: 36, height: 36)
                 .background(selected ? Color(red: 0.35, green: 0.84, blue: 0.90).opacity(0.25) : Color.white.opacity(0.08), in: Circle())
+                .contentShape(Circle())
         }
         .buttonStyle(.plain)
     }
@@ -1548,17 +1555,29 @@ struct ContentView: View {
             VStack(spacing: 10) {
                 Text("Change the language").font(.title3.bold())
                 ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                    Button(choice.1) {
+                    Button {
                         uiLanguage = choice.0
                         DriftUILanguage.set(choice.0)
                         showLanguageSheet = false
+                    } label: {
+                        Text(choice.1)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(uiLanguage == choice.0 ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 10)
-                    .background(uiLanguage == choice.0 ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                    .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
+                    .buttonStyle(.plain)
                 }
-                Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
+                Button {
+                    showLanguageSheet = false
+                } label: {
+                    Text(DriftUILanguage.text("close"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             .padding(22)
             .frame(width: 320)
@@ -2331,11 +2350,15 @@ private struct PlayerSheet: View {
                                         HStack(spacing: 34) {
                                             Button { seek(by: -10) } label: {
                                                 Image(systemName: "gobackward.10").font(.title2)
+                                                    .frame(width: 44, height: 44)
+                                                    .contentShape(Rectangle())
                                             }
                                             .accessibilityLabel(DriftUILanguage.text("rewind10"))
                                             transportButton(player)
                                             Button { seek(by: 30) } label: {
                                                 Image(systemName: "goforward.30").font(.title2)
+                                                    .frame(width: 44, height: 44)
+                                                    .contentShape(Rectangle())
                                             }
                                             .accessibilityLabel(DriftUILanguage.text("forward30"))
                                         }
@@ -2529,6 +2552,8 @@ private struct PlayerSheet: View {
         } label: {
             Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 30, weight: .semibold))
+                .frame(width: 52, height: 52)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .foregroundStyle(.white)

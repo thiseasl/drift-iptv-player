@@ -36,6 +36,7 @@ targets:
       - path: ../shared-apple/Sources/AppleLicensingService.swift
       - path: ../shared-apple/Sources/DriftSourceBackup.swift
       - path: Resources/drift-logo.png
+      - path: Resources/Assets.xcassets
     dependencies:
       - target: DRIFTmacOSCore
     settings:
@@ -45,6 +46,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
         INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"
         CODE_SIGNING_ALLOWED: NO

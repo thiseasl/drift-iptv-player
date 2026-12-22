@@ -3,16 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080b18">
   <title>DRIFT Refund and Cancellation Policy</title>
+  <link rel="icon" type="image/png" href="./drift-logo.png">
   <link rel="stylesheet" href="./styles.css">
-  <style>
-    article{max-width:780px;margin:70px auto;padding:32px}
-    .draft{color:#ffb86b;font-weight:800;border:1px solid #6b4c25;padding:12px;border-radius:10px}
-    h2{margin-top:30px;color:var(--accent)}
-  </style>
+  <script defer src="./site.js"></script>
 </head>
-<body>
-  <header class="topbar"><a class="brand" href="/"><img src="./drift-logo.png" alt="DRIFT IPTV Player"><span>DRIFT</span></a><span>POLICY</span></header>
+<body data-page="refunds">
+  <header class="site-header">
+    <div class="header-bar">
+      <a class="brand" href="./index.html">
+        <img src="./drift-logo.png" alt="DRIFT IPTV Player">
+        <span>DRIFT <em>Player</em></span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a data-nav="home" href="./index.html">Home</a>
+        <a data-nav="upload" href="./upload.html">Upload List</a>
+        <a data-nav="activation" href="./activation.html">Activation</a>
+      </nav>
+      <div class="header-tools">
+        <a class="tool-link" href="./faq.html"><span class="tool-text">FAQ</span></a>
+        <a class="tool-link" href="./contact.html"><span class="tool-text">Support</span></a>
+      </div>
+    </div>
+    <div class="nav-wrap">
+      <nav class="nav" aria-label="Primary">
+        <a data-nav="home" href="./index.html">Home</a>
+        <a data-nav="upload" href="./upload.html">Upload List</a>
+        <a data-nav="activation" href="./activation.html">Activation</a>
+      </nav>
+    </div>
+  </header>
   <article class="policy-page">
     <h1>DRIFT Refund and Cancellation Policy</h1>
     <p class="draft">Unpublished draft. Do not treat this page as a live sales policy until consumer-law review, Stripe configuration and a verified support contact are in place.</p>
@@ -28,7 +49,17 @@
     <p>Statutory withdrawal rights for digital content, any consent required to start supply immediately, refund windows, processing times and exceptions will be published with the support contact and governing law. Until those details are published, checkout stays closed.</p>
     <h2>Support</h2>
     <p>A verified support email or postal address will be published before sales are enabled. No support contact is listed yet because the operating entity has not supplied one.</p>
-    <p><a href="/">Return to DRIFT</a></p>
+    <p><a href="./index.html">Return to DRIFT</a></p>
   </article>
+  <footer class="site-footer">
+    <nav>
+      <a href="./index.html">DRIFT</a>
+      <a href="./terms.html">Terms</a>
+      <a href="./privacy.html">Privacy</a>
+      <a href="./refunds.html">Refunds</a>
+      <a href="./faq.html">FAQ</a>
+    </nav>
+    <p>© DRIFT IPTV Player · Media player, no content included</p>
+  </footer>
 </body>
 </html>

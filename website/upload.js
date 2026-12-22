@@ -171,7 +171,7 @@ playlistForm.addEventListener("submit", (event) => {
     persistPlaylists();
     renderPlaylists();
     saveStatus.hidden = false;
-    saveStatus.textContent = `Saved ${playlists.length} playlist${playlists.length === 1 ? "" : "s"} for Device ID ${currentDeviceId}. Add the same source in the DRIFT app.`;
+    saveStatus.textContent = `Saved ${playlists.length} playlist${playlists.length === 1 ? "" : "s"} for Device ID ${currentDeviceId} in this browser. Add the same source in the DRIFT app.`;
   } catch (error) {
     showError(playlistError, error.message);
   }

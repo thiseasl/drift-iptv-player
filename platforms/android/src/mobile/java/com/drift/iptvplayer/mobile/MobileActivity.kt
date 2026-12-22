@@ -793,12 +793,15 @@ private fun MobileHome(
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf("en" to "English", "el" to "Ελληνικά", "es" to "Español", "fr" to "Français", "de" to "Deutsch").forEach { (code, label) ->
-                                Button(onClick = {
-                                    scope.launch {
-                                        app.settings.setUiLanguage(code)
-                                        (context as? android.app.Activity)?.recreate()
-                                    }
-                                }) { Text(label) }
+                                Button(
+                                    onClick = {
+                                        scope.launch {
+                                            app.settings.setUiLanguage(code)
+                                            (context as? android.app.Activity)?.recreate()
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { Text(label) }
                             }
                         }
                     },
@@ -1328,6 +1331,7 @@ private fun MobileHome(
                                         selected = selectedGroup == "All",
                                         onClick = { selectedGroup = "All"; showCategoryPicker = false },
                                         label = { Text(stringResource(R.string.mobile_all_categories)) },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 items(visibleGroups) { group ->
@@ -1335,6 +1339,7 @@ private fun MobileHome(
                                         selected = selectedGroup == group,
                                         onClick = { selectedGroup = group; showCategoryPicker = false },
                                         label = { Text(group) },
+                                        modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
                                 if (visibleGroups.isEmpty()) {
@@ -1405,7 +1410,15 @@ private fun MobileHome(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         items(visibleChannels, key = { it.id }) { channel ->
-                            Card(modifier = Modifier.fillMaxWidth()) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    when {
+                                        channel.type == ContentType.SERIES.name -> selectedSeries = channel
+                                        channel.streamUrl != null -> onPlay(channel, 0L)
+                                    }
+                                },
+                            ) {
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1800,7 +1813,9 @@ private fun MobileHomeTile(title: String, modifier: Modifier, onClick: () -> Uni
         onClick = onClick,
         modifier = modifier.height(110.dp),
     ) {
-        Text(title, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(title, fontWeight = FontWeight.Bold)
+        }
     }
 }
 

@@ -1377,11 +1377,10 @@ internal fun CategoryItem(label: String, selected: Boolean, onClick: () -> Unit,
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp)
             .onFocusChanged { focused = it.isFocused }
             .tvFocus(focused, shape),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelLarge.copy(
