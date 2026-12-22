@@ -27,14 +27,14 @@ enum IOSPlaylistStoreError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .nameRequired: return "Enter a name for this playlist."
-        case .nameTooLong: return "Playlist names must be 80 characters or fewer."
-        case .duplicateName: return "A playlist with this name already exists."
-        case .limitReached: return "DRIFT supports up to eight saved playlists."
-        case .cannotDeleteLast: return "At least one saved playlist must remain."
-        case .playlistNotFound: return "The selected playlist could not be found."
-        case .secureSaveFailed: return "DRIFT could not securely save the playlist details."
-        case .metadataSaveFailed: return "DRIFT could not save the playlist list. Your previous playlists were preserved."
+        case .nameRequired: return DriftUILanguage.text("playlistNameRequired")
+        case .nameTooLong: return DriftUILanguage.text("playlistNameTooLong")
+        case .duplicateName: return DriftUILanguage.text("playlistNameExists")
+        case .limitReached: return DriftUILanguage.text("playlistLimitEight")
+        case .cannotDeleteLast: return DriftUILanguage.text("playlistKeepOne")
+        case .playlistNotFound: return DriftUILanguage.text("playlistNotFound")
+        case .secureSaveFailed: return DriftUILanguage.text("playlistSecureSaveFailed")
+        case .metadataSaveFailed: return DriftUILanguage.text("playlistMetadataFailed")
         }
     }
 }
@@ -97,7 +97,7 @@ enum IOSPlaylistStore {
         )
         do {
             let saved = try save(
-                name: "My playlist",
+                name: DriftUILanguage.text("myPlaylist"),
                 existingID: nil,
                 sourceType: legacyType,
                 configuration: configuration

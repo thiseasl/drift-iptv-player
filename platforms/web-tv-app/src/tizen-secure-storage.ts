@@ -1,4 +1,13 @@
 import type { DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
+import { UI_LANGUAGE_STORAGE_KEY, normalizeUiLanguage, uiText } from "../../web-tv-core/dist/ui-language.js";
+
+function storageLanguage(): string {
+  try {
+    return normalizeUiLanguage(globalThis.localStorage?.getItem(UI_LANGUAGE_STORAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
 
 interface TizenKeyManagerAlias {
   name?: string;
@@ -55,7 +64,7 @@ export async function writeTizenSecret(
   hostWindow: TizenWindow = window as TizenWindow,
 ): Promise<void> {
   const manager = keyManager(hostWindow);
-  if (!manager) throw new Error("Tizen Key Manager is unavailable.");
+  if (!manager) throw new Error(uiText(storageLanguage(), "tizenKeyManagerUnavailable"));
   const existing = findAlias(manager, name);
   if (existing) {
     try { manager.removeData(existing); } catch { /* Replace the previous value below. */ }

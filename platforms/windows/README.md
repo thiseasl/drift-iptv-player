@@ -8,7 +8,7 @@ or any other browser does not start the player.
 
 - Shared TypeScript web TV domain and UI.
 - Native WinUI 3/WebView2 project shell under `native/`.
-- Desktop window sizing, keyboard accelerator hooks and WebView2 navigation lifecycle.
+- Desktop window sizing, F11 fullscreen, WebView keyboard focus and WebView2 navigation lifecycle.
 - Windows Credential Manager vault helper for provider usernames/passwords, scoped to the signed-in Windows user.
 - Credential helper validates account keys, uses generic credentials, clears temporary secret buffers and supports save/read/delete.
 - Vite static bundle output, loaded only by the native Windows shell.

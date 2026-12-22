@@ -10,13 +10,13 @@ enum XMLTVFeedService {
         var errorDescription: String? {
             switch self {
             case .invalidResponse:
-                return "The XMLTV server returned an unsuccessful response."
+                return DriftUILanguage.text("xmltvBadResponse")
             case .parseFailed:
-                return "The XMLTV feed could not be parsed. Check that the URL points to an XML feed."
+                return DriftUILanguage.text("xmltvParseFailed")
             case .fileTooLarge:
-                return "The XMLTV feed exceeds the 100 MB download limit."
+                return DriftUILanguage.text("xmltvTooLarge")
             case .programmeLimitExceeded:
-                return "The XMLTV feed exceeds the maximum of 250,000 programmes."
+                return DriftUILanguage.text("xmltvProgrammeLimit")
             }
         }
     }

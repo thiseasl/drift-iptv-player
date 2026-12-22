@@ -488,7 +488,15 @@ test("UI language packs fall back to English and interpolate counts", () => {
   assert.equal(normalizeUiLanguage("el-GR"), "el");
   assert.equal(normalizeUiLanguage("zz"), "en");
   assert.equal(uiText("es", "help"), "Ayuda");
+  assert.equal(uiText("fr", "help"), "Aide");
+  assert.equal(uiText("de", "help"), "Hilfe");
+  assert.equal(uiText("es", "noPlaylistChannels"), "No se encontraron canales en esta lista.");
+  assert.equal(uiText("fr", "noPlaylistChannels"), "Aucune chaîne n’a été trouvée dans cette liste.");
   assert.match(uiText("en", "importSucceeded", { count: 2 }), /2 sources/);
+  assert.equal(uiText("el", "connecting"), "Σύνδεση…");
+  assert.equal(uiText("de", "installedAppOnlyTv"), "DRIFT ist nur als installierte TV- oder Geräte-App verfügbar.");
+  assert.equal(uiText("el", "webosPlaybackFailed"), "Ο αναπαραγωγέας της τηλεόρασης LG δεν μπόρεσε να αναπαραγάγει αυτή τη ροή.");
+  assert.equal(uiText("fr", "playlistFallback"), "Liste");
 });
 
 test("Xtream account parser rejects unauthenticated and expired providers", () => {

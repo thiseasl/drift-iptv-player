@@ -3,6 +3,7 @@ package com.drift.iptvplayer.data.settings
 import android.content.Context
 import android.os.Build
 import com.drift.iptvplayer.BuildConfig
+import com.drift.iptvplayer.R
 import com.drift.iptvplayer.data.remote.HttpClient
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -71,7 +72,7 @@ class DriftLicensingClient(context: Context) {
                     .ifBlank { result.optString("message") }
                     .ifBlank { result.optString("error") }
                 throw IllegalStateException(
-                    detail.ifBlank { "DRIFT service unavailable (HTTP ${response.code})." },
+                    detail.ifBlank { appContext.getString(R.string.premium_service_unavailable, response.code) },
                 )
             }
             return result
@@ -90,16 +91,16 @@ class DriftLicensingClient(context: Context) {
         if (saved != null) {
             val decrypted = secrets.decrypt(saved)
                 ?: throw IllegalStateException(
-                    "The saved DRIFT licensing session could not be unlocked. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+                    appContext.getString(R.string.premium_session_unlock_failed),
                 )
             val parsed = runCatching { JSONObject(decrypted) }.getOrElse {
                 throw IllegalStateException(
-                    "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.",
+                    appContext.getString(R.string.premium_session_unreadable),
                 )
             }
             val refreshToken = parsed.optString("refresh_token")
             check(refreshToken.isNotBlank()) {
-                "The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence."
+                appContext.getString(R.string.premium_session_incomplete)
             }
             // Never replace an existing anonymous identity after a failed refresh.
             return storeSession(
@@ -122,14 +123,14 @@ class DriftLicensingClient(context: Context) {
     private fun function(name: String, payload: JSONObject): JSONObject {
         val auth = session()
         val token = auth.optString("access_token")
-        check(token.isNotBlank()) { "DRIFT authentication did not return an access token." }
+        check(token.isNotBlank()) { appContext.getString(R.string.premium_missing_access_token) }
         return request("/functions/v1/$name", payload, token)
     }
 
     @Synchronized
     fun registerDevice(): DriftRegisteredDevice {
         cachedDevice?.let { return it }
-        check(isConfigured()) { "DRIFT licensing is not configured in this build." }
+        check(isConfigured()) { appContext.getString(R.string.premium_not_configured_build) }
         val platform = if (BuildConfig.FLAVOR == "mobile") "android" else "android_tv"
         val result = function(
             "device-register",
@@ -165,11 +166,11 @@ class DriftLicensingClient(context: Context) {
         )
         val entitlement = result.getJSONObject("entitlement")
         return if (entitlement.optBoolean("active") && entitlement.optString("type") == "FREE_TRIAL") {
-            "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+            appContext.getString(R.string.premium_trial_active)
         } else if (entitlement.optBoolean("active")) {
-            "DRIFT Premium active — ${entitlement.optString("type")}."
+            appContext.getString(R.string.premium_active_type, entitlement.optString("type"))
         } else {
-            "This device is currently on the free player tier."
+            appContext.getString(R.string.premium_free_tier)
         }
     }
 

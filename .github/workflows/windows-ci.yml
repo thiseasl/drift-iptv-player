@@ -33,6 +33,7 @@ jobs:
         working-directory: platforms/web-tv-app
         run: |
           npm ci
+          npm --prefix ../web-tv-core ci
           npm run build
       - name: Stage web runtime
         shell: pwsh

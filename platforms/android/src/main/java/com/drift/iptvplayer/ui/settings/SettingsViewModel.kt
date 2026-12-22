@@ -88,7 +88,7 @@ class SettingsViewModel : ViewModel() {
             when (current) {
                 is SourceConfig.M3u -> _state.update { it.copy(type = SourceType.M3u, m3uUrl = current.url) }
                 is SourceConfig.M3uFile -> _state.update {
-                    it.copy(type = SourceType.M3u, m3uUrl = "", validationError = "This playlist was imported from a local file. Manage it in the mobile app.")
+                    it.copy(type = SourceType.M3u, m3uUrl = "", validationError = app.getString(R.string.settings_local_playlist_mobile))
                 }
                 is SourceConfig.Xtream -> _state.update {
                     it.copy(
@@ -254,7 +254,7 @@ class SettingsViewModel : ViewModel() {
     fun importSources(raw: String) {
         val imported = com.drift.iptvplayer.data.settings.SourceBackup.parse(raw)
         if (imported.isEmpty()) {
-            _state.update { it.copy(backupMessage = "This file is not a valid DRIFT source backup.") }
+            _state.update { it.copy(backupMessage = app.getString(R.string.mobile_backup_invalid)) }
             return
         }
         viewModelScope.launch {
@@ -263,11 +263,11 @@ class SettingsViewModel : ViewModel() {
                 when (record.type) {
                     "m3u" -> app.settings.addPlaylist(record.name, SourceConfig.M3u(record.playlistUrl.orEmpty()))
                     "xtream" -> _state.update {
-                        it.copy(backupMessage = "Imported ${record.name}. Enter the Xtream password, then save.")
+                        it.copy(backupMessage = app.getString(R.string.settings_backup_imported_xtream, record.name))
                     }
                 }
             }
-            _state.update { it.copy(backupMessage = "Imported source backup. Enter Xtream passwords before connecting.") }
+            _state.update { it.copy(backupMessage = app.getString(R.string.settings_backup_imported)) }
         }
     }
 
@@ -366,7 +366,7 @@ class SettingsViewModel : ViewModel() {
                     password = "",
                     playlistExpirationDate = expiration,
                     testResult = null,
-                    validationError = "This playlist was imported from a local file. Manage it in the mobile app.",
+                    validationError = app.getString(R.string.settings_local_playlist_mobile),
                 )
                 is SourceConfig.Xtream -> it.copy(
                     type = SourceType.Xtream,

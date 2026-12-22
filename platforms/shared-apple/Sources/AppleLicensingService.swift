@@ -7,8 +7,8 @@ import SwiftUI
 
 @MainActor
 final class AppleLicensingService: ObservableObject {
-    @Published private(set) var deviceCode = "Not registered"
-    @Published private(set) var status = "Connect to register this installation."
+    @Published private(set) var deviceCode = DriftUILanguage.text("licensingUnregistered")
+    @Published private(set) var status = DriftUILanguage.text("licensingConnect")
     @Published private(set) var activationURL: URL?
     @Published private(set) var qrImage: CGImage?
     @Published private(set) var isBusy = false
@@ -31,7 +31,7 @@ final class AppleLicensingService: ObservableObject {
 
     func register() async {
         guard isConfigured else {
-            status = "Licensing is not configured. Set DRIFT_SUPABASE_URL and DRIFT_SUPABASE_ANON_KEY in the app build environment."
+            status = DriftUILanguage.text("licensingUnconfigured")
             return
         }
         isBusy = true
@@ -88,7 +88,7 @@ final class AppleLicensingService: ObservableObject {
             }
             activationURL = url
             qrImage = Self.makeQRCode(from: url.absoluteString)
-            status = "Scan the QR code with your phone. The pairing link expires in ten minutes."
+            status = DriftUILanguage.text("licensingScanQr")
         } catch {
             status = error.localizedDescription
         }
@@ -120,12 +120,12 @@ final class AppleLicensingService: ObservableObject {
         }
         if entitlement["active"] as? Bool == true,
            entitlement["type"] as? String == "FREE_TRIAL" {
-            return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+            return DriftUILanguage.text("trialActive")
         }
         if entitlement["active"] as? Bool == true {
-            return "DRIFT Premium active — \(entitlement["type"] as? String ?? "Premium")."
+            return DriftUILanguage.format("premiumActive", entitlement["type"] as? String ?? "Premium")
         }
-        return "This device is currently on the free player tier."
+        return DriftUILanguage.text("freeTier")
     }
 
     private func authSession() async throws -> String {
@@ -268,11 +268,11 @@ private enum AppleLicensingError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidResponse:
-            return "The DRIFT licensing service returned an invalid response."
+            return DriftUILanguage.text("licensingInvalidResponse")
         case .invalidConfiguration:
-            return "The DRIFT licensing service URL is invalid."
+            return DriftUILanguage.text("licensingInvalidUrl")
         case .secureStorageUnavailable:
-            return "DRIFT could not securely store this device identity or sign-in session."
+            return DriftUILanguage.text("licensingSecureFailed")
         case .server(let message):
             return message
         }

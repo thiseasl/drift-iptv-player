@@ -745,7 +745,7 @@ private fun TracksOverlay(
 
         Spacer(Modifier.height(16.dp))
         Text(
-            text = "PLAYBACK SPEED",
+            text = stringResource(R.string.player_speed_title),
             style = MaterialTheme.typography.labelSmall.copy(
                 color = IptvPalette.Accent,
                 fontWeight = FontWeight.Bold,

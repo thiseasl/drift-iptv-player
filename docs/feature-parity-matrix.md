@@ -1,6 +1,6 @@
 # DRIFT feature parity matrix
 
-**Review date:** 21 December 2026  
+**Review date:** 22 December 2026  
 **Legend:** YELLOW = implemented, not fully tested on devices. RED = missing or incomplete. BLOCKED = needs hardware, signing, store access or legal identity. GREEN is reserved for implemented **and** tested features. No cell is GREEN yet because physical-device and store validation are still outstanding.
 
 This matrix covers the ten publication targets. Fire TV here means the Android Fire TV flavor. Vega OS remains a separate Fire TV client and is tracked in `docs/platform-readiness.md`. VIDAA, Whale TV, Titan OS, tvOS, Roku and Windows share the same installed-app feature set as the packaged TV / native clients and remain YELLOW until device QA.

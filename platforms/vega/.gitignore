@@ -1,3 +1,6 @@
 node_modules/
 build/
 *.vpkg
+src/PlayerInterface.ts
+src/polyfills/
+src/shakaplayer/

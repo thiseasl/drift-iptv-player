@@ -32,9 +32,9 @@ The Roku client now has a Premium/Device panel with a server-issued DRIFT Device
 
 ## Limitations
 
-This remains a Roku client under active development. Broader device-specific format support is not implemented. Encrypted multi-source persistence and PIN storage still require physical-device validation. Because the encryption key is device-scoped, users must re-enter source details after moving to another Roku device.
+The Roku Video node accepts HLS, DASH, MP4/MOV/M4V, MKV/WebM and Smooth Streaming. DRIFT maps those formats from file suffixes and common path or query hints. Raw MPEG-TS URLs are not treated as HLS. Encrypted multi-source persistence and PIN storage still require physical-device validation. Because the encryption key is device-scoped, users must re-enter source details after moving to another Roku device.
 
-Direct MPEG-TS URLs are not treated as HLS automatically. Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
+Unsupported formats are surfaced rather than falsely claiming playback support. No Roku device testing or Streaming Store certification is claimed.
 
 ## Build and validate
 

@@ -1,4 +1,13 @@
+import { UI_LANGUAGE_STORAGE_KEY, normalizeUiLanguage, uiText } from "../../web-tv-core/dist/ui-language.js";
 import { getResolvedPlayerHost } from "./host-gate.js";
+
+function mediaLanguage(): string {
+  try {
+    return normalizeUiLanguage(globalThis.localStorage?.getItem(UI_LANGUAGE_STORAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
 
 export type MediaTrackKind = "AUDIO" | "TEXT";
 
@@ -125,7 +134,7 @@ class BrowserMediaEngine implements MediaEngine {
         };
         const onError = () => {
           cleanup();
-          reject(new Error("The browser could not load metadata for this stream."));
+          reject(new Error(uiText(mediaLanguage(), "metadataLoadFailed")));
         };
         this.cancelResumeWait = () => {
           cleanup();
@@ -202,8 +211,8 @@ class BrowserMediaEngine implements MediaEngine {
   selectTrack(kind: MediaTrackKind, index: number): void {
     if (kind === "AUDIO") {
       const audioTracks = (this.video as VideoWithAudioTracks).audioTracks;
-      if (!audioTracks) throw new Error("This browser runtime does not expose audio track selection.");
-      if (index >= audioTracks.length) throw new Error("The selected audio track is no longer available.");
+      if (!audioTracks) throw new Error(uiText(mediaLanguage(), "noAudioTrackApi"));
+      if (index >= audioTracks.length) throw new Error(uiText(mediaLanguage(), "audioTrackGone"));
       for (let trackIndex = 0; trackIndex < audioTracks.length; trackIndex += 1) {
         const track = audioTracks[trackIndex];
         if (track) track.enabled = index >= 0 && trackIndex === index;
@@ -211,7 +220,7 @@ class BrowserMediaEngine implements MediaEngine {
       return;
     }
 
-    if (index >= this.video.textTracks.length) throw new Error("The selected subtitle track is no longer available.");
+    if (index >= this.video.textTracks.length) throw new Error(uiText(mediaLanguage(), "subtitleTrackGone"));
     for (let trackIndex = 0; trackIndex < this.video.textTracks.length; trackIndex += 1) {
       const track = this.video.textTracks[trackIndex];
       if (!track) continue;
@@ -278,11 +287,12 @@ class WebOsMediaEngine extends BrowserMediaEngine {
     video.addEventListener("error", () => {
       const mediaError = video.error;
       const code = mediaError?.code;
+      const language = mediaLanguage();
       const message = code === MediaError.MEDIA_ERR_SRC_NOT_SUPPORTED
-        ? "This LG TV cannot play the selected stream format."
+        ? uiText(language, "webosFormatUnsupported")
         : code === MediaError.MEDIA_ERR_NETWORK
-          ? "The LG TV media player lost the network connection."
-          : "The LG TV media player could not play this stream.";
+          ? uiText(language, "webosNetworkLost")
+          : uiText(language, "webosPlaybackFailed");
       onError(message);
     });
     const closeHandler = () => {
@@ -348,7 +358,7 @@ class TizenAvPlayEngine implements MediaEngine {
           onbufferingcomplete: () => this.onStatus("ready"),
           onstreamcompleted: () => this.onStatus("completed"),
           onerror: (eventType) => {
-            const message = `Tizen AVPlay error: ${String(eventType)}`;
+            const message = uiText(mediaLanguage(), "avplayError", { detail: String(eventType) });
             this.onError(message);
             if (!settled) {
               fail(new Error(message));
@@ -359,7 +369,7 @@ class TizenAvPlayEngine implements MediaEngine {
             }
           },
           onerrormsg: (_eventType, message) => {
-            const detail = message || "Tizen AVPlay could not play this stream.";
+            const detail = message || uiText(mediaLanguage(), "avplayPlaybackFailed");
             this.onError(detail);
             if (!settled) {
               fail(new Error(detail));
@@ -386,7 +396,7 @@ class TizenAvPlayEngine implements MediaEngine {
               fail(error);
             }
           },
-          (error) => fail(new Error(`Tizen AVPlay could not prepare the stream: ${String(error)}`)),
+          (error) => fail(new Error(uiText(mediaLanguage(), "avplayPrepareFailed", { detail: String(error) }))),
         );
       } catch (error) {
         fail(error);
@@ -418,8 +428,10 @@ class TizenAvPlayEngine implements MediaEngine {
           const language = typeof languageValue === "string" ? languageValue : "";
           const codec = typeof codecValue === "string" ? codecValue : "";
           const kind = track.type as MediaTrackKind;
-          const label = [kind === "AUDIO" ? "Audio" : "Subtitles", language, codec].filter(Boolean).join(" · ");
-          return { kind, index: track.index as number, label: label || `${kind} track ${track.index}` };
+          const languagePack = mediaLanguage();
+          const kindLabel = kind === "AUDIO" ? uiText(languagePack, "audioTrackLabel") : uiText(languagePack, "subtitleTrackLabel");
+          const label = [kindLabel, language, codec].filter(Boolean).join(" · ");
+          return { kind, index: track.index as number, label: label || uiText(languagePack, "trackFallback", { kind: kindLabel, index: track.index as number }) };
         });
     } catch {
       return [];
@@ -465,7 +477,7 @@ class TizenAvPlayEngine implements MediaEngine {
 
   addExternalSubtitle(label: string, contents: string): void {
     if (typeof this.api.setExternalSubtitlePath !== "function") {
-      throw new Error("This Samsung TV media engine does not accept external subtitle files.");
+      throw new Error(uiText(mediaLanguage(), "avplayNoExternalSubs"));
     }
     const blob = new Blob([subtitleFileToVtt(contents)], { type: "text/vtt" });
     const url = URL.createObjectURL(blob);
@@ -513,5 +525,5 @@ export function createMediaEngine(
   if (htmlTvHost === "vidaa" || htmlTvHost === "whale" || htmlTvHost === "titan") {
     return new BrowserMediaEngine(video, onStatus);
   }
-  throw new Error("DRIFT playback is available only inside a supported TV or Windows app.");
+  throw new Error(uiText(mediaLanguage(), "playbackInstalledOnly"));
 }

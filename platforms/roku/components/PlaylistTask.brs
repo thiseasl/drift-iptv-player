@@ -12,7 +12,7 @@ sub loadPlaylist()
     body = transfer.GetToString()
     responseCode = transfer.GetResponseCode()
     if body = invalid or body = "" or responseCode < 200 or responseCode >= 300
-        m.top.error = "The playlist server returned an unsuccessful response. Check the URL and network connection."
+        m.top.error = rokuUiText("playlistHttpFailed")
         return
     end if
 
@@ -22,13 +22,13 @@ sub loadPlaylist()
         normalizedBody = Mid(normalizedBody, 4)
     end if
     if LCase(Left(trimWhitespace(normalizedBody), 7)) <> "#extm3u"
-        m.top.error = "The response is not a valid M3U playlist."
+        m.top.error = rokuUiText("playlistNotM3u")
         return
     end if
 
     channels = parseM3u(normalizedBody)
     if channels.Count() = 0
-        m.top.error = "No playable entries were found in this M3U playlist."
+        m.top.error = rokuUiText("playlistNoPlayable")
         return
     end if
     m.top.error = ""
@@ -78,7 +78,7 @@ function parseM3u(content as String) as Object
             seenIds[channelId] = true
 
             channelName = pending.name
-            if channelName = "" then channelName = "Channel " + StrI(result.Count() + 1)
+            if channelName = "" then channelName = rokuUiText("unnamedChannel") + StrI(result.Count() + 1)
 
             result.Push({
                 id: channelId

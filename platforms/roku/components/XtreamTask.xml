@@ -1,11 +1,14 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="XtreamTask" extends="Task">
+    <script type="text/brightscript" uri="pkg:/source/roku-library.brs" />
+    <script type="text/brightscript" uri="XtreamTask.brs" />
     <interface>
         <field id="server" type="string" />
         <field id="username" type="string" />
         <field id="password" type="string" />
         <field id="mode" type="string" />
         <field id="seriesId" type="string" />
+        <field id="uiLanguage" type="string" />
         <field id="channels" type="array" />
         <field id="error" type="string" />
     </interface>

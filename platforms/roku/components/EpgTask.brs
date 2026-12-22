@@ -5,7 +5,7 @@ end function
 sub loadEpg()
     feedUrl = trimWhitespace(m.top.url)
     if not isHttpUrl(feedUrl)
-        m.top.error = "Enter a valid XMLTV URL."
+        m.top.error = rokuUiText("xmltvUrlInvalid")
         return
     end if
 
@@ -16,13 +16,13 @@ sub loadEpg()
     body = transfer.GetToString()
     responseCode = transfer.GetResponseCode()
     if body = invalid or body = "" or responseCode < 200 or responseCode >= 300
-        m.top.error = "Could not load the TV guide. Check the XMLTV URL and network connection."
+        m.top.error = rokuUiText("guideLoadFailed")
         return
     end if
 
     xml = CreateObject("roXMLElement")
     if not xml.Parse(body)
-        m.top.error = "The TV guide returned invalid XML."
+        m.top.error = rokuUiText("guideInvalidXml")
         return
     end if
 
@@ -84,7 +84,7 @@ sub loadEpg()
     end for
 
     if guide.Count() = 0
-        m.top.error = "The XMLTV feed contained no usable programme entries."
+        m.top.error = rokuUiText("guideNoProgrammes")
         return
     end if
     for each channelId in guide

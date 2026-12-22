@@ -354,7 +354,7 @@ class SettingsStore(private val context: Context) {
         val existing = currentList.firstOrNull { it.id == activeId } ?: currentList.firstOrNull()
         val active = SavedPlaylist(
             id = existing?.id ?: UUID.randomUUID().toString(),
-            name = existing?.name ?: "My Playlist",
+            name = existing?.name ?: context.getString(com.drift.iptvplayer.R.string.settings_default_playlist),
             config = normalized,
             expiresAtMs = expiresAtMs,
         )
@@ -376,7 +376,7 @@ class SettingsStore(private val context: Context) {
         val stored = raw?.let { value -> runCatching { playlistJson.decodeFromString<List<SavedPlaylist>>(value) }.getOrNull() }.orEmpty().filter { it.id.isNotBlank() && it.name.isNotBlank() }
         if (stored.isNotEmpty()) return stored.take(MAX_PLAYLISTS)
         val legacy = legacySource(prefs) ?: return emptyList()
-        return listOf(SavedPlaylist("legacy", "My Playlist", legacy, prefs[PLAYLIST_EXPIRES_AT]))
+        return listOf(SavedPlaylist("legacy", context.getString(com.drift.iptvplayer.R.string.settings_default_playlist), legacy, prefs[PLAYLIST_EXPIRES_AT]))
     }
 
     private fun activePlaylist(prefs: Preferences): SavedPlaylist? {

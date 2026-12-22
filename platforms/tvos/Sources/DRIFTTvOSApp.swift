@@ -57,7 +57,7 @@ private struct TVSavedSource: Codable, Identifiable, Equatable {
         if !trimmed.isEmpty { return trimmed }
         if kind == .playlist, let host = URL(string: playlistURL)?.host, !host.isEmpty { return host }
         if !username.isEmpty { return username }
-        return kind == .playlist ? "Playlist" : "Xtream"
+        return kind == .playlist ? DriftUILanguage.text("playlistFallback") : DriftUILanguage.text("xtreamFallback")
     }
 }
 
@@ -232,7 +232,7 @@ struct TVHomeView: View {
                 .disabled(isLoading)
                 if sourceMode == .playlist {
                     HStack(spacing: 16) {
-                        TextField("HTTPS M3U / M3U8 playlist URL", text: $playlistURL)
+                        TextField(DriftUILanguage.text("m3uUrl"), text: $playlistURL)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         Button {
@@ -243,12 +243,12 @@ struct TVHomeView: View {
                         }
                         .disabled(isLoading || playlistURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
-                    TextField("XMLTV EPG URL (optional)", text: $xmltvURL)
+                    TextField(DriftUILanguage.text("xmltvUrl"), text: $xmltvURL)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 } else {
                     HStack(spacing: 16) {
-                        TextField("HTTPS Xtream server address", text: $xtreamServer)
+                        TextField(DriftUILanguage.text("serverUrl"), text: $xtreamServer)
                             .textInputAutocapitalization(.never)
                             .autocorrectionDisabled()
                         TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
@@ -320,7 +320,7 @@ struct TVHomeView: View {
                         HStack(spacing: 18) {
                             Button {
                                 if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
-                                    errorMessage = "This item is hidden by Kids Mode."
+                                    errorMessage = DriftUILanguage.text("kidsHidden")
                                 } else if let seriesID = entry.seriesID {
                                     Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
                                 } else {
@@ -489,15 +489,15 @@ struct TVHomeView: View {
                           item === player?.currentItem else { return }
                     let error = item.error
                     guard TVPlaybackRetryPolicy.shouldRetry(error: error) else {
-                        playbackError = error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                        playbackError = error?.localizedDescription ?? DriftUILanguage.text("playbackFailedCheck")
                         return
                     }
-                    scheduleTVPlaybackRetry(message: error?.localizedDescription ?? "Playback failed.")
+                    scheduleTVPlaybackRetry(message: error?.localizedDescription ?? DriftUILanguage.text("playbackFailed"))
                 }
                 .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
                     guard let item = notification.object as? AVPlayerItem,
                           item === player?.currentItem else { return }
-                    scheduleTVPlaybackRetry(message: "The stream stalled. Check your connection or retry playback.")
+                    scheduleTVPlaybackRetry(message: DriftUILanguage.text("streamStalled"))
                 }
             }
             .onChange(of: sourceMode) {
@@ -651,7 +651,7 @@ struct TVHomeView: View {
     private func loadXtreamCatalogue() async {
         let serverAddress = xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TVPlaylistStore.isSafeHTTPSURL(serverAddress) else {
-            errorMessage = "Enter a valid HTTPS Xtream server address without embedded credentials or a fragment."
+            errorMessage = DriftUILanguage.text("httpsXtreamOnly")
             return
         }
         isLoading = true
@@ -691,10 +691,10 @@ struct TVHomeView: View {
                         let programmes = try await service.loadXmltv(for: channelIDs)
                         loadedGuide = TVGuideParser.schedules(from: programmes, now: Date())
                         if loadedGuide.isEmpty {
-                            guideError = "Live TV loaded, but no matching programmes were found in the XMLTV guide."
+                            guideError = DriftUILanguage.text("noMatchingGuide")
                         }
                     } catch {
-                        guideError = "Live TV loaded, but the Xtream XMLTV guide could not be loaded: \(error.localizedDescription)"
+                        guideError = DriftUILanguage.format("guideLoadFailed", error.localizedDescription)
                     }
                 }
             case .movies:
@@ -781,7 +781,7 @@ struct TVHomeView: View {
                 TVPlaylistEntry(
                     id: "xtream:\(sourceScope):series:\(seriesID):episode:\($0.id)",
                     name: $0.name,
-                    category: "Season \($0.season)",
+                    category: DriftUILanguage.format("seasonLabel", $0.season),
                     epgChannelId: nil,
                     streamURL: $0.streamURL,
                     seriesID: nil,
@@ -802,7 +802,7 @@ struct TVHomeView: View {
         let value = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TVPlaylistStore.isSafeHTTPSURL(value),
               let url = URL(string: value) else {
-            errorMessage = "Enter a valid HTTPS playlist URL without embedded credentials or a fragment."
+            errorMessage = DriftUILanguage.text("httpsPlaylistOnly")
             return
         }
         isLoading = true
@@ -849,7 +849,7 @@ struct TVHomeView: View {
                 TVPlaylistStore.saveGuideURL(guideValue)
                 await loadGuide(from: guideValue)
             } else {
-                errorMessage = "Playlist connected, but the XMLTV guide URL must be a safe HTTPS URL."
+                errorMessage = DriftUILanguage.text("httpsXmltvRequired")
             }
             searchText = ""
         } catch {
@@ -860,7 +860,7 @@ struct TVHomeView: View {
     @MainActor
     private func loadGuide(from value: String) async {
         guard TVPlaylistStore.isSafeHTTPSURL(value), let url = URL(string: value) else {
-            errorMessage = "Enter a valid HTTPS XMLTV guide URL."
+            errorMessage = DriftUILanguage.text("httpsXmltvOnly")
             return
         }
         do {
@@ -886,11 +886,11 @@ struct TVHomeView: View {
             }.value
             guideByChannel = parsed
             if parsed.isEmpty {
-                errorMessage = "Playlist connected, but the XMLTV guide contained no usable programmes."
+                errorMessage = DriftUILanguage.text("xmltvNoProgrammes")
             }
         } catch {
             guideByChannel = [:]
-            errorMessage = "Playlist connected, but the TV guide could not be loaded: \(error.localizedDescription)"
+            errorMessage = DriftUILanguage.format("guideLoadFailed", error.localizedDescription)
         }
     }
 
@@ -913,7 +913,7 @@ struct TVHomeView: View {
                       TVPlaylistStore.isSafeHTTPSURL(line), let url = URL(string: line) {
                 result.append(TVPlaylistEntry(
                     id: url.absoluteString,
-                    name: name.isEmpty ? "Channel \(result.count + 1)" : name,
+                    name: name.isEmpty ? DriftUILanguage.format("unnamedChannel", result.count + 1) : name,
                     category: pendingCategory,
                     epgChannelId: Self.attribute("tvg-id", in: pendingLine),
                     streamURL: url,
@@ -935,20 +935,20 @@ struct TVHomeView: View {
             if sourceMode == .xtream {
                 let service = try XtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
                 let live = try await service.loadLiveCatalogue()
-                connectionStatus = "Connection succeeded. \(live.count) live channels are available."
+                connectionStatus = DriftUILanguage.format("connectionLive", live.count)
             } else {
                 guard TVPlaylistStore.isSafeHTTPSURL(playlistURL), let url = URL(string: playlistURL) else {
-                    connectionStatus = "Enter a valid HTTPS playlist URL."
+                    connectionStatus = DriftUILanguage.text("httpsPlaylistInvalid")
                     return
                 }
                 let (data, response) = try await URLSession.shared.data(from: url)
                 guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
                       let text = String(data: data, encoding: .utf8) else {
-                    connectionStatus = "The playlist server returned an unsuccessful response."
+                    connectionStatus = DriftUILanguage.text("badResponse")
                     return
                 }
                 let count = parseM3U(text).count
-                connectionStatus = count == 0 ? "The playlist downloaded, but no channels were found." : "Connection succeeded. \(count) channels are available."
+                connectionStatus = count == 0 ? DriftUILanguage.text("playlistEmptyDownload") : DriftUILanguage.format("connectionChannels", count)
             }
         } catch {
             connectionStatus = error.localizedDescription
@@ -966,13 +966,13 @@ struct TVHomeView: View {
                 xmltvUrl: source.xmltvURL
             )
         })
-        connectionStatus = "Source backup is shown above. Passwords are not included."
+        connectionStatus = DriftUILanguage.text("backupShown")
     }
 
     private func importSavedSources() {
         let imported = DriftSourceBackup.parse(backupText)
         guard !imported.isEmpty else {
-            connectionStatus = "Paste a valid DRIFT source backup first."
+            connectionStatus = DriftUILanguage.text("pasteBackupFirst")
             return
         }
         for source in imported {
@@ -987,19 +987,19 @@ struct TVHomeView: View {
                 password: ""
             ))
         }
-        connectionStatus = "Imported \(imported.count) sources. Enter Xtream passwords before connecting."
+        connectionStatus = DriftUILanguage.format("importedSources", imported.count)
     }
 
     @MainActor
     private func loadExternalSubtitle() async {
         guard TVPlaylistStore.isSafeHTTPSURL(subtitleURL), let url = URL(string: subtitleURL) else {
-            playbackError = "Enter a valid HTTPS subtitle URL."
+            playbackError = DriftUILanguage.text("httpsSubtitleOnly")
             return
         }
         do {
             let (data, _) = try await URLSession.shared.data(from: url)
             guard let text = String(data: data, encoding: .utf8) else {
-                playbackError = "The subtitle file is not valid UTF-8."
+                playbackError = DriftUILanguage.text("subtitleUtf8")
                 return
             }
             externalSubtitleCues = DriftSubtitleParser.parse(text)
@@ -1036,7 +1036,7 @@ struct TVHomeView: View {
     private func play(_ entry: TVPlaylistEntry) {
         guard let streamURL = entry.streamURL else { return }
         if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
-            errorMessage = "This item is hidden by Kids Mode."
+            errorMessage = DriftUILanguage.text("kidsHidden")
             return
         }
         stopPlayback()
@@ -1162,7 +1162,7 @@ struct TVHomeView: View {
         }
         playbackRetryCount += 1
         let attempt = playbackRetryCount
-        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/\(TVPlaybackRetryPolicy.maximumAttempts))…"
+        playbackError = DriftUILanguage.format("retryingInterrupted", attempt, TVPlaybackRetryPolicy.maximumAttempts)
         let entry = playingEntry
         playbackRetryTask?.cancel()
         playbackRetryTask = Task { @MainActor in
@@ -1280,15 +1280,15 @@ struct TVHomeView: View {
 
     private func addProfile() {
         guard let name = TVProfileStore.validatedName(newProfileName) else {
-            errorMessage = "Profile names must be 1–24 characters."
+            errorMessage = DriftUILanguage.text("profileNameRange")
             return
         }
         guard profiles.count < TVProfileStore.maximumProfiles else {
-            errorMessage = "DRIFT supports up to eight profiles on this device."
+            errorMessage = DriftUILanguage.text("profileLimitDevice")
             return
         }
         guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
-            errorMessage = "A profile with that name already exists."
+            errorMessage = DriftUILanguage.text("profileNameExists")
             return
         }
         let profile = TVProfile(id: UUID().uuidString, name: name)
@@ -1301,13 +1301,13 @@ struct TVHomeView: View {
     private func renameActiveProfile() {
         guard let name = TVProfileStore.validatedName(newProfileName),
               let index = profiles.firstIndex(where: { $0.id == activeProfileID }) else {
-            errorMessage = "Profile names must be 1–24 characters."
+            errorMessage = DriftUILanguage.text("profileNameRange")
             return
         }
         guard !profiles.contains(where: {
             $0.id != activeProfileID && $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) else {
-            errorMessage = "A profile with that name already exists."
+            errorMessage = DriftUILanguage.text("profileNameExists")
             return
         }
         profiles[index].name = name
@@ -1353,7 +1353,7 @@ struct TVHomeView: View {
         if mode != "setup", !TVKidsModePINStore.hasPIN {
             kidsPINMode = "setup"
             showKidsPINPrompt = true
-            errorMessage = "Set a Kids Mode PIN before turning parental filtering off."
+            errorMessage = DriftUILanguage.text("kidsPinRequiredOff")
             return
         }
         kidsPINMode = mode
@@ -1363,7 +1363,7 @@ struct TVHomeView: View {
     private func submitKidsPIN() {
         if kidsPINMode == "setup" {
             guard kidsPINValue == kidsPINConfirmation, TVKidsModePINStore.save(kidsPINValue) else {
-                errorMessage = "Use a matching PIN containing 6–12 digits."
+                errorMessage = DriftUILanguage.text("pinInvalid")
                 return
             }
             showKidsPINPrompt = false
@@ -1372,7 +1372,7 @@ struct TVHomeView: View {
             return
         }
         guard TVKidsModePINStore.verify(kidsPINValue) else {
-            errorMessage = "Incorrect Kids Mode PIN."
+            errorMessage = DriftUILanguage.text("pinIncorrectKids")
             return
         }
         if kidsPINMode == "confirm" {
@@ -1633,9 +1633,9 @@ private enum TVCredentialStoreError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidCredentials:
-            return "Xtream credentials could not be saved because the server or credentials are invalid."
+            return DriftUILanguage.text("xtreamCredsInvalid")
         case .saveFailed:
-            return "Xtream credentials could not be saved securely to the device Keychain."
+            return DriftUILanguage.text("xtreamKeychainFailed")
         }
     }
 }
@@ -1685,9 +1685,9 @@ private enum TVGuideError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: return "The guide server returned an unsuccessful response."
-        case .tooLarge: return "The XMLTV guide exceeds the 25 MB import limit."
-        case .invalidXML: return "The XMLTV guide is malformed or could not be parsed."
+        case .invalidResponse: return DriftUILanguage.text("guideBadResponse")
+        case .tooLarge: return DriftUILanguage.text("xmltvLimit25")
+        case .invalidXML: return DriftUILanguage.text("xmltvMalformed")
         }
     }
 }
@@ -1700,10 +1700,10 @@ private enum TVPlaylistError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: return "The playlist server returned an unsuccessful response."
-        case .tooLarge: return "The playlist exceeds the 25 MB import limit."
-        case .invalidEncoding: return "The playlist is not valid UTF-8."
-        case .empty: return "No HTTPS playable entries were found in this playlist."
+        case .invalidResponse: return DriftUILanguage.text("badResponse")
+        case .tooLarge: return DriftUILanguage.text("playlistLimit25")
+        case .invalidEncoding: return DriftUILanguage.text("playlistUtf8")
+        case .empty: return DriftUILanguage.text("httpsPlayableEmpty")
         }
     }
 }

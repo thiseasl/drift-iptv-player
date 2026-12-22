@@ -163,7 +163,7 @@ struct MacContentView: View {
                 if !savedSources.isEmpty {
                     Picker(DriftUILanguage.text("savedSources"), selection: $selectedSavedSourceID) {
                         ForEach(savedSources) { source in
-                            Text(source.displayName).tag(source.id)
+                            Text(localizedSavedSourceName(source)).tag(source.id)
                         }
                     }
                     .onChange(of: selectedSavedSourceID) { _, sourceID in
@@ -588,14 +588,14 @@ struct MacContentView: View {
                 }
                 Task { await loadGuide(from: epgAddress) }
             } catch {
-                errorMessage = error.localizedDescription
+                errorMessage = localizedMacError(error)
             }
         }
         .alert(DriftUILanguage.text("loadFailed"), isPresented: Binding(
             get: { errorMessage != nil },
             set: { if !$0 { errorMessage = nil } }
         )) {
-            Button("OK", role: .cancel) { errorMessage = nil }
+            Button(DriftUILanguage.text("ok"), role: .cancel) { errorMessage = nil }
         } message: {
             Text(errorMessage ?? DriftUILanguage.text("unknownError"))
         }
@@ -647,7 +647,7 @@ struct MacContentView: View {
             if sourceMode == "Xtream" {
                 let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
                 let live = try await service.loadLiveCatalogue()
-                connectionStatus = "Connection succeeded. \(live.count) live channels are available."
+                connectionStatus = DriftUILanguage.format("connectionLive", live.count)
             } else {
                 guard let url = URL(string: playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines)) else {
                     throw PlaylistError.invalidURL
@@ -657,17 +657,17 @@ struct MacContentView: View {
                     throw PlaylistError.invalidURL
                 }
                 let parsed = try MacPlaylistParser.parse(text)
-                connectionStatus = "Connection succeeded. \(parsed.entries.count) channels are available."
+                connectionStatus = DriftUILanguage.format("connectionChannels", parsed.entries.count)
             }
         } catch {
-            connectionStatus = error.localizedDescription
+            connectionStatus = localizedMacError(error)
         }
     }
 
     private func exportSavedSources() {
         exportedBackup = DriftSourceBackup.serialize(savedSources.map { source in
             DriftBackupSource(
-                name: source.displayName,
+                name: localizedSavedSourceName(source),
                 type: source.kind == .xtream ? "xtream" : "m3u",
                 playlistUrl: source.playlistURL,
                 host: source.server,
@@ -701,7 +701,7 @@ struct MacContentView: View {
             try? MacCredentialStore.save(saved)
         }
         savedSources = MacCredentialStore.loadAll()
-        connectionStatus = "Imported \(imported.count) sources. Enter Xtream passwords before connecting."
+        connectionStatus = DriftUILanguage.format("importedSources", imported.count)
     }
 
     private func restoreSavedSource() {
@@ -758,7 +758,7 @@ struct MacContentView: View {
             importNote = DriftUILanguage.text("localRestored")
             Task { await loadGuide(from: epgAddress) }
         } catch {
-            importNote = "\(DriftUILanguage.text("localRestoreFailed")): \(error.localizedDescription)"
+            importNote = "\(DriftUILanguage.text("localRestoreFailed")): \(localizedMacError(error))"
         }
     }
 
@@ -786,7 +786,7 @@ struct MacContentView: View {
             try MacCredentialStore.save(saved)
             savedSources = MacCredentialStore.loadAll()
             selectedSavedSourceID = saved.id
-            sourceName = saved.displayName
+            sourceName = localizedSavedSourceName(saved)
         } catch {
             importNote = DriftUILanguage.text("keychainSaveFailed")
         }
@@ -810,7 +810,7 @@ struct MacContentView: View {
                 importNote = DriftUILanguage.text("sourceRemoved")
             }
         } catch {
-            errorMessage = "\(DriftUILanguage.text("sourceRemoveFailed")): \(error.localizedDescription)"
+            errorMessage = "\(DriftUILanguage.text("sourceRemoveFailed")): \(localizedMacError(error))"
         }
     }
 
@@ -922,7 +922,7 @@ struct MacContentView: View {
             persistSavedSource(kind: .m3u)
             await loadGuide(from: epgAddress)
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = localizedMacError(error)
         }
     }
 
@@ -942,7 +942,7 @@ struct MacContentView: View {
             let data = try await download(url, limit: guideByteLimit)
             epgByChannel = try MacXtreamService.parseXMLTV(data, channelIDs: ids)
         } catch {
-            errorMessage = "The library loaded, but the XMLTV guide could not be loaded: \(error.localizedDescription)"
+            errorMessage = DriftUILanguage.format("guideLoadFailedMac", localizedMacError(error))
         }
     }
 
@@ -986,10 +986,10 @@ struct MacContentView: View {
             let ids = Set(live.compactMap(\.epgChannelID))
             if !ids.isEmpty {
                 do { epgByChannel = try await service.loadXMLTV(channelIDs: ids) }
-                catch { errorMessage = "Channels loaded, but the XMLTV guide could not be loaded: \(error.localizedDescription)" }
+                catch { errorMessage = DriftUILanguage.format("channelsGuideFailed", localizedMacError(error)) }
             }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = localizedMacError(error)
         }
     }
 
@@ -1004,7 +1004,7 @@ struct MacContentView: View {
             channels.append(contentsOf: episodes.map {
                 MacChannel(
                     id: "xtream-episode-\($0.id)",
-                    name: "S\($0.season) E\($0.episodeNumber) · \($0.name)",
+                    name: DriftUILanguage.format("seasonEpisodeName", $0.season, $0.episodeNumber, $0.name),
                     group: series.group,
                     url: $0.streamURL,
                     epgChannelID: nil,
@@ -1016,7 +1016,7 @@ struct MacContentView: View {
             openSeries = series
             section = "Series"
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = localizedMacError(error)
         }
     }
 
@@ -1049,10 +1049,10 @@ struct MacContentView: View {
         guard let programme = currentProgramme(for: channel) else {
             guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
             let now = Date()
-            if let next = programmes.first(where: { $0.start > now }) { return "Next: \(next.title)" }
+            if let next = programmes.first(where: { $0.start > now }) { return "\(DriftUILanguage.text("nextPrefix")): \(next.title)" }
             return nil
         }
-        return "Now: \(programme.title)"
+        return "\(DriftUILanguage.text("nowPrefix")): \(programme.title)"
     }
 
     private func currentProgramme(for channel: MacChannel) -> MacEPGProgramme? {
@@ -1084,8 +1084,8 @@ struct MacContentView: View {
         player.pause()
         player.replaceCurrentItem(with: nil)
         var notes: [String] = []
-        if parsed.skippedInvalid > 0 { notes.append("Skipped \(parsed.skippedInvalid) invalid entries.") }
-        if parsed.skippedDuplicates > 0 { notes.append("Skipped \(parsed.skippedDuplicates) duplicate streams.") }
+        if parsed.skippedInvalid > 0 { notes.append(DriftUILanguage.format("skippedInvalid", parsed.skippedInvalid)) }
+        if parsed.skippedDuplicates > 0 { notes.append(DriftUILanguage.format("skippedDuplicates", parsed.skippedDuplicates)) }
         importNote = notes.isEmpty ? nil : notes.joined(separator: " ")
         return parsed
     }
@@ -1235,6 +1235,38 @@ private enum PlaylistError: LocalizedError {
         case .tooLarge: DriftUILanguage.text("tooLarge")
         }
     }
+}
+
+private func localizedSavedSourceName(_ source: MacSavedSource) -> String {
+    switch source.displayName {
+    case "Playlist": return DriftUILanguage.text("playlistFallback")
+    case "Xtream": return DriftUILanguage.text("xtreamFallback")
+    default: return source.displayName
+    }
+}
+
+private func localizedMacError(_ error: Error) -> String {
+    if let playlist = error as? MacPlaylistError {
+        switch playlist {
+        case .invalidPlaylist: return DriftUILanguage.text("invalidM3uMac")
+        case .emptyPlaylist: return DriftUILanguage.text("emptyPlaylist")
+        case .tooManyEntries(let limit): return DriftUILanguage.format("playlistEntryLimit", limit)
+        }
+    }
+    if let xtream = error as? MacXtreamError {
+        switch xtream {
+        case .invalidServer: return DriftUILanguage.text("xtreamInvalidServer")
+        case .invalidCredentials: return DriftUILanguage.text("xtreamNeedCreds")
+        case .unauthorized: return DriftUILanguage.text("xtreamUnauthorized")
+        case .invalidResponse: return DriftUILanguage.text("xtreamBadResponse")
+        case .emptyCatalogue: return DriftUILanguage.text("xtreamEmptyLive")
+        case .emptyVodCatalogue: return DriftUILanguage.text("xtreamEmptyMovies")
+        case .emptySeriesCatalogue: return DriftUILanguage.text("xtreamEmptySeries")
+        case .emptyEpisodes: return DriftUILanguage.text("xtreamEmptyEpisodes")
+        case .programmeLimitExceeded: return DriftUILanguage.text("programmeLimit")
+        }
+    }
+    return error.localizedDescription
 }
 
 private extension Result where Failure == Error {

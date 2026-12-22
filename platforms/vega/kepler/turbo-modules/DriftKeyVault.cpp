@@ -1,5 +1,7 @@
 #include "DriftKeyVault.h"
 
+#include <Kepler/turbomodule/Error.h>
+#include <Kepler/turbomodule/Promise.h>
 #include <apmf/process.h>
 #include <apmf/iface/com/amazon/kepler/crypto/ICrypto.h>
 #include <apmf/iface/com/amazon/kepler/crypto/ISymmetricAlgorithm.h>
@@ -7,6 +9,7 @@
 #include <apmf/iface/com/amazon/kepler/keystore/IKeystore.h>
 #include <apmf/iface/com/amazon/kepler/keystore/SecurityLevel.h>
 #include <stdexcept>
+#include <thread>
 #include <vector>
 
 using apmf::iface::com::amazon::kepler::crypto::ICrypto;
@@ -14,6 +17,8 @@ using apmf::iface::com::amazon::kepler::crypto::ISymmetricAlgorithm;
 using apmf::iface::com::amazon::kepler::keystore::BlockMode;
 using apmf::iface::com::amazon::kepler::keystore::IKeystore;
 using apmf::iface::com::amazon::kepler::keystore::SecurityLevel;
+using com::amazon::kepler::turbomodule::Error;
+using com::amazon::kepler::turbomodule::Promise;
 
 namespace DriftKeyVaultTurboModule {
 namespace {
@@ -97,6 +102,21 @@ apmf::Ptr<apmf::iface::com::amazon::kepler::crypto::ISymmetricKey> loadOrCreateK
   }
 }
 
+template <typename Work>
+Promise runOnWorker(Work work) {
+  return Promise([work](std::shared_ptr<Promise> promise) {
+    std::thread([promise, work]() {
+      try {
+        promise->resolve(work());
+      } catch (const std::exception& error) {
+        promise->reject(Error(error.what()));
+      } catch (...) {
+        promise->reject(Error("The Vega KeyVault operation failed."));
+      }
+    }).detach();
+  });
+}
+
 }  // namespace
 
 DriftKeyVault::DriftKeyVault() = default;
@@ -110,7 +130,7 @@ void DriftKeyVault::ensureReady() {
   loadOrCreateKey(keystore);
 }
 
-std::string DriftKeyVault::getSecurityLevel() {
+std::string DriftKeyVault::readSecurityLevel() {
   auto keystore = loadKeystore();
   auto level = keystore->getSecurityLevel();
   if (level == nullptr) return "UNAVAILABLE";
@@ -119,7 +139,7 @@ std::string DriftKeyVault::getSecurityLevel() {
   return "UNAVAILABLE";
 }
 
-std::string DriftKeyVault::encrypt(std::string plaintextBase64) {
+std::string DriftKeyVault::encryptPayload(std::string plaintextBase64) {
   ensureReady();
   auto keystore = loadKeystore();
   auto crypto = loadCrypto();
@@ -134,7 +154,7 @@ std::string DriftKeyVault::encrypt(std::string plaintextBase64) {
          "\",\"ciphertext\":\"" + base64Encode(std::vector<uint8_t>(ciphertext.begin(), ciphertext.end())) + "\"}";
 }
 
-std::string DriftKeyVault::decrypt(std::string ivBase64, std::string ciphertextBase64) {
+std::string DriftKeyVault::decryptPayload(std::string ivBase64, std::string ciphertextBase64) {
   ensureReady();
   auto keystore = loadKeystore();
   auto crypto = loadCrypto();
@@ -147,7 +167,7 @@ std::string DriftKeyVault::decrypt(std::string ivBase64, std::string ciphertextB
   return base64Encode(std::vector<uint8_t>(plaintext.begin(), plaintext.end()));
 }
 
-void DriftKeyVault::removeKey() {
+void DriftKeyVault::deleteKey() {
   auto keystore = loadKeystore();
   try {
     auto key = keystore->getKey(kKeyName);
@@ -155,6 +175,27 @@ void DriftKeyVault::removeKey() {
   } catch (...) {
     // Missing keys are already deleted.
   }
+}
+
+Promise DriftKeyVault::getSecurityLevel() {
+  return runOnWorker([this]() { return readSecurityLevel(); });
+}
+
+Promise DriftKeyVault::encrypt(std::string plaintextBase64) {
+  return runOnWorker([this, plaintextBase64]() { return encryptPayload(plaintextBase64); });
+}
+
+Promise DriftKeyVault::decrypt(std::string ivBase64, std::string ciphertextBase64) {
+  return runOnWorker([this, ivBase64, ciphertextBase64]() {
+    return decryptPayload(ivBase64, ciphertextBase64);
+  });
+}
+
+Promise DriftKeyVault::removeKey() {
+  return runOnWorker([this]() {
+    deleteKey();
+    return std::string();
+  });
 }
 
 }  // namespace DriftKeyVaultTurboModule

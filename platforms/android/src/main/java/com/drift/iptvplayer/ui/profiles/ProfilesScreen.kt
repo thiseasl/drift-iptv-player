@@ -146,7 +146,7 @@ fun ProfilesScreen(
                         } else {
                             item(key = "__profile_limit__") {
                                 Text(
-                                    text = "Maximum of eight profiles on this device.",
+                                    text = stringResource(R.string.profile_limit_reached),
                                     color = IptvPalette.TextSecondary,
                                     modifier = Modifier.padding(vertical = 12.dp),
                                 )

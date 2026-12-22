@@ -1,9 +1,11 @@
+using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using System;
 using System.IO;
 using System.Text.Json;
+using Windows.System;
 
 namespace DRIFT.Windows;
 
@@ -33,6 +35,8 @@ public sealed partial class MainWindow : Window
             WebView.CoreWebView2.Settings.IsZoomControlEnabled = true;
             WebView.CoreWebView2.Settings.IsPinchZoomEnabled = true;
             WebView.CoreWebView2.WebMessageReceived += OnWebMessageReceived;
+            WebView.CoreWebView2.AcceleratorKeyPressed += OnAcceleratorKeyPressed;
+            WebView.CoreWebView2.NavigationCompleted += (_, _) => WebView.Focus(FocusState.Programmatic);
             WebView.CoreWebView2.NavigationStarting += (_, args) =>
             {
                 if (Uri.TryCreate(args.Uri, UriKind.Absolute, out var uri))
@@ -61,6 +65,25 @@ public sealed partial class MainWindow : Window
         {
             if (!isClosing) NavigateToPackagingError();
         }
+    }
+
+    private void OnAcceleratorKeyPressed(object? sender, CoreWebView2AcceleratorKeyPressedEventArgs args)
+    {
+        if (args.KeyEventKind != CoreWebView2KeyEventKind.KeyDown) return;
+        if (args.VirtualKey == (uint)VirtualKey.F11)
+        {
+            ToggleFullscreen();
+            args.Handled = true;
+        }
+    }
+
+    private void ToggleFullscreen()
+    {
+        var presenter = AppWindow.Presenter;
+        AppWindow.SetPresenter(
+            presenter.Kind == AppWindowPresenterKind.FullScreen
+                ? AppWindowPresenterKind.Overlapped
+                : AppWindowPresenterKind.FullScreen);
     }
 
     private void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs args)

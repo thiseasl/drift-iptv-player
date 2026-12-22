@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="EpgTask" extends="Task">
+    <script type="text/brightscript" uri="pkg:/source/roku-library.brs" />
+    <script type="text/brightscript" uri="EpgTask.brs" />
     <interface>
         <field id="url" type="string" />
+        <field id="uiLanguage" type="string" />
         <field id="guide" type="assocarray" />
         <field id="error" type="string" />
     </interface>

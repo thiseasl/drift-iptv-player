@@ -117,7 +117,7 @@ fun SettingsScreen(
                 Button(onClick = onBack) { Text(stringResource(R.string.detail_back)) }
             }
 
-            SettingsSection(title = "DRIFT Premium") {
+            SettingsSection(title = stringResource(R.string.settings_premium_title)) {
                 DriftPremiumSection()
             }
 

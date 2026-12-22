@@ -14,7 +14,7 @@ sub runTask()
     baseUrl = trimTrailingSlash(m.top.supabaseUrl)
     anonKey = m.top.anonKey
     if left(baseUrl, 8) <> "https://" or anonKey = "" then
-        result.error = "DRIFT licensing is not configured in this Roku build."
+        result.error = rokuUiText("licensingUnconfigured")
         m.top.result = result
         m.top.done = true
         return
@@ -22,7 +22,7 @@ sub runTask()
 
     section = CreateObject("roRegistrySection", "DRIFT")
     if section = invalid then
-        result.error = "Roku secure storage is unavailable."
+        result.error = rokuUiText("secureStorageUnavailable")
         m.top.result = result
         m.top.done = true
         return
@@ -51,13 +51,13 @@ sub runTask()
     end if
 
     if session = invalid then
-        result.error = "DRIFT sign-in failed. Check the network connection and Supabase Auth configuration."
+        result.error = rokuUiText("signInFailed")
         m.top.result = result
         m.top.done = true
         return
     end if
     if session.access_token = invalid or session.access_token = "" then
-        result.error = "DRIFT sign-in failed. Check the network connection and Supabase Auth configuration."
+        result.error = rokuUiText("signInFailed")
         m.top.result = result
         m.top.done = true
         return
@@ -72,13 +72,13 @@ sub runTask()
     }
     deviceResponse = postDriftJson(baseUrl, "/functions/v1/device-register", anonKey, session.access_token, devicePayload)
     if deviceResponse = invalid then
-        result.error = getDriftError(deviceResponse, "DRIFT device registration failed.")
+        result.error = getDriftError(deviceResponse, rokuUiText("deviceRegisterFailed"))
         m.top.result = result
         m.top.done = true
         return
     end if
     if deviceResponse.device = invalid then
-        result.error = getDriftError(deviceResponse, "DRIFT device registration failed.")
+        result.error = getDriftError(deviceResponse, rokuUiText("deviceRegisterFailed"))
         m.top.result = result
         m.top.done = true
         return
@@ -92,29 +92,29 @@ sub runTask()
         pairingPayload = { deviceId: device.id }
         pairingResponse = postDriftJson(baseUrl, "/functions/v1/pairing-create", anonKey, session.access_token, pairingPayload)
         if pairingResponse = invalid then
-            result.error = getDriftError(pairingResponse, "Could not create the activation QR code.")
+            result.error = getDriftError(pairingResponse, rokuUiText("qrFailed"))
         else if pairingResponse.activationUrl = invalid then
-            result.error = getDriftError(pairingResponse, "Could not create the activation QR code.")
+            result.error = getDriftError(pairingResponse, rokuUiText("qrFailed"))
         else
             result.activationUrl = pairingResponse.activationUrl
-            result.status = "Scan the QR code with your phone. The pairing link expires in ten minutes."
+            result.status = rokuUiText("scanQr")
         end if
     else if m.top.action = "refresh" then
         entitlementPayload = { deviceId: device.id }
         entitlementResponse = postDriftJson(baseUrl, "/functions/v1/entitlement-snapshot", anonKey, session.access_token, entitlementPayload)
         if entitlementResponse = invalid then
-            result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
+            result.error = getDriftError(entitlementResponse, rokuUiText("licenceRefreshFailed"))
         else if entitlementResponse.entitlement = invalid then
-            result.error = getDriftError(entitlementResponse, "Licence refresh failed.")
+            result.error = getDriftError(entitlementResponse, rokuUiText("licenceRefreshFailed"))
         else if entitlementResponse.entitlement.active = true and entitlementResponse.entitlement.type = "FREE_TRIAL" then
-            result.status = "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+            result.status = rokuUiText("trialActive")
         else if entitlementResponse.entitlement.active = true then
-            result.status = "DRIFT Premium active — " + entitlementResponse.entitlement.type + "."
+            result.status = rokuUiText("premiumActive") + entitlementResponse.entitlement.type + "."
         else
-            result.status = "This device is currently on the free player tier."
+            result.status = rokuUiText("freeTier")
         end if
     else
-        result.status = "DRIFT Device ID registered. It is not a hardware MAC address. This licence is permanently bound to this Roku."
+        result.status = rokuUiText("deviceRegistered")
     end if
 
     m.top.result = result

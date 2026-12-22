@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json --noEmit && vite build",
-    "test:host-gate": "node --experimental-strip-types --test src/host-gate.test.mjs src/tizen-secure-storage.test.mjs src/encrypted-local-storage.test.mjs",
+    "build:core": "npm --prefix ../web-tv-core ci --no-audit --no-fund && npm --prefix ../web-tv-core run build",
+    "build": "npm run build:core && tsc -p tsconfig.json --noEmit && vite build",
+    "test:host-gate": "npm run build:core && node --experimental-strip-types --test src/host-gate.test.mjs src/tizen-secure-storage.test.mjs src/encrypted-local-storage.test.mjs",
     "stage:tizen": "npm run build && node scripts/stage-platform.mjs tizen",
     "stage:webos": "npm run build && node scripts/stage-platform.mjs webos",
     "stage:vidaa": "npm run build && node scripts/stage-platform.mjs vidaa",

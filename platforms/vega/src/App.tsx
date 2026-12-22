@@ -21,7 +21,7 @@ import {
   VideoPlayer,
 } from "@amazon-devices/react-native-w3cmedia";
 import { ShakaPlayer, type ShakaPlayerSettings } from "./shakaplayer/ShakaPlayer";
-import { getAdaptiveStreamType, type AdaptiveStreamType } from "./adaptive-playback";
+import { getAdaptiveStreamType, resolveAdaptiveStreamType, type AdaptiveStreamType } from "./adaptive-playback";
 import { validateM3uSourceUrl, validateXtreamServerUrl } from "./source-validation";
 import { VegaLicensingClient } from "./licensing";
 import { readProtectedSecret, removeProtectedSecret, writeProtectedSecret } from "./vega-keyvault";
@@ -89,18 +89,18 @@ const PLAYLIST_DOWNLOAD_TIMEOUT_MS = 30_000;
 const PROVIDER_REQUEST_TIMEOUT_MS = 30_000;
 
 /** Bound provider API requests, including response-body parsing, on unreliable TV networks. */
-async function fetchProviderJson<T>(url: string, operation: string): Promise<T> {
+async function fetchProviderJson<T>(url: string, operation: string, language: string): Promise<T> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROVIDER_REQUEST_TIMEOUT_MS);
   try {
     const response = await fetch(url, { signal: controller.signal });
     if (!response.ok) {
-      throw new Error(`${operation} failed (HTTP ${response.status}).`);
+      throw new Error(uiText(language, "requestFailed", { operation, status: response.status }));
     }
     return await response.json() as T;
   } catch (reason) {
     if (reason instanceof Error && reason.name === "AbortError") {
-      throw new Error(`${operation} timed out after 30 seconds. Check the provider URL and network connection.`);
+      throw new Error(uiText(language, "requestTimedOut", { operation }));
     }
     throw reason;
   } finally {
@@ -108,7 +108,7 @@ async function fetchProviderJson<T>(url: string, operation: string): Promise<T> 
   }
 }
 
-function downloadPlaylistText(url: string): Promise<string> {
+function downloadPlaylistText(url: string, language: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     let settled = false;
@@ -124,20 +124,20 @@ function downloadPlaylistText(url: string): Promise<string> {
     request.timeout = PLAYLIST_DOWNLOAD_TIMEOUT_MS;
     request.onprogress = (event) => {
       if (event.loaded > MAX_PLAYLIST_BYTES) {
-        fail("The playlist exceeds the 25 MB import limit.");
+        fail(uiText(language, "playlistTooLarge"));
       }
     };
     request.onload = () => {
       if (settled) return;
       if (request.status < 200 || request.status >= 300) {
         settled = true;
-        reject(new Error(`Playlist request failed (HTTP ${request.status}).`));
+        reject(new Error(uiText(language, "playlistHttpFailed", { status: request.status })));
         return;
       }
       const text = request.responseText || "";
       if (exceedsPlaylistByteLimit(text)) {
         settled = true;
-        reject(new Error("The playlist exceeds the 25 MB import limit."));
+        reject(new Error(uiText(language, "playlistTooLarge")));
         return;
       }
       settled = true;
@@ -146,17 +146,17 @@ function downloadPlaylistText(url: string): Promise<string> {
     request.onerror = () => {
       if (settled) return;
       settled = true;
-      reject(new Error("The playlist could not be downloaded. Check the URL and network connection."));
+      reject(new Error(uiText(language, "playlistDownloadFailed")));
     };
     request.ontimeout = () => {
       if (settled) return;
       settled = true;
-      reject(new Error("The playlist request timed out after 30 seconds."));
+      reject(new Error(uiText(language, "playlistTimedOut")));
     };
     request.onabort = () => {
       if (settled) return;
       settled = true;
-      reject(new Error("The playlist download was cancelled."));
+      reject(new Error(uiText(language, "playlistCancelled")));
     };
     request.send();
   });
@@ -318,8 +318,8 @@ export default function App() {
   const [audioTrackIndex, setAudioTrackIndex] = useState(0);
   const [subtitleTrackIndex, setSubtitleTrackIndex] = useState(-1);
   const [premiumVisible, setPremiumVisible] = useState(false);
-  const [premiumDeviceCode, setPremiumDeviceCode] = useState("Not registered");
-  const [premiumStatus, setPremiumStatus] = useState("Open to register this installation.");
+  const [premiumDeviceCode, setPremiumDeviceCode] = useState("");
+  const [premiumStatus, setPremiumStatus] = useState("");
   const [premiumUrl, setPremiumUrl] = useState("");
   const [premiumQrMatrix, setPremiumQrMatrix] = useState<boolean[][]>([]);
   const [premiumBusy, setPremiumBusy] = useState(false);
@@ -355,9 +355,9 @@ export default function App() {
       setPlayerReady(true);
     } catch (reason) {
       await player.deinitialize().catch(() => undefined);
-      setError(reason instanceof Error ? reason.message : "The Vega media player could not initialize.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "playerInitFailed"));
     }
-  }, []);
+  }, [uiLanguage]);
 
   const deinitializePlayer = useCallback(async () => {
     playbackGenerationRef.current += 1;
@@ -423,7 +423,7 @@ export default function App() {
         setActiveProfileId(profile);
         void AsyncStorage.setItem("drift:profiles", serializeProfileList(restoredProfiles));
       })
-      .catch(() => setError("The active profile could not be restored on this device."))
+      .catch(() => setError(uiText(uiLanguage, "profileRestoreFailed")))
       .finally(() => setProfileReady(true));
     const subscription = AppState.addEventListener("change", (state) => {
       if (state === "active") {
@@ -534,21 +534,21 @@ export default function App() {
       setGuideByChannel(new Map());
       return;
     }
-    const validationError = validateM3uSourceUrl(url);
+    const validationError = validateM3uSourceUrl(url, uiLanguage);
     if (validationError) {
-      setError("TV guide URL: " + validationError);
+      setError(uiText(uiLanguage, "guideUrlInvalid", { detail: validationError }));
       return;
     }
     try {
-      const xml = await downloadPlaylistText(url);
+      const xml = await downloadPlaylistText(url, uiLanguage);
       const parsed = parseXmltvNowNext(xml);
       setGuideByChannel(parsed);
       setScheduleByChannel(parseXmltvSchedule(xml));
-      if (parsed.size === 0) setError("The XMLTV guide loaded, but no usable programmes were found.");
+      if (parsed.size === 0) setError(uiText(uiLanguage, "guideNoProgrammes"));
     } catch (reason) {
       setGuideByChannel(new Map());
       setScheduleByChannel(new Map());
-      setError(reason instanceof Error ? "TV guide unavailable: " + reason.message : "TV guide unavailable.");
+      setError(reason instanceof Error ? uiText(uiLanguage, "guideUnavailableDetail", { detail: reason.message }) : uiText(uiLanguage, "guideUnavailable"));
     }
   }
 
@@ -557,26 +557,27 @@ export default function App() {
     try {
       if (mode === "m3u") {
         const url = playlistUrl.trim();
-        const validationError = validateM3uSourceUrl(url);
+        const validationError = validateM3uSourceUrl(url, uiLanguage);
         if (validationError) throw new Error(validationError);
-        const parsed = parseM3u(await downloadPlaylistText(url));
-        if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
-        setError("Connection works: " + parsed.length + " entries.");
+        const parsed = parseM3u(await downloadPlaylistText(url, uiLanguage));
+        if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noPlaylistChannels"));
+        setError(uiText(uiLanguage, "connectionEntries", { count: parsed.length }));
       } else {
         const credentials: XtreamCredentials = { host: server.trim(), username: username.trim(), password };
         if (!credentials.host || !credentials.username || !credentials.password) {
-          throw new Error("Enter the server URL, username and password.");
+          throw new Error(uiText(uiLanguage, "needXtreamFields"));
         }
-        const validationError = validateXtreamServerUrl(credentials.host);
+        const validationError = validateXtreamServerUrl(credentials.host, uiLanguage);
         if (validationError) throw new Error(validationError);
         const rows = await fetchProviderJson<unknown[]>(
           buildXtreamApiUrl(credentials, "get_live_streams").toString(),
-          "Live channel request",
+          uiText(uiLanguage, "liveRequest"),
+          uiLanguage,
         );
-        setError("Connection works: " + rows.length + " live channels.");
+        setError(uiText(uiLanguage, "connectionLiveCount", { count: rows.length }));
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "The connection test failed.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "connectionTestFailed"));
     }
   }
 
@@ -602,7 +603,7 @@ export default function App() {
         void restoreVegaXtreamPassword(source.accountKey).then((savedPassword) => {
           if (savedPassword) setPassword(savedPassword);
         }).catch(() => {
-          setError("The saved Xtream password could not be restored. Re-enter it to connect.");
+          setError(uiText(uiLanguage, "xtreamPasswordRestoreFailed"));
         });
       }
     }
@@ -624,8 +625,8 @@ export default function App() {
     });
     const typedName = validatedSourceName(sourceName);
     const fallbackName = input.type === "m3u"
-      ? (input.playlistUrl ?? "Playlist")
-      : (input.username || input.host || "Xtream");
+      ? (input.playlistUrl ?? uiText(uiLanguage, "playlistFallback"))
+      : (input.username || input.host || uiText(uiLanguage, "xtreamFallback"));
     const accountKey = input.type === "xtream"
       ? (existing?.accountKey ?? `xt${Date.now().toString(16)}`)
       : undefined;
@@ -634,7 +635,7 @@ export default function App() {
     }
     const record: SavedSourceRecord = {
       id: existing?.id ?? `s${Date.now().toString(16)}`,
-      name: typedName ?? validatedSourceName(fallbackName.slice(0, 24)) ?? "Source",
+      name: typedName ?? validatedSourceName(fallbackName.slice(0, 24)) ?? uiText(uiLanguage, "sourceFallback"),
       type: input.type,
       playlistUrl: input.playlistUrl,
       host: input.host,
@@ -672,11 +673,11 @@ export default function App() {
         sourceIdentity = "m3u:" + url;
         // React Native's Vega runtime does not expose the browser URL type.
         // Validate the scheme without relying on DOM URL typings.
-        const validationError = validateM3uSourceUrl(url);
+        const validationError = validateM3uSourceUrl(url, uiLanguage);
         if (validationError) throw new Error(validationError);
-        const playlistText = await downloadPlaylistText(url);
+        const playlistText = await downloadPlaylistText(url, uiLanguage);
         const parsed = parseM3u(playlistText);
-        if (parsed.length === 0) throw new Error("No channels were found in this playlist.");
+        if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noPlaylistChannels"));
         setChannels(parsed);
         setCredentials(null);
         setCatalogueMode("TV");
@@ -689,22 +690,23 @@ export default function App() {
           password,
         };
         if (!credentials.host || !credentials.username || !credentials.password) {
-          throw new Error("Enter the server URL, username and password.");
+          throw new Error(uiText(uiLanguage, "needXtreamFields"));
         }
-        const validationError = validateXtreamServerUrl(credentials.host);
+        const validationError = validateXtreamServerUrl(credentials.host, uiLanguage);
         if (validationError) throw new Error(validationError);
         sourceIdentity = "xtream:" + credentials.host.toLowerCase() + ":" + credentials.username.toLowerCase();
         setCredentials(credentials);
         setCatalogueMode("TV");
         const rows = await fetchProviderJson<XtreamLiveStream[]>(
           buildXtreamApiUrl(credentials, "get_live_streams").toString(),
-          "Live channel request",
+          uiText(uiLanguage, "liveRequest"),
+          uiLanguage,
         );
         const parsed = rows.map((row) => {
           const id = String(row.stream_id);
           return {
             id: `xt-live:${id}`,
-            name: row.name || `Channel ${id}`,
+            name: row.name || uiText(uiLanguage, "unnamedChannel", { id }),
             logoUrl: row.stream_icon || null,
             groupTitle: row.category_name || null,
             streamUrl: buildXtreamStreamUrl(
@@ -716,7 +718,7 @@ export default function App() {
             type: "TV" as const,
           };
         });
-        if (parsed.length === 0) throw new Error("No live channels were returned by this provider.");
+        if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noLiveChannels"));
         setChannels(parsed);
         await rememberSavedSource({
           type: "xtream",
@@ -736,7 +738,7 @@ export default function App() {
       setQuery("");
       setSelectedCategory("All");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load this source.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "sourceLoadFailed"));
     } finally {
       setLoading(false);
     }
@@ -770,7 +772,7 @@ export default function App() {
       setRecentIds([]);
       watchProgressRef.current = {};
       setWatchProgress({});
-      setError("Saved library data could not be loaded on this device.");
+      setError(uiText(uiLanguage, "libraryLoadFailed"));
     }
   }
 
@@ -780,7 +782,7 @@ export default function App() {
     try {
       await AsyncStorage.setItem(buildProfileLibraryKey(kind, scope, activeProfileId), JSON.stringify(value));
     } catch {
-      setError("DRIFT could not save your library changes on this device.");
+      setError(uiText(uiLanguage, "librarySaveFailed"));
     }
   }
 
@@ -797,7 +799,7 @@ export default function App() {
       }
       return legacy;
     } catch {
-      setError("Previous library data could not be migrated on this device.");
+      setError(uiText(uiLanguage, "libraryMigrateFailed"));
       return current;
     }
   }
@@ -810,7 +812,7 @@ export default function App() {
         setSavingKidsPin(true);
         setKidsPinVisible(true);
         setPendingKidsProfile(null);
-        setError("Set a Kids Mode PIN before leaving Kids Mode.");
+        setError(uiText(uiLanguage, "kidsPinRequiredLeave"));
         return;
       }
       setSavingKidsPin(false);
@@ -842,7 +844,7 @@ export default function App() {
         await AsyncStorage.setItem("drift:active-profile", activeProfileIdRef.current);
       }
     } catch {
-      setError("DRIFT could not save the selected profile on this device.");
+      setError(uiText(uiLanguage, "profileSaveFailed"));
     }
     const scope = activeSourceScopeRef.current;
     if (scope && activeProfileIdRef.current === profileId) {
@@ -855,7 +857,7 @@ export default function App() {
     const saved = parseParentalPinRecord(await AsyncStorage.getItem("drift:kids-pin"));
     if (pendingKidsProfile) {
       if (!(await verifyParentalPin(pin, saved))) {
-        setError("Incorrect Kids Mode PIN.");
+        setError(uiText(uiLanguage, "pinIncorrect"));
         return;
       }
       const next = pendingKidsProfile;
@@ -883,17 +885,17 @@ export default function App() {
       return;
     }
     if (saved && savingKidsPin && !(await verifyParentalPin(pin, saved))) {
-      setError("Enter the current Kids Mode PIN before setting a new one.");
+      setError(uiText(uiLanguage, "needCurrentPin"));
       return;
     }
     if (saved && savingKidsPin) {
       await AsyncStorage.removeItem("drift:kids-pin");
       setKidsPin("");
-      setError("Enter a new 6–12 digit Kids Mode PIN.");
+      setError(uiText(uiLanguage, "needNewPin"));
       return;
     }
     if (!isValidParentalPin(pin)) {
-      setError("Use a Kids Mode PIN containing 6–12 digits.");
+      setError(uiText(uiLanguage, "pinInvalid"));
       return;
     }
     await AsyncStorage.setItem("drift:kids-pin", JSON.stringify(await createParentalPinRecord(pin)));
@@ -1021,7 +1023,7 @@ export default function App() {
         pendingAdaptivePlaybackRef.current = null;
         if (shouldRetryPlayback(reason) && canRetryPlayback(playbackRetryAttemptRef.current)) {
           playbackRetryAttemptRef.current += 1;
-          setError(`Connection interrupted. Retrying automatically (${playbackRetryAttemptRef.current}/3)…`);
+          setError(uiText(uiLanguage, "retryingPlayback", { attempt: playbackRetryAttemptRef.current }));
           await destroyAdaptivePlayer();
           await new Promise<void>((resolve) => { setTimeout(() => resolve(), playbackRetryDelayMs(playbackRetryAttemptRef.current)); });
           if (pending.generation !== playbackGenerationRef.current) return;
@@ -1029,8 +1031,8 @@ export default function App() {
           return;
         }
         setError(reason instanceof Error
-          ? `Adaptive playback failed: ${reason.message}`
-          : "Adaptive playback failed on this Vega device.");
+          ? uiText(uiLanguage, "adaptiveFailedDetail", { detail: reason.message })
+          : uiText(uiLanguage, "adaptiveFailed"));
       }
       await destroyAdaptivePlayer();
     }
@@ -1095,7 +1097,7 @@ export default function App() {
         setIsPaused(true);
       }
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Playback could not be resumed.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "resumeFailed"));
     }
   }
 
@@ -1106,7 +1108,7 @@ export default function App() {
   function cycleAudioTrack(): void {
     const tracks = playerRef.current?.audioTracks as unknown as ArrayLike<{ enabled: boolean }> | undefined;
     if (!tracks || tracks.length === 0) {
-      setError("This stream does not expose selectable audio tracks.");
+      setError(uiText(uiLanguage, "noAudioTracks"));
       return;
     }
     const next = (audioTrackIndex + 1) % tracks.length;
@@ -1120,7 +1122,7 @@ export default function App() {
   function cycleSubtitleTrack(): void {
     const tracks = playerRef.current?.textTracks as unknown as ArrayLike<{ mode: string }> | undefined;
     if (!tracks || tracks.length === 0) {
-      setError("This stream does not expose selectable subtitle tracks.");
+      setError(uiText(uiLanguage, "noSubtitleTracks"));
       return;
     }
     const next = subtitleTrackIndex + 1 >= tracks.length ? -1 : subtitleTrackIndex + 1;
@@ -1147,7 +1149,7 @@ export default function App() {
       void player.play();
       setIsPaused(false);
     } catch {
-      setError("This stream cannot restart on this Vega device.");
+      setError(uiText(uiLanguage, "cannotRestart"));
     }
   }
 
@@ -1168,7 +1170,7 @@ export default function App() {
       player.currentTime = target;
       setPlaybackPosition(target);
     } catch {
-      setError("Seeking is not supported by this stream.");
+      setError(uiText(uiLanguage, "seekUnsupported"));
     }
   }
 
@@ -1182,11 +1184,13 @@ export default function App() {
       const [rows, categories] = await Promise.all([
         fetchProviderJson<Array<XtreamVodStream | XtreamSeriesRow>>(
           buildXtreamApiUrl(credentials, action).toString(),
-          mode === "MOVIE" ? "Movie catalogue request" : "Series catalogue request",
+          uiText(uiLanguage, mode === "MOVIE" ? "movieRequest" : "seriesRequest"),
+          uiLanguage,
         ),
         fetchProviderJson<XtreamCategory[]>(
           buildXtreamApiUrl(credentials, categoryAction).toString(),
-          "Category request",
+          uiText(uiLanguage, "categoryRequest"),
+          uiLanguage,
         ).catch(() => []),
       ]);
       const names = new Map(categories.map((item) => [String(item.category_id), item.category_name]));
@@ -1198,7 +1202,7 @@ export default function App() {
         const extension = vod.container_extension?.trim() || "mp4";
         return {
           id: (mode === "MOVIE" ? "xt-movie:" : "xt-series:") + id,
-          name: row.name || (mode === "MOVIE" ? "Movie " : "Series ") + id,
+          name: row.name || uiText(uiLanguage, mode === "MOVIE" ? "unnamedMovie" : "unnamedSeries", { id }),
           logoUrl: mode === "MOVIE" ? vod.stream_icon || null : series.cover || null,
           groupTitle: categoryId ? names.get(categoryId) || null : null,
           streamUrl: mode === "MOVIE" ? buildXtreamStreamUrl(credentials, "movie", id + "." + extension) : "",
@@ -1206,13 +1210,13 @@ export default function App() {
           type: mode,
         };
       });
-      if (mapped.length === 0) throw new Error("No " + (mode === "MOVIE" ? "movies" : "series") + " were returned by this provider.");
+      if (mapped.length === 0) throw new Error(uiText(uiLanguage, mode === "MOVIE" ? "noMovies" : "noSeries"));
       setChannels(mapped);
       setCatalogueMode(mode);
       setQuery("");
       setSelectedCategory("All");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load this catalogue.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "catalogueLoadFailed"));
     } finally {
       setLoading(false);
     }
@@ -1225,13 +1229,14 @@ export default function App() {
     try {
       const rows = await fetchProviderJson<XtreamLiveStream[]>(
         buildXtreamApiUrl(credentials, "get_live_streams").toString(),
-        "Live channel request",
+        uiText(uiLanguage, "liveRequest"),
+        uiLanguage,
       );
       const live = rows.map((row) => {
         const id = String(row.stream_id);
-        return { id: "xt-live:" + id, name: row.name || "Channel " + id, logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
+        return { id: "xt-live:" + id, name: row.name || uiText(uiLanguage, "unnamedChannel", { id }), logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
       });
-      if (live.length === 0) throw new Error("No live channels were returned by this provider.");
+      if (live.length === 0) throw new Error(uiText(uiLanguage, "noLiveChannels"));
       setChannels(live);
       setCatalogueMode("TV");
       seriesRequestGenerationRef.current.invalidate();
@@ -1240,7 +1245,7 @@ export default function App() {
       setQuery("");
       setSelectedCategory("All");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not load live channels.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "liveLoadFailed"));
     } finally {
       setLoading(false);
     }
@@ -1248,7 +1253,7 @@ export default function App() {
   async function openSeries(series: PlaylistChannel) {
     if (!credentials) return;
     if (isKidsProfile && isAdultContent(series.name, series.groupTitle)) {
-      setError("This series is hidden by Kids Mode.");
+      setError(uiText(uiLanguage, "seriesKidsHidden"));
       return;
     }
     setError("");
@@ -1259,7 +1264,8 @@ export default function App() {
       const id = series.id.replace("xt-series:", "");
       const seriesInfo = await fetchProviderJson<unknown>(
         buildXtreamApiUrl(credentials, "get_series_info", { series_id: id }).toString(),
-        "Episode request",
+        uiText(uiLanguage, "episodeRequest"),
+        uiLanguage,
       );
       const episodes = filterAdultContent(
         parseXtreamSeriesEpisodes(seriesInfo),
@@ -1269,38 +1275,39 @@ export default function App() {
       );
       if (episodes.length === 0) {
         throw new Error(isKidsProfile
-          ? "No episodes are available under Kids Mode."
-          : "No playable episodes were returned for this series.");
+          ? uiText(uiLanguage, "noKidsEpisodes")
+          : uiText(uiLanguage, "noEpisodes"));
       }
       if (!seriesRequestGenerationRef.current.isCurrent(requestGeneration)) return;
       setSeriesEpisodes(episodes.map((episode) => ({
         id: "xt-episode:" + episode.id,
         name: episode.title,
         logoUrl: null,
-        groupTitle: "Season " + episode.season + " · Episode " + (episode.episodeNumber || "—"),
+        groupTitle: uiText(uiLanguage, "seasonEpisode", { season: episode.season, episode: episode.episodeNumber || "—" }),
         streamUrl: buildXtreamStreamUrl(credentials, "series", episode.id + "." + episode.containerExtension),
         epgChannelId: null,
         type: "MOVIE" as const,
       })));
     } catch (reason) {
       if (seriesRequestGenerationRef.current.isCurrent(requestGeneration)) {
-        setError(reason instanceof Error ? reason.message : "Could not load series episodes.");
+        setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "episodesLoadFailed"));
       }
     }
   }
   async function playChannel(channel: PlaylistChannel, isRetry = false) {
     if (isKidsProfile && isAdultContent(channel.name, channel.groupTitle)) {
-      setError("This item is hidden by Kids Mode.");
+      setError(uiText(uiLanguage, "kidsHidden"));
       return;
     }
     if (!playerRef.current || !playerReady) {
-      setError("The media player is still initializing. Try again in a moment.");
+      setError(uiText(uiLanguage, "playerInitializing"));
       return;
     }
     stopPlayback();
     if (!isRetry) playbackRetryAttemptRef.current = 0;
     const generation = ++playbackGenerationRef.current;
-    const adaptiveType = getAdaptiveStreamType(channel.streamUrl);
+    const adaptiveType = getAdaptiveStreamType(channel.streamUrl) ?? await resolveAdaptiveStreamType(channel.streamUrl);
+    if (generation !== playbackGenerationRef.current) return;
     const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
     setError("");
     setSelectedChannel(channel);
@@ -1358,13 +1365,13 @@ export default function App() {
       if (generation !== playbackGenerationRef.current) return;
       if (shouldRetryPlayback(reason) && canRetryPlayback(playbackRetryAttemptRef.current)) {
         playbackRetryAttemptRef.current += 1;
-        setError(`Connection interrupted. Retrying automatically (${playbackRetryAttemptRef.current}/3)…`);
+        setError(uiText(uiLanguage, "retryingPlayback", { attempt: playbackRetryAttemptRef.current }));
         await new Promise<void>((resolve) => { setTimeout(() => resolve(), playbackRetryDelayMs(playbackRetryAttemptRef.current)); });
         if (generation !== playbackGenerationRef.current) return;
         await playChannel(channel, true);
         return;
       }
-      setError(reason instanceof Error ? reason.message : "Playback could not start on this Vega device.");
+      setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "playbackStartFailed"));
     }
   }
 
@@ -1372,20 +1379,20 @@ export default function App() {
     setPremiumVisible(true);
     setPremiumBusy(true);
     if (!licensingClient.isConfigured) {
-      setPremiumStatus("DRIFT licensing is not configured in this Vega build.");
+      setPremiumStatus(uiText(uiLanguage, "licensingUnconfigured"));
       setPremiumBusy(false);
       return;
     }
     try {
       const device = await licensingClient.register();
       setPremiumDeviceCode(device.deviceId);
-      setPremiumStatus(await licensingClient.refreshEntitlement());
+      setPremiumStatus(await licensingClient.refreshEntitlement(uiLanguage));
     } catch (reason) {
-      setPremiumStatus(reason instanceof Error ? reason.message : "Device registration failed.");
+      setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "deviceRegisterFailed"));
     } finally {
       setPremiumBusy(false);
     }
-  }, [licensingClient]);
+  }, [licensingClient, uiLanguage]);
 
   const createPremiumActivation = useCallback(async () => {
     setPremiumBusy(true);
@@ -1393,24 +1400,24 @@ export default function App() {
       const pairing = await licensingClient.createPairing();
       setPremiumUrl(pairing.activationUrl);
       setPremiumQrMatrix(createQrMatrix(pairing.activationUrl));
-      setPremiumStatus("Scan this QR code with your phone. The pairing link expires in ten minutes.");
+      setPremiumStatus(uiText(uiLanguage, "scanQr"));
     } catch (reason) {
-      setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
+      setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "activationLinkFailed"));
     } finally {
       setPremiumBusy(false);
     }
-  }, [licensingClient]);
+  }, [licensingClient, uiLanguage]);
 
   const refreshPremium = useCallback(async () => {
     setPremiumBusy(true);
     try {
-      setPremiumStatus(await licensingClient.refreshEntitlement());
+      setPremiumStatus(await licensingClient.refreshEntitlement(uiLanguage));
     } catch (reason) {
-      setPremiumStatus(reason instanceof Error ? reason.message : "Licence refresh failed.");
+      setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "licenceRefreshFailed"));
     } finally {
       setPremiumBusy(false);
     }
-  }, [licensingClient]);
+  }, [licensingClient, uiLanguage]);
 
   return (
     <SafeAreaView style={styles.root}>
@@ -1444,10 +1451,10 @@ export default function App() {
           </View>
           <Text style={styles.muted}>{uiText(uiLanguage, "trialBody")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "premiumOnly")}</Text>
-          <Text style={styles.deviceCode}>{uiText(uiLanguage, "deviceIdLabel")}: {premiumDeviceCode}</Text>
+          <Text style={styles.deviceCode}>{uiText(uiLanguage, "deviceIdLabel")}: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "generatedId")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "boundLicence")}</Text>
-          <Text style={styles.muted}>{premiumStatus}</Text>
+          <Text style={styles.muted}>{premiumStatus || uiText(uiLanguage, "openToRegister")}</Text>
           <View style={styles.modeRow}>
             <Pressable focusable disabled={premiumBusy || !premiumDeviceCode.startsWith("DRFT-")} onPress={() => void createPremiumActivation()} style={styles.primaryButton}>
               <Text style={styles.buttonText}>{premiumBusy ? uiText(uiLanguage, "pleaseWait") : uiText(uiLanguage, "createActivation")}</Text>
@@ -1573,7 +1580,7 @@ export default function App() {
             </Pressable>
             <Pressable focusable onPress={() => {
               if (!subtitleUrl.trim()) {
-                setError("Enter an HTTPS subtitle URL first.");
+                setError(uiText(uiLanguage, "needSubtitleUrl"));
                 return;
               }
               void fetch(subtitleUrl.trim()).then((response) => response.text()).then((text) => {
@@ -1783,12 +1790,12 @@ export default function App() {
               focusable
               onPress={() => {
                 if (profiles.length >= MAX_PROFILES) {
-                  setError("DRIFT supports up to 8 profiles.");
+                  setError(uiText(uiLanguage, "profileLimit"));
                   return;
                 }
                 const name = validatedProfileName(profileName);
                 if (!name) {
-                  setError("Enter a profile name of 1 to 24 characters.");
+                  setError(uiText(uiLanguage, "profileNameInvalid"));
                   return;
                 }
                 try {
@@ -1798,7 +1805,7 @@ export default function App() {
                   setProfileName("");
                   setError("");
                 } catch (profileError) {
-                  setError(profileError instanceof Error ? profileError.message : "The profile could not be created.");
+                  setError(profileError instanceof Error ? profileError.message : uiText(uiLanguage, "profileCreateFailed"));
                 }
               }}
               style={styles.secondaryButton}
@@ -1810,7 +1817,7 @@ export default function App() {
               onPress={() => {
                 const name = validatedProfileName(profileName);
                 if (!name) {
-                  setError("Enter a profile name of 1 to 24 characters.");
+                  setError(uiText(uiLanguage, "profileNameInvalid"));
                   return;
                 }
                 const next = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, name } : profile);
@@ -1826,7 +1833,7 @@ export default function App() {
               focusable
               onPress={() => {
                 if (activeProfileId === DEFAULT_PROFILE.id) {
-                  setError("The Default profile cannot be deleted.");
+                  setError(uiText(uiLanguage, "defaultProfileLocked"));
                   return;
                 }
                 if (isKidsProfile) {
@@ -1933,7 +1940,7 @@ export default function App() {
                 onPress={() => setSelectedCategory(item)}
                 style={[styles.categoryButton, selectedCategory === item && styles.categoryActive]}
               >
-                <Text style={styles.buttonText}>{item}</Text>
+                <Text style={styles.buttonText}>{item === "All" ? uiText(uiLanguage, "all") : item}</Text>
               </Pressable>
             )}
           />
@@ -1949,7 +1956,7 @@ export default function App() {
             <View style={styles.modeRow}>
               {searchHistory.map((item) => (
                 <Pressable key={item} focusable onPress={() => setQuery(item)} style={styles.categoryButton}>
-                  <Text style={styles.buttonText}>{item}</Text>
+                  <Text style={styles.buttonText}>{item === "All" ? uiText(uiLanguage, "all") : item}</Text>
                 </Pressable>
               ))}
             </View>

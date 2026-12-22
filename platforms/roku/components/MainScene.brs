@@ -191,7 +191,7 @@ sub restoreSavedSource()
     if m.savedSources.Count() = 0 then return
     m.savedSourceIndex = 0
     applySavedSource(m.savedSources[0])
-    m.status.text = "Saved source details restored. Press Connect to load your catalogue, or Next saved source to switch."
+    m.status.text = rokuUiText("sourceRestored")
 end sub
 
 sub applySavedSource(saved as Object)
@@ -251,13 +251,13 @@ sub persistEncryptedSources(sources as Object)
     bytes.FromAsciiString(FormatJson({ sources: sources }))
     crypto = CreateObject("roDeviceCrypto")
     if crypto = invalid
-        m.status.text = "Connected, but this Roku device does not support encrypted source persistence."
+        m.status.text = rokuUiText("encryptUnsupported")
         return
     end if
 
     encrypted = crypto.Encrypt(bytes, "device")
     if encrypted = invalid
-        m.status.text = "Connected, but DRIFT could not securely save the source on this device."
+        m.status.text = rokuUiText("encryptFailed")
         return
     end if
 
@@ -303,13 +303,13 @@ end function
 
 sub onNextSavedSource()
     if m.savedSources.Count() = 0
-        m.status.text = "No saved sources are stored on this device."
+        m.status.text = rokuUiText("noSavedSources")
         return
     end if
     m.savedSourceIndex = m.savedSourceIndex + 1
     if m.savedSourceIndex >= m.savedSources.Count() then m.savedSourceIndex = 0
     applySavedSource(m.savedSources[m.savedSourceIndex])
-    m.status.text = "Saved source " + StrI(m.savedSourceIndex + 1) + " of " + StrI(m.savedSources.Count()) + " restored. Press Connect to load it."
+    m.status.text = rokuUiText("sourceRestored")
 end sub
 
 sub onClearSavedSource()
@@ -341,9 +341,9 @@ sub onClearSavedSource()
     m.xmltvUrl.text = ""
     if m.savedSources.Count() > 0
         applySavedSource(m.savedSources[0])
-        m.status.text = "Selected saved source removed. Another saved source is ready to connect."
+        m.status.text = rokuUiText("sourceRemovedNext")
     else
-        m.status.text = "Saved source details cleared from this device."
+        m.status.text = rokuUiText("sourceCleared")
     end if
 end sub
 
@@ -373,8 +373,8 @@ sub onAvailableTracksChanged()
     subtitleCount = 0
     if m.video.availableAudioTracks <> invalid then audioCount = m.video.availableAudioTracks.Count()
     if m.video.availableSubtitleTracks <> invalid then subtitleCount = m.video.availableSubtitleTracks.Count()
-    m.audioTrackButton.text = "Audio tracks: " + StrI(audioCount)
-    m.subtitleTrackButton.text = "Subtitles: " + StrI(subtitleCount)
+    m.audioTrackButton.text = rokuUiText("audioTracksCount") + StrI(audioCount)
+    m.subtitleTrackButton.text = rokuUiText("subtitlesCount") + StrI(subtitleCount)
 end sub
 
 sub applyAspectRatio()
@@ -382,17 +382,17 @@ sub applyAspectRatio()
         m.video.translation = [-160, -90]
         m.video.width = 2240
         m.video.height = 1260
-        m.aspectRatioButton.text = "Fill"
+        m.aspectRatioButton.text = rokuUiText("fill")
     else if m.aspectRatioMode = "stretch"
         m.video.translation = [0, 0]
         m.video.width = 1920
         m.video.height = 1080
-        m.aspectRatioButton.text = "Stretch"
+        m.aspectRatioButton.text = rokuUiText("stretch")
     else
         m.video.translation = [0, 0]
         m.video.width = 1920
         m.video.height = 1080
-        m.aspectRatioButton.text = "Fit"
+        m.aspectRatioButton.text = rokuUiText("fit")
     end if
 end sub
 
@@ -410,7 +410,7 @@ end sub
 sub onCycleAudioTrack()
     tracks = m.video.availableAudioTracks
     if tracks = invalid or tracks.Count() = 0
-        m.status.text = "This stream has no selectable audio tracks."
+        m.status.text = rokuUiText("noAudioTracks")
         return
     end if
     m.audioTrackIndex = m.audioTrackIndex + 1
@@ -418,7 +418,7 @@ sub onCycleAudioTrack()
     track = tracks[m.audioTrackIndex]
     if track <> invalid and track.DoesExist("Track")
         m.video.audioTrack = track.Track
-        m.status.text = "Audio track " + StrI(m.audioTrackIndex + 1) + " of " + StrI(tracks.Count())
+        m.status.text = rokuUiText("audio") + " " + StrI(m.audioTrackIndex + 1) + "/" + StrI(tracks.Count())
     end if
 end sub
 
@@ -426,7 +426,7 @@ sub onCycleSubtitleTrack()
     tracks = m.video.availableSubtitleTracks
     if tracks = invalid or tracks.Count() = 0
         m.video.globalCaptionMode = "Off"
-        m.status.text = "This stream has no selectable subtitles."
+        m.status.text = rokuUiText("noSubtitleTracks")
         return
     end if
     m.subtitleTrackIndex = m.subtitleTrackIndex + 1
@@ -434,25 +434,25 @@ sub onCycleSubtitleTrack()
         m.subtitleTrackIndex = -1
         m.video.subtitleTrack = ""
         m.video.globalCaptionMode = "Off"
-        m.status.text = "Subtitles off."
+        m.status.text = rokuUiText("subtitlesOff")
         return
     end if
     track = tracks[m.subtitleTrackIndex]
     if track <> invalid and track.DoesExist("TrackName")
         m.video.globalCaptionMode = "On"
         m.video.subtitleTrack = track.TrackName
-        m.status.text = "Subtitle track " + StrI(m.subtitleTrackIndex + 1) + " of " + StrI(tracks.Count())
+        m.status.text = rokuUiText("subtitles") + " " + StrI(m.subtitleTrackIndex + 1) + "/" + StrI(tracks.Count())
     end if
 end sub
 
 sub onConnect()
     url = trimWhitespace(m.urlField.text)
     if not isHttpUrl(url)
-        m.status.text = "Enter a valid HTTP or HTTPS playlist URL."
+        m.status.text = rokuUiText("invalidPlaylist")
         return
     end if
 
-    m.status.text = "Loading M3U playlist…"
+    m.status.text = rokuUiText("loadingPlaylist")
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
@@ -477,6 +477,7 @@ sub onConnect()
 
     m.playlistTask = CreateObject("roSGNode", "PlaylistTask")
     m.playlistTask.url = url
+    m.playlistTask.uiLanguage = m.uiLanguage
     m.playlistTask.observeField("channels", "onPlaylistLoaded")
     m.playlistTask.observeField("error", "onPlaylistError")
     m.playlistTask.control = "RUN"
@@ -488,15 +489,15 @@ sub onXtreamConnect()
     password = m.xtreamPassword.text
 
     if not isHttpUrl(server)
-        m.status.text = "Enter a valid HTTP or HTTPS Xtream server URL."
+        m.status.text = rokuUiText("invalidXtream")
         return
     end if
     if username = "" or password = ""
-        m.status.text = "Enter both your Xtream username and password."
+        m.status.text = rokuUiText("needXtreamCreds")
         return
     end if
 
-    m.status.text = "Connecting to Xtream and loading live channels…"
+    m.status.text = rokuUiText("connectingXtream")
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
@@ -518,6 +519,7 @@ sub onXtreamConnect()
     m.channelList.content = CreateObject("roSGNode", "ContentNode")
 
     m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
+    m.xtreamTask.uiLanguage = m.uiLanguage
     m.xtreamTask.server = server
     m.xtreamTask.username = username
     m.xtreamTask.password = password
@@ -533,15 +535,15 @@ sub onPlaylistLoaded()
     hideXtreamModeButtons()
     m.showingEpisodes = false
     m.seriesParentContent = invalid
-    showChannels(m.playlistTask.channels, "M3U playlist")
+    showChannels(m.playlistTask.channels, rokuUiText("m3uPlaylist"))
     loadEpgGuide()
 end sub
 
 sub onXtreamLoaded()
     mode = m.xtreamTask.mode
     if mode = "episodes"
-        showChannels(m.xtreamTask.channels, "Series episodes")
-        m.status.text = "Episodes for " + m.seriesTitle + ". Press Back to return to the series catalogue."
+        showChannels(m.xtreamTask.channels, rokuUiText("seriesEpisodes"))
+        m.status.text = rokuUiText("series") + ": " + m.seriesTitle
         return
     end if
 
@@ -550,11 +552,11 @@ sub onXtreamLoaded()
     persistActiveSource("Xtream", "", m.xtreamServer.text, m.xtreamUsername.text, m.xtreamPassword.text, m.xmltvUrl.text)
     showXtreamModeButtons()
     if mode = "movie"
-        showChannels(m.xtreamTask.channels, "Xtream movies")
+        showChannels(m.xtreamTask.channels, rokuUiText("xtreamMovies"))
     else if mode = "series"
-        showChannels(m.xtreamTask.channels, "Xtream series")
+        showChannels(m.xtreamTask.channels, rokuUiText("xtreamSeries"))
     else
-        showChannels(m.xtreamTask.channels, "Xtream live TV")
+        showChannels(m.xtreamTask.channels, rokuUiText("xtreamLive"))
         loadEpgGuide()
     end if
 end sub
@@ -583,8 +585,9 @@ sub loadXtreamMode(mode as String, seriesId as String)
         m.continueParentChannels = invalid
         m.continueParentSourceName = ""
     end if
-    m.status.text = "Loading Xtream " + mode + " catalogue…"
+    m.status.text = rokuUiText("connectingXtream")
     m.xtreamTask = CreateObject("roSGNode", "XtreamTask")
+    m.xtreamTask.uiLanguage = m.uiLanguage
     m.xtreamTask.server = trimWhitespace(m.xtreamServer.text)
     m.xtreamTask.username = trimWhitespace(m.xtreamUsername.text)
     m.xtreamTask.password = m.xtreamPassword.text
@@ -609,7 +612,7 @@ end sub
 
 sub showChannels(channels as Dynamic, sourceName as String)
     if channels = invalid or channels.Count() = 0
-        m.status.text = "No playable entries were found."
+        m.status.text = rokuUiText("noPlayable")
         return
     end if
     m.allChannels = channels
@@ -676,25 +679,25 @@ sub renderCatalogue()
     m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingContinue
     m.continueWatchingButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingRecent
     if m.showingFavorites
-        m.favoritesButton.text = "All Channels"
+        m.favoritesButton.text = rokuUiText("allChannels")
     else
         m.favoritesButton.text = rokuUiText("favourites")
     end if
     if m.showingRecent
-        m.recentlyWatchedButton.text = "All Channels"
+        m.recentlyWatchedButton.text = rokuUiText("allChannels")
     else
         m.recentlyWatchedButton.text = rokuUiText("recent")
     end if
     if m.showingContinue
-        m.continueWatchingButton.text = "All Videos"
+        m.continueWatchingButton.text = rokuUiText("allVideos")
     else
         m.continueWatchingButton.text = rokuUiText("continue")
     end if
     updateFavoriteButton()
     if filteredCount = 0
-        m.status.text = "No " + m.catalogueSourceName + " entries match these filters."
+        m.status.text = rokuUiText("noPlayable")
     else
-        m.status.text = StrI(filteredCount) + " of " + StrI(m.allChannels.Count()) + " " + m.catalogueSourceName + " entries. Select a playable item."
+        m.status.text = StrI(filteredCount) + " " + rokuUiText("ofWord") + " " + StrI(m.allChannels.Count()) + " " + m.catalogueSourceName + " " + rokuUiText("entriesSelect")
     end if
 end sub
 
@@ -722,10 +725,10 @@ sub onFavoritesCatalogue()
         m.showingFavorites = false
         m.favoriteParentChannels = invalid
         m.favoriteParentSourceName = ""
-        m.status.text = "No favourites in the current source."
+        m.status.text = rokuUiText("noFavourites")
         return
     end if
-    showChannels(favorites, "Favourites")
+    showChannels(favorites, rokuUiText("favourites"))
     m.showingFavorites = true
     renderCatalogue()
 end sub
@@ -755,10 +758,10 @@ sub onRecentlyWatchedCatalogue()
     if recent.Count() = 0
         m.recentParentChannels = invalid
         m.recentParentSourceName = ""
-        m.status.text = "No recently watched items in the current catalogue."
+        m.status.text = rokuUiText("noRecent")
         return
     end if
-    showChannels(recent, "Recently watched")
+    showChannels(recent, rokuUiText("recentlyWatchedTitle"))
     m.showingRecent = true
     renderCatalogue()
 end sub
@@ -785,10 +788,10 @@ sub onContinueWatchingCatalogue()
     if resumable.Count() = 0
         m.continueParentChannels = invalid
         m.continueParentSourceName = ""
-        m.status.text = "No items are ready to continue in the current catalogue."
+        m.status.text = rokuUiText("noContinue")
         return
     end if
-    showChannels(resumable, "Continue Watching")
+    showChannels(resumable, rokuUiText("continue"))
     m.showingContinue = true
     renderCatalogue()
 end sub
@@ -887,15 +890,15 @@ end function
 
 sub onToggleFavorite()
     if m.selectedChannelId = ""
-        m.status.text = "Select a channel or movie first."
+        m.status.text = rokuUiText("selectFirst")
         return
     end if
     if m.favorites.DoesExist(m.selectedChannelId)
         m.favorites.Delete(m.selectedChannelId)
-        m.status.text = "Removed from favourites."
+        m.status.text = rokuUiText("removedFavourite")
     else
         m.favorites[m.selectedChannelId] = true
-        m.status.text = "Added to favourites."
+        m.status.text = rokuUiText("addedFavourite")
     end if
     saveFavoriteIds(m.favorites, m.favoriteSourceKey)
     updateFavoriteButton()
@@ -909,9 +912,9 @@ sub updateFavoriteButton()
     end if
     m.toggleFavoriteButton.visible = true
     if m.favorites.DoesExist(m.selectedChannelId)
-        m.toggleFavoriteButton.text = "Remove Favourite"
+        m.toggleFavoriteButton.text = rokuUiText("removeFavourite")
     else
-        m.toggleFavoriteButton.text = "Add Favourite"
+        m.toggleFavoriteButton.text = rokuUiText("addFavourite")
     end if
 end sub
 
@@ -975,7 +978,7 @@ end sub
 sub onPlaylistError()
     message = m.playlistTask.error
     if message = invalid or message = ""
-        message = "Could not load this playlist."
+        message = rokuUiText("playlistLoadFailed")
     end if
     m.status.text = message
 end sub
@@ -983,7 +986,7 @@ end sub
 sub onXtreamError()
     message = m.xtreamTask.error
     if message = invalid or message = ""
-        message = "Could not connect to this Xtream provider."
+        message = rokuUiText("xtreamConnectFailed")
     end if
     m.status.text = message
 end sub
@@ -1024,27 +1027,15 @@ sub onChannelSelected()
     end if
 
     if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description)
-        m.status.text = "This item is hidden by Kids Mode."
+        m.status.text = rokuUiText("kidsHidden")
         return
     end if
 
     if contentType = "TV" then loadEpgForItem(item)
     streamUrl = item.url
-    path = LCase(streamUrl)
-    queryIndex = Instr(1, path, "?")
-    if queryIndex > 0 then path = Left(path, queryIndex - 1)
-    fragmentIndex = Instr(1, path, "#")
-    if fragmentIndex > 0 then path = Left(path, fragmentIndex - 1)
-
-    streamFormat = ""
-    if Right(path, 5) = ".m3u8"
-        streamFormat = "hls"
-    else if Right(path, 4) = ".mp4"
-        streamFormat = "mp4"
-    else if Right(path, 4) = ".mpd"
-        streamFormat = "dash"
-    else
-        m.status.text = "This Roku player supports HLS, MP4 and DASH URLs. This stream needs a platform-specific format adapter."
+    streamFormat = rokuStreamFormat(streamUrl)
+    if streamFormat = ""
+        m.status.text = rokuUiText("unsupportedFormat")
         return
     end if
 
@@ -1083,9 +1074,10 @@ end sub
 sub loadEpgGuide()
     feedUrl = trimWhitespace(m.xmltvUrl.text)
     if feedUrl = "" then return
-    m.epgNow.text = "Loading TV guide…"
+    m.epgNow.text = rokuUiText("loadingGuide")
     m.epgNext.text = ""
     m.epgTask = CreateObject("roSGNode", "EpgTask")
+    m.epgTask.uiLanguage = m.uiLanguage
     m.epgTask.url = feedUrl
     m.epgTask.observeField("guide", "onEpgGuideLoaded")
     m.epgTask.observeField("error", "onEpgError")
@@ -1108,30 +1100,30 @@ sub onEpgGuideLoaded()
     if m.selectedEpgChannelId <> ""
         displayEpgForChannel(m.selectedEpgChannelId)
     else
-        m.epgNow.text = "TV guide loaded. Select a channel with an EPG ID."
+        m.epgNow.text = rokuUiText("guideLoaded")
         m.epgNext.text = ""
     end if
 end sub
 
 sub displayEpgForChannel(channelId as String)
     if m.epgGuide = invalid or not m.epgGuide.DoesExist(channelId)
-        m.epgNow.text = "Now: No programme information for this channel."
+        m.epgNow.text = rokuUiText("noProgrammeInfo")
         m.epgNext.text = ""
         return
     end if
     entry = m.epgGuide[channelId]
     if entry.currentTitle = ""
-        m.epgNow.text = "Now: No current programme found."
+        m.epgNow.text = rokuUiText("noCurrentProgramme")
     else
-        m.epgNow.text = "Now: " + entry.currentTitle
+        m.epgNow.text = rokuUiText("nowPrefix") + entry.currentTitle
         if entry.currentDescription <> invalid and entry.currentDescription <> ""
             m.epgNow.text = m.epgNow.text + " — " + entry.currentDescription
         end if
     end if
     if entry.nextTitle = ""
-        m.epgNext.text = "Next: No upcoming programme found."
+        m.epgNext.text = rokuUiText("noNextProgramme")
     else
-        m.epgNext.text = "Next: " + entry.nextTitle
+        m.epgNext.text = rokuUiText("nextPrefix") + entry.nextTitle
         if entry.nextDescription <> invalid and entry.nextDescription <> ""
             m.epgNext.text = m.epgNext.text + " — " + entry.nextDescription
         end if
@@ -1141,7 +1133,7 @@ end sub
 sub onEpgError()
     message = m.epgTask.error
     if message <> invalid and message <> ""
-        m.epgNow.text = "TV guide unavailable: " + message
+        m.epgNow.text = rokuUiText("guideUnavailable") + message
         m.epgNext.text = ""
     end if
 end sub
@@ -1156,12 +1148,12 @@ sub onVideoStateChanged()
             m.playbackRetryCount = m.playbackRetryCount + 1
             delaySeconds = 2.0
             if m.playbackRetryCount = 2 then delaySeconds = 4.0
-            m.status.text = "Playback interrupted. Retrying (" + StrI(m.playbackRetryCount) + "/2)…"
+            m.status.text = rokuUiText("playbackFailed") + " (" + StrI(m.playbackRetryCount) + "/2)"
             m.playbackRetryTimer.duration = delaySeconds
             m.playbackRetryTimer.control = "start"
         else
             m.pendingRecentId = ""
-            m.status.text = "Roku could not play this stream after two retries. Check the URL, codec and device support."
+            m.status.text = rokuUiText("playbackFailed")
             showPlayerControls(false)
         end if
     else if m.video.state = "finished"
@@ -1220,7 +1212,7 @@ sub onCyclePlaybackSpeed()
     if m.video.hasField("playbackSpeed")
         m.video.playbackSpeed = m.playbackSpeed
     else
-        m.status.text = "This Roku firmware does not expose playback speed. Playback continues at the default rate."
+        m.status.text = rokuUiText("noPlaybackSpeed")
     end if
 end sub
 
@@ -1290,7 +1282,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.seriesParentWasContinue = false
         showXtreamModeButtons()
         renderCatalogue()
-        m.status.text = "Series catalogue. Select a series to view its episodes."
+        m.status.text = rokuUiText("seriesCatalogue")
         m.channelList.SetFocus(true)
         return true
     end if
@@ -1326,8 +1318,8 @@ sub onPremiumOpen()
     m.premiumPanel.visible = true
     m.premiumQr.visible = false
     m.premiumActivationUrl.text = ""
-    m.premiumDeviceId.text = "DRIFT Device ID: Registering…"
-    m.premiumStatus.text = "Creating a secure device registration…"
+    m.premiumDeviceId.text = rokuUiText("deviceIdRegistering")
+    m.premiumStatus.text = rokuUiText("creatingRegistration")
     startPremiumTask("register")
     m.premiumCreateQrButton.setFocus(true)
 end sub
@@ -1348,11 +1340,12 @@ end sub
 sub startPremiumTask(action as String)
     config = getDriftSupabaseConfig()
     if config = invalid then
-        m.premiumStatus.text = "DRIFT activation configuration is unavailable."
+        m.premiumStatus.text = rokuUiText("activationConfigUnavailable")
         return
     end if
 
     m.premiumTask = CreateObject("roSGNode", "LicensingTask")
+    m.premiumTask.uiLanguage = m.uiLanguage
     m.premiumTask.action = action
     m.premiumTask.supabaseUrl = config.url
     m.premiumTask.anonKey = config.anonKey
@@ -1362,7 +1355,7 @@ end sub
 
 sub onPremiumTaskDone()
     if m.premiumTask = invalid or m.premiumTask.result = invalid then
-        m.premiumStatus.text = "The DRIFT licensing service returned no response."
+        m.premiumStatus.text = rokuUiText("licensingNoResponse")
         return
     end if
 
@@ -1373,7 +1366,7 @@ sub onPremiumTaskDone()
     end if
 
     if result.deviceId <> invalid and result.deviceId <> "" then
-        m.premiumDeviceId.text = "DRIFT Device ID: " + result.deviceId
+        m.premiumDeviceId.text = rokuUiText("deviceIdPrefix") + result.deviceId
     end if
     if result.status <> invalid and result.status <> "" then
         m.premiumStatus.text = result.status
@@ -1382,7 +1375,7 @@ sub onPremiumTaskDone()
         m.premiumQr.text = result.activationUrl
         m.premiumQr.visible = true
         m.premiumActivationUrl.text = result.activationUrl
-        m.premiumStatus.text = "Scan this QR code with your phone. The pairing link expires in ten minutes."
+        m.premiumStatus.text = rokuUiText("scanQr")
     end if
 end sub
 
@@ -1427,7 +1420,7 @@ sub onProfilesOpen()
     m.pendingProfileID = ""
     m.kidsPinField.text = ""
     refreshProfilesSummary()
-    m.profilesStatus.text = "Kids Mode hides provider-labelled adult titles. Leaving Kids Mode requires the PIN."
+    m.profilesStatus.text = rokuUiText("kidsPinHint")
     m.profileUseButton.setFocus(true)
 end sub
 
@@ -1455,7 +1448,7 @@ sub applyActiveProfile(profileId as String)
     rokuSaveActiveProfileID(profileId)
     reloadActiveLibrary()
     refreshProfilesSummary()
-    m.status.text = "Switched profile."
+    m.status.text = rokuUiText("profileSwitched")
 end sub
 
 function selectedCursorProfile() as Object
@@ -1465,13 +1458,13 @@ end function
 
 sub requireKidsPin(action as String, profileId as String)
     if rokuLoadPinRecord() = invalid
-        m.profilesStatus.text = "Set a Kids Mode PIN before leaving Kids Mode."
+        m.profilesStatus.text = rokuUiText("kidsPinRequired")
         m.pendingProfileAction = "savePin"
         return
     end if
     m.pendingProfileAction = action
     m.pendingProfileID = profileId
-    m.profilesStatus.text = "Enter the Kids Mode PIN to continue."
+    m.profilesStatus.text = rokuUiText("enterKidsPin")
     m.kidsPinField.setFocus(true)
 end sub
 
@@ -1487,12 +1480,12 @@ end sub
 
 sub onProfileAdd()
     if m.profiles.Count() >= 8
-        m.profilesStatus.text = "DRIFT supports up to 8 profiles."
+        m.profilesStatus.text = rokuUiText("profileLimit")
         return
     end if
     name = rokuValidatedProfileName(m.profileNameField.text)
     if name = ""
-        m.profilesStatus.text = "Enter a profile name of 1 to 24 characters."
+        m.profilesStatus.text = rokuUiText("profileNameInvalid")
         return
     end if
     profile = { id: rokuNewProfileId(), name: name, kids: false }
@@ -1500,13 +1493,13 @@ sub onProfileAdd()
     rokuSaveProfiles(m.profiles)
     m.profileCursor = m.profiles.Count() - 1
     applyActiveProfile(profile.id)
-    m.profilesStatus.text = "Profile added."
+    m.profilesStatus.text = rokuUiText("profileAdded")
 end sub
 
 sub onProfileRename()
     name = rokuValidatedProfileName(m.profileNameField.text)
     if name = ""
-        m.profilesStatus.text = "Enter a profile name of 1 to 24 characters."
+        m.profilesStatus.text = rokuUiText("profileNameInvalid")
         return
     end if
     profile = selectedCursorProfile()
@@ -1514,13 +1507,13 @@ sub onProfileRename()
     m.profiles[m.profileCursor] = profile
     rokuSaveProfiles(m.profiles)
     refreshProfilesSummary()
-    m.profilesStatus.text = "Profile renamed."
+    m.profilesStatus.text = rokuUiText("profileRenamed")
 end sub
 
 sub onProfileDelete()
     profile = selectedCursorProfile()
     if profile.id = "default"
-        m.profilesStatus.text = "The Default profile cannot be deleted."
+        m.profilesStatus.text = rokuUiText("defaultProfileLocked")
         return
     end if
     if rokuIsKidsProfile(m.profiles, profile.id)
@@ -1540,7 +1533,7 @@ sub deleteProfileById(profileId as String)
     if m.activeProfileID = profileId then applyActiveProfile("default")
     m.profileCursor = 0
     refreshProfilesSummary()
-    m.profilesStatus.text = "Profile deleted."
+    m.profilesStatus.text = rokuUiText("profileDeleted")
 end sub
 
 sub onProfileKidsToggle()
@@ -1554,7 +1547,7 @@ sub onProfileKidsToggle()
     rokuSaveProfiles(m.profiles)
     if profile.id = m.activeProfileID then reloadActiveLibrary()
     refreshProfilesSummary()
-    m.profilesStatus.text = "Kids Mode enabled for this profile."
+    m.profilesStatus.text = rokuUiText("kidsEnabled")
 end sub
 
 sub onKidsPinSubmit()
@@ -1563,35 +1556,35 @@ sub onKidsPinSubmit()
         existing = rokuLoadPinRecord()
         if existing <> invalid
             if not rokuVerifyPin(pin)
-                m.profilesStatus.text = "Enter the current Kids Mode PIN before setting a new one."
+                m.profilesStatus.text = rokuUiText("needCurrentPin")
                 return
             end if
             m.pendingProfileAction = "savePinConfirmed"
             m.kidsPinField.text = ""
-            m.profilesStatus.text = "Enter a new 6-12 digit Kids Mode PIN."
+            m.profilesStatus.text = rokuUiText("needNewPin")
             return
         end if
         if not rokuSavePinRecord(pin)
-            m.profilesStatus.text = "Use a Kids Mode PIN containing 6-12 digits."
+            m.profilesStatus.text = rokuUiText("pinInvalid")
             return
         end if
         m.kidsPinField.text = ""
         m.pendingProfileAction = ""
-        m.profilesStatus.text = "Kids Mode PIN saved."
+        m.profilesStatus.text = rokuUiText("pinSaved")
         return
     end if
     if m.pendingProfileAction = "savePinConfirmed"
         if not rokuSavePinRecord(pin)
-            m.profilesStatus.text = "Use a Kids Mode PIN containing 6-12 digits."
+            m.profilesStatus.text = rokuUiText("pinInvalid")
             return
         end if
         m.kidsPinField.text = ""
         m.pendingProfileAction = ""
-        m.profilesStatus.text = "Kids Mode PIN saved."
+        m.profilesStatus.text = rokuUiText("pinSaved")
         return
     end if
     if not rokuVerifyPin(pin)
-        m.profilesStatus.text = "Incorrect Kids Mode PIN."
+        m.profilesStatus.text = rokuUiText("pinIncorrect")
         return
     end if
     action = m.pendingProfileAction
@@ -1614,7 +1607,7 @@ sub onKidsPinSubmit()
         rokuSaveProfiles(m.profiles)
         if profileId = m.activeProfileID then reloadActiveLibrary()
         refreshProfilesSummary()
-        m.profilesStatus.text = "Kids Mode disabled."
+        m.profilesStatus.text = rokuUiText("kidsDisabled")
     end if
 end sub
 
@@ -1675,25 +1668,30 @@ sub rememberSearch(query as String)
     section.Flush()
 end sub
 
-function rokuUiText(key as String) as String
-    packs = {
-        en: { help: "Help", test: "Test connection", export: "Export sources", import: "Import sources", guide: "TV guide", subtitle: "Load subtitle", live: "Live TV", movies: "Movies", series: "Series", favourites: "Favourites", recent: "Recently Watched", continue: "Continue Watching", profiles: "Profiles", premium: "Premium / Device", connectM3u: "Connect M3U", connectXtream: "Connect Xtream", nextSource: "Next saved source", forgetSource: "Forget saved source", addFavourite: "Add Favourite", kidsOn: "Kids Mode: On", kidsOff: "Kids Mode: Off", autoOn: "Auto refresh: On", autoOff: "Auto refresh: Off", previous: "Previous", next: "Next", restart: "Restart", audio: "Audio track", subtitles: "Subtitles", helpBody: "Add an authorised M3U or Xtream source, then browse Live TV, Movies and Series. Use Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID. DRIFT does not sell channels or playlists." }
-        el: { help: "Βοήθεια", test: "Δοκιμή σύνδεσης", export: "Εξαγωγή πηγών", import: "Εισαγωγή πηγών", guide: "Οδηγός TV", subtitle: "Φόρτωση υποτίτλων", live: "Ζωντανή TV", movies: "Ταινίες", series: "Σειρές", favourites: "Αγαπημένα", recent: "Πρόσφατα", continue: "Συνέχιση", profiles: "Προφίλ", premium: "Premium / Συσκευή", connectM3u: "Σύνδεση M3U", connectXtream: "Σύνδεση Xtream", nextSource: "Επόμενη πηγή", forgetSource: "Διαγραφή πηγής", addFavourite: "Προσθήκη αγαπημένου", kidsOn: "Παιδική λειτουργία: Ναι", kidsOff: "Παιδική λειτουργία: Όχι", autoOn: "Αυτόματη ανανέωση: Ναι", autoOff: "Αυτόματη ανανέωση: Όχι", previous: "Προηγούμενο", next: "Επόμενο", restart: "Επανεκκίνηση", audio: "Ήχος", subtitles: "Υπότιτλοι", helpBody: "Προσθέστε μια εξουσιοδοτημένη πηγή M3U ή Xtream και περιηγηθείτε σε Ζωντανή TV, Ταινίες και Σειρές. Η ενεργοποίηση Premium χρησιμοποιεί το DRIFT Device ID. Το DRIFT δεν πουλά κανάλια ή λίστες." }
-        es: { help: "Ayuda", test: "Probar conexión", export: "Exportar fuentes", import: "Importar fuentes", guide: "Guía de TV", subtitle: "Cargar subtítulos", live: "TV en directo", movies: "Películas", series: "Series", favourites: "Favoritos", recent: "Recientes", continue: "Continuar viendo", profiles: "Perfiles", premium: "Premium / Dispositivo", connectM3u: "Conectar M3U", connectXtream: "Conectar Xtream", nextSource: "Siguiente fuente", forgetSource: "Olvidar fuente", addFavourite: "Añadir favorito", kidsOn: "Modo infantil: Sí", kidsOff: "Modo infantil: No", autoOn: "Actualización automática: Sí", autoOff: "Actualización automática: No", previous: "Anterior", next: "Siguiente", restart: "Reiniciar", audio: "Audio", subtitles: "Subtítulos", helpBody: "Añada una fuente M3U o Xtream autorizada y explore TV en directo, películas y series. La activación Premium usa el ID de dispositivo DRIFT. DRIFT no vende canales ni listas." }
-        fr: { help: "Aide", test: "Tester la connexion", export: "Exporter les sources", import: "Importer les sources", guide: "Guide TV", subtitle: "Charger les sous-titres", live: "TV en direct", movies: "Films", series: "Séries", favourites: "Favoris", recent: "Récents", continue: "Reprendre", profiles: "Profils", premium: "Premium / Appareil", connectM3u: "Connecter M3U", connectXtream: "Connecter Xtream", nextSource: "Source suivante", forgetSource: "Oublier la source", addFavourite: "Ajouter aux favoris", kidsOn: "Mode enfants : Oui", kidsOff: "Mode enfants : Non", autoOn: "Actualisation auto : Oui", autoOff: "Actualisation auto : Non", previous: "Précédent", next: "Suivant", restart: "Recommencer", audio: "Audio", subtitles: "Sous-titres", helpBody: "Ajoutez une source M3U ou Xtream autorisée, puis parcourez la TV en direct, les films et les séries. L’activation Premium utilise l’identifiant DRIFT. DRIFT ne vend pas de chaînes ni de listes." }
-        de: { help: "Hilfe", test: "Verbindung testen", export: "Quellen exportieren", import: "Quellen importieren", guide: "TV-Guide", subtitle: "Untertitel laden", live: "Live-TV", movies: "Filme", series: "Serien", favourites: "Favoriten", recent: "Zuletzt gesehen", continue: "Weiterschauen", profiles: "Profile", premium: "Premium / Gerät", connectM3u: "M3U verbinden", connectXtream: "Xtream verbinden", nextSource: "Nächste Quelle", forgetSource: "Quelle vergessen", addFavourite: "Favorit hinzufügen", kidsOn: "Kindermodus: Ein", kidsOff: "Kindermodus: Aus", autoOn: "Auto-Aktualisierung: Ein", autoOff: "Auto-Aktualisierung: Aus", previous: "Zurück", next: "Als Nächstes", restart: "Neu starten", audio: "Audio", subtitles: "Untertitel", helpBody: "Fügen Sie eine autorisierte M3U- oder Xtream-Quelle hinzu und durchsuchen Sie Live-TV, Filme und Serien. Die Premium-Aktivierung verwendet die DRIFT-Geräte-ID. DRIFT verkauft keine Sender oder Listen." }
-    }
-    language = m.uiLanguage
-    if language = invalid or language = "" then language = "en"
-    pack = packs[language]
-    if pack = invalid then pack = packs.en
-    if pack.DoesExist(key) then return pack[key]
-    return packs.en[key]
-end function
-
 sub applyUiLanguage()
     m.helpButton.text = rokuUiText("help")
-    m.languageButton.text = "Language: " + m.uiLanguage
+    m.languageButton.text = rokuUiText("languagePrefix") + m.uiLanguage
+    tagline = m.top.findNode("tagline")
+    if tagline <> invalid then tagline.text = rokuUiText("tagline")
+    if m.status <> invalid and (m.status.text = "" or m.status.text = "DRIFT is a player only. Add an M3U playlist or Xtream account you are authorised to use.") then m.status.text = rokuUiText("playerOnly")
+    playlistUrl = m.top.findNode("playlistUrl")
+    if playlistUrl <> invalid then playlistUrl.hintText = rokuUiText("hintPlaylist")
+    xtreamServer = m.top.findNode("xtreamServer")
+    if xtreamServer <> invalid then xtreamServer.hintText = rokuUiText("hintServer")
+    xtreamUsername = m.top.findNode("xtreamUsername")
+    if xtreamUsername <> invalid then xtreamUsername.hintText = rokuUiText("hintUsername")
+    xtreamPassword = m.top.findNode("xtreamPassword")
+    if xtreamPassword <> invalid then xtreamPassword.hintText = rokuUiText("hintPassword")
+    xmltvUrl = m.top.findNode("xmltvUrl")
+    if xmltvUrl <> invalid then xmltvUrl.hintText = rokuUiText("hintXmltv")
+    backupField = m.top.findNode("backupField")
+    if backupField <> invalid then backupField.hintText = rokuUiText("hintBackup")
+    subtitleUrl = m.top.findNode("subtitleUrl")
+    if subtitleUrl <> invalid then subtitleUrl.hintText = rokuUiText("hintSubtitle")
+    searchField = m.top.findNode("catalogueSearch")
+    if searchField <> invalid then searchField.hintText = rokuUiText("hintSearch")
+    categoryFilter = m.top.findNode("categoryFilter")
+    if categoryFilter <> invalid then categoryFilter.hintText = rokuUiText("hintCategory")
     m.testConnectionButton.text = rokuUiText("test")
     m.exportSourcesButton.text = rokuUiText("export")
     m.importSourcesButton.text = rokuUiText("import")
@@ -1716,6 +1714,36 @@ sub applyUiLanguage()
     m.restartPlaybackButton.text = rokuUiText("restart")
     m.audioTrackButton.text = rokuUiText("audio")
     m.subtitleTrackButton.text = rokuUiText("subtitles")
+    profilePrev = m.top.findNode("profilePrevButton")
+    if profilePrev <> invalid then profilePrev.text = rokuUiText("previousProfile")
+    profileNext = m.top.findNode("profileNextButton")
+    if profileNext <> invalid then profileNext.text = rokuUiText("nextProfile")
+    profileUse = m.top.findNode("profileUseButton")
+    if profileUse <> invalid then profileUse.text = rokuUiText("useProfile")
+    profileNameField = m.top.findNode("profileNameField")
+    if profileNameField <> invalid then profileNameField.hintText = rokuUiText("profileNameHint")
+    profileAdd = m.top.findNode("profileAddButton")
+    if profileAdd <> invalid then profileAdd.text = rokuUiText("addProfile")
+    profileRename = m.top.findNode("profileRenameButton")
+    if profileRename <> invalid then profileRename.text = rokuUiText("rename")
+    profileDelete = m.top.findNode("profileDeleteButton")
+    if profileDelete <> invalid then profileDelete.text = rokuUiText("delete")
+    profileKids = m.top.findNode("profileKidsButton")
+    if profileKids <> invalid then profileKids.text = rokuUiText("toggleKids")
+    kidsPinField = m.top.findNode("kidsPinField")
+    if kidsPinField <> invalid then kidsPinField.hintText = rokuUiText("kidsPinField")
+    kidsPinSave = m.top.findNode("kidsPinSaveButton")
+    if kidsPinSave <> invalid then kidsPinSave.text = rokuUiText("saveUnlockPin")
+    profilesClose = m.top.findNode("profilesCloseButton")
+    if profilesClose <> invalid then profilesClose.text = rokuUiText("close")
+    premiumTitle = m.top.findNode("premiumTitle")
+    if premiumTitle <> invalid then premiumTitle.text = rokuUiText("premiumTitle")
+    premiumCreate = m.top.findNode("premiumCreateQrButton")
+    if premiumCreate <> invalid then premiumCreate.text = rokuUiText("showQr")
+    premiumRefresh = m.top.findNode("premiumRefreshButton")
+    if premiumRefresh <> invalid then premiumRefresh.text = rokuUiText("refreshLicence")
+    premiumClose = m.top.findNode("premiumCloseButton")
+    if premiumClose <> invalid then premiumClose.text = rokuUiText("close")
     updateAutoRefreshButton()
     updateKidsModeButton()
 end sub
@@ -1758,11 +1786,11 @@ sub onTestConnection()
         body = transfer.GetToString()
         code = transfer.GetResponseCode()
         if body = invalid or body = "" or code < 200 or code >= 300
-            m.status.text = "Connection test failed. Check the playlist URL and network."
+            m.status.text = rokuUiText("testFailed")
         else if Instr(1, body, "#EXTM3U") = 0 and Instr(1, LCase(body), "#extinf") = 0
-            m.status.text = "This address did not return a usable playlist."
+            m.status.text = rokuUiText("testUnusable")
         else
-            m.status.text = "Connection works. The playlist URL responded successfully."
+            m.status.text = rokuUiText("testPlaylistOk")
         end if
         return
     end if
@@ -1770,7 +1798,7 @@ sub onTestConnection()
         username = trimWhitespace(m.xtreamUsername.text)
         password = m.xtreamPassword.text
         if username = "" or password = ""
-            m.status.text = "Enter both your Xtream username and password."
+            m.status.text = rokuUiText("needXtreamCreds")
             return
         end if
         transfer = CreateObject("roUrlTransfer")
@@ -1779,22 +1807,22 @@ sub onTestConnection()
         body = transfer.GetToString()
         code = transfer.GetResponseCode()
         if body = invalid or code < 200 or code >= 300
-            m.status.text = "Xtream connection test failed. Check the server, username and password."
+            m.status.text = rokuUiText("testXtreamFailed")
         else
-            m.status.text = "Connection works. The Xtream server responded successfully."
+            m.status.text = rokuUiText("testXtreamOk")
         end if
         return
     end if
-    m.status.text = "Enter a playlist URL or Xtream server before testing the connection."
+    m.status.text = rokuUiText("testNeedSource")
 end sub
 
 sub onExportSources()
     exported = []
     for each source in m.savedSources
-        record = { name: "Saved source", type: "m3u" }
+        record = { name: rokuUiText("savedSourceName"), type: "m3u" }
         if source.DoesExist("sourceType") and source.sourceType = "Xtream"
             record = {
-                name: "Xtream source"
+                name: rokuUiText("xtreamSourceName")
                 type: "xtream"
                 host: source.server
                 username: source.username
@@ -1806,17 +1834,17 @@ sub onExportSources()
         exported.Push(record)
     end for
     m.backupField.text = FormatJson({ format: "drift-source-backup", version: 1, sources: exported })
-    m.status.text = "Source backup ready. Passwords are not included."
+    m.status.text = rokuUiText("backupReady")
 end sub
 
 sub onImportSources()
     parsed = ParseJson(m.backupField.text)
     if parsed = invalid or type(parsed) <> "roAssociativeArray" or parsed.format <> "drift-source-backup"
-        m.status.text = "This file is not a valid DRIFT source backup."
+        m.status.text = rokuUiText("backupInvalid")
         return
     end if
     if parsed.sources = invalid or type(parsed.sources) <> "roArray" or parsed.sources.Count() = 0
-        m.status.text = "This file is not a valid DRIFT source backup."
+        m.status.text = rokuUiText("backupInvalid")
         return
     end if
     importedCount = 0
@@ -1843,17 +1871,17 @@ sub onImportSources()
         end if
     end for
     persistEncryptedSources(m.savedSources)
-    m.status.text = "Imported " + StrI(importedCount) + " sources. Enter Xtream passwords before connecting."
+    m.status.text = rokuUiText("backupReady")
 end sub
 
 sub onShowGuide()
     if m.selectedEpgChannelId = "" or m.epgGuide = invalid or not m.epgGuide.DoesExist(m.selectedEpgChannelId)
-        m.status.text = "Select a live channel with TV guide data first."
+        m.status.text = rokuUiText("needGuideChannel")
         return
     end if
     upcoming = m.epgGuide[m.selectedEpgChannelId].upcoming
     if upcoming = invalid or upcoming.Count() = 0
-        m.status.text = "No upcoming programmes were found for this channel."
+        m.status.text = rokuUiText("noUpcoming")
         return
     end if
     lines = []
@@ -1864,7 +1892,7 @@ sub onShowGuide()
         end if
         lines.Push(line)
     end for
-    m.status.text = "TV guide: " + lines.Join(" | ")
+    m.status.text = rokuUiText("guide") + ": " + lines.Join(" | ")
 end sub
 
 sub onToggleAutoRefresh()
@@ -1873,10 +1901,10 @@ sub onToggleAutoRefresh()
     updateAutoRefreshButton()
     if m.autoRefreshEnabled
         m.autoRefreshTimer.control = "start"
-        m.status.text = "Automatic catalogue refresh is on."
+        m.status.text = rokuUiText("autoOnStatus")
     else
         m.autoRefreshTimer.control = "stop"
-        m.status.text = "Automatic catalogue refresh is off."
+        m.status.text = rokuUiText("autoOffStatus")
     end if
 end sub
 
@@ -1948,7 +1976,7 @@ end function
 sub onLoadExternalSubtitle()
     url = trimWhitespace(m.subtitleUrl.text)
     if not isHttpUrl(url)
-        m.status.text = "Enter an HTTP or HTTPS subtitle URL first."
+        m.status.text = rokuUiText("needSubtitleUrl")
         return
     end if
     transfer = CreateObject("roUrlTransfer")
@@ -1957,17 +1985,17 @@ sub onLoadExternalSubtitle()
     body = transfer.GetToString()
     code = transfer.GetResponseCode()
     if body = invalid or body = "" or code < 200 or code >= 300
-        m.status.text = "Could not load this subtitle file."
+        m.status.text = rokuUiText("subtitleFailed")
         return
     end if
     m.subtitleCues = parseSubtitleCues(body)
     if m.subtitleCues.Count() = 0
-        m.status.text = "Could not load this subtitle file."
+        m.status.text = rokuUiText("subtitleFailed")
         return
     end if
     m.subtitleCueTimer.control = "start"
     m.externalSubtitleLabel.visible = true
-    m.status.text = "External subtitle file loaded."
+    m.status.text = rokuUiText("subtitleLoaded")
 end sub
 
 sub onSubtitleCueTick()

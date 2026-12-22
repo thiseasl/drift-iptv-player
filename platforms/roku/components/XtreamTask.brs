@@ -10,11 +10,11 @@ sub loadXtreamCatalogue()
     if mode = "" then mode = "live"
 
     if not isValidXtreamServer(server)
-        m.top.error = "Enter a valid HTTP or HTTPS Xtream server URL without embedded credentials, query parameters or fragments."
+        m.top.error = rokuUiText("xtreamServerInvalid")
         return
     end if
     if username = "" or password = ""
-        m.top.error = "Enter both your Xtream username and password."
+        m.top.error = rokuUiText("needXtreamCreds")
         return
     end if
 
@@ -49,7 +49,7 @@ sub loadXtreamCatalogue()
 
     rows = ParseJson(body)
     if rows = invalid or type(rows) <> "roArray"
-        m.top.error = "The Xtream provider returned an invalid catalogue response."
+        m.top.error = rokuUiText("xtreamInvalidCatalogue")
         return
     end if
 
@@ -132,7 +132,7 @@ sub loadXtreamCatalogue()
     end for
 
     if result.Count() = 0
-        m.top.error = "The Xtream provider returned no " + mode + " entries."
+        m.top.error = rokuUiText("xtreamNoEntries")
         return
     end if
     m.top.error = ""
@@ -162,7 +162,7 @@ end function
 
 sub loadSeriesEpisodes(server as String, username as String, password as String, seriesId as String)
     if seriesId = ""
-        m.top.error = "Select a valid series before loading its episodes."
+        m.top.error = rokuUiText("selectSeries")
         return
     end if
 
@@ -172,13 +172,13 @@ sub loadSeriesEpisodes(server as String, username as String, password as String,
 
     details = ParseJson(body)
     if details = invalid or type(details) <> "roAssociativeArray" or not details.DoesExist("episodes") or details.episodes = invalid
-        m.top.error = "The Xtream provider returned no episode catalogue for this series."
+        m.top.error = rokuUiText("noEpisodeCatalogue")
         return
     end if
 
     episodeGroups = details.episodes
     if type(episodeGroups) <> "roAssociativeArray"
-        m.top.error = "The Xtream provider returned an invalid episode catalogue."
+        m.top.error = rokuUiText("invalidEpisodeCatalogue")
         return
     end if
     result = []
@@ -195,7 +195,7 @@ sub loadSeriesEpisodes(server as String, username as String, password as String,
                         end if
                         if extension = "" then extension = "mp4"
 
-                        episodeName = "Episode " + episodeId
+                        episodeName = rokuUiText("unnamedEpisode") + episodeId
                         if episode.DoesExist("title") and episode.title <> invalid
                             episodeName = trimWhitespace(episode.title)
                         end if
@@ -203,8 +203,8 @@ sub loadSeriesEpisodes(server as String, username as String, password as String,
                         if episode.DoesExist("episode_num") and episode.episode_num <> invalid
                             episodeNumber = valueToString(episode.episode_num)
                         end if
-                        seasonLabel = "Season " + seasonKey
-                        if episodeNumber <> "" then seasonLabel = seasonLabel + " · Episode " + episodeNumber
+                        seasonLabel = rokuUiText("seasonPrefix") + seasonKey
+                        if episodeNumber <> "" then seasonLabel = seasonLabel + rokuUiText("episodeInfix") + episodeNumber
 
                         result.Push({
                             id: "xtream-episode-" + episodeId
@@ -222,7 +222,7 @@ sub loadSeriesEpisodes(server as String, username as String, password as String,
     end for
 
     if result.Count() = 0
-        m.top.error = "No playable episodes were returned for this series."
+        m.top.error = rokuUiText("noEpisodes")
         return
     end if
     m.top.error = ""
@@ -240,7 +240,7 @@ function fetchUrl(url as String, description as String) as Dynamic
     body = transfer.GetToString()
     responseCode = transfer.GetResponseCode()
     if body = invalid or body = "" or responseCode < 200 or responseCode >= 300
-        m.top.error = "Could not load the Xtream " + description + ". Check the server, credentials and network connection."
+        m.top.error = rokuUiText("xtreamLoadFailed")
         return invalid
     end if
     return body

@@ -4,6 +4,7 @@ import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
 import { readProtectedSecret, writeProtectedSecret } from "./vega-keyvault";
+import { uiText } from "@drift/web-tv-core";
 import type { VegaSecretStore } from "./vega-secure-storage";
 
 type Session = {
@@ -77,7 +78,7 @@ export class VegaLicensingClient {
       "DRIFT sign-in",
     );
     if (!data.access_token || !data.refresh_token) {
-      throw new Error("DRIFT sign-in returned an incomplete session.");
+      throw new Error(uiText("en", "sessionIncomplete"));
     }
     const session = data as Session;
     await writeLicensingSecret("drift:licensing:session:v1", JSON.stringify(session));
@@ -97,10 +98,10 @@ export class VegaLicensingClient {
       } catch {
         // Never silently create a new anonymous identity: the existing backend
         // device and any paid licence are bound to the identity represented here.
-        throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+        throw new Error(uiText("en", "sessionUnreadable"));
       }
       if (!previous.refresh_token) {
-        throw new Error("The saved DRIFT licensing session is incomplete. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+        throw new Error(uiText("en", "sessionIncompleteSaved"));
       }
       if (!saved.startsWith("v1:")) {
         await writeLicensingSecret("drift:licensing:session:v1", saved);
@@ -129,7 +130,7 @@ export class VegaLicensingClient {
   }
 
   async register(): Promise<VegaDevice> {
-    if (!this.isConfigured) throw new Error("DRIFT licensing is not configured in this Vega build.");
+    if (!this.isConfigured) throw new Error(uiText("en", "licensingUnconfigured"));
     if (this.device) return this.device;
     let installationId = await AsyncStorage.getItem("drift:licensing:installation-id");
     if (!installationId) {
@@ -150,17 +151,17 @@ export class VegaLicensingClient {
     return this.call<VegaPairing>("pairing-create", { deviceId: device.id });
   }
 
-  async refreshEntitlement(): Promise<string> {
+  async refreshEntitlement(language = "en"): Promise<string> {
     const device = await this.register();
     const result = await this.call<{ entitlement: { active: boolean; type: string } }>(
       "entitlement-snapshot",
       { deviceId: device.id },
     );
     if (result.entitlement.active && result.entitlement.type === "FREE_TRIAL") {
-      return "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial.";
+      return uiText(language, "trialActive");
     }
     return result.entitlement.active
-      ? `DRIFT Premium active — ${result.entitlement.type}.`
-      : "This device is currently on the free player tier.";
+      ? uiText(language, "premiumActive", { type: result.entitlement.type })
+      : uiText(language, "freeTier");
   }
 }

@@ -17,7 +17,7 @@ A Premium/Device panel is wired into the Vega client. Configure the public Supab
 - Remote-focus channel list and search.
 - Vega W3C Media Player integration using `VideoPlayer`, with direct URL-mode playback for supported progressive formats and a Shaka/MSE path for adaptive HLS/DASH manifests.
 - Shared playback controls use the Vega media element for play/pause, 10-second seeking and elapsed/duration display where the stream exposes a seekable timeline.
-- HLS manifest URLs ending in `.m3u8` and DASH manifest URLs ending in `.mpd` are routed to Amazon's Vega-patched Shaka Player 4.16.13. Extensionless provider URLs remain on direct URL mode until reliable manifest-type detection is available. HLS sequence mode is enabled for the current IPTV MPEG-TS path.
+- HLS and DASH manifests are routed to Amazon's Vega-patched Shaka Player 4.16.13. Detection uses file suffixes, path or query hints, and a short manifest sniff for extensionless URLs. HLS sequence mode is enabled for the current IPTV MPEG-TS path.
 - Explicit lifecycle deinitialization when the app is backgrounded.
 - Up to eight saved sources restore playlist URLs and Xtream host/username. Provider passwords are held in memory only and are not persisted.
 - Playback retries transient network failures up to three times with bounded backoff.
@@ -37,7 +37,7 @@ npm run test:adaptive-playback
 npm run build:app
 ```
 
-The `pretypecheck` and `prebuild:app` hooks prepare Shaka automatically. The adapter currently classifies manifests by `.m3u8` and `.mpd` URL suffixes; extensionless HLS/DASH endpoints are not automatically detected. CI compilation is not proof of working adaptive playback: real HLS/DASH streams still require a Vega Virtual Device or physical Fire TV Vega test.
+The `pretypecheck` and `prebuild:app` hooks prepare Shaka automatically. The adapter classifies HLS/DASH from file suffixes, path or query hints, and a short manifest sniff for extensionless URLs. CI compilation is not proof of working adaptive playback: real HLS/DASH streams still require a Vega Virtual Device or physical Fire TV Vega test.
 
 ## Build prerequisites
 
@@ -55,11 +55,11 @@ The build produces architecture-specific `.vpkg` packages under `build/`. GitHub
 
 ## Remaining work
 
-- Validate Shaka/MSE HLS/DASH playback and MPEG-TS sequence behavior on Vega Virtual Device and physical Fire TV Vega hardware.
-- Protect Kids Mode with an actual parental lock; the current profile selector and content-label filtering are not a secure parental boundary.
+- Compile the native `DriftKeyVault` TurboModule with the Vega SDK and validate TEE persistence on a retail Fire TV Vega device. A Virtual Device TEE label backed by SoftHSM is not proof of hardware protection.
+- Validate Shaka/MSE HLS/DASH playback, including extensionless manifests, and MPEG-TS sequence behavior on Vega Virtual Device and physical Fire TV Vega hardware.
+- Kids Mode remains a provider-label filter with a salted PIN; it is not a ratings authority.
 - Validate profile-isolated persistent storage and resume behavior on physical Vega devices.
-- Add playback track selection, captions/subtitles, recovery, diagnostics and capability-based codec selection.
-- Complete secure source storage, lifecycle/resume tests, accessibility, localization, store assets, Appstore policy review and physical-device QA.
+- Complete lifecycle/resume tests, accessibility, store assets, Appstore policy review and physical-device QA.
 - Confirm OS 2.0 minimum support against the actual target device matrix.
 
 A TypeScript check does not replace a Vega SDK build, VPKG install, device playback test or Appstore certification.

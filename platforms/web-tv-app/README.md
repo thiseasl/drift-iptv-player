@@ -4,7 +4,7 @@ This folder builds the packaged Samsung Tizen and LG webOS clients, the VIDAA, W
 
 ## DRIFT device licensing
 
-The web TV client includes a device/Premium panel. Before deployment, replace the placeholder values in `public/drift-config.js` with the Supabase project URL and public anon key. Anonymous sign-in must be enabled in Supabase Auth. The client stores an app-generated installation UUID and anonymous refresh session in browser storage, registers the installation, displays its DRIFT Device ID, and can create a short-lived activation link. It never reads or sends a hardware MAC address. The activation link is currently the universal fallback; a QR encoder and physical-TV validation remain release work.
+The web TV client includes a device/Premium panel. Before deployment, replace the placeholder values in `public/drift-config.js` with the Supabase project URL and public anon key. Anonymous sign-in must be enabled in Supabase Auth. The client stores an app-generated installation UUID and anonymous refresh session in browser storage, registers the installation, displays its DRIFT Device ID, and can create a short-lived activation link. It never reads or sends a hardware MAC address. The activation QR is generated locally from the short-lived pairing URL. Physical-TV validation remains release work.
 
 ## Current functionality
 

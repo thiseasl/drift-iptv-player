@@ -84,7 +84,7 @@ async function bootDriftApp(): Promise<void> {
   const supportedPlayerHost = await resolveSupportedPlayerHost();
   if (!supportedPlayerHost) {
     showUnsupportedPlayerHost();
-    throw new Error("DRIFT is available only as an installed app.");
+    throw new Error(uiText(normalizeUiLanguage(localStorage.getItem(UI_LANGUAGE_STORAGE_KEY)), "installedAppOnly"));
   }
   document.getElementById("app")?.removeAttribute("hidden");
   await startDriftApp(supportedPlayerHost);
@@ -123,13 +123,13 @@ async function fetchWithTimeout(
 async function readBoundedPlaylist(response: Response): Promise<string> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_PLAYLIST_BYTES) {
-    throw new Error("The playlist exceeds the 25 MB import limit.");
+    throw new Error(uiText(uiLanguage, "playlistTooLarge"));
   }
 
   if (!response.body || typeof response.body.getReader !== "function" || typeof TextDecoder === "undefined") {
     const text = await response.text();
     if (new Blob([text]).size > MAX_PLAYLIST_BYTES) {
-      throw new Error("The playlist exceeds the 25 MB import limit.");
+      throw new Error(uiText(uiLanguage, "playlistTooLarge"));
     }
     return text;
   }
@@ -145,7 +145,7 @@ async function readBoundedPlaylist(response: Response): Promise<string> {
       receivedBytes += value.byteLength;
       if (receivedBytes > MAX_PLAYLIST_BYTES) {
         await reader.cancel();
-        throw new Error("The playlist exceeds the 25 MB import limit.");
+        throw new Error(uiText(uiLanguage, "playlistTooLarge"));
       }
       chunks.push(decoder.decode(value, { stream: true }));
     }
@@ -164,11 +164,11 @@ async function downloadPlaylist(url: string): Promise<string> {
     : null;
   try {
     const response = await fetch(url, controller ? { signal: controller.signal } : undefined);
-    if (!response.ok) throw new Error(`Playlist request failed (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(uiText(uiLanguage, "playlistHttpFailed", { status: response.status }));
     return await readBoundedPlaylist(response);
   } catch (error) {
     if (controller?.signal.aborted) {
-      throw new Error("The playlist request timed out after 30 seconds.");
+      throw new Error(uiText(uiLanguage, "playlistTimedOut"));
     }
     throw error;
   } finally {
@@ -305,9 +305,9 @@ const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
   playerStatus.textContent = "";
 }, (status) => {
   playerStatus.textContent = status === "buffering"
-    ? "Buffering…"
+    ? uiText(uiLanguage, "buffering")
     : status === "completed"
-      ? "Playback completed."
+      ? uiText(uiLanguage, "playbackCompleted")
       : "";
 });
 
@@ -371,9 +371,9 @@ forgetWindowsCredentialsButton.addEventListener("click", () => {
       passwordInput.value = "";
       usernameInput.value = "";
       serverInput.value = "";
-      formError.textContent = "Saved Xtream credentials were removed from Windows Credential Manager.";
+      formError.textContent = uiText(uiLanguage, "windowsCredsRemoved");
     } catch {
-      formError.textContent = "Windows could not remove the saved credentials. They have been left intact so you can retry.";
+      formError.textContent = uiText(uiLanguage, "windowsCredsRemoveFailed");
     } finally {
       forgetWindowsCredentialsButton.disabled = false;
     }
@@ -436,7 +436,7 @@ toggleKidsModeButton.addEventListener("click", () => toggleActiveKidsMode());
 setKidsPinButton.addEventListener("click", () => {
   kidsPinInput.hidden = false;
   kidsPinSubmitButton.hidden = false;
-  kidsPinSubmitButton.textContent = "Save Kids Mode PIN";
+  kidsPinSubmitButton.textContent = uiText(uiLanguage, "saveKidsPin");
   pendingKidsUnlockProfile = null;
   kidsPinInput.value = "";
   kidsPinInput.focus();
@@ -508,21 +508,21 @@ videoPlayer.addEventListener("error", () => {
     const channel = activePlayingChannel;
     const generation = playbackGeneration;
     playbackRetryAttempt += 1;
-    playerStatus.textContent = `Connection interrupted. Retrying automatically (${playbackRetryAttempt}/3)…`;
+    playerStatus.textContent = uiText(uiLanguage, "retryingPlaybackTv", { attempt: playbackRetryAttempt });
     window.setTimeout(() => {
       if (generation !== playbackGeneration || playerModal.hidden) return;
       void startPlaybackAttempt(channel, generation);
     }, playbackRetryDelayMs(playbackRetryAttempt));
     return;
   }
-  playerError.textContent = "This stream format is not supported by the current TV media engine.";
+  playerError.textContent = uiText(uiLanguage, "unsupportedFormatTv");
 });
 
 async function connectSource(): Promise<void> {
   if (loading) return;
   loading = true;
   connectButton.disabled = true;
-  connectButton.textContent = "Connecting…";
+  connectButton.textContent = uiText(uiLanguage, "connecting");
   formError.textContent = "";
   channels = [];
   activeCredentials = null;
@@ -542,19 +542,19 @@ async function connectSource(): Promise<void> {
         password: passwordInput.value,
       };
       if (!credentials.host || !credentials.username || !credentials.password) {
-        throw new Error("Enter the server URL, username and password.");
+        throw new Error(uiText(uiLanguage, "needXtreamFields"));
       }
 
       sourceIdentity = `xtream|${credentials.host.toLocaleLowerCase()}|${credentials.username}`;
       const accountResponse = await fetchWithTimeout(buildXtreamAccountUrl(credentials));
-      if (!accountResponse.ok) throw new Error(`Provider request failed (HTTP ${accountResponse.status}).`);
+      if (!accountResponse.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "providerRequest"), status: accountResponse.status }));
       const accountError = xtreamAccountError(parseXtreamAccountStatus(await accountResponse.json()));
       if (accountError) throw new Error(accountError);
       const [response, categoriesResponse] = await Promise.all([
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_streams")),
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_categories")),
       ]);
-      if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "providerRequest"), status: response.status }));
       const rows = await response.json() as XtreamLiveStream[];
       const categories = categoriesResponse.ok
         ? await categoriesResponse.json() as XtreamLiveCategory[]
@@ -567,7 +567,7 @@ async function connectSource(): Promise<void> {
         const extension = row.container_extension?.trim() || "ts";
         return {
           id: `xt-live:${id}`,
-          name: row.name || `Channel ${id}`,
+          name: row.name || uiText(uiLanguage, "unnamedChannel", { id }),
           logoUrl: row.stream_icon || null,
           groupTitle: row.category_name || (row.category_id == null ? null : categoryNames.get(String(row.category_id))) || null,
           streamUrl: buildXtreamStreamUrl(credentials, "live", `${id}.${extension}`),
@@ -604,7 +604,7 @@ async function connectSource(): Promise<void> {
           host: credentials.host, username: credentials.username, accountKey,
         }));
       } catch {
-        catalogueError.textContent = "Connected, but this device could not save the Xtream password. Re-enter it next time.";
+        catalogueError.textContent = uiText(uiLanguage, "xtreamPasswordSaveFailed");
       }
       rememberSavedSource({
         type: "xtream",
@@ -618,13 +618,13 @@ async function connectSource(): Promise<void> {
       loadMoviesButton.hidden = true;
       loadSeriesButton.hidden = true;
       const url = playlistUrlInput.value.trim();
-      if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
+      if (!isHttpUrl(url)) throw new Error(uiText(uiLanguage, "invalidPlaylistUrl"));
       sourceIdentity = `m3u|${url}`;
       channels = parseM3u(await downloadPlaylist(url));
       rememberSavedSource({ type: "m3u", playlistUrl: url });
     }
 
-    if (channels.length === 0) throw new Error("No channels were found in this source.");
+    if (channels.length === 0) throw new Error(uiText(uiLanguage, "noChannelsInSource"));
     activeSourceScope = stableJavaHashHex(sourceIdentity) + stableJavaHashHex([...sourceIdentity].reverse().join(""));
     loadProfileLibrary();
     favoritesOnly = false;
@@ -645,13 +645,13 @@ async function connectSource(): Promise<void> {
     void loadXmltvGuide(guideGeneration);
   } catch (error) {
     const message = error instanceof TypeError
-      ? "The browser could not access this provider. Cross-origin (CORS) restrictions may block playlist/API requests; this requires a platform networking adapter or an approved proxy."
-      : error instanceof Error ? error.message : "Could not load this source.";
+      ? uiText(uiLanguage, "corsBlocked")
+      : error instanceof Error ? error.message : uiText(uiLanguage, "sourceLoadFailed");
     formError.textContent = message;
   } finally {
     loading = false;
     connectButton.disabled = false;
-    connectButton.textContent = "Save and connect";
+    connectButton.textContent = uiText(uiLanguage, "saveAndConnect");
   }
 }
 
@@ -659,7 +659,7 @@ async function loadXmltvGuide(generation: number): Promise<void> {
   const url = xmltvUrlInput.value.trim();
   if (!url) return;
   if (!isHttpUrl(url)) {
-    catalogueError.textContent = "Enter a valid HTTP or HTTPS XMLTV guide URL.";
+    catalogueError.textContent = uiText(uiLanguage, "xmltvUrlInvalid");
     return;
   }
 
@@ -671,14 +671,14 @@ async function loadXmltvGuide(generation: number): Promise<void> {
     epgNowNext = parsed;
     epgSchedule = schedule;
     if (parsed.size === 0) {
-      catalogueError.textContent = "The XMLTV guide loaded, but no valid programme entries were found.";
+      catalogueError.textContent = uiText(uiLanguage, "guideNoProgrammes");
     }
     renderCatalogue();
   } catch (error) {
     if (generation !== epgRequestGeneration) return;
     catalogueError.textContent = error instanceof Error
-      ? `TV guide unavailable: ${error.message}`
-      : "TV guide unavailable.";
+      ? uiText(uiLanguage, "guideUnavailableDetail", { detail: error.message })
+      : uiText(uiLanguage, "guideUnavailable");
   }
 }
 
@@ -686,14 +686,14 @@ async function loadXtreamMovies(): Promise<void> {
   if (!activeCredentials || loading) return;
   loading = true;
   loadMoviesButton.disabled = true;
-  loadMoviesButton.textContent = "Loading movies…";
+  loadMoviesButton.textContent = uiText(uiLanguage, "loadingMovies");
   catalogueError.textContent = "";
   try {
     const [streamsResponse, categoriesResponse] = await Promise.all([
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_streams")),
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_categories")),
     ]);
-    if (!streamsResponse.ok) throw new Error(`Movie catalogue request failed (HTTP ${streamsResponse.status}).`);
+    if (!streamsResponse.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "movieRequest"), status: streamsResponse.status }));
     const rows = await streamsResponse.json() as XtreamVodStream[];
     const categories = categoriesResponse.ok
       ? await categoriesResponse.json() as XtreamLiveCategory[]
@@ -706,7 +706,7 @@ async function loadXtreamMovies(): Promise<void> {
       const extension = row.container_extension?.trim() || "mp4";
       return {
         id: `xt-movie:${id}`,
-        name: row.name || `Movie ${id}`,
+        name: row.name || uiText(uiLanguage, "unnamedMovie", { id }),
         logoUrl: row.stream_icon || null,
         groupTitle: row.category_id == null ? null : categoryNames.get(String(row.category_id)) || null,
         streamUrl: buildXtreamStreamUrl(activeCredentials!, "movie", `${id}.${extension}`),
@@ -714,7 +714,7 @@ async function loadXtreamMovies(): Promise<void> {
         type: "MOVIE" as const,
       };
     });
-    if (movies.length === 0) throw new Error("No movies were returned by this Xtream account.");
+    if (movies.length === 0) throw new Error(uiText(uiLanguage, "noMovies"));
     channels = movies;
     populateCategories();
     searchInput.value = "";
@@ -723,7 +723,7 @@ async function loadXtreamMovies(): Promise<void> {
     cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "movies");
     searchInput.placeholder = uiText(uiLanguage, "search");
   } catch (error) {
-    catalogueError.textContent = error instanceof Error ? error.message : "Could not load movies.";
+    catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "catalogueLoadFailed");
   } finally {
     loading = false;
     loadMoviesButton.disabled = false;
@@ -735,14 +735,14 @@ async function loadXtreamSeries(): Promise<void> {
   if (!activeCredentials || loading) return;
   loading = true;
   loadSeriesButton.disabled = true;
-  loadSeriesButton.textContent = "Loading series…";
+  loadSeriesButton.textContent = uiText(uiLanguage, "loadingSeries");
   catalogueError.textContent = "";
   try {
     const [streamsResponse, categoriesResponse] = await Promise.all([
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series")),
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_categories")),
     ]);
-    if (!streamsResponse.ok) throw new Error(`Series catalogue request failed (HTTP ${streamsResponse.status}).`);
+    if (!streamsResponse.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "seriesRequest"), status: streamsResponse.status }));
     const rows = await streamsResponse.json() as XtreamSeriesRow[];
     const categories = categoriesResponse.ok
       ? await categoriesResponse.json() as XtreamLiveCategory[]
@@ -754,7 +754,7 @@ async function loadXtreamSeries(): Promise<void> {
       const id = String(row.series_id);
       return {
         id: `xt-series:${id}`,
-        name: row.name || `Series ${id}`,
+        name: row.name || uiText(uiLanguage, "unnamedSeries", { id }),
         logoUrl: row.cover || null,
         groupTitle: row.category_id == null ? null : categoryNames.get(String(row.category_id)) || null,
         streamUrl: "",
@@ -762,7 +762,7 @@ async function loadXtreamSeries(): Promise<void> {
         type: "SERIES" as const,
       };
     });
-    if (series.length === 0) throw new Error("No series were returned by this Xtream account.");
+    if (series.length === 0) throw new Error(uiText(uiLanguage, "noSeries"));
     channels = series;
     populateCategories();
     searchInput.value = "";
@@ -771,7 +771,7 @@ async function loadXtreamSeries(): Promise<void> {
     cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "series");
     searchInput.placeholder = uiText(uiLanguage, "search");
   } catch (error) {
-    catalogueError.textContent = error instanceof Error ? error.message : "Could not load series.";
+    catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "catalogueLoadFailed");
   } finally {
     loading = false;
     loadSeriesButton.disabled = false;
@@ -782,7 +782,7 @@ async function loadXtreamSeries(): Promise<void> {
 async function openSeries(series: PlaylistChannel): Promise<void> {
   if (!activeCredentials) return;
   if (isActiveKidsProfile() && isAdultContent(series.name, series.groupTitle)) {
-    seriesError.textContent = "This series is hidden by Kids Mode.";
+    seriesError.textContent = uiText(uiLanguage, "seriesKidsHidden");
     seriesModal.hidden = false;
     return;
   }
@@ -794,7 +794,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     const response = await fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_info", {
       series_id: series.id.replace("xt-series:", ""),
     }));
-    if (!response.ok) throw new Error(`Episode request failed (HTTP ${response.status}).`);
+    if (!response.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "episodeRequest"), status: response.status }));
     const payload: unknown = await response.json();
     const episodes = filterAdultContent(
       parseXtreamSeriesEpisodes(payload),
@@ -804,8 +804,8 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     );
     if (episodes.length === 0) {
       throw new Error(isActiveKidsProfile()
-        ? "No episodes are available under Kids Mode."
-        : "No episodes were returned for this series.");
+        ? uiText(uiLanguage, "noKidsEpisodes")
+        : uiText(uiLanguage, "noEpisodes"));
     }
     let renderedSeason: string | null = null;
     for (const episode of episodes) {
@@ -813,7 +813,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
         renderedSeason = episode.season;
         const heading = document.createElement("div");
         heading.className = "series-season-heading";
-        heading.textContent = `Season ${episode.season}`;
+        heading.textContent = uiText(uiLanguage, "seasonLabel", { season: episode.season });
         seriesEpisodes.append(heading);
       }
       const episodeId = episode.id;
@@ -825,7 +825,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       const name = document.createElement("h3");
       name.textContent = episode.title;
       const subtitle = document.createElement("p");
-      subtitle.textContent = `Season ${episode.season} · Episode ${episode.episodeNumber || "—"}`;
+      subtitle.textContent = uiText(uiLanguage, "seasonEpisode", { season: episode.season, episode: episode.episodeNumber || "—" });
       details.append(name, subtitle);
       const play = document.createElement("button");
       play.className = "play-button";
@@ -835,7 +835,7 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
         seriesModal.hidden = true;
         void startPlayback({
           id: `xt-episode:${episodeId}`,
-          name: name.textContent || "Episode",
+          name: name.textContent || uiText(uiLanguage, "episodeFallback"),
           logoUrl: null,
           groupTitle: series.name,
           streamUrl: buildXtreamStreamUrl(activeCredentials!, "series", `${episodeId}.${extension}`),
@@ -846,9 +846,9 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       card.append(details, play);
       seriesEpisodes.append(card);
     }
-    if (seriesEpisodes.childElementCount === 0) throw new Error("The provider returned episodes without playable IDs.");
+    if (seriesEpisodes.childElementCount === 0) throw new Error(uiText(uiLanguage, "noEpisodeIds"));
   } catch (error) {
-    seriesError.textContent = error instanceof Error ? error.message : "Could not load episodes.";
+    seriesError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "episodesLoadFailed");
   }
 }
 
@@ -874,7 +874,7 @@ function persistProfiles(): void {
 function renderProfileControls(): void {
   profileSelect.replaceChildren();
   for (const profile of profiles) {
-    profileSelect.add(new Option(profile.kids ? `${profile.name} · Kids` : profile.name, profile.id));
+    profileSelect.add(new Option(profile.kids ? `${profile.name} · ${uiText(uiLanguage, "kidsSuffix")}` : profile.name, profile.id));
   }
   if (!profiles.some((profile) => profile.id === activeProfileId)) {
     activeProfileId = DEFAULT_PROFILE.id;
@@ -890,12 +890,12 @@ function renderProfileControls(): void {
 
 function addProfile(): void {
   if (profiles.length >= MAX_PROFILES) {
-    catalogueError.textContent = "DRIFT supports up to 8 profiles.";
+    catalogueError.textContent = uiText(uiLanguage, "profileLimit");
     return;
   }
   const name = validatedProfileName(profileNameInput.value);
   if (!name) {
-    catalogueError.textContent = "Enter a profile name of 1 to 24 characters.";
+    catalogueError.textContent = uiText(uiLanguage, "profileNameInvalid");
     return;
   }
   try {
@@ -905,14 +905,14 @@ function addProfile(): void {
     applyProfile(profile.id);
     catalogueError.textContent = "";
   } catch (error) {
-    catalogueError.textContent = error instanceof Error ? error.message : "The profile could not be created.";
+    catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "profileCreateFailed");
   }
 }
 
 function renameActiveProfile(): void {
   const name = validatedProfileName(profileNameInput.value);
   if (!name) {
-    catalogueError.textContent = "Enter a profile name of 1 to 24 characters.";
+    catalogueError.textContent = uiText(uiLanguage, "profileNameInvalid");
     return;
   }
   profiles = profiles.map((profile) => profile.id === activeProfileId ? { ...profile, name } : profile);
@@ -923,7 +923,7 @@ function renameActiveProfile(): void {
 
 function deleteActiveProfile(): void {
   if (activeProfileId === DEFAULT_PROFILE.id) {
-    catalogueError.textContent = "The Default profile cannot be deleted.";
+    catalogueError.textContent = uiText(uiLanguage, "defaultProfileLocked");
     return;
   }
   if (isActiveKidsProfile()) {
@@ -972,10 +972,10 @@ function applyProfile(nextProfile: string): void {
 function requestKidsUnlock(nextProfile: string): void {
   const record = readKidsPinRecord();
   if (!record) {
-    catalogueError.textContent = "Set a Kids Mode PIN before leaving Kids Mode.";
+    catalogueError.textContent = uiText(uiLanguage, "kidsPinRequiredLeave");
     kidsPinInput.hidden = false;
     kidsPinSubmitButton.hidden = false;
-    kidsPinSubmitButton.textContent = "Save Kids Mode PIN";
+    kidsPinSubmitButton.textContent = uiText(uiLanguage, "saveKidsPin");
     pendingKidsUnlockProfile = null;
     kidsPinInput.focus();
     return;
@@ -983,7 +983,7 @@ function requestKidsUnlock(nextProfile: string): void {
   pendingKidsUnlockProfile = nextProfile;
   kidsPinInput.hidden = false;
   kidsPinSubmitButton.hidden = false;
-  kidsPinSubmitButton.textContent = "Unlock Kids Mode";
+  kidsPinSubmitButton.textContent = uiText(uiLanguage, "unlockKids");
   kidsPinInput.value = "";
   kidsPinInput.focus();
 }
@@ -1000,7 +1000,7 @@ async function submitKidsPin(): Promise<void> {
   const pin = kidsPinInput.value.trim();
   if (pendingKidsUnlockProfile) {
     if (!(await verifyParentalPin(pin, readKidsPinRecord()))) {
-      catalogueError.textContent = "Incorrect Kids Mode PIN.";
+      catalogueError.textContent = uiText(uiLanguage, "pinIncorrect");
       return;
     }
     const next = pendingKidsUnlockProfile;
@@ -1036,17 +1036,17 @@ async function submitKidsPin(): Promise<void> {
   const existing = readKidsPinRecord();
   if (existing && !changingExistingKidsPin) {
     if (!(await verifyParentalPin(pin, existing))) {
-      catalogueError.textContent = "Enter the current Kids Mode PIN before setting a new one.";
+      catalogueError.textContent = uiText(uiLanguage, "needCurrentPin");
       return;
     }
     changingExistingKidsPin = true;
     kidsPinInput.value = "";
-    kidsPinSubmitButton.textContent = "Save new Kids Mode PIN";
-    catalogueError.textContent = "Enter a new 6–12 digit Kids Mode PIN.";
+    kidsPinSubmitButton.textContent = uiText(uiLanguage, "saveNewKidsPin");
+    catalogueError.textContent = uiText(uiLanguage, "needNewPin");
     return;
   }
   if (!isValidParentalPin(pin)) {
-    catalogueError.textContent = "Use a Kids Mode PIN containing 6–12 digits.";
+    catalogueError.textContent = uiText(uiLanguage, "pinInvalid");
     return;
   }
   try {
@@ -1057,9 +1057,9 @@ async function submitKidsPin(): Promise<void> {
     kidsPinInput.hidden = true;
     kidsPinSubmitButton.hidden = true;
     catalogueError.textContent = "";
-    setKidsPinButton.textContent = "Change Kids Mode PIN";
+    setKidsPinButton.textContent = uiText(uiLanguage, "changeKidsPin");
   } catch (error) {
-    catalogueError.textContent = error instanceof Error ? error.message : "The Kids Mode PIN could not be saved.";
+    catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "kidsPinSaveFailed");
   }
 }
 
@@ -1205,14 +1205,14 @@ function renderCatalogue(): void {
     (!continueWatchingOnly || watchProgress[channel.id] !== undefined),
   );
 
-  const itemLabel = channels[0]?.type === "MOVIE" ? "movies" : channels[0]?.type === "SERIES" ? "series" : "channels";
-  catalogueCount.textContent = `${filtered.length} of ${channels.length} ${itemLabel}`;
+  const itemLabel = channels[0]?.type === "MOVIE" ? uiText(uiLanguage, "moviesWord") : channels[0]?.type === "SERIES" ? uiText(uiLanguage, "seriesWord") : uiText(uiLanguage, "channelsWord");
+  catalogueCount.textContent = uiText(uiLanguage, "catalogueCount", { filtered: filtered.length, total: channels.length, kind: itemLabel });
   channelGrid.replaceChildren();
 
   if (filtered.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "No channels match your search.";
+    empty.textContent = uiText(uiLanguage, "noSearchMatches");
     channelGrid.append(empty);
     return;
   }
@@ -1239,14 +1239,14 @@ function renderCatalogue(): void {
     const name = document.createElement("h3");
     name.textContent = channel.name;
     const group = document.createElement("p");
-    group.textContent = channel.groupTitle || "Uncategorised";
+    group.textContent = channel.groupTitle || uiText(uiLanguage, "uncategorised");
     details.append(name, group);
     if (channel.epgChannelId) {
       const schedule = epgNowNext.get(channel.epgChannelId);
       if (schedule?.now) {
         const nowLabel = document.createElement("p");
         nowLabel.className = "programme-now";
-        nowLabel.textContent = `Now: ${schedule.now.title}`;
+        nowLabel.textContent = uiText(uiLanguage, "nowPrefix", { title: schedule.now.title });
         details.append(nowLabel);
         if (schedule.now.description) {
           const nowDescription = document.createElement("p");
@@ -1258,7 +1258,7 @@ function renderCatalogue(): void {
       if (schedule?.next) {
         const nextLabel = document.createElement("p");
         nextLabel.className = "programme-next";
-        nextLabel.textContent = `Next: ${schedule.next.title}`;
+        nextLabel.textContent = uiText(uiLanguage, "nextPrefix", { title: schedule.next.title });
         details.append(nextLabel);
       }
     }
@@ -1286,8 +1286,8 @@ function renderCatalogue(): void {
 }
 
 function resetTrackControls(): void {
-  audioTrackSelect.replaceChildren(new Option("Default", ""));
-  subtitleTrackSelect.replaceChildren(new Option("Off", "-1"));
+  audioTrackSelect.replaceChildren(new Option(uiText(uiLanguage, "defaultTrack"), ""));
+  subtitleTrackSelect.replaceChildren(new Option(uiText(uiLanguage, "off"), "-1"));
   audioTrackSelect.disabled = true;
   subtitleTrackSelect.disabled = true;
 }
@@ -1296,8 +1296,8 @@ function populateTrackControls(): void {
   const tracks = mediaEngine.getTracks();
   const audio = tracks.filter((track) => track.kind === "AUDIO");
   const subtitles = tracks.filter((track) => track.kind === "TEXT");
-  audioTrackSelect.replaceChildren(new Option(audio.length ? "Select audio" : "Default", ""));
-  subtitleTrackSelect.replaceChildren(new Option("Off", "-1"));
+  audioTrackSelect.replaceChildren(new Option(audio.length ? uiText(uiLanguage, "selectAudio") : uiText(uiLanguage, "defaultTrack"), ""));
+  subtitleTrackSelect.replaceChildren(new Option(uiText(uiLanguage, "off"), "-1"));
   for (const track of audio) audioTrackSelect.add(new Option(track.label, String(track.index)));
   for (const track of subtitles) subtitleTrackSelect.add(new Option(track.label, String(track.index)));
   audioTrackSelect.disabled = audio.length === 0;
@@ -1312,13 +1312,13 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
     mediaEngine.selectTrack(kind, index);
     playerError.textContent = "";
   } catch {
-    playerError.textContent = `The TV media engine could not change the ${kind === "AUDIO" ? "audio" : "subtitle"} track.`;
+    playerError.textContent = uiText(uiLanguage, "trackChangeFailed", { kind: kind === "AUDIO" ? uiText(uiLanguage, "audioKind") : uiText(uiLanguage, "subtitleKind") });
   }
 }
 
 async function startPlayback(channel: PlaylistChannel): Promise<void> {
   if (isActiveKidsProfile() && isAdultContent(channel.name, channel.groupTitle)) {
-    catalogueError.textContent = "This item is hidden by Kids Mode.";
+    catalogueError.textContent = uiText(uiLanguage, "kidsHidden");
     return;
   }
   const generation = ++playbackGeneration;
@@ -1364,7 +1364,7 @@ async function startPlaybackAttempt(channel: PlaylistChannel, generation: number
     if (generation !== playbackGeneration) return;
     if (shouldRetryPlayback(error) && canRetryPlayback(playbackRetryAttempt)) {
       playbackRetryAttempt += 1;
-      playerStatus.textContent = `Connection interrupted. Retrying automatically (${playbackRetryAttempt}/3)…`;
+      playerStatus.textContent = uiText(uiLanguage, "retryingPlaybackTv", { attempt: playbackRetryAttempt });
       await new Promise((resolve) => window.setTimeout(resolve, playbackRetryDelayMs(playbackRetryAttempt)));
       if (generation !== playbackGeneration || playerModal.hidden) return;
       await startPlaybackAttempt(channel, generation);
@@ -1372,7 +1372,7 @@ async function startPlaybackAttempt(channel: PlaylistChannel, generation: number
     }
     togglePlaybackButton.disabled = false;
     togglePlaybackButton.textContent = uiText(uiLanguage, "play");
-    playerError.textContent = "Playback could not start. The stream may use a format unsupported by this TV media engine.";
+    playerError.textContent = uiText(uiLanguage, "playbackStartFailedTv");
   }
 }
 
@@ -1382,7 +1382,7 @@ function seekPlayback(deltaSeconds: number): void {
     mediaEngine.seekBy(deltaSeconds);
     playerError.textContent = "";
   } catch {
-    playerError.textContent = "This stream cannot seek on the current TV media engine.";
+    playerError.textContent = uiText(uiLanguage, "cannotSeekTv");
   }
 }
 
@@ -1398,7 +1398,7 @@ async function togglePlayback(): Promise<void> {
     togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
     playerError.textContent = "";
   } catch {
-    playerError.textContent = "Playback could not resume on this TV.";
+    playerError.textContent = uiText(uiLanguage, "cannotResumeTv");
   }
 }
 
@@ -1422,6 +1422,12 @@ function stopPlayback(): void {
 // TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input
 // editing and video controls untouched; move focus among visible controls elsewhere.
 document.addEventListener("keydown", (event) => {
+  if (event.key === "F11") {
+    event.preventDefault();
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen();
+    return;
+  }
   if (event.key === "MediaPlayPause") {
     event.preventDefault();
     void togglePlayback();
@@ -1526,13 +1532,13 @@ async function requestWindowsCredential(
 ): Promise<{ username?: string; password?: string }> {
   const bridge = window.chrome?.webview;
   if (!bridge?.postMessage || !bridge.addEventListener || !bridge.removeEventListener) {
-    throw new Error("Native credential storage is unavailable.");
+    throw new Error(uiText(uiLanguage, "nativeStorageUnavailable"));
   }
   const requestId = "drift-" + Date.now() + "-" + Math.random().toString(16).slice(2);
   return await new Promise((resolve, reject) => {
     const timeout = window.setTimeout(() => {
       bridge.removeEventListener!("message", onMessage);
-      reject(new Error("Windows credential storage timed out."));
+      reject(new Error(uiText(uiLanguage, "windowsStorageTimeout")));
     }, 5000);
     const onMessage = (event: MessageEvent) => {
       let response: unknown;
@@ -1543,7 +1549,7 @@ async function requestWindowsCredential(
       window.clearTimeout(timeout);
       bridge.removeEventListener!("message", onMessage);
       const result = response as { ok?: boolean; username?: string; password?: string };
-      if (!result.ok) reject(new Error("Windows Credential Manager rejected the request."));
+      if (!result.ok) reject(new Error(uiText(uiLanguage, "windowsCredsRejected")));
       else resolve({ username: result.username, password: result.password });
     };
     bridge.addEventListener!("message", onMessage);
@@ -1603,8 +1609,8 @@ const licensingStorage: DriftLicensingStorage = supportedPlayerHost === "windows
       setItem: (key, value) => windowsSecureStorage.Save(key, value),
     }
     : {
-      getItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
-      setItem: async () => { throw new Error("Windows secure storage bridge is unavailable."); },
+      getItem: async () => { throw new Error(uiText(uiLanguage, "windowsBridgeUnavailable")); },
+      setItem: async () => { throw new Error(uiText(uiLanguage, "windowsBridgeUnavailable")); },
     }
   : supportedPlayerHost === "tizen"
     ? createTizenLicensingStorage()
@@ -1625,10 +1631,10 @@ function setPremiumStatus(message: string): void {
 
 async function initializePremiumPanel(): Promise<void> {
   if (!premiumDevice || !licensingClient) {
-    setPremiumStatus("DRIFT activation is not configured for this build yet.");
+    setPremiumStatus(uiText(uiLanguage, "activationNotConfigured"));
     return;
   }
-  setPremiumStatus("Registering this DRIFT installation securely…");
+  setPremiumStatus(uiText(uiLanguage, "registeringSecurely"));
   try {
     const device = await licensingClient.initialize();
     registeredDriftDeviceId = device.deviceId;
@@ -1638,7 +1644,7 @@ async function initializePremiumPanel(): Promise<void> {
     if (premiumPair) premiumPair.disabled = false;
     await refreshPremiumEntitlement();
   } catch (reason) {
-    setPremiumStatus(reason instanceof Error ? reason.message : "Device registration failed.");
+    setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "deviceRegisterFailed"));
   }
 }
 
@@ -1648,12 +1654,12 @@ async function refreshPremiumEntitlement(): Promise<void> {
   try {
     const entitlement = await licensingClient.refreshEntitlement();
     setPremiumStatus(entitlement.active && entitlement.type === "FREE_TRIAL"
-      ? "Your seven-day free DRIFT Premium trial is active. No payment is taken during the trial."
+      ? uiText(uiLanguage, "trialActive")
       : entitlement.active
-      ? `DRIFT Premium active — ${entitlement.type}.`
-      : "This device is currently on the free player tier.");
+      ? uiText(uiLanguage, "premiumActive", { type: entitlement.type })
+      : uiText(uiLanguage, "freeTier"));
   } catch (reason) {
-    setPremiumStatus(reason instanceof Error ? reason.message : "Licence refresh failed.");
+    setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "licenceRefreshFailed"));
   } finally {
     if (premiumRefresh) premiumRefresh.disabled = false;
   }
@@ -1670,16 +1676,16 @@ premiumCopy?.addEventListener("click", async () => {
   if (!registeredDriftDeviceId) return;
   try {
     await navigator.clipboard.writeText(registeredDriftDeviceId);
-    setPremiumStatus("DRIFT Device ID copied.");
+    setPremiumStatus(uiText(uiLanguage, "deviceIdCopied"));
   } catch {
-    setPremiumStatus(`Your DRIFT Device ID is ${registeredDriftDeviceId}`);
+    setPremiumStatus(uiText(uiLanguage, "deviceIdIs", { id: registeredDriftDeviceId }));
   }
 });
 premiumRefresh?.addEventListener("click", () => void refreshPremiumEntitlement());
 premiumPair?.addEventListener("click", async () => {
   if (!licensingClient || !premiumLink) return;
   premiumPair.disabled = true;
-  setPremiumStatus("Creating a secure, ten-minute activation link…");
+  setPremiumStatus(uiText(uiLanguage, "creatingActivation"));
   try {
     const pairing = await licensingClient.createPairing();
     premiumLink.href = pairing.activationUrl;
@@ -1701,9 +1707,9 @@ premiumPair?.addEventListener("click", async () => {
         premiumQr.hidden = false;
       }
     }
-    setPremiumStatus("Scan this QR code with your phone. The website will offer yearly or lifetime checkout.");
+    setPremiumStatus(uiText(uiLanguage, "scanQrCheckout"));
   } catch (reason) {
-    setPremiumStatus(reason instanceof Error ? reason.message : "Could not create an activation link.");
+    setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "activationLinkFailed"));
   } finally {
     premiumPair.disabled = false;
   }
@@ -1723,7 +1729,7 @@ function persistSavedSources(): void {
   try {
     localStorage.setItem(SAVED_SOURCES_KEY, serializeSavedSources(savedSources));
   } catch {
-    formError.textContent = "This device could not save the source list. The current session can still connect.";
+    formError.textContent = uiText(uiLanguage, "sourceListSaveFailed");
   }
 }
 
@@ -1746,12 +1752,12 @@ function defaultSourceName(input: { type: "m3u" | "xtream"; playlistUrl?: string
   if (typed) return typed;
   if (input.type === "m3u" && input.playlistUrl) {
     try {
-      return validatedSourceName(new URL(input.playlistUrl).hostname) ?? "Playlist";
+      return validatedSourceName(new URL(input.playlistUrl).hostname) ?? uiText(uiLanguage, "playlistFallback");
     } catch {
-      return "Playlist";
+      return uiText(uiLanguage, "playlistFallback");
     }
   }
-  return validatedSourceName(input.username || input.host || "Xtream") ?? "Xtream";
+  return validatedSourceName(input.username || input.host || uiText(uiLanguage, "xtreamFallback")) ?? uiText(uiLanguage, "xtreamFallback");
 }
 
 function rememberSavedSource(input: { type: "m3u" | "xtream"; playlistUrl?: string; host?: string; username?: string; accountKey?: string }): void {
@@ -1800,7 +1806,7 @@ async function applySavedSourceSelection(): Promise<void> {
         const result = await requestWindowsCredential("read", { accountKey: source.accountKey });
         if (result.password) passwordInput.value = result.password;
       } catch {
-        formError.textContent = "Windows could not restore the saved Xtream password. Re-enter it to connect.";
+        formError.textContent = uiText(uiLanguage, "windowsPasswordRestore");
       }
     } else if (source.accountKey && tizenSecureStorageAvailable()) {
       try {
@@ -1808,7 +1814,7 @@ async function applySavedSourceSelection(): Promise<void> {
         const saved = raw ? JSON.parse(raw) as { password?: string } : null;
         if (saved?.password) passwordInput.value = saved.password;
       } catch {
-        formError.textContent = "Tizen could not restore the saved Xtream password. Re-enter it to connect.";
+        formError.textContent = uiText(uiLanguage, "tizenPasswordRestore");
       }
     } else if (source.accountKey) {
       try {
@@ -1816,7 +1822,7 @@ async function applySavedSourceSelection(): Promise<void> {
         const saved = raw ? JSON.parse(raw) as { password?: string } : null;
         if (saved?.password) passwordInput.value = saved.password;
       } catch {
-        formError.textContent = "The saved Xtream password could not be restored. Re-enter it to connect.";
+        formError.textContent = uiText(uiLanguage, "xtreamPasswordRestoreFailed");
       }
     }
   }
@@ -1831,14 +1837,14 @@ async function forgetSelectedSavedSource(): Promise<void> {
     try {
       await requestWindowsCredential("delete", { accountKey: selected.accountKey });
     } catch {
-      formError.textContent = "Windows could not remove the saved credentials. The source was left intact so you can retry.";
+      formError.textContent = uiText(uiLanguage, "windowsRemoveFailed");
       return;
     }
   } else if (selected?.accountKey && tizenSecureStorageAvailable()) {
     try {
       await deleteTizenSecret(`drift.xtream.${selected.accountKey}`);
     } catch {
-      formError.textContent = "Tizen could not remove the saved credentials. The source was left intact so you can retry.";
+      formError.textContent = uiText(uiLanguage, "tizenRemoveFailed");
       return;
     }
   } else if (selected?.accountKey) {
@@ -1884,11 +1890,11 @@ function renameSelectedSavedSource(): void {
   const selected = savedSources.find((source) => source.id === savedSourceSelect.value);
   const name = validatedSourceName(sourceNameInput.value);
   if (!selected) {
-    formError.textContent = "Select a saved source to rename.";
+    formError.textContent = uiText(uiLanguage, "selectSavedSource");
     return;
   }
   if (!name) {
-    formError.textContent = "Enter a source name of up to 24 characters.";
+    formError.textContent = uiText(uiLanguage, "sourceNameLength");
     return;
   }
   savedSources = savedSources.map((source) => source.id === selected.id ? { ...source, name } : source);
@@ -1901,7 +1907,7 @@ function renameSelectedSavedSource(): void {
 async function testSourceConnection(): Promise<void> {
   formError.textContent = "";
   testConnectionButton.disabled = true;
-  testConnectionButton.textContent = "Testing…";
+  testConnectionButton.textContent = uiText(uiLanguage, "testing");
   try {
     if (sourceMode.value === "xtream") {
       const credentials: XtreamCredentials = {
@@ -1910,25 +1916,25 @@ async function testSourceConnection(): Promise<void> {
         password: passwordInput.value,
       };
       if (!credentials.host || !credentials.username || !credentials.password) {
-        throw new Error("Enter the server URL, username and password.");
+        throw new Error(uiText(uiLanguage, "needXtreamFields"));
       }
       const response = await fetchWithTimeout(buildXtreamAccountUrl(credentials));
-      if (!response.ok) throw new Error(`Provider request failed (HTTP ${response.status}).`);
+      if (!response.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "providerRequest"), status: response.status }));
       const accountError = xtreamAccountError(parseXtreamAccountStatus(await response.json()));
       if (accountError) throw new Error(accountError);
-      formError.textContent = "Connection succeeded. This Xtream account is active.";
+      formError.textContent = uiText(uiLanguage, "connectionSucceededXtream");
     } else {
       const url = playlistUrlInput.value.trim();
-      if (!isHttpUrl(url)) throw new Error("Enter a valid HTTP or HTTPS playlist URL.");
+      if (!isHttpUrl(url)) throw new Error(uiText(uiLanguage, "invalidPlaylistUrl"));
       const parsed = parseM3u(await downloadPlaylist(url));
-      if (parsed.length === 0) throw new Error("The playlist downloaded, but no channels were found.");
-      formError.textContent = `Connection succeeded. ${parsed.length} channels are available.`;
+      if (parsed.length === 0) throw new Error(uiText(uiLanguage, "playlistDownloadedEmpty"));
+      formError.textContent = uiText(uiLanguage, "connectionSucceededChannels", { count: parsed.length });
     }
   } catch (error) {
-    formError.textContent = error instanceof Error ? error.message : "The connection test failed.";
+    formError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "connectionTestFailed");
   } finally {
     testConnectionButton.disabled = false;
-    testConnectionButton.textContent = "Test connection";
+    testConnectionButton.textContent = uiText(uiLanguage, "testConnection");
   }
 }
 
@@ -1939,7 +1945,7 @@ function renderGuidePanel(): void {
   if (liveChannels.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "Load a live catalogue and XMLTV guide to see the programme schedule.";
+    empty.textContent = uiText(uiLanguage, "noGuideSchedule");
     guideGrid.append(empty);
   }
   for (const channel of liveChannels.slice(0, 80)) {
@@ -1954,7 +1960,7 @@ function renderGuidePanel(): void {
     const upcoming = programmes.filter((programme) => programme.stop > Date.now()).slice(0, 6);
     if (upcoming.length === 0) {
       const missing = document.createElement("p");
-      missing.textContent = "No guide data for this channel.";
+      missing.textContent = uiText(uiLanguage, "noGuideData");
       details.append(missing);
     }
     for (const programme of upcoming) {
@@ -1972,7 +1978,7 @@ function renderGuidePanel(): void {
 function updatePlayerProgramme(channel: PlaylistChannel): void {
   const schedule = channel.epgChannelId ? epgNowNext.get(channel.epgChannelId) : undefined;
   playerProgramme.textContent = schedule?.now
-    ? `Now: ${schedule.now.title}${schedule.now.description ? ` — ${schedule.now.description}` : ""}`
+    ? `${uiText(uiLanguage, "nowPrefix", { title: schedule.now.title })}${schedule.now.description ? ` — ${schedule.now.description}` : ""}`
     : "";
 }
 
@@ -1994,7 +2000,7 @@ function restartPlayback(): void {
     togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
     playerError.textContent = "";
   } catch {
-    playerError.textContent = "This stream cannot restart on the current TV media engine.";
+    playerError.textContent = uiText(uiLanguage, "cannotRestartTv");
   }
 }
 

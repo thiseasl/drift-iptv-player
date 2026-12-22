@@ -4,7 +4,7 @@ enum PlaylistSizeError: LocalizedError {
     case fileTooLarge
 
     var errorDescription: String? {
-        "The playlist exceeds the 50 MB import limit."
+        DriftUILanguage.text("playlistLimit50")
     }
 }
 

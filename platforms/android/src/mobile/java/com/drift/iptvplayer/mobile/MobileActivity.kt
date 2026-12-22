@@ -917,12 +917,12 @@ private fun MobileHome(
                                     SourceConfig.M3uFile(fileName, importedFileLabel ?: context.getString(R.string.mobile_imported_playlist))
                                 } else if (useXtream) {
                                     MobileSourceValidator.validateXtream(server, username, password)?.let {
-                                        throw IllegalArgumentException(it)
+                                        throw IllegalArgumentException(localizeMobileSourceError(context, it))
                                     }
                                     SourceConfig.Xtream(server.trim().trimEnd('/'), username.trim(), password)
                                 } else {
                                     MobileSourceValidator.validateM3uUrl(playlistUrl)?.let {
-                                        throw IllegalArgumentException(it)
+                                        throw IllegalArgumentException(localizeMobileSourceError(context, it))
                                     }
                                     SourceConfig.M3u(playlistUrl.trim())
                                 }
@@ -1617,6 +1617,18 @@ private fun SeriesDetailMobile(
             }
         }
     }
+}
+
+private fun localizeMobileSourceError(context: android.content.Context, message: String): String = when (message) {
+    "Enter your M3U playlist URL." -> context.getString(R.string.mobile_enter_m3u_url)
+    "Enter a valid HTTP or HTTPS playlist URL." -> context.getString(R.string.mobile_invalid_m3u_url)
+    "Enter your Xtream server URL." -> context.getString(R.string.mobile_enter_xtream_url)
+    "Enter a valid HTTP or HTTPS Xtream server URL." -> context.getString(R.string.mobile_invalid_xtream_url)
+    "Enter the Xtream server address without embedded credentials, query parameters or fragments." ->
+        context.getString(R.string.mobile_xtream_url_credentials)
+    "Enter your Xtream username." -> context.getString(R.string.mobile_enter_xtream_username)
+    "Enter your Xtream password." -> context.getString(R.string.mobile_enter_xtream_password)
+    else -> message
 }
 
 private enum class MobilePinPrompt {

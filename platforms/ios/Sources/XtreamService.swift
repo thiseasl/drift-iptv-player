@@ -79,14 +79,14 @@ enum XtreamServiceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidServer: return "Enter a valid Xtream server address using HTTP or HTTPS."
-        case .invalidCredentials: return "Enter your Xtream username and password."
-        case .unauthorized: return "The Xtream server rejected these credentials."
-        case .invalidResponse: return "The Xtream server returned an unexpected response."
-        case .emptyCatalogue: return "The Xtream account connected, but no live channels were returned."
-        case .emptyVodCatalogue: return "The Xtream account connected, but no movies were returned."
-        case .emptySeriesCatalogue: return "The Xtream account connected, but no series were returned."
-        case .emptyEpisodes: return "No playable episodes were returned for this series."
+        case .invalidServer: return DriftUILanguage.text("xtreamInvalidServer")
+        case .invalidCredentials: return DriftUILanguage.text("xtreamNeedCreds")
+        case .unauthorized: return DriftUILanguage.text("xtreamUnauthorized")
+        case .invalidResponse: return DriftUILanguage.text("xtreamBadResponse")
+        case .emptyCatalogue: return DriftUILanguage.text("xtreamEmptyLive")
+        case .emptyVodCatalogue: return DriftUILanguage.text("xtreamEmptyMovies")
+        case .emptySeriesCatalogue: return DriftUILanguage.text("xtreamEmptySeries")
+        case .emptyEpisodes: return DriftUILanguage.text("xtreamEmptyEpisodes")
         }
     }
 }

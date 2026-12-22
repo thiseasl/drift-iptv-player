@@ -31,6 +31,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.drift.iptvplayer.IptvApp
+import com.drift.iptvplayer.R
 import com.drift.iptvplayer.data.remote.HttpClient
 import com.drift.iptvplayer.data.settings.SourceConfig
 import com.drift.iptvplayer.data.xtream.XtreamApi
@@ -80,7 +81,7 @@ data class ChannelsUiState(
      */
     val totalChannelCount: Int = 0,
     val lastRefreshAtMs: Long = 0L,
-    val playlistExpirationLabel: String = "Not available",
+    val playlistExpirationLabel: String = "",
     val lastWatchedId: String? = null,
     val favoriteIds: Set<String> = emptySet(),
     /** Map of EPG channel key (tvg-id) → currently-airing programme title. */
@@ -421,7 +422,7 @@ class ChannelsViewModel : ViewModel() {
             .distinctUntilChanged()
             .flatMapLatest { (source, manualExpiry) ->
                 flow {
-                    emit("Checking…")
+                    emit(app.getString(R.string.expiration_checking))
                     emit(resolvePlaylistExpiration(source, manualExpiry))
                 }
             }
@@ -718,20 +719,20 @@ class ChannelsViewModel : ViewModel() {
     private suspend fun resolvePlaylistExpiration(source: SourceConfig?, manualExpiryMs: Long?): String {
         manualExpiryMs?.let { return formatExpiration(it) }
         return when (source) {
-            null -> "No playlist configured"
-            is SourceConfig.M3u -> "Not supplied by this M3U playlist"
-            is SourceConfig.M3uFile -> "Local M3U file"
+            null -> app.getString(R.string.expiration_no_playlist)
+            is SourceConfig.M3u -> app.getString(R.string.expiration_m3u_missing)
+            is SourceConfig.M3uFile -> app.getString(R.string.expiration_local_file)
             is SourceConfig.Xtream -> runCatching {
                 val response = HttpClient.retrofitFor(source.host)
                     .create(XtreamApi::class.java)
                     .getAccountInfo(source.username, source.password)
                 val userInfo = (response as? JsonObject)?.get("user_info") as? JsonObject
-                    ?: return@runCatching "Provider did not share an expiration date"
-                if (!userInfo.containsKey("exp_date")) return@runCatching "Provider did not share an expiration date"
+                    ?: return@runCatching app.getString(R.string.expiration_provider_missing)
+                if (!userInfo.containsKey("exp_date")) return@runCatching app.getString(R.string.expiration_provider_missing)
                 val value = userInfo["exp_date"]
                 val raw = (value as? JsonPrimitive)?.contentOrNull
                 if (value == null || value == JsonNull || raw.isNullOrBlank() || raw == "null" || raw == "0") {
-                    "No expiration date"
+                    app.getString(R.string.expiration_none)
                 } else {
                     val epoch = raw.toLongOrNull()
                     when {
@@ -739,10 +740,10 @@ class ChannelsViewModel : ViewModel() {
                         else -> runCatching {
                             val parsed = Instant.parse(raw).toEpochMilli()
                             formatExpiration(parsed)
-                        }.getOrElse { "Provider returned an unrecognized expiration date" }
+                        }.getOrElse { app.getString(R.string.expiration_unrecognized) }
                     }
                 }
-            }.getOrElse { "Could not check playlist expiration" }
+            }.getOrElse { app.getString(R.string.expiration_check_failed) }
         }
     }
 

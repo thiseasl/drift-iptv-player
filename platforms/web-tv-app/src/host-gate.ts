@@ -1,4 +1,14 @@
+import { UI_LANGUAGE_STORAGE_KEY, normalizeUiLanguage, uiText } from "../../web-tv-core/dist/ui-language.js";
+
 export type SupportedPlayerHost = "tizen" | "webos" | "windows" | "vidaa" | "whale" | "titan";
+
+function hostGateLanguage(): string {
+  try {
+    return normalizeUiLanguage(globalThis.localStorage?.getItem(UI_LANGUAGE_STORAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
 
 interface WhaleDeviceInfo {
   Channel?: { appStore?: string };
@@ -158,9 +168,10 @@ export function showUnsupportedPlayerHost(documentRef: Document = document): voi
   const heading = documentRef.createElement("h1");
   heading.textContent = "DRIFT IPTV Player";
   const message = documentRef.createElement("p");
-  message.textContent = "DRIFT is available only as an installed TV or device app.";
+  const language = hostGateLanguage();
+  message.textContent = uiText(language, "installedAppOnlyTv");
   const detail = documentRef.createElement("p");
-  detail.textContent = "Open the DRIFT app on your TV or device. The website is only for licence purchase and activation.";
+  detail.textContent = uiText(language, "installedAppOnlyDetail");
   main.append(heading, message, detail);
   documentRef.body.append(main);
 }

@@ -1,4 +1,13 @@
 import type { DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
+import { UI_LANGUAGE_STORAGE_KEY, normalizeUiLanguage, uiText } from "../../web-tv-core/dist/ui-language.js";
+
+function storageLanguage(storage: Storage): string {
+  try {
+    return normalizeUiLanguage(storage.getItem(UI_LANGUAGE_STORAGE_KEY));
+  } catch {
+    return "en";
+  }
+}
 
 const KEY_STORAGE = "drift.licensing.wrap-key.v1";
 const RECORD_PREFIX = "v1:";
@@ -43,7 +52,7 @@ export async function readEncryptedLocalSecret(storage: Storage, key: string): P
   if (!stored.startsWith(RECORD_PREFIX)) return stored;
   const parts = stored.split(":");
   if (parts.length !== 3 || !parts[1] || !parts[2]) {
-    throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+    throw new Error(uiText(storageLanguage(storage), "sessionUnreadable"));
   }
   try {
     const cipherKey = await wrappingKey(storage);
@@ -54,7 +63,7 @@ export async function readEncryptedLocalSecret(storage: Storage, key: string): P
     );
     return new TextDecoder().decode(plaintext);
   } catch {
-    throw new Error("The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence.");
+    throw new Error(uiText(storageLanguage(storage), "sessionUnreadable"));
   }
 }
 

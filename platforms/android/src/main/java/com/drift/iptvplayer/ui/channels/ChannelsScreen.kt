@@ -239,11 +239,11 @@ private fun HomeDashboard(
         Spacer(Modifier.height(6.dp))
         Text(
             text = if (state.error != null && state.totalChannelCount > 0) {
-                "Refresh failed · ${state.totalChannelCount} cached items"
+                stringResource(R.string.dashboard_refresh_failed_cached, state.totalChannelCount)
             } else if (state.totalChannelCount > 0) {
-                "Playlist connected · ${state.totalChannelCount} items"
+                stringResource(R.string.dashboard_playlist_connected, state.totalChannelCount)
             } else {
-                state.error ?: "Connect a playlist to get started"
+                state.error ?: stringResource(R.string.dashboard_connect_playlist)
             },
             style = MaterialTheme.typography.bodyMedium,
             color = IptvPalette.TextSecondary,
@@ -2242,7 +2242,7 @@ private fun RailRow(
     val isTopTen = (rail.title == ChannelsUiState.POPULAR_NOW) &&
         contentType != ContentType.TV &&
         rail.channels.size >= 3
-    val railTitle = if (isTopTen) stringResource(R.string.rail_top_ten) else DisplayNames.clean(rail.title)
+    val railTitle = if (isTopTen) stringResource(R.string.rail_top_ten) else localizedRailTitle(rail.title)
     val restoreId = focusController?.restoreIdFor(rail.title)
     val rowState = remember(rail.title) {
         androidx.tv.foundation.lazy.list.TvLazyListState(focusController?.restoreIndexFor(rail.title) ?: 0, 0)
@@ -3195,4 +3195,15 @@ private fun importProgressLabel(progress: com.drift.iptvplayer.data.repo.ImportP
         com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> stringResource(R.string.import_series, count)
         com.drift.iptvplayer.data.repo.ImportProgress.Stage.Saving -> stringResource(R.string.import_saving, count)
     }
+}
+
+@Composable
+private fun localizedRailTitle(title: String): String = when (title) {
+    ChannelsUiState.CONTINUE_WATCHING -> stringResource(R.string.rail_continue_watching)
+    ChannelsUiState.RECENTLY_WATCHED -> stringResource(R.string.rail_recently_watched)
+    ChannelsUiState.POPULAR_NOW -> stringResource(R.string.rail_popular_now)
+    ChannelsUiState.MY_LIST -> stringResource(R.string.rail_my_list)
+    ChannelsUiState.FAVORITES -> stringResource(R.string.rail_favourites)
+    ChannelsUiState.UNCATEGORIZED -> stringResource(R.string.channel_list_uncategorized)
+    else -> DisplayNames.clean(title)
 }

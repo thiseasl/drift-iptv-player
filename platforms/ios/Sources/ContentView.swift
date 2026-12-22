@@ -131,14 +131,14 @@ struct ContentView: View {
             return
         }
         if mode != .setup, IOSKidsModePINStore.pinIsAvailable() == nil {
-            errorMessage = "The Kids Mode PIN could not be read from the Keychain."
+            errorMessage = DriftUILanguage.text("kidsPinUnreadable")
             pendingProfileID = nil
             return
         }
         if mode != .setup, !IOSKidsModePINStore.hasPIN {
             kidsPINMode = .setup
             showKidsPINPrompt = true
-            errorMessage = "Set a Kids Mode PIN before turning parental filtering off."
+            errorMessage = DriftUILanguage.text("kidsPinRequiredOff")
             return
         }
         kidsPINMode = mode
@@ -148,7 +148,7 @@ struct ContentView: View {
     private func submitKidsPIN() {
         if kidsPINMode == .setup {
             guard kidsPINValue == kidsPINConfirmation, IOSKidsModePINStore.save(kidsPINValue) else {
-                errorMessage = "Use a matching PIN containing 6–12 digits."
+                errorMessage = DriftUILanguage.text("pinInvalid")
                 return
             }
             showKidsPINPrompt = false
@@ -157,7 +157,7 @@ struct ContentView: View {
             return
         }
         guard IOSKidsModePINStore.verify(kidsPINValue) else {
-            errorMessage = "Incorrect Kids Mode PIN."
+            errorMessage = DriftUILanguage.text("pinIncorrectKids")
             return
         }
         if kidsPINMode == .confirmCurrent {
@@ -205,7 +205,7 @@ struct ContentView: View {
     }
 
     private var activePlaylistName: String {
-        savedPlaylists.first(where: { $0.id == activePlaylistID })?.name ?? "Playlists"
+        savedPlaylists.first(where: { $0.id == activePlaylistID })?.name ?? DriftUILanguage.text("playlists")
     }
 
     private var availableGroups: [String] {
@@ -339,7 +339,7 @@ struct ContentView: View {
     private func persistCurrentPlaylist() {
         let requestedName = playlistName.trimmingCharacters(in: .whitespacesAndNewlines)
         let existing = savedPlaylists.first(where: { $0.id == activePlaylistID })
-        let name = requestedName.isEmpty ? (existing?.name ?? "My playlist") : requestedName
+        let name = requestedName.isEmpty ? (existing?.name ?? DriftUILanguage.text("myPlaylist")) : requestedName
         let existingID = requestedName.isEmpty ? existing?.id : nil
         let previousLocalFile = existing.flatMap { playlist in
             playlist.sourceType == "M3UFile"
@@ -644,8 +644,8 @@ struct ContentView: View {
                     .disabled(savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists && playlistName.isEmpty)
                 Text(
                     savedPlaylists.count >= IOSPlaylistStore.maximumPlaylists
-                        ? "Three playlists are saved. Update the active source or delete a playlist to add another."
-                        : "Leave the name blank to update the active playlist, or enter a name to save a new one."
+                        ? DriftUILanguage.text("playlistLimitReached")
+                        : DriftUILanguage.text("playlistNameHint")
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -1096,7 +1096,7 @@ struct ContentView: View {
                 Text(DriftUILanguage.text("chooseProfileName"))
             }
             .confirmationDialog(
-                "Delete \(activeProfileName)?",
+                DriftUILanguage.format("deleteNamedProfile", activeProfileName),
                 isPresented: $showDeleteProfileConfirmation,
                 titleVisibility: .visible
             ) {
@@ -1114,7 +1114,7 @@ struct ContentView: View {
                 Text(DriftUILanguage.text("choosePlaylistName"))
             }
             .confirmationDialog(
-                "Delete \(activePlaylistName)?",
+                DriftUILanguage.format("deleteNamedPlaylist", activePlaylistName),
                 isPresented: $showDeletePlaylistConfirmation,
                 titleVisibility: .visible
             ) {
@@ -1236,12 +1236,12 @@ struct ContentView: View {
         let accessed = url.startAccessingSecurityScopedResource()
         defer { if accessed { url.stopAccessingSecurityScopedResource() } }
         guard let raw = try? String(contentsOf: url, encoding: .utf8) else {
-            errorMessage = "Could not read this source backup."
+            errorMessage = DriftUILanguage.text("backupUnreadable")
             return
         }
         let imported = DriftSourceBackup.parse(raw)
         guard !imported.isEmpty else {
-            errorMessage = "This file is not a valid DRIFT source backup."
+            errorMessage = DriftUILanguage.text("backupInvalid")
             return
         }
         var added = 0
@@ -1276,7 +1276,7 @@ struct ContentView: View {
             }
         }
         savedPlaylists = IOSPlaylistStore.load()
-        connectionStatus = "Imported \(added) sources. Enter Xtream passwords before connecting."
+        connectionStatus = DriftUILanguage.format("importedSources", added)
     }
 
     @MainActor
@@ -1288,7 +1288,7 @@ struct ContentView: View {
             if sourceType == "Xtream" {
                 let service = try XtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
                 let live = try await service.loadLiveCatalogue()
-                connectionStatus = "Connection succeeded. \(live.count) live channels are available."
+                connectionStatus = DriftUILanguage.format("connectionLive", live.count)
             } else if sourceType == "M3U" {
                 guard let url = URL(string: playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)) else {
                     throw PlaylistLoadError.invalidURL
@@ -1301,12 +1301,12 @@ struct ContentView: View {
                 let text = try String(contentsOf: temporaryFile, encoding: .utf8)
                 let count = M3uParser.shared.parse(content: text).count
                 connectionStatus = count == 0
-                    ? "The playlist downloaded, but no channels were found."
-                    : "Connection succeeded. \(count) channels are available."
+                    ? DriftUILanguage.text("playlistEmptyDownload")
+                    : DriftUILanguage.format("connectionChannels", count)
             } else {
                 connectionStatus = localPlaylistFileName.isEmpty
-                    ? "Choose a local playlist file first."
-                    : "Local playlist \(localPlaylistFileName) is ready to load."
+                    ? DriftUILanguage.text("chooseLocalFirst")
+                    : DriftUILanguage.format("localReady", localPlaylistFileName)
             }
         } catch {
             connectionStatus = error.localizedDescription
@@ -1346,7 +1346,7 @@ struct ContentView: View {
                 KeychainStore.save(xtreamUsername, account: "xtream-username") &&
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
             if !saved {
-                errorMessage = "Connected, but DRIFT could not securely save all account details. You may need to enter them again next time."
+                errorMessage = DriftUILanguage.text("xtreamSaveFailed")
             }
             persistCurrentPlaylist()
         } catch {
@@ -1387,7 +1387,7 @@ struct ContentView: View {
                 KeychainStore.save(xtreamUsername, account: "xtream-username") &&
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
             if !saved {
-                errorMessage = "Movies loaded, but DRIFT could not securely save all account details."
+                errorMessage = DriftUILanguage.text("moviesSaveFailed")
             }
             persistCurrentPlaylist()
         } catch {
@@ -1432,7 +1432,7 @@ struct ContentView: View {
                 KeychainStore.save(xtreamUsername, account: "xtream-username") &&
                 KeychainStore.save(xtreamPassword, account: "xtream-password")
             if !saved {
-                errorMessage = "Series loaded, but DRIFT could not securely save all account details."
+                errorMessage = DriftUILanguage.text("seriesSaveFailed")
             }
             persistCurrentPlaylist()
         } catch {
@@ -1453,13 +1453,13 @@ struct ContentView: View {
     private func loadPlaylistEPG() async {
         let trimmedURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let url = ProviderURLValidator.httpURL(trimmedURL) else {
-            epgRefreshError = "Enter a valid HTTP or HTTPS XMLTV guide URL."
+            epgRefreshError = DriftUILanguage.text("invalidXmltvUrl")
             return
         }
         let channelIDs = Set(channels.compactMap { $0.epgChannelId?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty })
         guard !channelIDs.isEmpty else {
-            epgRefreshError = "This playlist has no tvg-id values to match with the guide."
+            epgRefreshError = DriftUILanguage.text("noTvgIds")
             return
         }
         isLoadingEPG = true
@@ -1470,7 +1470,7 @@ struct ContentView: View {
             let result = try await XMLTVFeedService.load(from: url, channelIDs: channelIDs)
             epgByChannelID = result
             if result.isEmpty {
-                epgRefreshError = "The XMLTV feed contained no programmes matching this playlist's tvg-id values."
+                epgRefreshError = DriftUILanguage.text("noMatchingGuide")
             }
         } catch {
             epgRefreshError = error.localizedDescription
@@ -1482,7 +1482,7 @@ struct ContentView: View {
         let channelIDs = Set(channels.compactMap { $0.epgChannelId?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty })
         guard !channelIDs.isEmpty else {
-            epgRefreshError = "This catalogue has no EPG channel IDs."
+            epgRefreshError = DriftUILanguage.text("noEpgIds")
             return
         }
         isLoadingEPG = true
@@ -1498,7 +1498,7 @@ struct ContentView: View {
             let result = try await service.loadXmltv(for: channelIDs)
             epgByChannelID = result
             if result.isEmpty {
-                epgRefreshError = "The provider returned no matching TV guide entries."
+                epgRefreshError = DriftUILanguage.text("noMatchingGuide")
             }
         } catch {
             epgRefreshError = error.localizedDescription
@@ -1508,19 +1508,19 @@ struct ContentView: View {
     private func createProfile() {
         let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
-            errorMessage = "Enter a profile name."
+            errorMessage = DriftUILanguage.text("enterProfileName")
             return
         }
         guard name.count <= 24 else {
-            errorMessage = "Profile names must be 24 characters or fewer."
+            errorMessage = DriftUILanguage.text("profileNameLimit")
             return
         }
         guard profiles.count < 8 else {
-            errorMessage = "DRIFT supports up to eight profiles on this device."
+            errorMessage = DriftUILanguage.text("profileLimitDevice")
             return
         }
         guard !profiles.contains(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) else {
-            errorMessage = "A profile with that name already exists."
+            errorMessage = DriftUILanguage.text("profileNameExists")
             return
         }
         let profile = IOSProfile(id: UUID().uuidString, name: name)
@@ -1533,17 +1533,17 @@ struct ContentView: View {
     private func renameActiveProfile() {
         let name = renameProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
-            errorMessage = "Enter a profile name."
+            errorMessage = DriftUILanguage.text("enterProfileName")
             return
         }
         guard name.count <= 24 else {
-            errorMessage = "Profile names must be 24 characters or fewer."
+            errorMessage = DriftUILanguage.text("profileNameLimit")
             return
         }
         guard !profiles.contains(where: {
             $0.id != activeProfileID && $0.name.caseInsensitiveCompare(name) == .orderedSame
         }) else {
-            errorMessage = "A profile with that name already exists."
+            errorMessage = DriftUILanguage.text("profileNameExists")
             return
         }
         guard let index = profiles.firstIndex(where: { $0.id == activeProfileID }) else { return }
@@ -1640,7 +1640,7 @@ struct ContentView: View {
         let trimmed = playlistURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if !isLocalFile {
             guard ProviderURLValidator.httpURL(trimmed) != nil else {
-                errorMessage = "Enter a valid HTTP or HTTPS playlist URL."
+                errorMessage = DriftUILanguage.text("invalidPlaylistUrl")
                 return
             }
         }
@@ -1713,14 +1713,14 @@ struct ContentView: View {
             if !isLocalFile {
                 playlistURL = trimmed
                 if !KeychainStore.save(trimmed, account: "active-playlist-url") {
-                    errorMessage = "Playlist connected, but DRIFT could not save its URL securely. You may need to enter it again next time."
+                    errorMessage = DriftUILanguage.text("playlistUrlSaveFailed")
                 }
             }
             let guideURL = playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines)
             if guideURL.isEmpty {
                 _ = KeychainStore.delete(account: "playlist-xmltv-url")
             } else if !KeychainStore.save(guideURL, account: "playlist-xmltv-url") {
-                errorMessage = "Playlist connected, but DRIFT could not securely save the XMLTV guide URL."
+                errorMessage = DriftUILanguage.text("xmltvSaveFailed")
             }
             epgByChannelID = [:]
             epgRefreshError = nil
@@ -1743,14 +1743,14 @@ private enum PlaylistLoadError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidURL: return "Enter a valid HTTP or HTTPS playlist URL."
-        case .invalidResponse: return "The playlist server returned an unsuccessful response."
-        case .invalidEncoding: return "The playlist is not valid UTF-8 text."
-        case .invalidFile: return "The selected file is not a valid UTF-8 M3U playlist."
-        case .fileTooLarge: return "Playlist files must be 50 MB or smaller."
-        case .missingLocalFile: return "The imported playlist file is missing. Please select it again."
-        case .secureSaveFailed: return "DRIFT could not securely save the imported playlist reference."
-        case .emptyPlaylist: return "No playable entries were found in this playlist."
+        case .invalidURL: return DriftUILanguage.text("invalidPlaylistUrl")
+        case .invalidResponse: return DriftUILanguage.text("badResponse")
+        case .invalidEncoding: return DriftUILanguage.text("invalidUtf8Playlist")
+        case .invalidFile: return DriftUILanguage.text("invalidM3uFile")
+        case .fileTooLarge: return DriftUILanguage.text("playlistTooLarge50")
+        case .missingLocalFile: return DriftUILanguage.text("missingLocalFile")
+        case .secureSaveFailed: return DriftUILanguage.text("securePlaylistRefFailed")
+        case .emptyPlaylist: return DriftUILanguage.text("emptyPlaylist")
         }
     }
 }
@@ -1819,7 +1819,7 @@ private struct SeriesEpisodesSheet: View {
             }
             .task {
                 guard let service else {
-                    errorMessage = "The Xtream connection details are invalid."
+                    errorMessage = DriftUILanguage.text("xtreamDetailsInvalid")
                     isLoading = false
                     return
                 }
@@ -2106,17 +2106,17 @@ private struct PlayerSheet: View {
                   item === player?.currentItem else { return }
             let error = item.error
             guard IOSPlaybackRetryPolicy.shouldRetry(error: error) else {
-                playbackError = error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                playbackError = error?.localizedDescription ?? DriftUILanguage.text("playbackFailedCheck")
                 return
             }
             scheduleAutoRetry(
-                message: error?.localizedDescription ?? "Playback failed. Check the stream and your connection."
+                message: error?.localizedDescription ?? DriftUILanguage.text("playbackFailedCheck")
             )
         }
         .onReceive(NotificationCenter.default.publisher(for: AVPlayerItem.playbackStalledNotification)) { notification in
             guard let item = notification.object as? AVPlayerItem,
                   item === player?.currentItem else { return }
-            scheduleAutoRetry(message: "The stream stalled. Check your connection or retry playback.")
+            scheduleAutoRetry(message: DriftUILanguage.text("streamStalled"))
         }
         .onChange(of: scenePhase) { _, phase in
             guard phase != .active else { return }
@@ -2369,7 +2369,7 @@ private struct PlayerSheet: View {
         } else {
             retryPosition = 0
         }
-        playbackError = "Connection interrupted. Retrying automatically (\(attempt)/\(IOSPlaybackRetryPolicy.maximumAttempts))…"
+        playbackError = DriftUILanguage.format("retryingInterrupted", attempt, IOSPlaybackRetryPolicy.maximumAttempts)
         let currentPlayer = player
         retryTask?.cancel()
         retryTask = Task { @MainActor in
