@@ -86,16 +86,16 @@
 		1AEE8F3F11CA8D960F6B31CD /* IOSRecentSearchStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRecentSearchStoreTests.swift; sourceTree = "<group>"; };
 		2C960ABF015148B920B246C2 /* IOSXMLTVParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSXMLTVParserTests.swift; sourceTree = "<group>"; };
 		31E2263B4406C70976763E3D /* XtreamService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XtreamService.swift; sourceTree = "<group>"; };
-		34A9B36E32E18421A38E6F69 /* DRIFTTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DRIFTTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		34A9B36E32E18421A38E6F69 /* DRIFTTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DRIFTTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3B841C4CF635A27F8F6FFAA5 /* DriftSourceBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftSourceBackup.swift; sourceTree = "<group>"; };
 		3B8AFEF6991F5CD4C22279BB /* IOSPlaylistStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPlaylistStore.swift; sourceTree = "<group>"; };
-		3D5345AC28CCA7BCA5B0BD95 /* DRIFT.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DRIFT.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3D5345AC28CCA7BCA5B0BD95 /* DRIFT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DRIFT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4A69C8C0A0CC091C1AF28AF9 /* IOSKidsModePINStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSKidsModePINStoreTests.swift; sourceTree = "<group>"; };
 		52345BBD6FE8A438CAFC462E /* IOSProviderURLSessionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSProviderURLSessionTests.swift; sourceTree = "<group>"; };
 		564EDEF5312006F7F29FAE82 /* drift-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "drift-logo.png"; sourceTree = "<group>"; };
 		5946AE000FE3B90A6616BD28 /* TVPlaybackRetryPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVPlaybackRetryPolicy.swift; sourceTree = "<group>"; };
 		59C2CE9CCBC2CD379960EF19 /* IOSRecentSearchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSRecentSearchStore.swift; sourceTree = "<group>"; };
-		5E5222CE0801A380BA1B0999 /* DRIFTtvOS.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = DRIFTtvOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5E5222CE0801A380BA1B0999 /* DRIFT.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DRIFT.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		5EBC4408F22A84B47DEF5261 /* IOSKeychainStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSKeychainStoreTests.swift; sourceTree = "<group>"; };
 		61666273161FFDCA9E68CBBE /* DRIFTTvOSApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRIFTTvOSApp.swift; sourceTree = "<group>"; };
 		65AAE9B6B48C6A97E6B61DEE /* IOSAdultContentPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSAdultContentPolicyTests.swift; sourceTree = "<group>"; };
@@ -112,7 +112,7 @@
 		B212869BB0A95DE8F73829A2 /* IOSWatchProgressStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSWatchProgressStoreTests.swift; sourceTree = "<group>"; };
 		B2F51F9E02685F123DCB50ED /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		B621DD958174734A4666C674 /* AppleLicensingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleLicensingService.swift; sourceTree = "<group>"; };
-		B6A61D89AEDBD68EF311A66B /* DRIFTUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = DRIFTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B6A61D89AEDBD68EF311A66B /* DRIFTUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DRIFTUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		C80AD1CA34E481532BC6032D /* XMLTVParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLTVParser.swift; sourceTree = "<group>"; };
 		E0CB073D9E2B4081FAEF6FEE /* IOSPlaylistStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPlaylistStoreTests.swift; sourceTree = "<group>"; };
 		E8149CC5D6086BC23346980A /* XMLTVFeedService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XMLTVFeedService.swift; sourceTree = "<group>"; };
@@ -251,7 +251,7 @@
 			children = (
 				3D5345AC28CCA7BCA5B0BD95 /* DRIFT.app */,
 				34A9B36E32E18421A38E6F69 /* DRIFTTests.xctest */,
-				5E5222CE0801A380BA1B0999 /* DRIFTtvOS.app */,
+				5E5222CE0801A380BA1B0999 /* DRIFT.app */,
 				B6A61D89AEDBD68EF311A66B /* DRIFTUITests.xctest */,
 			);
 			name = Products;
@@ -283,7 +283,7 @@
 			packageProductDependencies = (
 			);
 			productName = DRIFTtvOS;
-			productReference = 5E5222CE0801A380BA1B0999 /* DRIFTtvOS.app */;
+			productReference = 5E5222CE0801A380BA1B0999 /* DRIFT.app */;
 			productType = "com.apple.product-type.application";
 		};
 		36DD23D74ADFD8C5C7157537 /* DRIFT */ = {
@@ -348,7 +348,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1600;
+				LastUpgradeCheck = 2650;
 				TargetAttributes = {
 					9E2C29BC1B38CBD84A66534B = {
 						TestTargetID = 36DD23D74ADFD8C5C7157537;
@@ -542,9 +542,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
@@ -564,6 +566,7 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -595,8 +598,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = ZZU6WU2X9A;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../../shared-core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../shared-core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = DRIFT;
@@ -608,7 +615,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -framework DriftShared";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					DriftShared,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.ios;
 				PRODUCT_NAME = DRIFT;
 				SDKROOT = iphoneos;
@@ -727,9 +738,11 @@
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_C_LANGUAGE_STANDARD = gnu11;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -742,6 +755,7 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -755,8 +769,12 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
+				DEVELOPMENT_TEAM = ZZU6WU2X9A;
 				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
-				FRAMEWORK_SEARCH_PATHS = "$(inherited) $(SRCROOT)/../../shared-core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)";
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/../../shared-core/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = DRIFT;
@@ -768,7 +786,11 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				OTHER_LDFLAGS = "$(inherited) -framework DriftShared";
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					DriftShared,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.ios;
 				PRODUCT_NAME = DRIFT;
 				SDKROOT = iphoneos;
