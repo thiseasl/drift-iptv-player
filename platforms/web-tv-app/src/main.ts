@@ -228,7 +228,21 @@ const connectButton = element<HTMLButtonElement>("connect-button");
 const formError = element<HTMLDivElement>("form-error");
 const forgetWindowsCredentialsButton = element<HTMLButtonElement>("forget-windows-credentials");
 const setupPanel = element<HTMLElement>("setup-panel");
+const emptySetupPanel = element<HTMLElement>("empty-setup-panel");
+const homePanel = element<HTMLElement>("home-panel");
 const cataloguePanel = element<HTMLElement>("catalogue-panel");
+const homeSourceName = element<HTMLElement>("home-source-name");
+const categoryRail = element<HTMLElement>("category-rail");
+const backHomeButton = element<HTMLButtonElement>("back-home");
+const appRoot = element<HTMLElement>("app");
+const previewArt = element<HTMLElement>("preview-art");
+const previewTitle = element<HTMLElement>("preview-title");
+const previewGroup = element<HTMLElement>("preview-group");
+const previewNow = element<HTMLElement>("preview-now");
+const previewNext = element<HTMLElement>("preview-next");
+const previewPlay = element<HTMLButtonElement>("preview-play");
+let radiosOnly = false;
+let previewChannel: PlaylistChannel | null = null;
 const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
 const searchInput = element<HTMLInputElement>("search");
 const categoryFilter = element<HTMLSelectElement>("category-filter");
@@ -446,15 +460,172 @@ renderProfileControls();
 loadMoviesButton.addEventListener("click", () => void loadXtreamMovies());
 loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
+const choosePlaylistPanel = document.getElementById("choose-playlist-panel");
+const infoModal = document.getElementById("info-modal");
+let searchWithinCategory = localStorage.getItem("drift:search-within-category") !== "off";
+
+function drawDeviceQr(canvasId: string, value: string): void {
+  const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
+  if (!canvas || !value) return;
+  const matrix = createQrMatrix(value);
+  const quietZone = 4;
+  const size = matrix.length + quietZone * 2;
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (!context) return;
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, size, size);
+  context.fillStyle = "#000000";
+  matrix.forEach((line, row) => line.forEach((dark, column) => {
+    if (dark) context.fillRect(column + quietZone, row + quietZone, 1, 1);
+  }));
+}
+
+function refreshDeviceChrome(): void {
+  const id = registeredDriftDeviceId;
+  const emptyDevice = document.getElementById("empty-device-id");
+  const emptyFooter = document.getElementById("empty-footer");
+  const chooseFooter = document.getElementById("choose-footer");
+  const homeDevice = document.getElementById("home-device");
+  const infoDevice = document.getElementById("info-device-id");
+  const stamp = new Date().toLocaleString();
+  if (id) {
+    if (emptyDevice) emptyDevice.textContent = `Your Device ID: ${id}`;
+    if (emptyFooter) emptyFooter.textContent = `Your Device ID: ${id}  |  Date: ${stamp}`;
+    if (chooseFooter) chooseFooter.textContent = `Your Device ID: ${id}  |  Date: ${stamp}`;
+    if (homeDevice) homeDevice.textContent = `Your Device ID: ${id}`;
+    if (infoDevice) infoDevice.textContent = id;
+    drawDeviceQr("empty-qr", id);
+    drawDeviceQr("info-qr", id);
+  }
+}
+
+function showChoosePlaylistPanel(): void {
+  emptySetupPanel.hidden = true;
+  setupPanel.hidden = true;
+  cataloguePanel.hidden = true;
+  homePanel.hidden = true;
+  if (choosePlaylistPanel) choosePlaylistPanel.hidden = false;
+  appRoot.classList.add("home-mode");
+  const circles = document.getElementById("playlist-circles");
+  if (circles) {
+    circles.replaceChildren();
+    for (const source of savedSources) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = source.name;
+      button.addEventListener("click", () => {
+        savedSourceSelect.value = source.id;
+        void applySavedSourceSelection().then(() => connectSource());
+      });
+      circles.append(button);
+    }
+  }
+  refreshDeviceChrome();
+}
+
+function showHomePanel(): void {
+  emptySetupPanel.hidden = true;
+  setupPanel.hidden = true;
+  cataloguePanel.hidden = true;
+  if (choosePlaylistPanel) choosePlaylistPanel.hidden = true;
+  homePanel.hidden = false;
+  appRoot.classList.add("home-mode");
+  homeSourceName.textContent = sourceNameInput.value.trim() || "DRIFT";
+  refreshDeviceChrome();
+}
+
+function updatePreview(channel: PlaylistChannel | null): void {
+  previewChannel = channel;
+  if (!channel) {
+    previewArt.style.backgroundImage = "";
+    previewArt.textContent = "DRIFT";
+    previewTitle.textContent = "Select a channel";
+    previewGroup.textContent = "";
+    previewNow.hidden = true;
+    previewNext.textContent = "";
+    previewPlay.disabled = true;
+    return;
+  }
+  previewPlay.disabled = false;
+  previewTitle.textContent = channel.name;
+  previewGroup.textContent = channel.groupTitle || uiText(uiLanguage, "uncategorised");
+  if (channel.logoUrl) {
+    previewArt.textContent = "";
+    previewArt.style.backgroundImage = `url("${channel.logoUrl}")`;
+  } else {
+    previewArt.style.backgroundImage = "";
+    previewArt.textContent = channel.name.slice(0, 1).toUpperCase();
+  }
+  const schedule = channel.epgChannelId ? epgNowNext.get(channel.epgChannelId) : undefined;
+  if (schedule?.now) {
+    previewNow.hidden = false;
+    previewNow.textContent = schedule.now.title;
+  } else {
+    previewNow.hidden = true;
+    previewNow.textContent = "";
+  }
+  previewNext.textContent = schedule?.next ? uiText(uiLanguage, "nextPrefix", { title: schedule.next.title }) : "";
+}
+
+function isRadioChannel(channel: PlaylistChannel): boolean {
+  const haystack = `${channel.name} ${channel.groupTitle ?? ""}`.toLocaleLowerCase();
+  return haystack.includes("radio") || haystack.includes("ραδι") || haystack.includes("radyo");
+}
+
+function openHomeSection(section: "live" | "movies" | "series" | "radios"): void {
+  radiosOnly = section === "radios";
+  homePanel.hidden = true;
+  appRoot.classList.remove("home-mode");
+  cataloguePanel.hidden = false;
+  cataloguePanel.classList.toggle("live-tv-layout", section === "live" || section === "radios");
+  if (section === "movies") {
+    if (!loadMoviesButton.hidden) void loadXtreamMovies();
+    else {
+      cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "movies");
+      renderCatalogue();
+    }
+    return;
+  }
+  if (section === "series") {
+    if (!loadSeriesButton.hidden) void loadXtreamSeries();
+    else {
+      cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "series");
+      renderCatalogue();
+    }
+    return;
+  }
+  cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, section === "radios" ? "radios" : "liveTv");
+  populateCategories();
+  renderCatalogue();
+}
+
 changeSourceButton.addEventListener("click", () => {
   epgRequestGeneration += 1;
   epgNowNext.clear();
   epgSchedule = new Map();
   stopPlayback();
   cataloguePanel.hidden = true;
+  homePanel.hidden = true;
+  appRoot.classList.remove("home-mode");
   guidePanel.hidden = true;
   settingsPanel.hidden = true;
+  appRoot.classList.remove("settings-open");
+  emptySetupPanel.hidden = true;
   setupPanel.hidden = false;
+});
+backHomeButton.addEventListener("click", () => showHomePanel());
+element<HTMLButtonElement>("home-live").addEventListener("click", () => openHomeSection("live"));
+element<HTMLButtonElement>("home-movies").addEventListener("click", () => openHomeSection("movies"));
+element<HTMLButtonElement>("home-series").addEventListener("click", () => openHomeSection("series"));
+element<HTMLButtonElement>("home-radios").addEventListener("click", () => openHomeSection("radios"));
+element<HTMLButtonElement>("home-refresh").addEventListener("click", () => { void connectSource(); });
+element<HTMLButtonElement>("home-change-source").addEventListener("click", () => changeSourceButton.click());
+previewPlay.addEventListener("click", () => {
+  if (!previewChannel) return;
+  if (previewChannel.type === "SERIES") void openSeries(previewChannel);
+  else void startPlayback(previewChannel);
 });
 closePlayerButton.addEventListener("click", stopPlayback);
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
@@ -468,8 +639,55 @@ refreshCatalogueButton.addEventListener("click", () => { void connectSource(); }
 refreshGuideButton.addEventListener("click", () => { void loadXmltvGuide(++epgRequestGeneration); });
 openGuideButton.addEventListener("click", renderGuidePanel);
 closeGuideButton.addEventListener("click", () => { guidePanel.hidden = true; });
-openSettingsButton.addEventListener("click", () => { settingsPanel.hidden = false; });
-closeSettingsButton.addEventListener("click", () => { settingsPanel.hidden = true; });
+function openSettingsPanel(): void {
+  settingsPanel.hidden = false;
+  appRoot.classList.add("settings-open");
+}
+function closeSettingsPanel(): void {
+  settingsPanel.hidden = true;
+  appRoot.classList.remove("settings-open");
+}
+openSettingsButton.addEventListener("click", openSettingsPanel);
+closeSettingsButton.addEventListener("click", closeSettingsPanel);
+element<HTMLButtonElement>("home-settings").addEventListener("click", openSettingsPanel);
+element<HTMLButtonElement>("home-language").addEventListener("click", () => { languageModal.hidden = false; });
+element<HTMLButtonElement>("home-info").addEventListener("click", () => {
+  const infoName = document.getElementById("info-playlist-name");
+  if (infoName) infoName.textContent = sourceNameInput.value.trim() || "DRIFT";
+  if (infoModal) infoModal.hidden = false;
+  refreshDeviceChrome();
+});
+element<HTMLButtonElement>("home-exit").addEventListener("click", () => { exitModal.hidden = false; });
+element<HTMLButtonElement>("choose-refresh")?.addEventListener("click", () => { void connectSource(); });
+element<HTMLButtonElement>("choose-language")?.addEventListener("click", () => { languageModal.hidden = false; });
+element<HTMLButtonElement>("choose-info")?.addEventListener("click", () => { if (infoModal) infoModal.hidden = false; refreshDeviceChrome(); });
+element<HTMLButtonElement>("choose-exit")?.addEventListener("click", () => { exitModal.hidden = false; });
+element<HTMLButtonElement>("close-info")?.addEventListener("click", () => { if (infoModal) infoModal.hidden = true; });
+element<HTMLInputElement>("search-within-category")?.addEventListener("change", (event) => {
+  searchWithinCategory = (event.target as HTMLInputElement).checked;
+  localStorage.setItem("drift:search-within-category", searchWithinCategory ? "on" : "off");
+  renderCatalogue();
+});
+element<HTMLButtonElement>("settings-kids-pin")?.addEventListener("click", () => setKidsPinButton.click());
+document.querySelectorAll<HTMLButtonElement>("#icon-rail [data-rail]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.rail;
+    if (action === "movies") openHomeSection("movies");
+    else if (action === "series") openHomeSection("series");
+    else if (action === "live") openHomeSection("live");
+    else if (action === "guide") renderGuidePanel();
+    else if (action === "favourites") favoritesFilterButton.click();
+    else if (action === "lock") toggleKidsModeButton.click();
+    else if (action === "search") searchInput.focus();
+    else if (action === "settings") openSettingsPanel();
+    else if (action === "home") showHomePanel();
+    else if (action === "language") languageModal.hidden = false;
+    else if (action === "info") {
+      if (infoModal) infoModal.hidden = false;
+      refreshDeviceChrome();
+    } else if (action === "power") exitModal.hidden = false;
+  });
+});
 toggleAutoRefreshButton.addEventListener("click", toggleAutoRefresh);
 exportSourcesButton.addEventListener("click", exportSavedSources);
 importSourcesButton.addEventListener("click", () => {
@@ -488,6 +706,28 @@ uiLanguageSelect.addEventListener("change", () => {
 loadSubtitleFileButton.addEventListener("click", () => subtitleFileInput.click());
 subtitleFileInput.addEventListener("change", () => { void loadExternalSubtitleFile(); });
 applyUiLanguage();
+const languageModal = element<HTMLElement>("language-modal");
+const exitModal = element<HTMLElement>("exit-modal");
+element<HTMLButtonElement>("empty-upload").addEventListener("click", () => {
+  emptySetupPanel.hidden = true;
+  setupPanel.hidden = false;
+});
+element<HTMLButtonElement>("empty-refresh").addEventListener("click", () => { void connectSource(); });
+element<HTMLButtonElement>("empty-language").addEventListener("click", () => { languageModal.hidden = false; });
+element<HTMLButtonElement>("empty-settings").addEventListener("click", () => { settingsPanel.hidden = false; });
+element<HTMLButtonElement>("empty-exit").addEventListener("click", () => { exitModal.hidden = false; });
+element<HTMLButtonElement>("close-language").addEventListener("click", () => { languageModal.hidden = true; });
+document.querySelectorAll<HTMLButtonElement>(".language-choice").forEach((button) => {
+  button.addEventListener("click", () => {
+    uiLanguage = normalizeUiLanguage(button.dataset.language);
+    localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, uiLanguage);
+    uiLanguageSelect.value = uiLanguage;
+    applyUiLanguage();
+    languageModal.hidden = true;
+  });
+});
+element<HTMLButtonElement>("stay-in-app").addEventListener("click", () => { exitModal.hidden = true; });
+element<HTMLButtonElement>("confirm-exit").addEventListener("click", () => { window.close(); });
 previousChannelButton.addEventListener("click", () => { void stepLiveChannel(-1); });
 nextChannelButton.addEventListener("click", () => { void stepLiveChannel(1); });
 restartPlaybackButton.addEventListener("click", restartPlayback);
@@ -637,8 +877,13 @@ async function connectSource(): Promise<void> {
     continueFilterButton.textContent = uiText(uiLanguage, "continueOff");
     continueFilterButton.setAttribute("aria-pressed", "false");
     populateCategories();
+    emptySetupPanel.hidden = true;
     setupPanel.hidden = true;
-    cataloguePanel.hidden = false;
+    cataloguePanel.hidden = true;
+    homePanel.hidden = false;
+    appRoot.classList.add("home-mode");
+    homeSourceName.textContent = sourceNameInput.value.trim() || "DRIFT";
+    radiosOnly = false;
     searchInput.value = "";
     categoryFilter.value = "";
     renderCatalogue();
@@ -1184,6 +1429,30 @@ function populateCategories(): void {
   const categories = [...new Set(visibleChannels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
   categoryFilter.replaceChildren(new Option(uiText(uiLanguage, "allCategories"), ""));
   for (const category of categories) categoryFilter.add(new Option(category, category));
+  categoryRail.replaceChildren();
+  const allButton = document.createElement("button");
+  allButton.type = "button";
+  allButton.innerHTML = `<strong>${uiText(uiLanguage, "allCategories")}</strong><span>Total: ${visibleChannels.length}</span>`;
+  allButton.className = categoryFilter.value ? "" : "active";
+  allButton.addEventListener("click", () => {
+    categoryFilter.value = "";
+    populateCategories();
+    renderCatalogue();
+  });
+  categoryRail.append(allButton);
+  for (const category of categories) {
+    const button = document.createElement("button");
+    button.type = "button";
+    const total = visibleChannels.filter((channel) => channel.groupTitle === category).length;
+    button.innerHTML = `<strong>${category}</strong><span>Total: ${total}</span>`;
+    button.className = categoryFilter.value === category ? "active" : "";
+    button.addEventListener("click", () => {
+      categoryFilter.value = category;
+      populateCategories();
+      renderCatalogue();
+    });
+    categoryRail.append(button);
+  }
 }
 
 function renderCatalogue(): void {
@@ -1198,11 +1467,13 @@ function renderCatalogue(): void {
   const filtered = visibleChannels.filter((channel) =>
     (!query ||
       channel.name.toLocaleLowerCase().includes(query) ||
-      (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) &&
+      (!searchWithinCategory && (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false)) ||
+      (searchWithinCategory && (!category || channel.groupTitle === category) && (channel.groupTitle?.toLocaleLowerCase().includes(query) ?? false))) &&
     (!category || channel.groupTitle === category) &&
     (!favoritesOnly || favoriteIds.has(channel.id)) &&
     (!recentlyWatchedOnly || recentIds.includes(channel.id)) &&
-    (!continueWatchingOnly || watchProgress[channel.id] !== undefined),
+    (!continueWatchingOnly || watchProgress[channel.id] !== undefined) &&
+    (!radiosOnly || isRadioChannel(channel)),
   );
 
   const itemLabel = channels[0]?.type === "MOVIE" ? uiText(uiLanguage, "moviesWord") : channels[0]?.type === "SERIES" ? uiText(uiLanguage, "seriesWord") : uiText(uiLanguage, "channelsWord");
@@ -1214,12 +1485,25 @@ function renderCatalogue(): void {
     empty.className = "empty-state";
     empty.textContent = uiText(uiLanguage, "noSearchMatches");
     channelGrid.append(empty);
+    updatePreview(null);
     return;
   }
 
-  for (const channel of filtered) {
+  if (!previewChannel || !filtered.some((channel) => channel.id === previewChannel?.id)) {
+    updatePreview(filtered[0] ?? null);
+  } else {
+    updatePreview(previewChannel);
+  }
+
+  const posterMode = !cataloguePanel.classList.contains("live-tv-layout");
+  filtered.forEach((channel, index) => {
     const card = document.createElement("article");
-    card.className = "channel-card";
+    card.className = `${previewChannel?.id === channel.id ? "channel-card active" : "channel-card"}${posterMode ? " poster-card" : ""}`;
+    card.addEventListener("click", (event) => {
+      if ((event.target as HTMLElement).closest("button")) return;
+      updatePreview(channel);
+      renderCatalogue();
+    });
 
     const logo = document.createElement("div");
     logo.className = "channel-logo";
@@ -1280,9 +1564,13 @@ function renderCatalogue(): void {
       else void startPlayback(channel);
     });
 
-    card.append(logo, details, favorite, play);
+    const number = document.createElement("span");
+    number.className = "channel-number";
+    number.textContent = String(index + 1);
+    if (posterMode) card.append(logo, details, favorite);
+    else card.append(logo, details, favorite, number, play);
     channelGrid.append(card);
-  }
+  });
 }
 
 function resetTrackControls(): void {
@@ -1639,6 +1927,9 @@ async function initializePremiumPanel(): Promise<void> {
     const device = await licensingClient.initialize();
     registeredDriftDeviceId = device.deviceId;
     premiumDevice.textContent = device.deviceId;
+    const emptyDevice = document.getElementById("empty-device-id");
+    if (emptyDevice) emptyDevice.textContent = `Your Device ID: ${device.deviceId}`;
+    refreshDeviceChrome();
     if (premiumCopy) premiumCopy.disabled = false;
     if (premiumRefresh) premiumRefresh.disabled = false;
     if (premiumPair) premiumPair.disabled = false;
@@ -2107,7 +2398,7 @@ function scheduleAutoRefresh(): void {
   autoRefreshTimer = null;
   if (!autoRefreshEnabled) return;
   autoRefreshTimer = window.setInterval(() => {
-    if (!cataloguePanel.hidden && !loading) void connectSource();
+    if ((!cataloguePanel.hidden || !homePanel.hidden) && !loading) void connectSource();
   }, 6 * 60 * 60 * 1000);
 }
 }

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f4ee">
+  <title>DRIFT — Upload your list</title>
+  <link rel="icon" type="image/png" href="./drift-logo.png">
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./upload.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./index.html">
+      <img src="./drift-logo.png" alt="DRIFT IPTV Player">
+      <span>DRIFT <em>Player</em></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-pill" href="./index.html">Home</a>
+      <a class="nav-pill active" href="./upload.html">Upload list</a>
+      <a class="nav-pill" href="./index.html#activation-panel">Activation</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="section upload-hero">
+      <p class="kicker">UPLOAD YOUR PLAYLIST</p>
+      <h1>Upload your playlist</h1>
+      <p class="section-lead">DRIFT supports M3U playlists and Xtream Codes servers. Playlists are associated with your DRIFT Device ID.</p>
+    </section>
+
+    <section class="section upload-card" id="device-step">
+      <p class="step-label">1 · Your device</p>
+      <form id="device-form">
+        <label for="device-id">DRIFT Device ID</label>
+        <div class="device-row">
+          <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34" required>
+          <button type="submit" class="secondary">Continue</button>
+        </div>
+      </form>
+      <p class="muted">Copy the DRIFT Device ID from the app.</p>
+      <p id="device-error" class="error" hidden></p>
+    </section>
+
+    <section class="section upload-card" id="playlist-step" hidden>
+      <p class="step-label">2 · Your playlists</p>
+      <div class="device-chip">DEVICE ID <strong id="device-label"></strong> <button type="button" class="secondary" id="change-device">Change</button></div>
+      <form id="playlist-form">
+        <label for="playlist-name">Name</label>
+        <input id="playlist-name" maxlength="24" value="Playlist 1" required>
+        <fieldset class="type-switch">
+          <legend>Type</legend>
+          <label><input type="radio" name="kind" value="link" checked> Link</label>
+          <label><input type="radio" name="kind" value="file"> File</label>
+          <label><input type="radio" name="kind" value="xtream"> Xtream Code</label>
+        </fieldset>
+        <div id="link-fields">
+          <label for="playlist-url">Link</label>
+          <input id="playlist-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://provider.example/playlist.m3u">
+        </div>
+        <div id="file-fields" hidden>
+          <label for="playlist-file">M3U file</label>
+          <input id="playlist-file" type="file" accept=".m3u,.m3u8,audio/x-mpegurl,application/vnd.apple.mpegurl,text/plain">
+        </div>
+        <div id="xtream-fields" hidden>
+          <label for="xtream-server">Server URL</label>
+          <input id="xtream-server" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://provider.example:8080">
+          <label for="xtream-username">Username</label>
+          <input id="xtream-username" autocomplete="off" spellcheck="false">
+          <label for="xtream-password">Password</label>
+          <input id="xtream-password" type="password" autocomplete="new-password">
+        </div>
+        <p id="playlist-error" class="error" hidden></p>
+        <div class="hero-actions">
+          <button type="button" class="secondary" id="add-playlist">Add a playlist · <span id="playlist-count">0</span> of 5 playlists</button>
+          <button type="submit">Save</button>
+        </div>
+      </form>
+      <ul id="saved-playlists" class="saved-playlists"></ul>
+      <p id="save-status" class="muted" hidden></p>
+    </section>
+
+    <section class="legal">
+      <p>DRIFT is a media player only and does not include any channels. Playlist details stay on this browser until a hosted playlist sync service is published. Open DRIFT and add the same source with your Device ID visible in the app.</p>
+      <nav><a href="./terms.html">Terms</a><a href="./privacy.html">Privacy</a><a href="./refunds.html">Refunds</a></nav>
+    </section>
+  </main>
+  <footer>© DRIFT IPTV Player · Media player, no content included</footer>
+</body>
+</html>

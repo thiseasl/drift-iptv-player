@@ -284,6 +284,9 @@ export default function App() {
   const [subtitleCues, setSubtitleCues] = useState<Array<{ start: number; end: number; text: string }>>([]);
   const [credentials, setCredentials] = useState<XtreamCredentials | null>(null);
   const [catalogueMode, setCatalogueMode] = useState<CatalogueMode>("TV");
+  const [showHome, setShowHome] = useState(true);
+  const [showSourceForm, setShowSourceForm] = useState(false);
+  const [radiosOnly, setRadiosOnly] = useState(false);
   const [selectedSeries, setSelectedSeries] = useState<PlaylistChannel | null>(null);
   const [seriesEpisodes, setSeriesEpisodes] = useState<PlaylistChannel[]>([]);
   const [query, setQuery] = useState("");
@@ -520,13 +523,14 @@ export default function App() {
         (selectedCategory === "All" || category === selectedCategory) &&
         (!normalized ||
           channel.name.toLocaleLowerCase().includes(normalized) ||
-          category.toLocaleLowerCase().includes(normalized));
+          category.toLocaleLowerCase().includes(normalized)) &&
+        (!radiosOnly || `${channel.name} ${category}`.toLocaleLowerCase().includes("radio"));
     });
     if (libraryFilter === "RECENT") {
       filtered.sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id));
     }
     return filtered;
-  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress, isKidsProfile]);
+  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress, isKidsProfile, radiosOnly]);
 
   async function loadXmltvGuide(): Promise<void> {
     const url = xmltvUrl.trim();
@@ -1614,10 +1618,46 @@ export default function App() {
           </View>
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
+      ) : channels.length === 0 && savedSources.length > 0 && !showSourceForm ? (
+        <View style={styles.homePanel}>
+          <Text style={styles.brand}>DRIFT</Text>
+          <Text style={styles.subtitle}>Player</Text>
+          <Text style={styles.title}>Choose Your Playlist</Text>
+          <View style={styles.homeTiles}>
+            {savedSources.map((source) => (
+              <Pressable
+                key={source.id}
+                focusable
+                onPress={() => {
+                  applySavedSource(source);
+                  setTimeout(() => void connectSource(), 50);
+                }}
+                style={styles.playlistCircle}
+              >
+                <Text style={styles.homeTileText}>{source.name}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={styles.modeRow}>
+            <Pressable focusable onPress={() => void connectSource()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "refreshCatalogue")}</Text></Pressable>
+            <Pressable focusable onPress={() => {
+              const next = uiLanguage === "en" ? "el" : uiLanguage === "el" ? "es" : uiLanguage === "es" ? "fr" : uiLanguage === "fr" ? "de" : "en";
+              setUiLanguage(next);
+              void AsyncStorage.setItem(UI_LANGUAGE_STORAGE_KEY, next);
+            }} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "language")}: {uiLanguage}</Text></Pressable>
+            <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Information</Text></Pressable>
+            <Pressable focusable onPress={() => setShowSourceForm(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Upload your playlist</Text></Pressable>
+          </View>
+          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
+          <Text style={styles.privacy}>{uiText(uiLanguage, "playerOnly")}</Text>
+        </View>
       ) : channels.length === 0 ? (
-        <View style={styles.setup}>
-          <Text style={styles.eyebrow}>{uiText(uiLanguage, "getStarted")}</Text>
-          <Text style={styles.title}>{uiText(uiLanguage, "connectSource")}</Text>
+        <View style={styles.homePanel}>
+          <Text style={styles.brand}>DRIFT</Text>
+          <Text style={styles.subtitle}>Player</Text>
+          <Text style={styles.title}>No playlist is associated with this Device ID</Text>
+          <Text style={styles.muted}>Add your playlist in DRIFT. Website upload does not sync into this app yet.</Text>
+          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "playerOnly")}</Text>
           {savedSources.length > 0 && (
             <View style={styles.modeRow}>
@@ -1739,6 +1779,39 @@ export default function App() {
           </Pressable>
           {!!error && <Text style={styles.error}>{error}</Text>}
           <Text style={styles.privacy}>{uiText(uiLanguage, "savedSourcesHint")}</Text>
+        </View>
+      ) : showHome ? (
+        <View style={styles.homePanel}>
+          <Text style={styles.brand}>DRIFT</Text>
+          <Text style={styles.subtitle}>Player</Text>
+          <Text style={styles.muted}>Current playlist: {sourceName || "DRIFT"}</Text>
+          <Text style={styles.homeLicence}>Active · DRIFT Device ID activation</Text>
+          <View style={styles.homeTiles}>
+            <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamLive(); }} style={styles.homeTile}>
+              <Text style={styles.homeTileText}>{uiText(uiLanguage, "liveTv")}</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("MOVIE"); else setCatalogueMode("MOVIE"); }} style={styles.homeTile}>
+              <Text style={styles.homeTileText}>{uiText(uiLanguage, "movies")}</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("SERIES"); else setCatalogueMode("SERIES"); }} style={styles.homeTile}>
+              <Text style={styles.homeTileText}>{uiText(uiLanguage, "series")}</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(true); setShowHome(false); }} style={styles.homeTile}>
+              <Text style={styles.homeTileText}>{uiText(uiLanguage, "radios")}</Text>
+            </Pressable>
+          </View>
+          <View style={styles.modeRow}>
+            <Pressable focusable onPress={() => void connectSource()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "refreshCatalogue")}</Text></Pressable>
+            <Pressable focusable onPress={() => { setChannels([]); setShowHome(true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Change Playlist</Text></Pressable>
+            <Pressable focusable onPress={() => {
+              const next = uiLanguage === "en" ? "el" : uiLanguage === "el" ? "es" : uiLanguage === "es" ? "fr" : uiLanguage === "fr" ? "de" : "en";
+              setUiLanguage(next);
+              void AsyncStorage.setItem(UI_LANGUAGE_STORAGE_KEY, next);
+            }} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "language")}: {uiLanguage}</Text></Pressable>
+            <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "settings")}</Text></Pressable>
+            <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Information</Text></Pressable>
+          </View>
+          <Text style={styles.privacy}>{uiText(uiLanguage, "playerOnly")}</Text>
         </View>
       ) : (
         <View style={styles.catalogue}>
@@ -1928,22 +2001,43 @@ export default function App() {
               </Pressable>
             </View>
           )}
+          <View style={{ flexDirection: "row", flex: 1 }}>
+          <View style={{ width: 64, marginRight: 10 }}>
+            {([
+              ["MOVIE", "▣"],
+              ["SERIES", "▤"],
+              ["TV", "▶"],
+            ] as const).map(([mode, label]) => (
+              <Pressable key={mode} focusable onPress={() => { setCatalogueMode(mode); setRadiosOnly(false); }} style={[styles.railButton, catalogueMode === mode && !radiosOnly && styles.categoryActive]}>
+                <Text style={styles.buttonText}>{label}</Text>
+              </Pressable>
+            ))}
+            <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(true); }} style={[styles.railButton, radiosOnly && styles.categoryActive]}>
+              <Text style={styles.buttonText}>◉</Text>
+            </Pressable>
+            <Pressable focusable onPress={() => setShowHome(true)} style={styles.railButton}><Text style={styles.buttonText}>⌂</Text></Pressable>
+            <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.railButton}><Text style={styles.buttonText}>⚙</Text></Pressable>
+            <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.railButton}><Text style={styles.buttonText}>i</Text></Pressable>
+          </View>
           <FlatList
-            horizontal
             data={categories}
             keyExtractor={(item) => item}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.categoryRow}
-            renderItem={({ item }) => (
+            style={{ width: 240, marginRight: 12 }}
+            renderItem={({ item }) => {
+              const total = item === "All" ? channels.length : channels.filter((channel) => (channel.groupTitle?.trim() || "") === item).length;
+              return (
               <Pressable
                 focusable
                 onPress={() => setSelectedCategory(item)}
-                style={[styles.categoryButton, selectedCategory === item && styles.categoryActive]}
+                style={[styles.categoryButton, selectedCategory === item && styles.categoryActive, { marginBottom: 8, minHeight: 58 }]}
               >
                 <Text style={styles.buttonText}>{item === "All" ? uiText(uiLanguage, "all") : item}</Text>
+                <Text style={styles.muted}>Total: {total}</Text>
               </Pressable>
-            )}
+              );
+            }}
           />
+          <View style={{ flex: 1 }}>
           <TextInput
             value={query}
             onChangeText={setQuery}
@@ -2001,7 +2095,7 @@ export default function App() {
                       <Text style={styles.muted}>{uiText(uiLanguage, "next")}: {guideByChannel.get(item.epgChannelId)?.next?.title}</Text>
                     )}
                   </View>
-                  <Text style={styles.playLabel}>{uiText(uiLanguage, "playLabel")}</Text>
+                  <Text style={styles.channelNumber}>{visibleChannels.findIndex((channel) => channel.id === item.id) + 1}</Text>
                 </Pressable>
                 {!!item.epgChannelId && (
                   <Pressable focusable onPress={() => setGuideChannelId(item.epgChannelId ?? null)} style={styles.favoriteButton}>
@@ -2014,6 +2108,29 @@ export default function App() {
               </View>
             )}
           />
+          </View>
+          {catalogueMode === "TV" && (
+            <View style={styles.previewPane}>
+              {(() => {
+                const preview = visibleChannels.find((channel) => channel.id === focusedChannelId) ?? visibleChannels[0];
+                if (!preview) return <Text style={styles.muted}>Select a channel</Text>;
+                const guide = preview.epgChannelId ? guideByChannel.get(preview.epgChannelId) : undefined;
+                return (
+                  <>
+                    {!!preview.logoUrl && <Image source={{ uri: preview.logoUrl }} style={styles.previewArt} />}
+                    <Text style={styles.title}>{preview.name}</Text>
+                    <Text style={styles.muted}>{preview.groupTitle || uiText(uiLanguage, "uncategorised")}</Text>
+                    {!!guide?.now && <Text style={styles.previewNow}>{guide.now.title}</Text>}
+                    {!!guide?.next && <Text style={styles.muted}>{uiText(uiLanguage, "next")}: {guide.next.title}</Text>}
+                    <Pressable focusable onPress={() => void playChannel(preview)} style={styles.primaryButton}>
+                      <Text style={styles.buttonText}>{uiText(uiLanguage, "playLabel")}</Text>
+                    </Pressable>
+                  </>
+                );
+              })()}
+            </View>
+          )}
+          </View>
         </View>
       )}
     </SafeAreaView>
@@ -2022,6 +2139,17 @@ export default function App() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#080b18", paddingHorizontal: 56, paddingVertical: 28 },
+  homePanel: { flex: 1, alignItems: "center", justifyContent: "center" },
+  homeLicence: { color: "#59d5e6", fontSize: 16, fontWeight: "800", marginTop: 8 },
+  homeTiles: { flexDirection: "row", gap: 18, marginVertical: 28 },
+  homeTile: { width: 210, height: 160, borderRadius: 18, borderWidth: 1, borderColor: "#ffffff38", backgroundColor: "#10182c", alignItems: "center", justifyContent: "center" },
+  homeTileText: { color: "#ffffff", fontSize: 24, fontWeight: "800" },
+  playlistCircle: { width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: "#ffffff8c", alignItems: "center", justifyContent: "center" },
+  railButton: { width: 48, height: 48, borderRadius: 24, marginBottom: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#171f38" },
+  previewPane: { width: 320, marginLeft: 12, padding: 12, borderRadius: 16, backgroundColor: "#10182c" },
+  previewArt: { width: "100%", height: 180, borderRadius: 12, backgroundColor: "#070b16" },
+  previewNow: { marginTop: 10, padding: 12, borderRadius: 10, backgroundColor: "#59d5e6", color: "#081018", fontWeight: "800" },
+  channelNumber: { minWidth: 36, textAlign: "center", color: "#ffffff", backgroundColor: "#2864f0", borderRadius: 999, overflow: "hidden", paddingHorizontal: 8, paddingVertical: 3, fontWeight: "800" },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 28 },
   brand: { color: "#f5f7ff", fontSize: 34, fontWeight: "900", letterSpacing: 8 },
   subtitle: { color: "#59d5e6", fontSize: 13, fontWeight: "800", letterSpacing: 3 },

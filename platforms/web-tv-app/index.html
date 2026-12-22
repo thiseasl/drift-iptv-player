@@ -17,14 +17,53 @@
     </noscript>
     <div id="app" hidden>
       <header class="topbar">
-        <div>
-          <div class="brand">DRIFT</div>
-          <div class="tagline">Your entertainment, organised.</div>
+        <div class="brand-lockup">
+          <img class="brand-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
+          <div>
+            <div class="brand">DRIFT</div>
+            <div class="tagline">IPTV PLAYER</div>
+          </div>
         </div>
         <div class="topbar-actions"><div class="product-label">IPTV PLAYER</div><button id="premium-button" class="secondary-button" type="button" data-i18n="premium">Premium / Device</button></div>
       </header>
       <main>
-        <section id="setup-panel" class="panel setup-panel">
+        <section id="empty-setup-panel" class="empty-setup-panel">
+          <img class="home-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
+          <h1 class="home-brand">DRIFT <span>Player</span></h1>
+          <p class="empty-warning">!</p>
+          <h2>No playlist is associated with this Device ID</h2>
+          <p class="muted">Add your playlist in DRIFT. Website upload does not sync into this app yet.</p>
+          <div class="empty-device-row">
+            <canvas id="empty-qr" class="empty-qr" width="160" height="160" aria-label="DRIFT Device ID QR code"></canvas>
+            <p id="empty-device-id" class="home-licence">Your Device ID is shown in Premium / Device</p>
+          </div>
+          <div class="home-actions">
+            <button id="empty-upload" class="secondary-button" type="button">Upload your playlist</button>
+            <button id="empty-refresh" class="secondary-button" type="button">Refresh</button>
+            <button id="empty-language" class="secondary-button" type="button">Language</button>
+            <button id="empty-settings" class="secondary-button" type="button">Settings</button>
+            <button id="empty-exit" class="secondary-button" type="button">Power</button>
+          </div>
+          <p id="empty-footer" class="home-device">Your Device ID is shown in Premium / Device</p>
+          <p class="privacy-note">DRIFT is a media player only, and does not include any channels.</p>
+        </section>
+
+        <section id="choose-playlist-panel" class="empty-setup-panel" hidden>
+          <img class="home-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
+          <h1 class="home-brand">DRIFT <span>Player</span></h1>
+          <h2>Choose Your Playlist</h2>
+          <div id="playlist-circles" class="playlist-circles"></div>
+          <div class="home-actions">
+            <button id="choose-refresh" class="secondary-button" type="button">Refresh</button>
+            <button id="choose-language" class="secondary-button" type="button">Language</button>
+            <button id="choose-info" class="secondary-button" type="button">Information</button>
+            <button id="choose-exit" class="secondary-button" type="button">Power</button>
+          </div>
+          <p id="choose-footer" class="home-device"></p>
+          <p class="privacy-note">DRIFT is a media player only, and does not include any channels.</p>
+        </section>
+
+        <section id="setup-panel" class="panel setup-panel" hidden>
           <div class="section-kicker" data-i18n="getStarted">GET STARTED</div>
           <h1 data-i18n="connectSource">Connect your source</h1>
           <p class="muted" data-i18n="playerOnly">DRIFT is a player only. Add a playlist or provider account you are authorised to use.</p>
@@ -49,23 +88,46 @@
             </select>
             <div id="m3u-fields">
               <label for="playlist-url" data-i18n="playlistUrl">Playlist URL</label>
-              <input id="playlist-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example/playlist.m3u" />
+              <input id="playlist-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://provider.example/playlist.m3u" />
             </div>
             <div id="xtream-fields" hidden>
               <label for="server-url" data-i18n="serverUrl">Server URL</label>
-              <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example:8080" />
+              <input id="server-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://provider.example:8080" />
               <label for="username" data-i18n="username">Username</label>
               <input id="username" type="text" autocomplete="off" spellcheck="false" />
               <label for="password" data-i18n="password">Password</label>
               <input id="password" type="password" autocomplete="new-password" />
             </div>
             <label for="xmltv-url" data-i18n="xmltvUrl">XMLTV EPG URL (optional)</label>
-            <input id="xmltv-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://provider.example/guide.xml" />
+            <input id="xmltv-url" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="http://provider.example/guide.xml" />
             <button id="connect-button" class="primary-button" type="submit" data-i18n="saveAndConnect">Save and connect</button>
             <button id="forget-windows-credentials" class="secondary-button" type="button" hidden>Forget saved Xtream credentials</button>
             <div id="form-error" class="error-message" role="alert" aria-live="polite"></div>
           </form>
           <p class="privacy-note">Saved sources keep playlist URLs, Xtream host and username only. Passwords stay in memory for the current session, except on Windows where Xtream credentials are stored in Windows Credential Manager.</p>
+        </section>
+
+        <section id="home-panel" class="home-panel" hidden>
+          <img class="home-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
+          <h1 class="home-brand">DRIFT <span>Player</span></h1>
+          <p class="home-list">Current playlist: <strong id="home-source-name">DRIFT</strong></p>
+          <p id="home-licence" class="home-licence">Active · DRIFT Device ID activation</p>
+          <div class="home-tiles">
+            <button id="home-live" class="home-tile" type="button"><span class="home-icon">▶</span><span data-i18n="liveTv">Live TV</span></button>
+            <button id="home-movies" class="home-tile" type="button"><span class="home-icon">🎞</span><span data-i18n="movies">Movies</span></button>
+            <button id="home-series" class="home-tile" type="button"><span class="home-icon">▣</span><span data-i18n="series">Series</span></button>
+            <button id="home-radios" class="home-tile" type="button"><span class="home-icon">◉</span><span data-i18n="radios">Radios</span></button>
+          </div>
+          <div class="home-actions">
+            <button id="home-refresh" class="secondary-button" type="button" data-i18n="refreshCatalogue">Refresh</button>
+            <button id="home-change-source" class="secondary-button" type="button" data-i18n="changeSource">Change playlist</button>
+            <button id="home-language" class="secondary-button" type="button">Language</button>
+            <button id="home-settings" class="secondary-button" type="button" data-i18n="settings">Settings</button>
+            <button id="home-info" class="secondary-button" type="button">Information</button>
+            <button id="home-exit" class="secondary-button" type="button">Power</button>
+          </div>
+          <p id="home-device" class="home-device">Your Device ID is shown in Premium / Device. Hardware MAC addresses are not used.</p>
+          <p class="privacy-note">DRIFT is a media player only, and does not include any channels.</p>
         </section>
 
         <section id="catalogue-panel" class="catalogue-panel" hidden>
@@ -101,12 +163,38 @@
             <select id="category-filter" aria-label="Filter by category">
               <option value="" data-i18n="allCategories">All categories</option>
             </select>
+            <button id="back-home" class="secondary-button" type="button">Home</button>
             <button id="favorites-filter" class="secondary-button" type="button" aria-pressed="false">Favourites: Off</button>
             <button id="recent-filter" class="secondary-button" type="button" aria-pressed="false">Recently watched: Off</button>
             <button id="continue-filter" class="secondary-button" type="button" aria-pressed="false">Continue Watching: Off</button>
           </div>
           <div id="catalogue-error" class="error-message" role="alert"></div>
-          <div id="channel-grid" class="channel-grid"></div>
+          <div class="live-layout">
+            <nav id="icon-rail" class="icon-rail" aria-label="Player sections">
+              <button type="button" data-rail="movies" title="Movies">▣</button>
+              <button type="button" data-rail="series" title="Series">▤</button>
+              <button type="button" data-rail="live" title="Live TV">▶</button>
+              <button type="button" data-rail="guide" title="TV guide">☰</button>
+              <button type="button" data-rail="favourites" title="Favourites">♥</button>
+              <button type="button" data-rail="lock" title="Kids Mode">🔒</button>
+              <button type="button" data-rail="search" title="Search">⌕</button>
+              <button type="button" data-rail="settings" title="Settings">⚙</button>
+              <button type="button" data-rail="home" title="Playlists">☰</button>
+              <button type="button" data-rail="language" title="Language">文</button>
+              <button type="button" data-rail="info" title="Information">i</button>
+              <button type="button" data-rail="power" title="Power">⏻</button>
+            </nav>
+            <aside id="category-rail" class="category-rail" aria-label="Categories"></aside>
+            <div id="channel-grid" class="channel-grid"></div>
+            <aside id="preview-pane" class="preview-pane" aria-live="polite">
+              <div id="preview-art" class="preview-art"></div>
+              <h2 id="preview-title">Select a channel</h2>
+              <p id="preview-group" class="muted"></p>
+              <div id="preview-now" class="preview-now" hidden></div>
+              <div id="preview-next" class="preview-schedule"></div>
+              <button id="preview-play" class="primary-button" type="button">Play</button>
+            </aside>
+          </div>
         </section>
       </main>
 
@@ -137,14 +225,66 @@
         <div id="guide-grid" class="channel-grid"></div>
       </section>
 
-      <section id="settings-panel" class="panel" hidden>
+      <section id="language-modal" class="panel settings-modal" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker">LANGUAGE</div><h2>Change the language</h2></div>
+          <button id="close-language" class="secondary-button" type="button">Close</button>
+        </div>
+        <div class="home-actions" id="language-choices">
+          <button class="secondary-button language-choice" type="button" data-language="en">English</button>
+          <button class="secondary-button language-choice" type="button" data-language="el">Ελληνικά</button>
+          <button class="secondary-button language-choice" type="button" data-language="es">Español</button>
+          <button class="secondary-button language-choice" type="button" data-language="fr">Français</button>
+          <button class="secondary-button language-choice" type="button" data-language="de">Deutsch</button>
+        </div>
+      </section>
+
+      <section id="exit-modal" class="panel settings-modal" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker">DRIFT</div><h2>Exit the application</h2></div>
+        </div>
+        <p>Are you sure you want to close this application?</p>
+        <div class="home-actions">
+          <button id="stay-in-app" class="primary-button" type="button">Stay in the App</button>
+          <button id="confirm-exit" class="secondary-button" type="button">Exit</button>
+        </div>
+      </section>
+
+      <section id="info-modal" class="panel settings-modal" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker">INFORMATION</div><h2>Information</h2></div>
+          <button id="close-info" class="secondary-button" type="button">Close</button>
+        </div>
+        <div class="info-grid">
+          <div>
+            <h3>About App</h3>
+            <p>Your Device ID</p>
+            <p id="info-device-id" class="home-licence">—</p>
+            <p>Plan</p>
+            <p id="info-plan">DRIFT Device ID activation</p>
+          </div>
+          <div>
+            <h3>About your List</h3>
+            <p>Playlist name</p>
+            <p id="info-playlist-name">DRIFT</p>
+          </div>
+          <div>
+            <canvas id="info-qr" class="empty-qr" width="160" height="160" aria-label="DRIFT Device ID QR code"></canvas>
+            <p>Add or refresh a playlist in DRIFT with this Device ID</p>
+          </div>
+        </div>
+      </section>
+
+      <section id="settings-panel" class="panel settings-modal" hidden>
         <div class="player-header">
           <div><div class="section-kicker" data-i18n="settings">SETTINGS</div><h2 data-i18n="playerSettings">Player settings</h2></div>
           <button id="close-settings" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
         <p class="muted">DRIFT is an installed player. Playlists and provider credentials stay on this device.</p>
+        <label class="settings-row"><span>Search within the selected category</span><input id="search-within-category" type="checkbox" checked></label>
         <p data-i18n="automaticRefresh">Automatic catalogue refresh</p>
         <button id="toggle-auto-refresh" class="secondary-button" type="button" aria-pressed="false">Auto refresh: Off</button>
+        <button id="settings-kids-pin" class="secondary-button" type="button">Change your PIN</button>
         <label for="ui-language" data-i18n="language">App language</label>
         <select id="ui-language" aria-label="App language">
           <option value="en">English</option>

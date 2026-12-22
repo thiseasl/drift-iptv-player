@@ -50,6 +50,7 @@
     <string name="tab_tv">Live-TV</string>
     <string name="tab_movies">Filme</string>
     <string name="tab_series">Serien</string>
+    <string name="tab_radios">Radios</string>
     <string name="channels_empty_type_tv">Keine Sender verfügbar.</string>
     <string name="channels_empty_type_movies">Von dieser Quelle sind keine Filme verfügbar.</string>
     <string name="channels_empty_type_series">Von dieser Quelle sind keine Serien verfügbar.</string>

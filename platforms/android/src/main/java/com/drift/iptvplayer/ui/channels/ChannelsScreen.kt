@@ -41,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -147,6 +148,7 @@ private val Tabs = listOf(
 fun ChannelsScreen(
     onOpenSettings: () -> Unit,
     onOpenCategories: (ContentType, String?) -> Unit = { _, _ -> },
+    onOpenRadios: () -> Unit = {},
     vm: ChannelsViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsState()
@@ -179,6 +181,7 @@ fun ChannelsScreen(
                 else -> HomeDashboard(
                     state = state,
                     onOpenType = { type -> onOpenCategories(type, null) },
+                    onOpenRadios = onOpenRadios,
                     onOpenSettings = onOpenSettings,
                     onRefresh = vm::refresh,
                 )
@@ -209,6 +212,7 @@ private fun AmbientBackdrop() {
 private fun HomeDashboard(
     state: ChannelsUiState,
     onOpenType: (ContentType) -> Unit,
+    onOpenRadios: () -> Unit,
     onOpenSettings: () -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -231,7 +235,7 @@ private fun HomeDashboard(
             )
             Spacer(Modifier.width(14.dp))
             Text(
-                text = stringResource(R.string.app_name),
+                text = "DRIFT Player",
                 style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
                 color = IptvPalette.TextPrimary,
             )
@@ -241,7 +245,7 @@ private fun HomeDashboard(
             text = if (state.error != null && state.totalChannelCount > 0) {
                 stringResource(R.string.dashboard_refresh_failed_cached, state.totalChannelCount)
             } else if (state.totalChannelCount > 0) {
-                stringResource(R.string.dashboard_playlist_connected, state.totalChannelCount)
+                "Current playlist: DRIFT · ${state.totalChannelCount} items"
             } else {
                 state.error ?: stringResource(R.string.dashboard_connect_playlist)
             },
@@ -261,45 +265,61 @@ private fun HomeDashboard(
         Spacer(Modifier.height(18.dp))
 
         Row(
-            modifier = Modifier.widthIn(max = 700.dp).fillMaxWidth().height(160.dp),
+            modifier = Modifier.widthIn(max = 980.dp).fillMaxWidth().height(168.dp),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             DashboardTile(
                 title = stringResource(R.string.tab_tv),
                 icon = Icons.Filled.LiveTv,
-                gradient = listOf(Color(0xFF21394F), Color(0xFF18283B)),
+                gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.TV) },
             )
             DashboardTile(
                 title = stringResource(R.string.tab_movies),
                 icon = Icons.Filled.Movie,
-                gradient = listOf(Color(0xFF253146), Color(0xFF1A2537)),
+                gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.MOVIE) },
             )
             DashboardTile(
                 title = stringResource(R.string.tab_series),
                 icon = Icons.Filled.VideoLibrary,
-                gradient = listOf(Color(0xFF263448), Color(0xFF1A2537)),
+                gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.SERIES) },
+            )
+            DashboardTile(
+                title = stringResource(R.string.tab_radios),
+                icon = Icons.Filled.Radio,
+                gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                onClick = onOpenRadios,
             )
         }
         Spacer(Modifier.height(18.dp))
         Row(
-            modifier = Modifier.widthIn(max = 500.dp).fillMaxWidth().height(44.dp),
+            modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth().height(44.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             DashboardActionTile(stringResource(R.string.dashboard_refresh), Icons.Filled.Refresh, Modifier.weight(1f).fillMaxHeight(), onRefresh)
-            DashboardActionTile(stringResource(R.string.dashboard_change_playlist), Icons.Filled.Settings, Modifier.weight(1.5f).fillMaxHeight(), onOpenSettings)
+            DashboardActionTile("Change Playlist", Icons.Filled.Settings, Modifier.weight(1.4f).fillMaxHeight(), onOpenSettings)
             DashboardLanguageChip(Modifier.weight(1.15f).fillMaxHeight(), onOpenSettings)
+            DashboardActionTile("Settings", Icons.Filled.Settings, Modifier.weight(1f).fillMaxHeight(), onOpenSettings)
+            DashboardActionTile("Information", Icons.Outlined.Info, Modifier.weight(1f).fillMaxHeight(), onOpenSettings)
         }
         Spacer(Modifier.height(14.dp))
+        if (state.lastRefreshAtMs > 0L) {
+            Text(
+                text = "Last refresh: ${java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(state.lastRefreshAtMs))}",
+                style = MaterialTheme.typography.bodySmall,
+                color = IptvPalette.AccentSoft,
+            )
+        }
         Text(
-            text = stringResource(R.string.app_name),
+            text = "DRIFT is a media player only, and does not include any channels",
             style = MaterialTheme.typography.bodySmall,
-            color = IptvPalette.TextSecondary,
+            color = IptvPalette.AccentSoft,
         )
     }
 }
@@ -1342,17 +1362,17 @@ private fun ChannelListRow(
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun CategoryItem(label: String, selected: Boolean, onClick: () -> Unit) {
+internal fun CategoryItem(label: String, selected: Boolean, onClick: () -> Unit, total: Int? = null) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(8.dp)
     Surface(
         onClick = onClick,
         shape = ClickableSurfaceDefaults.shape(shape),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (selected) IptvPalette.Accent else Color.Transparent,
-            contentColor = if (selected) Color.White else IptvPalette.TextSecondary,
-            focusedContainerColor = if (selected) IptvPalette.Accent else FocusStyle.Fill,
-            focusedContentColor = Color.White,
+            containerColor = if (selected) IptvPalette.AccentSoft else Color.Transparent,
+            contentColor = if (selected) Color(0xFF080B18) else IptvPalette.TextSecondary,
+            focusedContainerColor = if (selected) IptvPalette.AccentSoft else FocusStyle.Fill,
+            focusedContentColor = if (selected) Color(0xFF080B18) else Color.White,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         modifier = Modifier
@@ -1361,15 +1381,23 @@ internal fun CategoryItem(label: String, selected: Boolean, onClick: () -> Unit)
             .onFocusChanged { focused = it.isFocused }
             .tvFocus(focused, shape),
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            ),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (total != null) {
+                Text(
+                    text = "Total: $total",
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

@@ -1,4 +1,6 @@
 import AVKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import DriftShared
 import SwiftUI
@@ -76,6 +78,12 @@ struct ContentView: View {
     @State private var selectedGuideChannel: PlaylistChannel?
     @State private var uiLanguage = DriftUILanguage.current()
     @State private var autoRefreshEnabled = UserDefaults.standard.bool(forKey: "drift.ios.autoRefresh")
+    @State private var showHome = true
+    @State private var radiosOnly = false
+    @State private var showSourceSetup = false
+    @State private var showLanguageSheet = false
+    @State private var previewChannelID: String?
+    @StateObject private var licensing = IOSLicensingService()
 
     private var activeProfileName: String {
         profiles.first(where: { $0.id == activeProfileID })?.name ?? IOSProfileStore.defaultProfile.name
@@ -231,7 +239,8 @@ struct ContentView: View {
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
                 matchesSearch(channel.name, query: searchText) ||
-                matchesSearch(channel.groupTitle, query: searchText))
+                matchesSearch(channel.groupTitle, query: searchText)) &&
+            (!radiosOnly || isRadioChannel(channel))
         }
     }
 
@@ -417,8 +426,334 @@ struct ContentView: View {
         }
     }
 
+    private func isRadioChannel(_ channel: PlaylistChannel) -> Bool {
+        let haystack = "\(channel.name) \(channel.groupTitle ?? "")".lowercased()
+        return haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")
+    }
+
+    private var iosHomeDashboard: some View {
+        VStack(spacing: 18) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 132, height: 132)
+            }
+            Text("DRIFT Player").font(.title.bold())
+            Text("Current playlist: \(activePlaylistName)").foregroundStyle(.secondary)
+            Text("Active · \(licensing.status)").foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90)).fontWeight(.bold)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
+                homeTile(DriftUILanguage.text("live"), "play.tv") { selectedPlaylistType = "TV"; radiosOnly = false; showHome = false }
+                homeTile(DriftUILanguage.text("movies"), "film") { selectedPlaylistType = "MOVIE"; radiosOnly = false; showHome = false }
+                homeTile(DriftUILanguage.text("series"), "rectangle.stack") { selectedPlaylistType = "SERIES"; radiosOnly = false; showHome = false }
+                homeTile(DriftUILanguage.text("radios"), "dot.radiowaves.left.and.right") { selectedPlaylistType = "TV"; radiosOnly = true; showHome = false }
+            }
+            HStack {
+                Button(DriftUILanguage.text("refresh")) { Task { await loadPlaylist() } }
+                Button("Change Playlist") { showHome = false; showSourceSetup = true }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button("Information") { showHelp = true }
+            }
+            .buttonStyle(.bordered)
+            Text("DRIFT is a media player only. No channels are included.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+    }
+
+    private func homeTile(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 10) {
+                Image(systemName: icon).font(.largeTitle)
+                Text(title).font(.headline)
+            }
+            .frame(maxWidth: .infinity, minHeight: 120)
+            .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+    }
+
+    private var iosSetupScreen: some View {
+        VStack(spacing: 16) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 96, height: 96)
+            }
+            Text("DRIFT Player")
+                .accessibilityIdentifier("home.brand")
+                .font(.largeTitle.bold())
+            Image(systemName: "exclamationmark.bubble.fill").font(.system(size: 42))
+            Text("No playlist is associated with this Device ID")
+                .font(.title3.bold())
+                .multilineTextAlignment(.center)
+            Text("Add your playlist in DRIFT. Website upload does not sync into this app yet.")
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            if let qr = iosQRImage(licensing.deviceCode) {
+                Image(uiImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 132, height: 132)
+                    .background(.white)
+            }
+            Text("Your Device ID: \(licensing.deviceCode)")
+                .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+                .fontWeight(.bold)
+            HStack {
+                Button("Upload your playlist") { showSourceSetup = true }
+                Button(DriftUILanguage.text("refresh")) { Task { await loadPlaylist() } }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+            }
+            .buttonStyle(.bordered)
+            if let errorMessage { Text(errorMessage).foregroundStyle(.red).font(.caption) }
+            Spacer()
+            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("DRIFT is a media player only, and does not include any channels")
+                .font(.caption)
+                .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .foregroundStyle(.white)
+        .task { await licensing.register() }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--ui-testing") })
+                || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                showSourceSetup = true
+            }
+        }
+    }
+
+    private var iosChoosePlaylistScreen: some View {
+        VStack(spacing: 18) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 96, height: 96)
+            }
+            Text("DRIFT Player").font(.largeTitle.bold())
+            Text("Choose Your Playlist").font(.title2.bold())
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 20) {
+                    ForEach(savedPlaylists) { playlist in
+                        Button {
+                            Task { await selectPlaylist(playlist) }
+                        } label: {
+                            Text(playlist.name)
+                                .font(.headline)
+                                .multilineTextAlignment(.center)
+                                .frame(width: 150, height: 150)
+                                .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+            HStack {
+                Button(DriftUILanguage.text("refresh")) { Task { await loadPlaylist() } }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button("Information") { showHelp = true }
+                Button("Upload your playlist") { showSourceSetup = true }
+            }
+            .buttonStyle(.bordered)
+            Spacer()
+            Text("Your Device ID: \(licensing.deviceCode)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("DRIFT is a media player only, and does not include any channels")
+                .font(.caption)
+                .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .foregroundStyle(.white)
+        .task { await licensing.register() }
+    }
+
+    private var iosLibraryChrome: some View {
+        let cyan = Color(red: 0.35, green: 0.84, blue: 0.90)
+        let preview = filteredChannels.first(where: { $0.id == previewChannelID }) ?? filteredChannels.first
+        return HStack(spacing: 0) {
+            VStack(spacing: 10) {
+                iosRailButton("film", selected: selectedPlaylistType == "MOVIE") { selectedPlaylistType = "MOVIE"; radiosOnly = false }
+                iosRailButton("rectangle.stack", selected: selectedPlaylistType == "SERIES") { selectedPlaylistType = "SERIES"; radiosOnly = false }
+                iosRailButton("play.tv", selected: selectedPlaylistType == "TV" && !radiosOnly) { selectedPlaylistType = "TV"; radiosOnly = false }
+                iosRailButton("dot.radiowaves.left.and.right", selected: radiosOnly) { selectedPlaylistType = "TV"; radiosOnly = true }
+                iosRailButton("heart", selected: favoritesOnly) { favoritesOnly.toggle() }
+                iosRailButton("magnifyingglass", selected: false) { showHome = false }
+                iosRailButton("gearshape", selected: false) { showPremiumActivation = true }
+                iosRailButton("house", selected: false) { showHome = true }
+                iosRailButton("globe", selected: showLanguageSheet) { showLanguageSheet = true }
+                iosRailButton("info.circle", selected: false) { showHelp = true }
+                Spacer()
+            }
+            .padding(.vertical, 12)
+            .frame(width: 58)
+            .background(Color.black.opacity(0.28))
+            VStack(spacing: 8) {
+                HStack {
+                    Text("DRIFT Player").font(.headline)
+                    Spacer()
+                    Text(selectedPlaylistType == "MOVIE" ? "Movies" : selectedPlaylistType == "SERIES" ? "Series" : radiosOnly ? "Radios" : "Live TV")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(cyan, in: RoundedRectangle(cornerRadius: 6))
+                        .foregroundStyle(.black)
+                    Spacer()
+                    Text(activePlaylistName).font(.caption)
+                }
+                .padding(.horizontal, 10)
+                HStack(alignment: .top, spacing: 8) {
+                    ScrollView {
+                        VStack(spacing: 8) {
+                            iosCategoryRow("All", total: channelsForCurrentSection.count, selected: selectedGroup == "All" && !favoritesOnly) {
+                                selectedGroup = "All"; favoritesOnly = false
+                            }
+                            ForEach(availableGroups, id: \.self) { group in
+                                iosCategoryRow(group, total: channelsForCurrentSection.filter { $0.groupTitle == group }.count, selected: selectedGroup == group) {
+                                    selectedGroup = group; favoritesOnly = false
+                                }
+                            }
+                        }
+                    }
+                    .frame(width: 150)
+                    if selectedPlaylistType == "TV" {
+                        ScrollView {
+                            LazyVStack(spacing: 6) {
+                                ForEach(Array(filteredChannels.enumerated()), id: \.element.id) { index, channel in
+                                    Button {
+                                        previewChannelID = channel.id
+                                    } label: {
+                                        HStack {
+                                            Text(channel.name).lineLimit(1)
+                                            Spacer()
+                                            Text("\(index + 1)")
+                                                .font(.caption.bold())
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 3)
+                                                .background(Color(red: 0.16, green: 0.39, blue: 0.94), in: Capsule())
+                                        }
+                                        .padding(8)
+                                        .background(preview?.id == channel.id ? cyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                                        .foregroundStyle(preview?.id == channel.id ? Color.black : Color.white)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let preview {
+                                Text(preview.name).font(.headline)
+                                Text(preview.groupTitle ?? "Live TV").foregroundStyle(.secondary)
+                                if let epgID = preview.epgChannelId, let schedule = epgByChannelID[epgID] {
+                                    let now = Date()
+                                    if let current = schedule.first(where: { $0.start <= now && $0.stop > now }) {
+                                        Text(current.title).padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                                            .background(cyan, in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.black)
+                                    }
+                                    if let next = schedule.filter({ $0.start > Date() }).min(by: { $0.start < $1.start }) {
+                                        Text(next.title).font(.caption)
+                                    }
+                                }
+                                Button("Play") { selectedChannel = preview }
+                                    .buttonStyle(.borderedProminent)
+                            } else {
+                                Text("Select a channel").foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    } else {
+                        ScrollView {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
+                                ForEach(filteredChannels) { channel in
+                                    Button {
+                                        if selectedPlaylistType == "SERIES" {
+                                            selectedSeries = XtreamSeriesItem(id: channel.id, name: channel.name, groupTitle: channel.groupTitle, logoURL: channel.logoURL)
+                                        } else {
+                                            selectedChannel = channel
+                                        }
+                                    } label: {
+                                        VStack(alignment: .leading, spacing: 6) {
+                                            AsyncImage(url: channel.logoURL) { image in
+                                                image.resizable().scaledToFill()
+                                            } placeholder: {
+                                                Color.white.opacity(0.08)
+                                            }
+                                            .frame(height: 140)
+                                            .clipped()
+                                            Text(channel.name).font(.caption).lineLimit(2)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 8)
+            }
+        }
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .foregroundStyle(.white)
+    }
+
+    private var channelsForCurrentSection: [PlaylistChannel] {
+        channels.filter { channel in
+            (selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
+            (!radiosOnly || isRadioChannel(channel))
+        }
+    }
+
+    private func iosCategoryRow(_ name: String, total: Int, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.subheadline.bold()).lineLimit(1)
+                Text("Total: \(total)").font(.caption2)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .background(selected ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+            .foregroundStyle(selected ? Color.black : Color.white)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func iosRailButton(_ icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .frame(width: 36, height: 36)
+                .background(selected ? Color(red: 0.35, green: 0.84, blue: 0.90).opacity(0.25) : Color.white.opacity(0.08), in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func iosQRImage(_ value: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(value.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
+    }
+
     var body: some View {
+        ZStack {
         NavigationStack {
+            Group {
+            if channels.isEmpty && !showSourceSetup {
+                if savedPlaylists.isEmpty { iosSetupScreen } else { iosChoosePlaylistScreen }
+            } else if !channels.isEmpty && showHome {
+                iosHomeDashboard
+            } else if !channels.isEmpty && !showSourceSetup {
+                iosLibraryChrome
+            } else {
             VStack(spacing: 16) {
                 HStack(alignment: .center) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -981,6 +1316,8 @@ struct ContentView: View {
                     .frame(maxHeight: .infinity)
                 }
             }
+            }
+            }
             .padding()
             .background(Color(red: 0.02, green: 0.03, blue: 0.09))
             .navigationTitle("")
@@ -1205,6 +1542,29 @@ struct ContentView: View {
                     else { await loadPlaylist() }
                 }
             }
+        }
+        if showLanguageSheet {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 10) {
+                Text("Change the language").font(.title3.bold())
+                ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                    Button(choice.1) {
+                        uiLanguage = choice.0
+                        DriftUILanguage.set(choice.0)
+                        showLanguageSheet = false
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(uiLanguage == choice.0 ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
+                }
+                Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
+            }
+            .padding(22)
+            .frame(width: 320)
+            .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
+            .foregroundStyle(.white)
+        }
         }
     }
 

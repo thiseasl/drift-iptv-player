@@ -50,6 +50,7 @@
     <string name="tab_tv">Ζωντανή TV</string>
     <string name="tab_movies">Ταινίες</string>
     <string name="tab_series">Σειρές</string>
+    <string name="tab_radios">Ραδιόφωνο</string>
     <string name="channels_empty_type_tv">Δεν υπάρχουν διαθέσιμα κανάλια.</string>
     <string name="channels_empty_type_movies">Δεν υπάρχουν ταινίες από αυτή την πηγή.</string>
     <string name="channels_empty_type_series">Δεν υπάρχουν σειρές από αυτή την πηγή.</string>

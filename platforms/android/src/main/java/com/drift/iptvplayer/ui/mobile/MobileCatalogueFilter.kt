@@ -20,14 +20,17 @@ internal object MobileCatalogueFilter {
         type: (T) -> String,
         name: (T) -> String,
         group: (T) -> String?,
+        radiosOnly: Boolean = false,
     ): List<T> {
         val needle = normalizeForSearch(search)
         return items.filter { item ->
             val itemGroup = group(item)
+            val haystack = "${name(item)} ${itemGroup.orEmpty()}".lowercase()
             type(item) == selectedType &&
                 (!kidsMode || !AdultContent.isAdultContent(name(item), itemGroup)) &&
                 (!favoritesOnly || id(item) in favoriteIds) &&
                 (selectedGroup == "All" || itemGroup?.trim() == selectedGroup) &&
+                (!radiosOnly || haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")) &&
                 (needle.isBlank() ||
                     normalizeForSearch(name(item)).contains(needle) ||
                     normalizeForSearch(itemGroup.orEmpty()).contains(needle))

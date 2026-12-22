@@ -35,6 +35,7 @@ targets:
           - MacCredentialStore.swift
       - path: ../shared-apple/Sources/AppleLicensingService.swift
       - path: ../shared-apple/Sources/DriftSourceBackup.swift
+      - path: Resources/drift-logo.png
     dependencies:
       - target: DRIFTmacOSCore
     settings:
@@ -42,6 +43,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.drift.iptvplayer.macos
         PRODUCT_NAME: DRIFT
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: DRIFT
         INFOPLIST_KEY_DRIFT_SUPABASE_URL: "$(DRIFT_SUPABASE_URL)"
         INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY: "$(DRIFT_SUPABASE_ANON_KEY)"

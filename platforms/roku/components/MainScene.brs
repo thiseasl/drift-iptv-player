@@ -54,6 +54,37 @@ sub init()
     m.liveCatalogueButton = m.top.findNode("liveCatalogueButton")
     m.moviesCatalogueButton = m.top.findNode("moviesCatalogueButton")
     m.seriesCatalogueButton = m.top.findNode("seriesCatalogueButton")
+    m.radiosCatalogueButton = m.top.findNode("radiosCatalogueButton")
+    m.homePanel = m.top.findNode("homePanel")
+    m.emptyPanel = m.top.findNode("emptyPanel")
+    m.choosePlaylistPanel = m.top.findNode("choosePlaylistPanel")
+    m.choosePlaylistButton = m.top.findNode("choosePlaylistButton")
+    m.chooseRefreshButton = m.top.findNode("chooseRefreshButton")
+    m.chooseLanguageButton = m.top.findNode("chooseLanguageButton")
+    m.chooseInfoButton = m.top.findNode("chooseInfoButton")
+    m.chooseUploadButton = m.top.findNode("chooseUploadButton")
+    m.chooseDeviceLabel = m.top.findNode("chooseDeviceLabel")
+    m.categoryList = m.top.findNode("categoryList")
+    m.previewTitle = m.top.findNode("previewTitle")
+    m.previewGroup = m.top.findNode("previewGroup")
+    m.emptyDeviceLabel = m.top.findNode("emptyDeviceLabel")
+    m.emptyUploadButton = m.top.findNode("emptyUploadButton")
+    m.emptyRefreshButton = m.top.findNode("emptyRefreshButton")
+    m.emptyLanguageButton = m.top.findNode("emptyLanguageButton")
+    m.emptyPremiumButton = m.top.findNode("emptyPremiumButton")
+    m.homeListLabel = m.top.findNode("homeListLabel")
+    m.homeDeviceLabel = m.top.findNode("homeDeviceLabel")
+    m.homeLanguageButton = m.top.findNode("homeLanguageButton")
+    m.homeInfoButton = m.top.findNode("homeInfoButton")
+    m.homeLiveButton = m.top.findNode("homeLiveButton")
+    m.homeMoviesButton = m.top.findNode("homeMoviesButton")
+    m.homeSeriesButton = m.top.findNode("homeSeriesButton")
+    m.homeRadiosButton = m.top.findNode("homeRadiosButton")
+    m.homeRefreshButton = m.top.findNode("homeRefreshButton")
+    m.homeChangeButton = m.top.findNode("homeChangeButton")
+    m.homePremiumButton = m.top.findNode("homePremiumButton")
+    m.homeVisible = false
+    m.pendingHome = false
     m.video = m.top.findNode("video")
     m.playbackRetryTimer = m.top.findNode("playbackRetryTimer")
     m.playbackRetryCount = 0
@@ -98,6 +129,11 @@ sub init()
     updateKidsModeButton()
 
     restoreSavedSource()
+    if m.savedSources.Count() > 0
+        showChoosePlaylist()
+    else
+        showEmptySetup()
+    end if
 
     m.connectButton.observeField("buttonSelected", "onConnect")
     m.connectXtreamButton.observeField("buttonSelected", "onXtreamConnect")
@@ -123,6 +159,27 @@ sub init()
     m.liveCatalogueButton.observeField("buttonSelected", "onLiveCatalogue")
     m.moviesCatalogueButton.observeField("buttonSelected", "onMoviesCatalogue")
     m.seriesCatalogueButton.observeField("buttonSelected", "onSeriesCatalogue")
+    m.radiosCatalogueButton.observeField("buttonSelected", "onRadiosCatalogue")
+    m.homeLiveButton.observeField("buttonSelected", "onHomeLive")
+    m.homeMoviesButton.observeField("buttonSelected", "onHomeMovies")
+    m.homeSeriesButton.observeField("buttonSelected", "onHomeSeries")
+    m.homeRadiosButton.observeField("buttonSelected", "onHomeRadios")
+    m.homeRefreshButton.observeField("buttonSelected", "onHomeRefresh")
+    m.homeChangeButton.observeField("buttonSelected", "onHomeChange")
+    m.homePremiumButton.observeField("buttonSelected", "onPremiumOpen")
+    m.emptyUploadButton.observeField("buttonSelected", "onEmptyUpload")
+    m.emptyRefreshButton.observeField("buttonSelected", "onHomeRefresh")
+    m.emptyLanguageButton.observeField("buttonSelected", "onCycleLanguage")
+    m.emptyPremiumButton.observeField("buttonSelected", "onPremiumOpen")
+    if m.choosePlaylistButton <> invalid then m.choosePlaylistButton.observeField("buttonSelected", "onChoosePlaylist")
+    if m.chooseRefreshButton <> invalid then m.chooseRefreshButton.observeField("buttonSelected", "onHomeRefresh")
+    if m.chooseLanguageButton <> invalid then m.chooseLanguageButton.observeField("buttonSelected", "onCycleLanguage")
+    if m.chooseInfoButton <> invalid then m.chooseInfoButton.observeField("buttonSelected", "onPremiumOpen")
+    if m.chooseUploadButton <> invalid then m.chooseUploadButton.observeField("buttonSelected", "onEmptyUpload")
+    if m.categoryList <> invalid then m.categoryList.observeField("itemSelected", "onCategorySelected")
+    m.channelList.observeField("itemFocused", "onChannelFocused")
+    m.homeLanguageButton.observeField("buttonSelected", "onCycleLanguage")
+    m.homeInfoButton.observeField("buttonSelected", "onPremiumOpen")
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
     m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
@@ -453,6 +510,7 @@ sub onConnect()
     end if
 
     m.status.text = rokuUiText("loadingPlaylist")
+    m.pendingHome = true
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
@@ -498,6 +556,7 @@ sub onXtreamConnect()
     end if
 
     m.status.text = rokuUiText("connectingXtream")
+    m.pendingHome = true
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
     m.recentIds = loadRecentIds(m.favoriteSourceKey)
@@ -537,6 +596,7 @@ sub onPlaylistLoaded()
     m.seriesParentContent = invalid
     showChannels(m.playlistTask.channels, rokuUiText("m3uPlaylist"))
     loadEpgGuide()
+    if m.pendingHome then showHomeDashboard()
 end sub
 
 sub onXtreamLoaded()
@@ -558,19 +618,206 @@ sub onXtreamLoaded()
     else
         showChannels(m.xtreamTask.channels, rokuUiText("xtreamLive"))
         loadEpgGuide()
+        if m.pendingHome then showHomeDashboard()
     end if
 end sub
 
+sub showEmptySetup()
+    if m.emptyPanel <> invalid then m.emptyPanel.visible = true
+    if m.choosePlaylistPanel <> invalid then m.choosePlaylistPanel.visible = false
+    m.homePanel.visible = false
+    setHomeSetupVisible(false)
+    if m.categoryList <> invalid then m.categoryList.visible = false
+    if m.emptyUploadButton <> invalid then m.emptyUploadButton.SetFocus(true)
+end sub
+
+sub showChoosePlaylist()
+    if m.emptyPanel <> invalid then m.emptyPanel.visible = false
+    if m.choosePlaylistPanel <> invalid then m.choosePlaylistPanel.visible = true
+    m.homePanel.visible = false
+    setHomeSetupVisible(false)
+    if m.savedSources.Count() > 0 and m.choosePlaylistButton <> invalid
+        source = m.savedSources[0]
+        label = "Playlist"
+        if source.DoesExist("name") and source.name <> invalid and source.name <> "" then label = source.name
+        m.choosePlaylistButton.text = label
+        m.choosePlaylistButton.SetFocus(true)
+    end if
+end sub
+
+sub onChoosePlaylist()
+    if m.choosePlaylistPanel <> invalid then m.choosePlaylistPanel.visible = false
+    if m.savedSources.Count() = 0 then return
+    applySavedSource(m.savedSources[m.savedSourceIndex])
+    if m.urlField.text <> ""
+        onConnect()
+    else
+        onXtreamConnect()
+    end if
+end sub
+
+sub onCategorySelected()
+    if m.categoryList = invalid or m.categoryList.content = invalid then return
+    item = m.categoryList.content.GetChild(m.categoryList.itemSelected)
+    if item = invalid then return
+    if item.title = "All"
+        m.categoryFilter.text = ""
+    else
+        m.categoryFilter.text = item.title
+    end if
+    renderCatalogue()
+end sub
+
+sub onChannelFocused()
+    if m.channelList.content = invalid then return
+    item = m.channelList.content.GetChild(m.channelList.itemFocused)
+    if item = invalid then return
+    if m.previewTitle <> invalid then m.previewTitle.text = item.title
+    if m.previewGroup <> invalid then m.previewGroup.text = item.description
+end sub
+
+sub onEmptyUpload()
+    if m.emptyPanel <> invalid then m.emptyPanel.visible = false
+    setHomeSetupVisible(true)
+    m.urlField.SetFocus(true)
+end sub
+
+sub showHomeDashboard()
+    m.pendingHome = false
+    m.homeVisible = true
+    if m.emptyPanel <> invalid then m.emptyPanel.visible = false
+    if m.choosePlaylistPanel <> invalid then m.choosePlaylistPanel.visible = false
+    m.homePanel.visible = true
+    sourceName = m.catalogueSourceName
+    if sourceName = invalid or sourceName = "" then sourceName = "DRIFT"
+    m.homeListLabel.text = "Current playlist: " + sourceName
+    m.channelList.visible = false
+    if m.categoryList <> invalid then m.categoryList.visible = false
+    if m.previewTitle <> invalid then m.previewTitle.visible = false
+    if m.previewGroup <> invalid then m.previewGroup.visible = false
+    setHomeSetupVisible(false)
+    m.homeLiveButton.SetFocus(true)
+end sub
+
+sub hideHomeDashboard()
+    m.homeVisible = false
+    m.homePanel.visible = false
+    m.channelList.visible = true
+    m.searchField.visible = true
+    m.categoryFilter.visible = true
+end sub
+
+sub setHomeSetupVisible(visible as Boolean)
+    m.urlField.visible = visible
+    m.connectButton.visible = visible
+    m.xtreamServer.visible = visible
+    m.xtreamUsername.visible = visible
+    m.xtreamPassword.visible = visible
+    m.connectXtreamButton.visible = visible
+    m.xmltvUrl.visible = visible
+    m.nextSavedSourceButton.visible = visible
+    m.clearSavedSourceButton.visible = visible
+    m.helpButton.visible = visible
+    m.languageButton.visible = visible
+    m.testConnectionButton.visible = visible
+    m.exportSourcesButton.visible = visible
+    m.importSourcesButton.visible = visible
+    m.guideButton.visible = visible
+    m.autoRefreshButton.visible = visible
+    m.loadSubtitleButton.visible = visible
+    m.backupField.visible = visible
+    m.subtitleUrl.visible = visible
+    m.searchField.visible = visible
+    m.categoryFilter.visible = visible
+    if visible
+        hideXtreamModeButtons()
+    else
+        m.liveCatalogueButton.visible = false
+        m.moviesCatalogueButton.visible = false
+        m.seriesCatalogueButton.visible = false
+        m.radiosCatalogueButton.visible = false
+    end if
+end sub
+
+sub onHomeLive()
+    hideHomeDashboard()
+    if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
+        onLiveCatalogue()
+    else
+        m.channelList.SetFocus(true)
+    end if
+end sub
+
+sub onHomeMovies()
+    hideHomeDashboard()
+    if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
+        onMoviesCatalogue()
+    else
+        m.channelList.SetFocus(true)
+    end if
+end sub
+
+sub onHomeSeries()
+    hideHomeDashboard()
+    if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
+        onSeriesCatalogue()
+    else
+        m.channelList.SetFocus(true)
+    end if
+end sub
+
+sub onHomeRadios()
+    hideHomeDashboard()
+    onRadiosCatalogue()
+end sub
+
+sub onHomeRefresh()
+    hideHomeDashboard()
+    m.pendingHome = true
+    if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
+        onXtreamConnect()
+    else
+        onConnect()
+    end if
+end sub
+
+sub onHomeChange()
+    hideHomeDashboard()
+    m.homePanel.visible = false
+    if m.emptyPanel <> invalid then m.emptyPanel.visible = false
+    setHomeSetupVisible(true)
+    m.urlField.SetFocus(true)
+end sub
+
 sub onLiveCatalogue()
+    hideHomeDashboard()
     loadXtreamMode("live", "")
 end sub
 
 sub onMoviesCatalogue()
+    hideHomeDashboard()
     loadXtreamMode("movie", "")
 end sub
 
 sub onSeriesCatalogue()
+    hideHomeDashboard()
     loadXtreamMode("series", "")
+end sub
+
+sub onRadiosCatalogue()
+    hideHomeDashboard()
+    source = m.allChannels
+    if source = invalid then source = []
+    radios = []
+    for each channel in source
+        groupTitle = ""
+        if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
+        haystack = LCase(channel.name + " " + groupTitle)
+        if Instr(1, haystack, "radio") > 0 or Instr(1, haystack, "radyo") > 0
+            radios.Push(channel)
+        end if
+    end for
+    showChannels(radios, "Radios")
 end sub
 
 sub loadXtreamMode(mode as String, seriesId as String)
@@ -602,12 +849,14 @@ sub showXtreamModeButtons()
     m.liveCatalogueButton.visible = true
     m.moviesCatalogueButton.visible = true
     m.seriesCatalogueButton.visible = true
+    m.radiosCatalogueButton.visible = true
 end sub
 
 sub hideXtreamModeButtons()
     m.liveCatalogueButton.visible = false
     m.moviesCatalogueButton.visible = false
     m.seriesCatalogueButton.visible = false
+    m.radiosCatalogueButton.visible = false
 end sub
 
 sub showChannels(channels as Dynamic, sourceName as String)
@@ -617,6 +866,7 @@ sub showChannels(channels as Dynamic, sourceName as String)
     end if
     m.allChannels = channels
     m.catalogueSourceName = sourceName
+    m.radiosCatalogueButton.visible = true
     renderCatalogue()
     m.channelList.SetFocus(true)
 end sub
@@ -675,6 +925,25 @@ sub renderCatalogue()
     end for
 
     m.channelList.content = content
+    if m.categoryList <> invalid
+        categoryContent = CreateObject("roSGNode", "ContentNode")
+        allItem = categoryContent.CreateChild("ContentNode")
+        allItem.title = "All"
+        seen = {}
+        for each channel in m.allChannels
+            groupTitle = ""
+            if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
+            if groupTitle <> "" and not seen.DoesExist(groupTitle)
+                seen[groupTitle] = true
+                categoryItem = categoryContent.CreateChild("ContentNode")
+                categoryItem.title = groupTitle
+            end if
+        end for
+        m.categoryList.content = categoryContent
+        m.categoryList.visible = true
+    end if
+    if m.previewTitle <> invalid then m.previewTitle.visible = true
+    if m.previewGroup <> invalid then m.previewGroup.visible = true
     m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent and not m.showingContinue
     m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingContinue
     m.continueWatchingButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingRecent
@@ -1367,6 +1636,8 @@ sub onPremiumTaskDone()
 
     if result.deviceId <> invalid and result.deviceId <> "" then
         m.premiumDeviceId.text = rokuUiText("deviceIdPrefix") + result.deviceId
+        if m.emptyDeviceLabel <> invalid then m.emptyDeviceLabel.text = "Your Device ID: " + result.deviceId
+        if m.homeDeviceLabel <> invalid then m.homeDeviceLabel.text = "Your Device ID: " + result.deviceId
     end if
     if result.status <> invalid and result.status <> "" then
         m.premiumStatus.text = result.status
@@ -1700,6 +1971,7 @@ sub applyUiLanguage()
     m.liveCatalogueButton.text = rokuUiText("live")
     m.moviesCatalogueButton.text = rokuUiText("movies")
     m.seriesCatalogueButton.text = rokuUiText("series")
+    m.radiosCatalogueButton.text = "Radios"
     m.connectButton.text = rokuUiText("connectM3u")
     m.connectXtreamButton.text = rokuUiText("connectXtream")
     m.nextSavedSourceButton.text = rokuUiText("nextSource")

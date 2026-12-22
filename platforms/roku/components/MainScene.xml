@@ -14,8 +14,8 @@
             translation="[80,45]"
             width="600"
             height="90"
-            text="DRIFT"
-            color="0xFFFFFFFF"
+            text="DRIFT IPTV PLAYER"
+            color="0x59D5E6FF"
             font="font:LargeBoldSystemFont" />
 
         <Label
@@ -118,6 +118,7 @@
         <Button id="liveCatalogueButton" translation="[80,590]" text="Live TV" visible="false" />
         <Button id="moviesCatalogueButton" translation="[300,590]" text="Movies" visible="false" />
         <Button id="seriesCatalogueButton" translation="[520,590]" text="Series" visible="false" />
+        <Button id="radiosCatalogueButton" translation="[1680,590]" text="Radios" visible="false" />
         <Button id="favoritesButton" translation="[740,590]" text="Favourites" visible="false" />
         <Button id="toggleFavoriteButton" translation="[920,590]" text="Add Favourite" visible="false" />
         <Button id="recentlyWatchedButton" translation="[1160,590]" text="Recently Watched" visible="false" />
@@ -138,11 +139,36 @@
             hintText="Filter by category" />
 
         <LabelList
+            id="categoryList"
+            translation="[40,180]"
+            itemSize="[360,64]"
+            numRows="10"
+            visible="false" />
+
+        <LabelList
             id="channelList"
-            translation="[80,715]"
-            itemSize="[1680,64]"
-            numRows="4"
+            translation="[420,180]"
+            itemSize="[760,64]"
+            numRows="10"
             visible="true" />
+
+        <Label
+            id="previewTitle"
+            translation="[1210,180]"
+            width="660"
+            height="48"
+            text="Select a channel"
+            color="0xFFFFFFFF"
+            font="font:MediumBoldSystemFont" />
+
+        <Label
+            id="previewGroup"
+            translation="[1210,230]"
+            width="660"
+            height="36"
+            text=""
+            color="0x9DA8C6FF"
+            font="font:SmallSystemFont" />
 
         <Label
             id="epgNow"
@@ -263,6 +289,50 @@
                 id="premiumCloseButton"
                 translation="[505,675]"
                 text="Close" />
+        </Group>
+
+        <Group id="emptyPanel" visible="true">
+            <Rectangle width="1920" height="1080" color="0x080B18FF" />
+            <Label translation="[0,80]" width="1920" height="70" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label translation="[0,180]" width="1920" height="50" text="No playlist is associated with this Device ID" horizAlign="center" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+            <Label translation="[0,240]" width="1920" height="40" text="Add your playlist in DRIFT. Website upload does not sync into this app yet." horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Label id="emptyDeviceLabel" translation="[0,300]" width="1920" height="40" text="Your Device ID is shown in Premium / Device" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <Button id="emptyUploadButton" translation="[520,400]" text="Upload your playlist" />
+            <Button id="emptyRefreshButton" translation="[860,400]" text="Refresh" />
+            <Button id="emptyLanguageButton" translation="[1080,400]" text="Language" />
+            <Button id="emptyPremiumButton" translation="[1320,400]" text="Information" />
+            <Label translation="[0,980]" width="1920" height="40" text="DRIFT is a media player only, and does not include any channels" horizAlign="center" color="0x59D5E6FF" font="font:SmallSystemFont" />
+        </Group>
+
+        <Group id="choosePlaylistPanel" visible="false">
+            <Rectangle width="1920" height="1080" color="0x080B18FF" />
+            <Label translation="[0,80]" width="1920" height="70" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label translation="[0,170]" width="1920" height="50" text="Choose Your Playlist" horizAlign="center" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+            <Button id="choosePlaylistButton" translation="[760,320]" minWidth="400" text="Playlist" />
+            <Button id="chooseRefreshButton" translation="[520,620]" text="Refresh" />
+            <Button id="chooseLanguageButton" translation="[760,620]" text="Language" />
+            <Button id="chooseInfoButton" translation="[1000,620]" text="Information" />
+            <Button id="chooseUploadButton" translation="[1240,620]" text="Upload your playlist" />
+            <Label id="chooseDeviceLabel" translation="[0,720]" width="1920" height="40" text="Your Device ID is shown in Premium / Device" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Label translation="[0,980]" width="1920" height="40" text="DRIFT is a media player only, and does not include any channels" horizAlign="center" color="0x59D5E6FF" font="font:SmallSystemFont" />
+        </Group>
+
+        <Group id="homePanel" visible="false">
+            <Rectangle width="1920" height="1080" color="0x080B18FF" />
+            <Label translation="[0,80]" width="1920" height="70" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label id="homeListLabel" translation="[0,170]" width="1920" height="40" text="Current playlist: DRIFT" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
+            <Label translation="[0,220]" width="1920" height="40" text="Active · DRIFT Device ID activation" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <Button id="homeLiveButton" translation="[280,340]" minWidth="300" text="Live TV" />
+            <Button id="homeMoviesButton" translation="[620,340]" minWidth="300" text="Movies" />
+            <Button id="homeSeriesButton" translation="[960,340]" minWidth="300" text="Series" />
+            <Button id="homeRadiosButton" translation="[1300,340]" minWidth="300" text="Radios" />
+            <Button id="homeRefreshButton" translation="[420,560]" text="Refresh" />
+            <Button id="homeChangeButton" translation="[640,560]" text="Change Playlist" />
+            <Button id="homeLanguageButton" translation="[920,560]" text="Language" />
+            <Button id="homePremiumButton" translation="[1140,560]" text="Settings" />
+            <Button id="homeInfoButton" translation="[1360,560]" text="Information" />
+            <Label id="homeDeviceLabel" translation="[0,680]" width="1920" height="40" text="Your Device ID is shown in Premium / Device" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Label translation="[0,980]" width="1920" height="40" text="DRIFT is a media player only, and does not include any channels" horizAlign="center" color="0x59D5E6FF" font="font:SmallSystemFont" />
         </Group>
 
         <Video

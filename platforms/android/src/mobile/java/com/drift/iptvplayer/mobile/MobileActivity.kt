@@ -155,6 +155,7 @@ private fun MobileHome(
     val app = IptvApp.get()
     val context = LocalContext.current
     val source by app.settings.sourceConfig.collectAsState(initial = null)
+    val uiLanguage by app.settings.uiLanguage.collectAsState(initial = "en")
     val savedPlaylists by app.settings.savedPlaylists.collectAsState(initial = emptyList())
     val activePlaylistId by app.settings.activePlaylistId.collectAsState(initial = null)
     val channels by app.database.channelDao().observeChannels().collectAsState(initial = emptyList())
@@ -275,7 +276,10 @@ private fun MobileHome(
         }
     }
 
-    var editing by rememberSaveable(source) { mutableStateOf(source == null) }
+    var showEmptySetup by rememberSaveable(source) { mutableStateOf(source == null) }
+    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
+    var editing by rememberSaveable(source) { mutableStateOf(false) }
     var useXtream by rememberSaveable(source) { mutableStateOf(source is SourceConfig.Xtream) }
     var useFile by rememberSaveable(source) { mutableStateOf(source is SourceConfig.M3uFile) }
     // Source URLs and provider credentials may contain secrets; never put them in
@@ -293,6 +297,8 @@ private fun MobileHome(
         mutableStateOf((source as? SourceConfig.Xtream)?.password.orEmpty())
     }
     var selectedType by rememberSaveable { mutableStateOf(ContentType.TV.name) }
+    var showHome by rememberSaveable { mutableStateOf(true) }
+    var radiosOnly by rememberSaveable { mutableStateOf(false) }
     var showProfileMenu by remember { mutableStateOf(false) }
     var showProfileEditor by remember { mutableStateOf(false) }
     var showDeleteProfileConfirmation by remember { mutableStateOf(false) }
@@ -389,21 +395,29 @@ private fun MobileHome(
 
     // Keep Android system Back inside the mobile navigation hierarchy instead of
     // unexpectedly closing the app from source settings or a series detail page.
-    BackHandler(enabled = selectedSeries != null || (editing && source != null)) {
+    BackHandler(enabled = selectedSeries != null || (editing && source != null) || (!showHome && !editing && channels.isNotEmpty())) {
         when {
             selectedSeries != null -> selectedSeries = null
             editing && source != null -> {
                 editing = false
                 formError = null
             }
+            !showHome -> showHome = true
         }
     }
 
-    val availableGroups by remember(channels, selectedType, kidsMode) {
+    val availableGroups by remember(channels, selectedType, kidsMode, radiosOnly) {
         derivedStateOf {
             channels.asSequence()
                 .filter { it.type == selectedType }
                 .filter { !kidsMode || !AdultContent.isAdultContent(it.name, it.groupTitle) }
+                .filter {
+                    if (!radiosOnly) true
+                    else {
+                        val haystack = "${it.name} ${it.groupTitle.orEmpty()}".lowercase()
+                        haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")
+                    }
+                }
                 .mapNotNull { it.groupTitle?.trim()?.takeIf { group -> group.isNotEmpty() } }
                 .distinct()
                 .sortedBy { it.lowercase() }
@@ -434,7 +448,7 @@ private fun MobileHome(
             app.settings.pushRecentSearch(profileId, query)
         }
     }
-    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode) {
+    val visibleChannels by remember(channels, selectedType, selectedGroup, search, favoriteIds, favoritesOnly, kidsMode, radiosOnly) {
         derivedStateOf {
             MobileCatalogueFilter.filter(
                 items = channels,
@@ -448,6 +462,7 @@ private fun MobileHome(
                 type = ChannelEntity::type,
                 name = ChannelEntity::name,
                 group = ChannelEntity::groupTitle,
+                radiosOnly = radiosOnly,
             )
         }
     }
@@ -771,6 +786,36 @@ private fun MobileHome(
                     confirmButton = { Button(onClick = { showHelpDialog = false }) { Text(stringResource(R.string.mobile_close)) } },
                 )
             }
+            if (showLanguageDialog) {
+                AlertDialog(
+                    onDismissRequest = { showLanguageDialog = false },
+                    title = { Text("Change the language") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf("en" to "English", "el" to "Ελληνικά", "es" to "Español", "fr" to "Français", "de" to "Deutsch").forEach { (code, label) ->
+                                Button(onClick = {
+                                    scope.launch {
+                                        app.settings.setUiLanguage(code)
+                                        (context as? android.app.Activity)?.recreate()
+                                    }
+                                }) { Text(label) }
+                            }
+                        }
+                    },
+                    confirmButton = { Button(onClick = { showLanguageDialog = false }) { Text(stringResource(R.string.mobile_close)) } },
+                )
+            }
+            if (showExitConfirm) {
+                AlertDialog(
+                    onDismissRequest = { showExitConfirm = false },
+                    title = { Text("Exit the application") },
+                    text = { Text("Are you sure you want to close this application?") },
+                    confirmButton = {
+                        Button(onClick = { (context as? android.app.Activity)?.finish() }) { Text("Exit") }
+                    },
+                    dismissButton = { Button(onClick = { showExitConfirm = false }) { Text("Stay in the App") } },
+                )
+            }
             if (showPremiumDialog) {
                 Dialog(onDismissRequest = { showPremiumDialog = false }) {
                     Surface(
@@ -887,6 +932,14 @@ private fun MobileHome(
                         onPlayEpisode(episode, season, series, resumeMs)
                     },
                 )
+            } else if (showEmptySetup && source == null) {
+                MobileEmptySetup(
+                    language = uiLanguage,
+                    onUpload = { showEmptySetup = false; editing = true },
+                    onRefresh = { scope.launch { app.refreshUseCase(force = true) } },
+                    onLanguage = { showLanguageDialog = true },
+                    onExit = { showExitConfirm = true },
+                )
             } else if (editing) {
                 SourceSetup(
                     useXtream = useXtream,
@@ -939,6 +992,8 @@ private fun MobileHome(
                                 }
                                 val result = app.refreshUseCase(force = true)
                                 result.exceptionOrNull()?.let { throw it }
+                                editing = false
+                                showHome = true
                             } catch (cancelled: CancellationException) {
                                 throw cancelled
                             } catch (error: Throwable) {
@@ -946,7 +1001,23 @@ private fun MobileHome(
                             }
                         }
                     },
-                    onCancel = if (source != null) ({ editing = false }) else null,
+                    onCancel = {
+                        editing = false
+                        formError = null
+                        if (source == null) showEmptySetup = true
+                    },
+                )
+            } else if (showHome && channels.isNotEmpty()) {
+                MobilePlayerHome(
+                    playlistName = savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name ?: "DRIFT",
+                    onLive = { selectedType = ContentType.TV.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
+                    onMovies = { selectedType = ContentType.MOVIE.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
+                    onSeries = { selectedType = ContentType.SERIES.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
+                    onRadios = { selectedType = ContentType.TV.name; radiosOnly = true; selectedGroup = "All"; showHome = false },
+                    onRefresh = { scope.launch { app.refreshUseCase(force = true) } },
+                    onChangePlaylist = { editing = true },
+                    onSettings = { showPremiumDialog = true },
+                    onHelp = { showHelpDialog = true },
                 )
             } else {
                 Row(
@@ -966,7 +1037,6 @@ private fun MobileHome(
                         Text(stringResource(R.string.mobile_source_settings))
                     }
                 }
-                val uiLanguage by app.settings.uiLanguage.collectAsState(initial = "en")
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                     Button(onClick = {
                         scope.launch {
@@ -1616,6 +1686,121 @@ private fun SeriesDetailMobile(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun MobilePlayerHome(
+    playlistName: String,
+    onLive: () -> Unit,
+    onMovies: () -> Unit,
+    onSeries: () -> Unit,
+    onRadios: () -> Unit,
+    onRefresh: () -> Unit,
+    onChangePlaylist: () -> Unit,
+    onSettings: () -> Unit,
+    onHelp: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AsyncImage(
+            model = R.drawable.drift_logo,
+            contentDescription = stringResource(R.string.app_name),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(120.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("DRIFT Player", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Current playlist: $playlistName", color = IptvPalette.TextSecondary)
+        Text("Active · DRIFT Device ID activation", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(18.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            MobileHomeTile(stringResource(R.string.tab_tv), Modifier.weight(1f), onLive)
+            MobileHomeTile(stringResource(R.string.tab_movies), Modifier.weight(1f), onMovies)
+        }
+        Spacer(Modifier.height(10.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            MobileHomeTile(stringResource(R.string.tab_series), Modifier.weight(1f), onSeries)
+            MobileHomeTile(stringResource(R.string.tab_radios), Modifier.weight(1f), onRadios)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_refresh)) }
+            Button(onClick = onChangePlaylist, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_change_playlist)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onSettings, modifier = Modifier.weight(1f)) { Text("Settings") }
+            Button(onClick = onHelp, modifier = Modifier.weight(1f)) { Text("Information") }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text("DRIFT is a media player only, and does not include any channels", color = Color(0xFF59D5E6), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun MobileEmptySetup(
+    language: String,
+    onUpload: () -> Unit,
+    onRefresh: () -> Unit,
+    onLanguage: () -> Unit,
+    onExit: () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize().padding(20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        AsyncImage(
+            model = R.drawable.drift_logo,
+            contentDescription = stringResource(R.string.app_name),
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.height(96.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+        Text("DRIFT Player", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        Text("No playlist is associated with this Device ID", color = Color.White, fontWeight = FontWeight.Bold)
+        Text("Add your playlist in DRIFT. Website upload does not sync into this app yet.", color = IptvPalette.TextSecondary)
+        Spacer(Modifier.height(12.dp))
+        val context = LocalContext.current
+        var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+        LaunchedEffect(Unit) {
+            val client = IptvApp.get().driftLicensing
+            deviceCode = if (!client.isConfigured()) {
+                context.getString(R.string.premium_not_configured)
+            } else {
+                runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
+                    .getOrElse { context.getString(R.string.premium_registration_unavailable) }
+            }
+        }
+        Text("Your Device ID: $deviceCode", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onUpload, modifier = Modifier.weight(1f)) { Text("Upload your playlist") }
+            Button(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_refresh)) }
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Button(onClick = onLanguage, modifier = Modifier.weight(1f)) { Text("Language (${language.uppercase()})") }
+            Button(onClick = onExit, modifier = Modifier.weight(1f)) { Text("Power") }
+        }
+        Spacer(Modifier.height(16.dp))
+        Text("Your Device ID: $deviceCode", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("DRIFT is a media player only, and does not include any channels", color = Color(0xFF59D5E6), style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+@Composable
+private fun MobileHomeTile(title: String, modifier: Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(110.dp),
+    ) {
+        Text(title, fontWeight = FontWeight.Bold)
     }
 }
 

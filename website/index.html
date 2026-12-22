@@ -3,45 +3,123 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#090d14">
-  <title>DRIFT Premium — Official Website</title>
+  <meta name="theme-color" content="#f7f4ee">
+  <title>DRIFT IPTV Player — Official Website</title>
+  <link rel="icon" type="image/png" href="./drift-logo.png">
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js"></script>
   <script src="./activation-api.js"></script>
   <script defer src="./activate.js"></script>
 </head>
 <body>
-  <header class="topbar"><a class="brand" href="/">DRIFT<span>.</span></a><span>OFFICIAL WEBSITE</span></header>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img src="./drift-logo.png" alt="DRIFT IPTV Player">
+      <span>DRIFT <em>Player</em></span>
+    </a>
+    <nav class="nav" aria-label="Primary">
+      <a class="nav-pill active" href="#home">Home</a>
+      <a class="nav-pill" href="./upload.html">Upload list</a>
+      <a class="nav-pill" href="#activation-panel">Activation</a>
+      <a class="nav-pill" href="#pricing">Pricing</a>
+      <a class="nav-pill" href="#faq">FAQ</a>
+    </nav>
+  </header>
+
   <main>
-    <section class="hero">
-      <p class="eyebrow">YOUR PLAYER. YOUR CHOICE.</p>
-      <h1>Unlock <span>DRIFT Premium</span></h1>
-      <p class="lead">Choose your DRIFT player licence. Playback is available only in the installed DRIFT apps. Secure payment takes place on our hosted checkout.</p>
-      <nav class="legal"><a href="#features">Features</a><a href="#platforms">Platforms</a><a href="#pricing">Pricing</a><a href="#activation-panel">Activate</a><a href="#faq">FAQ</a></nav>
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <p class="pill">MEDIA PLAYER, NO CONTENT INCLUDED</p>
+        <h1>Your media player<br><span>DRIFT IPTV Player</span></h1>
+        <p class="lead">DRIFT plays the M3U, M3U8 and Xtream playlists you already have. Live TV, Movies, Series and radio streams stay in one installed app on TV, phone, tablet and desktop.</p>
+        <p class="lead">Playback is available only in the installed DRIFT apps. This website is for licence purchase and device activation.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="#activation-panel">Activate a device</a>
+          <a class="btn ghost" href="./upload.html">Upload list</a>
+          <a class="btn ghost" href="#pricing">See pricing</a>
+        </div>
+        <p class="note">DRIFT comes with no channels. We are not responsible for the playlists you add.</p>
+      </div>
+      <aside class="hero-card">
+        <p class="kicker">AVAILABLE AS INSTALLED APPS</p>
+        <div class="platform-grid">
+          <span>Samsung Tizen</span>
+          <span>LG webOS</span>
+          <span>Android TV</span>
+          <span>Fire TV</span>
+          <span>VIDAA</span>
+          <span>Roku</span>
+          <span>Windows</span>
+          <span>App Store</span>
+          <span>Whale TV</span>
+          <span>Titan OS</span>
+        </div>
+      </aside>
     </section>
-    <section class="panel" id="features">
-      <h2>Player features</h2>
-      <p class="muted">DRIFT is a player for playlists and provider accounts you already have. It does not sell channels or streams.</p>
-      <ul>
-        <li>M3U, M3U8 and Xtream Codes sources</li>
-        <li>Live TV, Movies, Series, search, favourites and Continue Watching</li>
-        <li>XMLTV programme guide, audio and subtitle selection</li>
-        <li>Profiles, Kids Mode and PIN protection</li>
-        <li>Device-bound Premium activation with a DRIFT Device ID</li>
-      </ul>
+
+    <section class="band" id="disclaimer">
+      <div>
+        <p class="kicker warn">DISCLAIMER</p>
+        <h2>DRIFT is only a media player. We don’t sell IPTV subscriptions, channels or content.</h2>
+        <p>You bring your own authorised playlist or provider account. Premium unlocks the DRIFT player software only.</p>
+      </div>
+      <div class="dont-card">
+        <p class="dont-title">What we don’t do</p>
+        <ul class="dont-list">
+          <li>No audiovisual content provided</li>
+          <li>No link with any third-party provider</li>
+          <li>You supply your own content</li>
+          <li>No IPTV subscriptions or channel packages sold</li>
+        </ul>
+      </div>
     </section>
-    <section class="panel" id="platforms">
-      <h2>Supported apps</h2>
-      <p>iPhone, iPad, Android phones and tablets, Android TV, Google TV, Fire TV, Samsung Tizen, LG webOS and macOS.</p>
+
+    <section class="section" id="features">
+      <h2>Features</h2>
+      <p class="section-lead">The DRIFT player is built around a simple home screen, then a category and channel layout for remotes and touch.</p>
+      <div class="feature-grid">
+        <article><span class="feature-icon">▣</span><h3>Simple interface</h3><p>Live TV, Movies, Series and Radios on the home screen, then categories and channels.</p></article>
+        <article><span class="feature-icon">♥</span><h3>Favourite list</h3><p>Save the channels you watch most and return to them quickly.</p></article>
+        <article><span class="feature-icon">⌕</span><h3>Search</h3><p>Find a channel, movie or series by keyword.</p></article>
+        <article><span class="feature-icon">☰</span><h3>Programme guide</h3><p>XMLTV Now/Next and programme details when your provider supplies a guide.</p></article>
+        <article><span class="feature-icon">🔒</span><h3>Parental controls</h3><p>Profiles, Kids Mode and a PIN hide provider-labelled adult content.</p></article>
+        <article><span class="feature-icon">⧉</span><h3>Multi list</h3><p>Save up to eight playlists and switch between them.</p></article>
+        <article><span class="feature-icon">ID</span><h3>Device ID</h3><p>Each installation gets a DRIFT Device ID. Hardware MAC addresses are not collected.</p></article>
+        <article><span class="feature-icon">QR</span><h3>Website activation</h3><p>Start a seven-day trial in the app, then activate Premium here with the Device ID.</p></article>
+      </div>
     </section>
-    <section class="panel" id="pricing">
-      <h2>Pricing</h2>
-      <p>Every new installation starts with a free seven-day trial. No payment details are collected for the trial, and it does not renew automatically.</p>
-      <p>Yearly Premium is €9.99. Lifetime Premium is €24.99. Purchases happen only on this website and are bound to one DRIFT Device ID.</p>
+
+    <section class="section trial-band">
+      <h2>Start with a free seven-day trial</h2>
+      <p>Install DRIFT, open Premium, and copy the Device ID. No payment details are collected for the trial, and it does not renew automatically.</p>
+      <a class="btn primary" href="#activation-panel">Activate a device</a>
     </section>
-    <section class="panel" id="activation-panel">
+
+    <section class="section" id="pricing">
+      <h2>Pricing plans</h2>
+      <p class="section-lead">Purchases happen only on this website and are bound to one DRIFT Device ID.</p>
+      <div class="price-grid">
+        <article class="price-card">
+          <p class="eyebrow">FLEXIBLE</p>
+          <h3>Yearly</h3>
+          <p class="price">€9.99<span> / year</span></p>
+          <p class="muted">Recurring annual subscription. Cancel renewal through the website.</p>
+          <a class="btn primary" href="#activation-panel">Activate yearly</a>
+        </article>
+        <article class="price-card featured">
+          <p class="popular">Most popular</p>
+          <p class="eyebrow">ONE-TIME PAYMENT</p>
+          <h3>Lifetime</h3>
+          <p class="price">€24.99<span> / once</span></p>
+          <p class="muted">One payment for a non-expiring DRIFT Premium licence on this device.</p>
+          <a class="btn primary" href="#activation-panel">Activate lifetime</a>
+        </article>
+      </div>
+    </section>
+
+    <section class="section activation" id="activation-panel">
       <div id="device-entry">
-        <h2>Connect your device</h2>
+        <h2>Activate your device</h2>
         <p>Enter the DRIFT Device ID displayed in your app under Settings → Device / Activation. You can also use this page to manage an existing yearly subscription.</p>
         <form id="device-form">
           <label for="device-id">DRIFT Device ID</label>
@@ -81,18 +159,36 @@
       <p class="notice"><strong>DRIFT is a media player only.</strong> Premium unlocks DRIFT software features. It does not include IPTV playlists, channels, provider credentials, films, series or streaming content. You must provide your own authorised content source.</p>
       <p class="error" id="error" role="alert" hidden></p>
     </section>
-    <section class="panel" id="faq">
-      <h2>FAQ</h2>
-      <p><strong>Does DRIFT include channels?</strong> No. You provide your own authorised playlist or provider account.</p>
-      <p><strong>Can I play DRIFT in a browser?</strong> No. Playback is available only in the installed DRIFT apps. This website is for purchase and activation.</p>
-      <p><strong>How do I activate Premium?</strong> Open Premium in the app, copy the DRIFT Device ID, then enter it in the activation form above.</p>
-      <p><strong>Can I move a licence to another device?</strong> No. Each licence is permanently bound to the installation that purchased it.</p>
+
+    <section class="section" id="faq">
+      <h2>Frequently asked questions</h2>
+      <details open>
+        <summary>Does DRIFT include channels?</summary>
+        <p>No. You provide your own authorised playlist or provider account.</p>
+      </details>
+      <details>
+        <summary>Can I play DRIFT in a browser?</summary>
+        <p>No. Playback is available only in the installed DRIFT apps. This website is for purchase and activation.</p>
+      </details>
+      <details>
+        <summary>How do I activate Premium?</summary>
+        <p>Open Premium in the app, copy the DRIFT Device ID, then enter it in the activation form above. DRIFT does not use a hardware MAC address.</p>
+      </details>
+      <details>
+        <summary>Can I move a licence to another device?</summary>
+        <p>No. Each licence is permanently bound to the installation that purchased it.</p>
+      </details>
+      <details>
+        <summary>Where can I install DRIFT?</summary>
+        <p>DRIFT is built for iPhone, iPad, Android phones and tablets, Android TV, Google TV, Fire TV, Samsung Tizen, LG webOS, VIDAA, Whale TV, Titan OS, Roku, Windows and macOS. Store availability depends on each platform’s publication process.</p>
+      </details>
     </section>
+
     <section class="legal">
       <p>Payments are processed by our hosted payment provider. DRIFT does not collect or store your card details.</p>
       <nav><a href="./terms.html">Terms</a><a href="./privacy.html">Privacy</a><a href="./refunds.html">Refunds</a><span>Support contact will be published before sales open</span></nav>
     </section>
   </main>
-  <footer>© DRIFT Player</footer>
+  <footer>© DRIFT IPTV Player · Media player, no content included</footer>
 </body>
 </html>

@@ -1,0 +1,626 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		06C6373EC09D049E8563A3DB /* DriftSourceBackup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FC79C186E78FA58B04F8BC9 /* DriftSourceBackup.swift */; };
+		20C3EDD521C9FBB19DF82D51 /* MacPlaylistParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3EEF18736510F93EDD72C1E3 /* MacPlaylistParser.swift */; };
+		22B5277E9ADF14C165EDC622 /* DRIFTMacApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426CCA36EE41E6824AC9C91F /* DRIFTMacApp.swift */; };
+		266F0EBE0DF3133E72CA270E /* DRIFTmacOSCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		30F13B915FEC4C7E54F44886 /* DRIFTmacOSCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */; };
+		3191DA532FDB8E7D370FCDDE /* MacPlaylistParserTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A868B53B2689BCFF255955A7 /* MacPlaylistParserTests.swift */; };
+		3493ABCD0EBD6DA75A53D875 /* MacLibraryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0DB879EAA5B295B4466A006 /* MacLibraryStoreTests.swift */; };
+		37BA035EAC8ECCAA6CC1DFDE /* MacXtreamService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C15267C4E5AA9BB3D984993D /* MacXtreamService.swift */; };
+		4D47986CD8CAB93875433DAF /* MacCoreCheckMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1827BFAB9A3BD4972129B815 /* MacCoreCheckMain.swift */; };
+		51FDB8B4046E07EB2AF84E48 /* MacXtreamServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD4422150E8AEF1924CB7EE /* MacXtreamServiceTests.swift */; };
+		6079F2A93983A8229E46949D /* MacContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DD9D7EAF66C7EE48BD2C331 /* MacContentView.swift */; };
+		62B12D4E11F6452F69C77699 /* MacLibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB082918586C4D508D37C1B8 /* MacLibraryStore.swift */; };
+		C135201E40BDC55905450669 /* drift-logo.png in Resources */ = {isa = PBXBuildFile; fileRef = 8E4F22CC603515A22C326553 /* drift-logo.png */; };
+		ECC405A31C2B5D0BE1F1FE58 /* DRIFTmacOSCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */; };
+		EE3EF67BD94E3B21B642ED37 /* AppleLicensingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37D22D0917A97684D28D414A /* AppleLicensingService.swift */; };
+		F4BBECC07F86A18167D58475 /* DRIFTmacOSCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		FDA5B636EC0A0EC68A6EEA48 /* MacCredentialStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 232C4F0BA67F84789ADA2E68 /* MacCredentialStore.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		6404293880F439D47080173B /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BBFE3B819C05A7668A1535B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DAEBD81185BE82DDD14E78C0;
+			remoteInfo = DRIFTmacOSCore;
+		};
+		D903519E6D2D093ADB165D28 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BBFE3B819C05A7668A1535B8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = DAEBD81185BE82DDD14E78C0;
+			remoteInfo = DRIFTmacOSCore;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		178941DF10B381EE2BCC2EA9 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				F4BBECC07F86A18167D58475 /* DRIFTmacOSCore.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		484027D7D88CE46102D0F43E /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				266F0EBE0DF3133E72CA270E /* DRIFTmacOSCore.framework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0DD9D7EAF66C7EE48BD2C331 /* MacContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacContentView.swift; sourceTree = "<group>"; };
+		0FC79C186E78FA58B04F8BC9 /* DriftSourceBackup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DriftSourceBackup.swift; sourceTree = "<group>"; };
+		1827BFAB9A3BD4972129B815 /* MacCoreCheckMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCoreCheckMain.swift; sourceTree = "<group>"; };
+		1830AFEA8E1B4C5BC8032347 /* DRIFTmacOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DRIFTmacOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		232C4F0BA67F84789ADA2E68 /* MacCredentialStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacCredentialStore.swift; sourceTree = "<group>"; };
+		37D22D0917A97684D28D414A /* AppleLicensingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleLicensingService.swift; sourceTree = "<group>"; };
+		3EEF18736510F93EDD72C1E3 /* MacPlaylistParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPlaylistParser.swift; sourceTree = "<group>"; };
+		426CCA36EE41E6824AC9C91F /* DRIFTMacApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DRIFTMacApp.swift; sourceTree = "<group>"; };
+		598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = DRIFTmacOSCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		8E4F22CC603515A22C326553 /* drift-logo.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "drift-logo.png"; sourceTree = "<group>"; };
+		A868B53B2689BCFF255955A7 /* MacPlaylistParserTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacPlaylistParserTests.swift; sourceTree = "<group>"; };
+		B0DB879EAA5B295B4466A006 /* MacLibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLibraryStoreTests.swift; sourceTree = "<group>"; };
+		C15267C4E5AA9BB3D984993D /* MacXtreamService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXtreamService.swift; sourceTree = "<group>"; };
+		DB082918586C4D508D37C1B8 /* MacLibraryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacLibraryStore.swift; sourceTree = "<group>"; };
+		FAD4422150E8AEF1924CB7EE /* MacXtreamServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacXtreamServiceTests.swift; sourceTree = "<group>"; };
+		FF0CE0BA4265DF373D861C39 /* DRIFTmacOSTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = DRIFTmacOSTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		4740300F66BD106E374AB1FA /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				30F13B915FEC4C7E54F44886 /* DRIFTmacOSCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		513F82B9D14E6D62EDF31272 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				ECC405A31C2B5D0BE1F1FE58 /* DRIFTmacOSCore.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0DF0FD88779A78BB968DA8B7 = {
+			isa = PBXGroup;
+			children = (
+				30DB02E302381CBD44D57DBF /* platforms */,
+				A24A59CB18D633FDBB4D9E7C /* Resources */,
+				273FCA35DEB7A0ABF10175EF /* Sources */,
+				7D4DF7A8FAC2BC713D8216BF /* Tests */,
+				89C8AC7F8B520E551F7655EF /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1A104780EB7283B93DA187F4 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				37D22D0917A97684D28D414A /* AppleLicensingService.swift */,
+				0FC79C186E78FA58B04F8BC9 /* DriftSourceBackup.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		273FCA35DEB7A0ABF10175EF /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				426CCA36EE41E6824AC9C91F /* DRIFTMacApp.swift */,
+				0DD9D7EAF66C7EE48BD2C331 /* MacContentView.swift */,
+				232C4F0BA67F84789ADA2E68 /* MacCredentialStore.swift */,
+				DB082918586C4D508D37C1B8 /* MacLibraryStore.swift */,
+				3EEF18736510F93EDD72C1E3 /* MacPlaylistParser.swift */,
+				C15267C4E5AA9BB3D984993D /* MacXtreamService.swift */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		30DB02E302381CBD44D57DBF /* platforms */ = {
+			isa = PBXGroup;
+			children = (
+				5121F2A77A6478851D8F77C8 /* shared-apple */,
+			);
+			name = platforms;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		5121F2A77A6478851D8F77C8 /* shared-apple */ = {
+			isa = PBXGroup;
+			children = (
+				1A104780EB7283B93DA187F4 /* Sources */,
+			);
+			path = "shared-apple";
+			sourceTree = "<group>";
+		};
+		7D4DF7A8FAC2BC713D8216BF /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				1827BFAB9A3BD4972129B815 /* MacCoreCheckMain.swift */,
+				B0DB879EAA5B295B4466A006 /* MacLibraryStoreTests.swift */,
+				A868B53B2689BCFF255955A7 /* MacPlaylistParserTests.swift */,
+				FAD4422150E8AEF1924CB7EE /* MacXtreamServiceTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		89C8AC7F8B520E551F7655EF /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1830AFEA8E1B4C5BC8032347 /* DRIFTmacOS.app */,
+				598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */,
+				FF0CE0BA4265DF373D861C39 /* DRIFTmacOSTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A24A59CB18D633FDBB4D9E7C /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				8E4F22CC603515A22C326553 /* drift-logo.png */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4ACBF1C03AA7BCA9DB4064C2 /* DRIFTmacOSTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B08D28D07A0DD88AB455B702 /* Build configuration list for PBXNativeTarget "DRIFTmacOSTests" */;
+			buildPhases = (
+				F1D136875882C326A1160FA9 /* Sources */,
+				4740300F66BD106E374AB1FA /* Frameworks */,
+				484027D7D88CE46102D0F43E /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7D38547ED0B19DD14C7B26A3 /* PBXTargetDependency */,
+			);
+			name = DRIFTmacOSTests;
+			packageProductDependencies = (
+			);
+			productName = DRIFTmacOSTests;
+			productReference = FF0CE0BA4265DF373D861C39 /* DRIFTmacOSTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		8131C3C9CD0D0BE6489D7B73 /* DRIFTmacOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 2E8C06F9DFF245D9B543CE05 /* Build configuration list for PBXNativeTarget "DRIFTmacOS" */;
+			buildPhases = (
+				84904A1A026D1295AF46E695 /* Sources */,
+				0FE5103A16F4D502396BDB5B /* Resources */,
+				513F82B9D14E6D62EDF31272 /* Frameworks */,
+				178941DF10B381EE2BCC2EA9 /* Embed Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				4C093EEBA228432CE26383D7 /* PBXTargetDependency */,
+			);
+			name = DRIFTmacOS;
+			packageProductDependencies = (
+			);
+			productName = DRIFTmacOS;
+			productReference = 1830AFEA8E1B4C5BC8032347 /* DRIFTmacOS.app */;
+			productType = "com.apple.product-type.application";
+		};
+		DAEBD81185BE82DDD14E78C0 /* DRIFTmacOSCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B71D31287478F35968F066B2 /* Build configuration list for PBXNativeTarget "DRIFTmacOSCore" */;
+			buildPhases = (
+				BDAD0CCE9C0A2FEFD0550266 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = DRIFTmacOSCore;
+			packageProductDependencies = (
+			);
+			productName = DRIFTmacOSCore;
+			productReference = 598E1D04B07B8449C2FFCEC8 /* DRIFTmacOSCore.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BBFE3B819C05A7668A1535B8 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = B38B1AB65843F7B86D1159C0 /* Build configuration list for PBXProject "DRIFTmacOS" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 0DF0FD88779A78BB968DA8B7;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 89C8AC7F8B520E551F7655EF /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				DAEBD81185BE82DDD14E78C0 /* DRIFTmacOSCore */,
+				8131C3C9CD0D0BE6489D7B73 /* DRIFTmacOS */,
+				4ACBF1C03AA7BCA9DB4064C2 /* DRIFTmacOSTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0FE5103A16F4D502396BDB5B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C135201E40BDC55905450669 /* drift-logo.png in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		84904A1A026D1295AF46E695 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EE3EF67BD94E3B21B642ED37 /* AppleLicensingService.swift in Sources */,
+				22B5277E9ADF14C165EDC622 /* DRIFTMacApp.swift in Sources */,
+				06C6373EC09D049E8563A3DB /* DriftSourceBackup.swift in Sources */,
+				6079F2A93983A8229E46949D /* MacContentView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BDAD0CCE9C0A2FEFD0550266 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FDA5B636EC0A0EC68A6EEA48 /* MacCredentialStore.swift in Sources */,
+				62B12D4E11F6452F69C77699 /* MacLibraryStore.swift in Sources */,
+				20C3EDD521C9FBB19DF82D51 /* MacPlaylistParser.swift in Sources */,
+				37BA035EAC8ECCAA6CC1DFDE /* MacXtreamService.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F1D136875882C326A1160FA9 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4D47986CD8CAB93875433DAF /* MacCoreCheckMain.swift in Sources */,
+				3493ABCD0EBD6DA75A53D875 /* MacLibraryStoreTests.swift in Sources */,
+				3191DA532FDB8E7D370FCDDE /* MacPlaylistParserTests.swift in Sources */,
+				51FDB8B4046E07EB2AF84E48 /* MacXtreamServiceTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		4C093EEBA228432CE26383D7 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DAEBD81185BE82DDD14E78C0 /* DRIFTmacOSCore */;
+			targetProxy = D903519E6D2D093ADB165D28 /* PBXContainerItemProxy */;
+		};
+		7D38547ED0B19DD14C7B26A3 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = DAEBD81185BE82DDD14E78C0 /* DRIFTmacOSCore */;
+			targetProxy = 6404293880F439D47080173B /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0F7A36D12E61BB254EA6621C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.DRIFTmacOSTests;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		3353245801A81D52331DFCF3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DRIFT;
+				INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY = "$(DRIFT_SUPABASE_ANON_KEY)";
+				INFOPLIST_KEY_DRIFT_SUPABASE_URL = "$(DRIFT_SUPABASE_URL)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.macos;
+				PRODUCT_NAME = DRIFT;
+				SDKROOT = macosx;
+			};
+			name = Debug;
+		};
+		359FF83DE5425B85C1222347 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGNING_ALLOWED = NO;
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = DRIFT;
+				INFOPLIST_KEY_DRIFT_SUPABASE_ANON_KEY = "$(DRIFT_SUPABASE_ANON_KEY)";
+				INFOPLIST_KEY_DRIFT_SUPABASE_URL = "$(DRIFT_SUPABASE_URL)";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.macos;
+				PRODUCT_NAME = DRIFT;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		6943AC0D94BBE2FDEB5B48E2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.DRIFTmacOSTests;
+				SDKROOT = macosx;
+			};
+			name = Release;
+		};
+		C27F633199949B48036A8FE1 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.macos.core;
+				PRODUCT_MODULE_NAME = DRIFTmacOSCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		D0D636E917F20DA80FD0494E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		E2082ECF6CF5C71125EE882D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		FB8714CF4C42929C20A960B0 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGN_IDENTITY = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = YES;
+				INSTALL_PATH = "$(LOCAL_LIBRARY_DIR)/Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.drift.iptvplayer.macos.core;
+				PRODUCT_MODULE_NAME = DRIFTmacOSCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2E8C06F9DFF245D9B543CE05 /* Build configuration list for PBXNativeTarget "DRIFTmacOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				3353245801A81D52331DFCF3 /* Debug */,
+				359FF83DE5425B85C1222347 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B08D28D07A0DD88AB455B702 /* Build configuration list for PBXNativeTarget "DRIFTmacOSTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0F7A36D12E61BB254EA6621C /* Debug */,
+				6943AC0D94BBE2FDEB5B48E2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B38B1AB65843F7B86D1159C0 /* Build configuration list for PBXProject "DRIFTmacOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E2082ECF6CF5C71125EE882D /* Debug */,
+				D0D636E917F20DA80FD0494E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B71D31287478F35968F066B2 /* Build configuration list for PBXNativeTarget "DRIFTmacOSCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FB8714CF4C42929C20A960B0 /* Debug */,
+				C27F633199949B48036A8FE1 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = BBFE3B819C05A7668A1535B8 /* Project object */;
+}

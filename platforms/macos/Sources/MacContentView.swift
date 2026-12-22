@@ -1,5 +1,7 @@
 import AppKit
 import AVKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import CryptoKit
 import Security
 import DRIFTmacOSCore
@@ -78,13 +80,37 @@ struct MacContentView: View {
     @State private var playbackRetryCount = 0
     @State private var playbackRetryTask: Task<Void, Never>?
     @State private var libraryRevision = 0
+    @State private var showHome = true
+    @State private var radiosOnly = false
+    @State private var showUploadSheet = false
+    @State private var showLanguageSheet = false
+    @State private var showExitConfirm = false
+    @State private var showSettingsModal = false
+    @State private var showInfoModal = false
+    @State private var showSearchModal = false
+    @State private var showPlayerOverlay = false
+    @State private var showChoosePlaylist = false
+    @State private var uploadKind = "Link"
+    @State private var libraryFilter = "All"
+    @State private var playLastChannel = UserDefaults.standard.bool(forKey: "drift.macos.playLastChannel")
+    @State private var sortCategoriesAZ = UserDefaults.standard.bool(forKey: "drift.macos.sortCategoriesAZ")
+    @State private var sortContentAZ = UserDefaults.standard.bool(forKey: "drift.macos.sortContentAZ")
+    @State private var searchWithinCategory = UserDefaults.standard.object(forKey: "drift.macos.searchWithinCategory") as? Bool ?? true
+    @State private var lastRefreshAt = UserDefaults.standard.object(forKey: "drift.macos.lastRefresh") as? Date
+    @StateObject private var licensing = AppleLicensingService(platform: "macos")
     private let library = MacLibraryStore()
+
+    private let driftNavy = Color(red: 0.031, green: 0.043, blue: 0.094)
+    private let driftCyan = Color(red: 0.349, green: 0.835, blue: 0.902)
+    private let driftBlue = Color(red: 0.157, green: 0.392, blue: 0.941)
+    private let driftPanel = Color(red: 0.08, green: 0.11, blue: 0.20)
 
     private var filteredChannels: [MacChannel] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let favourites = library.favouriteIDs(profileID: activeProfileID)
+        let recent = Set(library.recentlyWatched(profileID: activeProfileID))
         let progress = library.watchProgress(profileID: activeProfileID)
-        return channels.filter { channel in
+        var result = channels.filter { channel in
             if kidsModeEnabled && isAdultContent(title: channel.name, category: channel.group) { return false }
             switch section {
             case "Movies": if channel.kind != .movie { return false }
@@ -93,25 +119,38 @@ struct MacContentView: View {
                 if let openSeries, channel.seriesID != openSeries.id { return false }
             default:
                 if channel.kind != .live { return false }
+                if radiosOnly {
+                    let haystack = "\(channel.name) \(channel.group)".lowercased()
+                    if !(haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")) { return false }
+                }
             }
-            if category != "All" && channel.group != category { return false }
-            let matchesSearch = query.isEmpty
+            if libraryFilter == "Favourites" && !favourites.contains(channel.id) { return false }
+            if libraryFilter == "Recently Watched" && !recent.contains(channel.id) { return false }
+            if libraryFilter == "All", category != "All", category != "Recently Added", channel.group != category { return false }
+            let applySearch = searchWithinCategory || category == "All" || libraryFilter != "All"
+            let matchesSearch = !applySearch || query.isEmpty
                 || channel.name.localizedCaseInsensitiveContains(query)
                 || channel.group.localizedCaseInsensitiveContains(query)
             let matchesFavourite = !favouritesOnly || favourites.contains(channel.id)
             let matchesContinue = !continueOnly || (channel.kind != .live && progress[channel.id]?.isResumeCandidate == true)
             return matchesSearch && matchesFavourite && matchesContinue
         }
+        if sortContentAZ {
+            result.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        return result
     }
 
     private var filteredSeries: [MacXtreamSeriesItem] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let progress = library.watchProgress(profileID: activeProfileID)
-        return seriesCatalogue.filter { series in
+        var result = seriesCatalogue.filter { series in
             if kidsModeEnabled && isAdultContent(title: series.name, category: series.group) { return false }
-            if category != "All" && series.group != category { return false }
-            let matchesSearch = query.isEmpty
+            if libraryFilter == "Favourites" && !favourites.contains("xtream-series-\(series.id)") { return false }
+            if libraryFilter == "All", category != "All", category != "Recently Added", series.group != category { return false }
+            let applySearch = searchWithinCategory || category == "All" || libraryFilter != "All"
+            let matchesSearch = !applySearch || query.isEmpty
                 || series.name.localizedCaseInsensitiveContains(query)
                 || series.group.localizedCaseInsensitiveContains(query)
             let matchesFavourite = !favouritesOnly || favourites.contains("xtream-series-\(series.id)")
@@ -120,6 +159,10 @@ struct MacContentView: View {
             }
             return matchesSearch && matchesFavourite && matchesContinue
         }
+        if sortContentAZ {
+            result.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        }
+        return result
     }
 
     private var showingSeriesCatalogue: Bool {
@@ -139,7 +182,62 @@ struct MacContentView: View {
                 }
             }.map(\.group)
         }
-        return ["All"] + Set(groups.filter { !$0.isEmpty }).sorted()
+        let unique = Array(Set(groups.filter { !$0.isEmpty }))
+        let ordered = sortCategoriesAZ ? unique.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending } : unique
+        return ["All"] + ordered
+    }
+
+    private var categoryRows: [(name: String, total: Int)] {
+        var rows: [(String, Int)] = []
+        if section == "Movies" || section == "Series" {
+            rows.append(("Recently Added", sectionItemCount))
+            rows.append(("Recently Watched", recentlyWatchedCount))
+        } else {
+            rows.append(("Favourites List", favouriteCount))
+        }
+        for name in categories where name != "All" {
+            rows.append((name, countForCategory(name)))
+        }
+        return rows
+    }
+
+    private var sectionItemCount: Int {
+        if showingSeriesCatalogue { return seriesCatalogue.count }
+        return channels.filter { channel in
+            switch section {
+            case "Movies": channel.kind == .movie
+            case "Series": channel.kind == .episode
+            default: channel.kind == .live
+            }
+        }.count
+    }
+
+    private var recentlyWatchedCount: Int {
+        let recent = Set(library.recentlyWatched(profileID: activeProfileID))
+        if showingSeriesCatalogue {
+            return seriesCatalogue.filter { recent.contains("xtream-series-\($0.id)") }.count
+        }
+        return channels.filter { recent.contains($0.id) && matchesSection($0) }.count
+    }
+
+    private var favouriteCount: Int {
+        let favourites = library.favouriteIDs(profileID: activeProfileID)
+        return channels.filter { favourites.contains($0.id) && matchesSection($0) }.count
+    }
+
+    private func matchesSection(_ channel: MacChannel) -> Bool {
+        switch section {
+        case "Movies": return channel.kind == .movie
+        case "Series": return channel.kind == .episode
+        default: return channel.kind == .live
+        }
+    }
+
+    private func countForCategory(_ name: String) -> Int {
+        if showingSeriesCatalogue {
+            return seriesCatalogue.filter { $0.group == name }.count
+        }
+        return channels.filter { matchesSection($0) && $0.group == name }.count
     }
 
     private var selectedChannel: MacChannel? {
@@ -147,316 +245,32 @@ struct MacContentView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            VStack(spacing: 12) {
-                Picker(DriftUILanguage.text("library"), selection: $section) {
-                    Text(DriftUILanguage.text("live")).tag("Live")
-                    Text(DriftUILanguage.text("movies")).tag("Movies")
-                    Text(DriftUILanguage.text("series")).tag("Series")
-                }
-                .pickerStyle(.segmented)
-                Picker(DriftUILanguage.text("source"), selection: $sourceMode) {
-                    Text("M3U").tag("M3U")
-                    Text("Xtream").tag("Xtream")
-                }
-                .pickerStyle(.segmented)
-                if !savedSources.isEmpty {
-                    Picker(DriftUILanguage.text("savedSources"), selection: $selectedSavedSourceID) {
-                        ForEach(savedSources) { source in
-                            Text(localizedSavedSourceName(source)).tag(source.id)
-                        }
+        ZStack {
+            Group {
+                if channels.isEmpty {
+                    if !savedSources.isEmpty && !showUploadSheet {
+                        macChoosePlaylistScreen
+                    } else {
+                        macSetupScreen
                     }
-                    .onChange(of: selectedSavedSourceID) { _, sourceID in
-                        applySavedSource(id: sourceID)
-                    }
-                }
-                TextField(DriftUILanguage.text("sourceName"), text: $sourceName)
-                    .textFieldStyle(.roundedBorder)
-                Button(DriftUILanguage.text("forgetSource"), role: .destructive) { forgetSavedSource() }
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                Picker(DriftUILanguage.text("profile"), selection: $activeProfileID) {
-                    ForEach(profiles, id: \.self) { profile in
-                        Text(profile.capitalized).tag(profile)
-                    }
-                }
-                HStack {
-                    TextField(DriftUILanguage.text("newProfile"), text: $newProfileName)
-                        .textFieldStyle(.roundedBorder)
-                    Button(DriftUILanguage.text("add")) { addProfile() }
-                        .disabled(profiles.count >= 8 || newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    if profiles.count >= 8 {
-                        Text(DriftUILanguage.text("profileLimit"))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                HStack {
-                    Button(DriftUILanguage.text("rename")) { renameActiveProfile() }
-                        .disabled(newProfileName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    Button(DriftUILanguage.text("remove"), role: .destructive) { deleteActiveProfile() }
-                        .disabled(profiles.count <= 1)
-                }
-                if sourceMode == "M3U" {
-                    HStack {
-                        TextField(DriftUILanguage.text("playlistUrlMac"), text: $playlistAddress)
-                            .textFieldStyle(.roundedBorder)
-                        Button(DriftUILanguage.text("load")) { Task { await loadRemotePlaylist() } }
-                            .disabled(isLoading || playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                    Button(DriftUILanguage.text("importFile")) { showImporter = true }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    if UserDefaults.standard.data(forKey: "drift.macos.localPlaylistBookmark") != nil {
-                        Button(DriftUILanguage.text("forgetLocal"), role: .destructive) {
-                            UserDefaults.standard.removeObject(forKey: "drift.macos.localPlaylistBookmark")
-                            importNote = DriftUILanguage.text("localRemoved")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    HStack {
-                        TextField(DriftUILanguage.text("guideUrl"), text: $epgAddress)
-                            .textFieldStyle(.roundedBorder)
-                        Button(DriftUILanguage.text("guide")) { Task { await loadGuide(from: epgAddress) } }
-                            .disabled(isLoading || epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
+                } else if showHome {
+                    macHomeDashboard
                 } else {
-                    TextField(DriftUILanguage.text("serverUrl"), text: $xtreamServer)
-                        .textFieldStyle(.roundedBorder)
-                    TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
-                        .textFieldStyle(.roundedBorder)
-                    SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
-                        .textFieldStyle(.roundedBorder)
-                    Button(DriftUILanguage.text("connectXtream")) { Task { await loadXtream() } }
-                        .disabled(isLoading || xtreamServer.isEmpty || xtreamUsername.isEmpty || xtreamPassword.isEmpty)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                HStack {
-                    Button(isTestingConnection ? DriftUILanguage.text("testing") : DriftUILanguage.text("test")) {
-                        Task { await testCurrentConnection() }
-                    }
-                    .disabled(isTestingConnection || isLoading)
-                    Button(DriftUILanguage.text("export")) { exportSavedSources() }
-                    Button(DriftUILanguage.text("import")) { showSourceImporter = true }
-                    Button(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
-                        .disabled(isLoading || channels.isEmpty)
-                    Button(DriftUILanguage.text("guide")) { showGuide = true }
-                        .disabled(selectedChannel == nil)
-                }
-                Toggle(DriftUILanguage.text("autoRefresh"), isOn: $autoRefreshEnabled)
-                    .onChange(of: autoRefreshEnabled) { _, enabled in
-                        UserDefaults.standard.set(enabled, forKey: "drift.macos.autoRefresh")
-                    }
-                Picker(DriftUILanguage.text("language"), selection: $uiLanguage) {
-                    ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                        Text(choice.1).tag(choice.0)
-                    }
-                }
-                .onChange(of: uiLanguage) { _, code in DriftUILanguage.set(code) }
-                if let connectionStatus {
-                    Text(connectionStatus).font(.caption).foregroundStyle(.secondary)
-                }
-                TextField(DriftUILanguage.text("search"), text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .onSubmit { rememberSearch() }
-                if !searchHistory.isEmpty {
-                    Picker(DriftUILanguage.text("recentSearches"), selection: $searchText) {
-                        Text(DriftUILanguage.text("recentSearches")).tag("")
-                        ForEach(searchHistory, id: \.self) { query in
-                            Text(query).tag(query)
-                        }
-                    }
-                }
-                if categories.count > 1 {
-                    Picker(DriftUILanguage.text("category"), selection: $category) {
-                        ForEach(categories, id: \.self) { Text($0).tag($0) }
-                    }
-                }
-                HStack(spacing: 8) {
-                    Button(favouritesOnly ? DriftUILanguage.text("favourites") + ": On" : DriftUILanguage.text("favourites") + ": Off") {
-                        favouritesOnly.toggle()
-                        if favouritesOnly { continueOnly = false }
-                    }
-                    Button(continueOnly ? DriftUILanguage.text("continue") + ": On" : DriftUILanguage.text("continue") + ": Off") {
-                        continueOnly.toggle()
-                        if continueOnly { favouritesOnly = false }
-                    }
-                    Button(kidsModeEnabled ? DriftUILanguage.text("kidsOn") : DriftUILanguage.text("kidsOff")) {
-                        requestKidsModeToggle()
-                    }
-                    if !KidsModePINStore.hasPIN {
-                        Button(DriftUILanguage.text("setKidsPin")) { kidsPINAction = .setup }
-                    }
-                }
-                .buttonStyle(.bordered)
-                if isLoading { ProgressView().controlSize(.small) }
-                if let openSeries {
-                    Button(DriftUILanguage.text("backToSeries")) { self.openSeries = nil }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    Text(openSeries.name).font(.headline).lineLimit(1)
-                }
-                if showingSeriesCatalogue {
-                    List(filteredSeries) { series in
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(series.name).lineLimit(1)
-                                if !series.group.isEmpty {
-                                    Text(series.group).font(.caption).foregroundStyle(.secondary)
-                                }
-                            }
-                            Spacer()
-                            favouriteButton(id: "xtream-series-\(series.id)")
-                        }
-                        .contentShape(Rectangle())
-                        .onTapGesture { Task { await loadEpisodes(for: series) } }
-                    }
-                    .listStyle(.sidebar)
-                } else {
-                    if filteredChannels.isEmpty {
-                        Text(searchText.isEmpty ? DriftUILanguage.text("emptyCatalogue") : DriftUILanguage.text("noResults"))
-                            .foregroundStyle(.secondary)
-                            .padding()
-                    }
-                    List(filteredChannels, selection: $selectedChannelID) { channel in
-                        HStack {
-                            if let logo = channel.logoURL {
-                                AsyncImage(url: logo) { image in
-                                    image.resizable().scaledToFit()
-                                } placeholder: {
-                                    Color.clear
-                                }
-                                .frame(width: 28, height: 28)
-                            }
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(channel.name).lineLimit(1)
-                                if !channel.group.isEmpty {
-                                    Text(channel.group).font(.caption).foregroundStyle(.secondary)
-                                }
-                                if let summary = epgSummary(for: channel), !summary.isEmpty {
-                                    Text(summary).font(.caption2).foregroundStyle(.tertiary).lineLimit(1)
-                                }
-                                if let programme = currentProgramme(for: channel), !programme.summary.isEmpty {
-                                    Text(programme.summary).font(.caption2).foregroundStyle(.secondary).lineLimit(2)
-                                }
-                            }
-                            Spacer()
-                            favouriteButton(id: channel.id)
-                        }
-                        .tag(channel.id)
-                        .contentShape(Rectangle())
-                        .onTapGesture { play(channel) }
-                    }
-                    .listStyle(.sidebar)
-                }
-                Text(librarySummary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                if let importNote {
-                    Text(importNote)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    macLibraryChrome
                 }
             }
-            .padding()
-            .navigationTitle("DRIFT")
-            .frame(minWidth: 300)
-        } detail: {
-            VStack(spacing: 0) {
-                VideoPlayer(player: player)
-                    .background(.black)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .aspectRatio(contentMode: aspectMode)
-                    .clipped()
-                    .overlay(alignment: .bottom) {
-                        if let externalSubtitleText, !externalSubtitleText.isEmpty {
-                            Text(externalSubtitleText)
-                                .padding(8)
-                                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
-                                .padding(.bottom, 24)
-                        }
-                    }
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(selectedChannel?.name ?? DriftUILanguage.text("chooseTitle"))
-                        .font(.headline)
-                    if let channel = selectedChannel, let metadata = metadataSummary(for: channel) {
-                        Text(metadata).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    if let channel = selectedChannel, let programme = currentProgramme(for: channel) {
-                        Text(programme.summary.isEmpty ? programme.title : "\(programme.title) — \(programme.summary)")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    }
-                    HStack {
-                        Picker(DriftUILanguage.text("aspect"), selection: $aspectMode) {
-                            Text(DriftUILanguage.text("fit")).tag(ContentMode.fit)
-                            Text(DriftUILanguage.text("fill")).tag(ContentMode.fill)
-                        }
-                        .frame(width: 125)
-                        if selectedChannel?.kind == .live {
-                            Button(DriftUILanguage.text("previous")) { stepChannel(by: -1) }
-                            Button(DriftUILanguage.text("next")) { stepChannel(by: 1) }
-                        }
-                        Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
-                            Image(systemName: "gobackward.15")
-                        }
-                        Button { player.rate == 0 ? player.playImmediately(atRate: Float(playbackRate)) : player.pause() } label: {
-                            Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
-                        }
-                        Button(DriftUILanguage.text("restart")) {
-                            player.seek(to: .zero)
-                            player.playImmediately(atRate: Float(playbackRate))
-                        }
-                        Menu("\(DriftUILanguage.text("speed")) \(playbackRate, specifier: "%.2g")x") {
-                            ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
-                                Button("\(rate, specifier: "%.2g")x") {
-                                    playbackRate = rate
-                                    if player.rate != 0 { player.rate = Float(rate) }
-                                }
-                            }
-                        }
-                        Button { player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600)) } label: {
-                            Image(systemName: "goforward.15")
-                        }
-                        if selectedChannel?.kind == .episode {
-                            Button(DriftUILanguage.text("nextEpisode")) { stepChannel(by: 1) }
-                        }
-                        Button(DriftUILanguage.text("fullscreen")) {
-                            NSApp.keyWindow?.toggleFullScreen(nil)
-                        }
-                        .keyboardShortcut("f", modifiers: [.command, .control])
-                        if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
-                            Menu(DriftUILanguage.text("audio")) {
-                                ForEach(Array(audioSelectionGroup.options.enumerated()), id: \.offset) { entry in
-                                    Button(entry.element.displayName) {
-                                        player.currentItem?.select(entry.element, in: audioSelectionGroup)
-                                    }
-                                }
-                            }
-                        }
-                        if let subtitleSelectionGroup {
-                            Menu(DriftUILanguage.text("subtitles")) {
-                                Button(DriftUILanguage.text("off")) { player.currentItem?.select(nil, in: subtitleSelectionGroup) }
-                                ForEach(Array(subtitleSelectionGroup.options.enumerated()), id: \.offset) { entry in
-                                    Button(entry.element.displayName) {
-                                        player.currentItem?.select(entry.element, in: subtitleSelectionGroup)
-                                    }
-                                }
-                            }
-                        }
-                        Button(DriftUILanguage.text("subtitle")) { showSubtitleImporter = true }
-                        Spacer()
-                    }
-                }
-                .buttonStyle(.bordered)
-                .padding()
-            }
-            .navigationTitle(DriftUILanguage.text("player"))
+            if showLanguageSheet { macLanguageModal }
+            if showExitConfirm { macExitModal }
+            if showUploadSheet { macUploadModal }
+            if showSettingsModal { macSettingsModal }
+            if showInfoModal { macInfoModal }
+            if showSearchModal { macSearchModal }
+            if showPlayerOverlay { macPlayerOverlay }
         }
-        .onAppear(perform: restoreSavedSource)
-        .toolbar {
-            ToolbarItem(placement: .automatic) {
-                Button(DriftUILanguage.text("premium")) { showPremiumActivation = true }
-                Button(DriftUILanguage.text("help")) { showHelp = true }
-            }
+        .background(driftNavy)
+        .onAppear {
+            restoreSavedSource()
+            Task { await licensing.register() }
         }
         .sheet(isPresented: $showPremiumActivation) {
             ApplePremiumActivationView(platform: "macos")
@@ -618,10 +432,857 @@ struct MacContentView: View {
             favouritesOnly = false
             continueOnly = false
             category = "All"
+            libraryFilter = "All"
         }
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
+            libraryFilter = "All"
         }
+    }
+
+    private var macSetupScreen: some View {
+        VStack(spacing: 16) {
+            macBrandHeader
+            Image(systemName: "exclamationmark.bubble.fill")
+                .font(.system(size: 54))
+                .foregroundStyle(.white)
+            Text("No playlist is associated with this Device ID")
+                .font(.title2.bold())
+            Text("Add your playlist in DRIFT. Website upload does not sync into this app yet.")
+                .foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: 22) {
+                if let qr = macQRImage(licensing.deviceCode) {
+                    Image(nsImage: qr)
+                        .interpolation(.none)
+                        .resizable()
+                        .frame(width: 132, height: 132)
+                        .background(.white)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Use this Device ID when adding a playlist")
+                        .foregroundStyle(driftBlue)
+                    Text("Your Device ID: \(licensing.deviceCode)")
+                        .foregroundStyle(driftCyan)
+                        .fontWeight(.bold)
+                }
+            }
+            HStack(spacing: 10) {
+                macActionButton("Upload your playlist") { showUploadSheet = true }
+                macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
+                macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macPowerButton
+            }
+            if isLoading { ProgressView().controlSize(.small) }
+            Spacer()
+            macFooter
+        }
+        .padding(36)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(.white)
+    }
+
+    private var macChoosePlaylistScreen: some View {
+        VStack(spacing: 22) {
+            macBrandHeader
+            Text("Choose Your Playlist")
+                .font(.title.bold())
+            HStack(spacing: 28) {
+                ForEach(savedSources) { source in
+                    Button {
+                        applySavedSource(source)
+                        Task { await refreshCatalogue() }
+                    } label: {
+                        Text(localizedSavedSourceName(source))
+                            .font(.title3.bold())
+                            .multilineTextAlignment(.center)
+                            .frame(width: 180, height: 180)
+                            .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            HStack(spacing: 10) {
+                macActionButton("Upload your playlist") { showUploadSheet = true }
+                macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
+                macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macActionButton("Information") { showInfoModal = true }
+                macPowerButton
+            }
+            if isLoading { ProgressView().controlSize(.small) }
+            Spacer()
+            macFooter
+        }
+        .padding(36)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(.white)
+    }
+
+    private var macBrandHeader: some View {
+        HStack(spacing: 12) {
+            macLogo(size: 72)
+            Text("DRIFT Player").font(.system(size: 40, weight: .bold))
+        }
+    }
+
+    private func macLogo(size: CGFloat) -> some View {
+        Group {
+            if let logo = NSImage(named: "drift-logo") ?? NSImage(contentsOfFile: Bundle.main.path(forResource: "drift-logo", ofType: "png") ?? "") {
+                Image(nsImage: logo).resizable().scaledToFit().frame(width: size, height: size)
+            } else {
+                Text("DRIFT").font(.system(size: size * 0.28, weight: .black))
+            }
+        }
+    }
+
+    private var macFooter: some View {
+        VStack(spacing: 4) {
+            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("DRIFT is a media player only, and does not include any channels")
+                .font(.caption)
+                .foregroundStyle(driftCyan)
+        }
+    }
+
+    private func macActionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var macPowerButton: some View {
+        Button { showExitConfirm = true } label: {
+            Image(systemName: "power").frame(width: 42, height: 36)
+        }
+        .buttonStyle(.plain)
+        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var macLanguageModal: some View {
+        macModal(title: "Change the language") {
+            ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                Button(choice.1) {
+                    uiLanguage = choice.0
+                    DriftUILanguage.set(choice.0)
+                    showLanguageSheet = false
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(uiLanguage == choice.0 ? driftCyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
+            }
+            Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private var macExitModal: some View {
+        macModal(title: "Exit the application") {
+            Text("Are you sure you want to close this application?")
+                .frame(maxWidth: .infinity)
+            HStack {
+                Button("Stay in the App") { showExitConfirm = false }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 8))
+                    .foregroundStyle(.black)
+                Button("Exit") { NSApplication.shared.terminate(nil) }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 10)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+            }
+        }
+    }
+
+    private var macUploadModal: some View {
+        macModal(title: "Upload your playlist") {
+            Text("DRIFT supports M3U playlists and Xtream Codes servers.")
+                .foregroundStyle(.secondary)
+            Text("Your Device ID: \(licensing.deviceCode)")
+                .font(.caption)
+            Picker("Type", selection: $uploadKind) {
+                Text("Link").tag("Link")
+                Text("File").tag("File")
+                Text("Xtream Code").tag("Xtream")
+            }
+            .pickerStyle(.segmented)
+            TextField(DriftUILanguage.text("sourceName"), text: $sourceName)
+            if uploadKind == "Link" {
+                TextField(DriftUILanguage.text("playlistUrlMac"), text: $playlistAddress)
+            } else if uploadKind == "File" {
+                Button(DriftUILanguage.text("importFile")) { showImporter = true }
+            } else {
+                TextField(DriftUILanguage.text("serverUrl"), text: $xtreamServer)
+                TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
+                SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
+            }
+            HStack {
+                Button(DriftUILanguage.text("close")) { showUploadSheet = false }
+                Spacer()
+                Button("Save") {
+                    Task {
+                        if uploadKind == "Xtream" {
+                            sourceMode = "Xtream"
+                            await loadXtream()
+                        } else if uploadKind == "Link" {
+                            sourceMode = "M3U"
+                            await loadRemotePlaylist()
+                        }
+                        if !channels.isEmpty { showUploadSheet = false }
+                    }
+                }
+                .disabled(isLoading)
+            }
+        }
+    }
+
+    private var macSettingsModal: some View {
+        macModal(title: "Settings", wide: true) {
+            HStack(alignment: .top, spacing: 24) {
+                VStack(alignment: .leading, spacing: 12) {
+                    Toggle("Play last played channel on startup", isOn: $playLastChannel)
+                        .onChange(of: playLastChannel) { _, value in
+                            UserDefaults.standard.set(value, forKey: "drift.macos.playLastChannel")
+                        }
+                    HStack {
+                        Text("Sort categories")
+                        Spacer()
+                        Picker("", selection: $sortCategoriesAZ) {
+                            Text("Default").tag(false)
+                            Text("A-Z").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 160)
+                        .onChange(of: sortCategoriesAZ) { _, value in
+                            UserDefaults.standard.set(value, forKey: "drift.macos.sortCategoriesAZ")
+                        }
+                    }
+                    HStack {
+                        Text("Sort content list")
+                        Spacer()
+                        Picker("", selection: $sortContentAZ) {
+                            Text("Default").tag(false)
+                            Text("A-Z").tag(true)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 160)
+                        .onChange(of: sortContentAZ) { _, value in
+                            UserDefaults.standard.set(value, forKey: "drift.macos.sortContentAZ")
+                        }
+                    }
+                    Toggle("Search within the selected category", isOn: $searchWithinCategory)
+                        .onChange(of: searchWithinCategory) { _, value in
+                            UserDefaults.standard.set(value, forKey: "drift.macos.searchWithinCategory")
+                        }
+                    Toggle(DriftUILanguage.text("autoRefresh"), isOn: $autoRefreshEnabled)
+                        .onChange(of: autoRefreshEnabled) { _, enabled in
+                            UserDefaults.standard.set(enabled, forKey: "drift.macos.autoRefresh")
+                        }
+                    HStack {
+                        Button(kidsModeEnabled ? DriftUILanguage.text("kidsOn") : DriftUILanguage.text("kidsOff")) {
+                            requestKidsModeToggle()
+                        }
+                        if !KidsModePINStore.hasPIN {
+                            Button(DriftUILanguage.text("setKidsPin")) { kidsPINAction = .setup }
+                        }
+                    }
+                    Picker(DriftUILanguage.text("profile"), selection: $activeProfileID) {
+                        ForEach(profiles, id: \.self) { Text($0.capitalized).tag($0) }
+                    }
+                }
+                VStack(spacing: 12) {
+                    Image(systemName: "key.fill")
+                        .font(.system(size: 42))
+                        .foregroundStyle(.white)
+                    Button("Change your PIN") {
+                        kidsPINAction = KidsModePINStore.hasPIN ? .disable : .setup
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                    Text("Kids Mode uses a 6–12 digit PIN stored on this Mac.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(width: 180)
+            }
+            Button(DriftUILanguage.text("close")) { showSettingsModal = false }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private var macInfoModal: some View {
+        macModal(title: "Information", wide: true) {
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("About App", systemImage: "info.circle")
+                        .font(.headline)
+                    infoRow("Your Device ID", licensing.deviceCode)
+                    infoRow("Plan", licensing.status)
+                    infoRow("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Divider().background(Color.white.opacity(0.2)).padding(.horizontal, 12)
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("About your List", systemImage: "play.rectangle")
+                        .font(.headline)
+                    infoRow("Playlist name", sourceName.isEmpty ? "DRIFT" : sourceName)
+                    if let lastRefreshAt {
+                        infoRow("Last refresh", lastRefreshAt.formatted(date: .numeric, time: .shortened))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Divider().background(Color.white.opacity(0.2)).padding(.horizontal, 12)
+                VStack(spacing: 8) {
+                    if let qr = macQRImage(licensing.deviceCode) {
+                        Image(nsImage: qr)
+                            .interpolation(.none)
+                            .resizable()
+                            .frame(width: 140, height: 140)
+                            .background(.white)
+                    }
+                    Text("Add or refresh a playlist in DRIFT with this Device ID")
+                        .font(.caption)
+                        .multilineTextAlignment(.center)
+                }
+                .frame(width: 180)
+            }
+            Button(DriftUILanguage.text("close")) { showInfoModal = false }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private func infoRow(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title).foregroundStyle(driftCyan).font(.caption.bold())
+            Text(value).font(.callout)
+        }
+    }
+
+    private var macSearchModal: some View {
+        macModal(title: "Search") {
+            TextField(DriftUILanguage.text("search"), text: $searchText)
+                .textFieldStyle(.roundedBorder)
+                .onSubmit { rememberSearch(); showSearchModal = false }
+            Button(DriftUILanguage.text("close")) { showSearchModal = false }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private func macModal<Content: View>(title: String, wide: Bool = false, @ViewBuilder content: () -> Content) -> some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 12) {
+                Text(title).font(.title3.bold())
+                Divider()
+                content()
+            }
+            .padding(22)
+            .frame(width: wide ? 760 : 460)
+            .fixedSize(horizontal: false, vertical: true)
+            .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
+            .foregroundStyle(.white)
+        }
+    }
+
+    private func macQRImage(_ value: String) -> NSImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(value.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return NSImage(cgImage: cgImage, size: NSSize(width: cgImage.width, height: cgImage.height))
+    }
+
+    private var macHomeDashboard: some View {
+        VStack(spacing: 16) {
+            macLogo(size: 120)
+            Text("DRIFT Player").font(.system(size: 36, weight: .bold))
+            Text("Current playlist: \(sourceName.isEmpty ? "DRIFT" : sourceName)")
+            HStack(spacing: 10) {
+                Text("Active")
+                Text(licensing.status)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(Color.black.opacity(0.35), in: Capsule())
+            .overlay(Capsule().stroke(driftCyan.opacity(0.5)))
+            HStack(spacing: 16) {
+                macHomeTile(DriftUILanguage.text("live"), "play.tv") { openLibrary(section: "Live", radios: false) }
+                macHomeTile(DriftUILanguage.text("movies"), "film") { openLibrary(section: "Movies", radios: false) }
+                macHomeTile(DriftUILanguage.text("series"), "rectangle.stack") { openLibrary(section: "Series", radios: false) }
+                macHomeTile(DriftUILanguage.text("radios"), "dot.radiowaves.left.and.right") { openLibrary(section: "Live", radios: true) }
+            }
+            .frame(maxWidth: 920)
+            if let lastRefreshAt {
+                Text("Last refresh: \(lastRefreshAt.formatted(date: .numeric, time: .shortened))")
+                    .font(.caption)
+                    .foregroundStyle(driftCyan)
+            }
+            HStack(spacing: 10) {
+                macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
+                macActionButton("Change Playlist") {
+                    player.pause()
+                    player.replaceCurrentItem(with: nil)
+                    channels = []
+                    seriesCatalogue = []
+                    showHome = true
+                    showPlayerOverlay = false
+                    if savedSources.isEmpty { showUploadSheet = true }
+                }
+                macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macActionButton(DriftUILanguage.text("settings")) { showSettingsModal = true }
+                Button { showInfoModal = true } label: {
+                    Image(systemName: "info.circle").frame(width: 42, height: 36)
+                }
+                .buttonStyle(.plain)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                macPowerButton
+            }
+            Spacer()
+            macFooter
+        }
+        .padding(36)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(.white)
+    }
+
+    private func openLibrary(section next: String, radios: Bool) {
+        section = next
+        radiosOnly = radios
+        category = "All"
+        libraryFilter = "All"
+        searchText = ""
+        showHome = false
+        if selectedChannelID == nil {
+            selectedChannelID = filteredChannels.first?.id
+        }
+    }
+
+    private func macHomeTile(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 36))
+                Text(title).font(.headline)
+            }
+            .frame(maxWidth: .infinity, minHeight: 150)
+            .background(driftPanel, in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var macLibraryChrome: some View {
+        HStack(spacing: 0) {
+            macIconRail
+            VStack(spacing: 0) {
+                macLibraryTopBar
+                HStack(spacing: 10) {
+                    macCategoryColumn
+                    if section == "Live" {
+                        macChannelColumn
+                        macPreviewPane
+                    } else {
+                        macPosterGrid
+                    }
+                }
+                .padding(10)
+            }
+        }
+        .foregroundStyle(.white)
+        .background(driftNavy)
+    }
+
+    private var macIconRail: some View {
+        VStack(spacing: 10) {
+            macRailButton("film", selected: section == "Movies") { openLibrary(section: "Movies", radios: false) }
+            macRailButton("rectangle.stack", selected: section == "Series") { openLibrary(section: "Series", radios: false) }
+            macRailButton("play.tv", selected: section == "Live" && !radiosOnly) { openLibrary(section: "Live", radios: false) }
+            macRailButton("dot.radiowaves.left.and.right", selected: radiosOnly) { openLibrary(section: "Live", radios: true) }
+            macRailButton("list.bullet.rectangle", selected: false) { showGuide = selectedChannel != nil }
+            macRailButton("heart", selected: libraryFilter == "Favourites") {
+                libraryFilter = libraryFilter == "Favourites" ? "All" : "Favourites"
+            }
+            macRailButton("lock", selected: kidsModeEnabled) { requestKidsModeToggle() }
+            macRailButton("magnifyingglass", selected: showSearchModal) { showSearchModal = true }
+            macRailButton("gearshape", selected: showSettingsModal) { showSettingsModal = true }
+            macRailButton("list.bullet", selected: false) { showHome = true }
+            macRailButton("globe", selected: showLanguageSheet) { showLanguageSheet = true }
+            macRailButton("info.circle", selected: showInfoModal) { showInfoModal = true }
+            Spacer()
+            macRailButton("power", selected: false) { showExitConfirm = true }
+        }
+        .padding(.vertical, 12)
+        .frame(width: 64)
+        .background(Color.black.opacity(0.28))
+    }
+
+    private func macRailButton(_ icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: 40, height: 40)
+                .background(selected ? driftCyan.opacity(0.25) : Color.white.opacity(0.08), in: Circle())
+                .overlay(Circle().stroke(selected ? driftCyan : Color.white.opacity(0.18)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var macLibraryTopBar: some View {
+        HStack {
+            macLogo(size: 36)
+            Text("DRIFT Player").font(.headline)
+            Spacer()
+            VStack(alignment: .leading, spacing: 2) {
+                Text(section == "Live" ? (radiosOnly ? "Radios" : "Live TV") : section)
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 6))
+                    .foregroundStyle(.black)
+                Text(category == "All" ? (libraryFilter == "All" ? "ALL" : libraryFilter.uppercased()) : category)
+                    .font(.caption)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("Current playlist: \(sourceName.isEmpty ? "DRIFT" : sourceName)")
+                    .font(.caption)
+                Text(licensing.status)
+                    .font(.caption)
+                    .foregroundStyle(driftCyan)
+            }
+            Button { showInfoModal = true } label: {
+                Label("About App", systemImage: "checkmark.shield")
+                    .font(.caption)
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(Color.black.opacity(0.25))
+    }
+
+    private var macCategoryColumn: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                ForEach(categoryRows, id: \.name) { row in
+                    let selected = (row.name == "Favourites List" && libraryFilter == "Favourites")
+                        || (row.name == "Recently Watched" && libraryFilter == "Recently Watched")
+                        || (row.name == "Recently Added" && libraryFilter == "All" && category == "All")
+                        || (libraryFilter == "All" && category == row.name)
+                    Button {
+                        if row.name == "Favourites List" {
+                            libraryFilter = "Favourites"
+                            category = "All"
+                        } else if row.name == "Recently Watched" {
+                            libraryFilter = "Recently Watched"
+                            category = "All"
+                        } else if row.name == "Recently Added" {
+                            libraryFilter = "All"
+                            category = "All"
+                        } else {
+                            libraryFilter = "All"
+                            category = row.name
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(row.name).font(.headline).lineLimit(1)
+                            Text("Total: \(row.total)").font(.caption)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(selected ? driftCyan : driftPanel, in: RoundedRectangle(cornerRadius: 10))
+                        .foregroundStyle(selected ? Color.black : Color.white)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .frame(width: 230)
+    }
+
+    private var macChannelColumn: some View {
+        ScrollView {
+            LazyVStack(spacing: 6) {
+                if filteredChannels.isEmpty {
+                    Text(searchText.isEmpty ? DriftUILanguage.text("emptyCatalogue") : DriftUILanguage.text("noResults"))
+                        .foregroundStyle(.secondary)
+                        .padding()
+                }
+                ForEach(Array(filteredChannels.enumerated()), id: \.element.id) { index, channel in
+                    let selected = selectedChannelID == channel.id
+                    Button {
+                        selectedChannelID = channel.id
+                    } label: {
+                        HStack(spacing: 10) {
+                            macArtwork(channel.logoURL, fallback: channel.name)
+                                .frame(width: 36, height: 36)
+                            Text(channel.name).lineLimit(1)
+                            Spacer()
+                            favouriteButton(id: channel.id)
+                            Text("\(index + 1)")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(driftBlue, in: Capsule())
+                        }
+                        .padding(8)
+                        .background(selected ? driftCyan : driftPanel, in: RoundedRectangle(cornerRadius: 8))
+                        .foregroundStyle(selected ? Color.black : Color.white)
+                    }
+                    .buttonStyle(.plain)
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        play(channel)
+                        showPlayerOverlay = true
+                    })
+                }
+            }
+        }
+        .frame(minWidth: 280)
+    }
+
+    private var macPreviewPane: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ZStack {
+                Color.black
+                if let channel = selectedChannel {
+                    if player.currentItem != nil, selectedChannelID == channel.id, player.rate != 0 {
+                        MacPlayerSurface(player: player, fill: aspectMode == .fill)
+                    } else {
+                        macArtwork(channel.logoURL, fallback: channel.name)
+                            .frame(maxWidth: 180, maxHeight: 180)
+                    }
+                } else {
+                    Image(systemName: "play.tv").font(.system(size: 48)).foregroundStyle(.white.opacity(0.35))
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 240)
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            if let channel = selectedChannel {
+                Text(channel.name).font(.title3.bold())
+                Text(channel.group).foregroundStyle(.secondary)
+                if let now = currentProgramme(for: channel) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(now.title).font(.headline)
+                        if !now.summary.isEmpty { Text(now.summary).font(.caption).lineLimit(3) }
+                        Text("\(now.start.formatted(date: .omitted, time: .shortened))  \(now.stop.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 10))
+                    .foregroundStyle(.black)
+                }
+                if let next = nextProgramme(for: channel) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(next.title).font(.headline)
+                        Text("\(next.start.formatted(date: .omitted, time: .shortened))  \(next.stop.formatted(date: .omitted, time: .shortened))")
+                            .font(.caption)
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(driftPanel, in: RoundedRectangle(cornerRadius: 10))
+                }
+                Button("Play") {
+                    play(channel)
+                    showPlayerOverlay = true
+                }
+                .buttonStyle(.plain)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(driftBlue, in: RoundedRectangle(cornerRadius: 8))
+            } else {
+                Text("TV Programs").font(.title3.bold())
+                Text("Select a channel").foregroundStyle(.secondary)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(minWidth: 320)
+        .background(driftPanel.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private var macPosterGrid: some View {
+        ScrollView {
+            if showingSeriesCatalogue {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
+                    ForEach(filteredSeries) { series in
+                        Button {
+                            Task { await loadEpisodes(for: series) }
+                        } label: {
+                            macPosterCard(title: series.name, logo: nil, favouriteID: "xtream-series-\(series.id)")
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            } else {
+                if let openSeries {
+                    HStack {
+                        Button(DriftUILanguage.text("backToSeries")) { self.openSeries = nil }
+                        Text(openSeries.name).font(.headline)
+                        Spacer()
+                    }
+                    .padding(.bottom, 8)
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
+                    ForEach(filteredChannels) { channel in
+                        Button {
+                            play(channel)
+                            showPlayerOverlay = true
+                        } label: {
+                            macPosterCard(title: channel.name, logo: channel.logoURL, favouriteID: channel.id)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func macPosterCard(title: String, logo: URL?, favouriteID: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ZStack(alignment: .topTrailing) {
+                macArtwork(logo, fallback: title)
+                    .frame(height: 190)
+                    .frame(maxWidth: .infinity)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                favouriteButton(id: favouriteID)
+                    .padding(6)
+            }
+            Text(title).font(.caption).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(6)
+        .background(driftPanel, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    private func macArtwork(_ url: URL?, fallback: String) -> some View {
+        Group {
+            if let url {
+                AsyncImage(url: url) { image in
+                    image.resizable().scaledToFit()
+                } placeholder: {
+                    Text(String(fallback.prefix(1))).font(.title.bold())
+                }
+            } else {
+                Text(String(fallback.prefix(1))).font(.title.bold())
+            }
+        }
+    }
+
+    private var macPlayerOverlay: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: 0) {
+                HStack {
+                    Button("Close") {
+                        showPlayerOverlay = false
+                    }
+                    .buttonStyle(.plain)
+                    Text(selectedChannel?.name ?? DriftUILanguage.text("player")).font(.headline)
+                    Spacer()
+                }
+                .padding()
+                MacPlayerSurface(player: player, fill: aspectMode == .fill)
+                    .background(.black)
+                    .overlay(alignment: .bottom) {
+                        if let externalSubtitleText, !externalSubtitleText.isEmpty {
+                            Text(externalSubtitleText)
+                                .padding(8)
+                                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                                .padding(.bottom, 24)
+                        }
+                    }
+                macPlayerControls
+            }
+            .foregroundStyle(.white)
+        }
+    }
+
+    private var macPlayerControls: some View {
+        HStack {
+            Picker(DriftUILanguage.text("aspect"), selection: $aspectMode) {
+                Text(DriftUILanguage.text("fit")).tag(ContentMode.fit)
+                Text(DriftUILanguage.text("fill")).tag(ContentMode.fill)
+            }
+            .frame(width: 125)
+            if selectedChannel?.kind == .live {
+                Button(DriftUILanguage.text("previous")) { stepChannel(by: -1) }
+                Button(DriftUILanguage.text("next")) { stepChannel(by: 1) }
+            }
+            Button { player.seek(to: CMTime(seconds: max(0, player.currentTime().seconds - 15), preferredTimescale: 600)) } label: {
+                Image(systemName: "gobackward.15")
+            }
+            Button { player.rate == 0 ? player.playImmediately(atRate: Float(playbackRate)) : player.pause() } label: {
+                Image(systemName: player.rate == 0 ? "play.fill" : "pause.fill")
+            }
+            Button(DriftUILanguage.text("restart")) {
+                player.seek(to: .zero)
+                player.playImmediately(atRate: Float(playbackRate))
+            }
+            Menu("\(DriftUILanguage.text("speed")) \(playbackRate, specifier: "%.2g")x") {
+                ForEach([0.75, 1.0, 1.25, 1.5, 2.0], id: \.self) { rate in
+                    Button("\(rate, specifier: "%.2g")x") {
+                        playbackRate = rate
+                        if player.rate != 0 { player.rate = Float(rate) }
+                    }
+                }
+            }
+            Button { player.seek(to: CMTime(seconds: player.currentTime().seconds + 15, preferredTimescale: 600)) } label: {
+                Image(systemName: "goforward.15")
+            }
+            if selectedChannel?.kind == .episode {
+                Button(DriftUILanguage.text("nextEpisode")) { stepChannel(by: 1) }
+            }
+            Button(DriftUILanguage.text("fullscreen")) {
+                NSApp.keyWindow?.toggleFullScreen(nil)
+            }
+            if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
+                Menu(DriftUILanguage.text("audio")) {
+                    ForEach(Array(audioSelectionGroup.options.enumerated()), id: \.offset) { entry in
+                        Button(entry.element.displayName) {
+                            player.currentItem?.select(entry.element, in: audioSelectionGroup)
+                        }
+                    }
+                }
+            }
+            if let subtitleSelectionGroup {
+                Menu(DriftUILanguage.text("subtitles")) {
+                    Button(DriftUILanguage.text("off")) { player.currentItem?.select(nil, in: subtitleSelectionGroup) }
+                    ForEach(Array(subtitleSelectionGroup.options.enumerated()), id: \.offset) { entry in
+                        Button(entry.element.displayName) {
+                            player.currentItem?.select(entry.element, in: subtitleSelectionGroup)
+                        }
+                    }
+                }
+            }
+            Button(DriftUILanguage.text("subtitle")) { showSubtitleImporter = true }
+            Spacer()
+        }
+        .buttonStyle(.bordered)
+        .padding()
     }
 
     private func rememberSearch() {
@@ -979,10 +1640,13 @@ struct MacContentView: View {
             openSeries = nil
             selectedChannelID = nil
             category = "All"
+            showHome = true
+            radiosOnly = false
             importNote = nil
             epgByChannel = [:]
             player.pause()
             player.replaceCurrentItem(with: nil)
+            markCatalogueRefreshed()
             let ids = Set(live.compactMap(\.epgChannelID))
             if !ids.isEmpty {
                 do { epgByChannel = try await service.loadXMLTV(channelIDs: ids) }
@@ -1061,6 +1725,27 @@ struct MacContentView: View {
         return programmes.first { $0.start <= now && $0.stop > now }
     }
 
+    private func nextProgramme(for channel: MacChannel) -> MacEPGProgramme? {
+        guard let id = channel.epgChannelID, let programmes = epgByChannel[id] else { return nil }
+        let now = Date()
+        return programmes.first { $0.start > now }
+    }
+
+    private func markCatalogueRefreshed() {
+        lastRefreshAt = Date()
+        UserDefaults.standard.set(lastRefreshAt, forKey: "drift.macos.lastRefresh")
+        savedSources = MacCredentialStore.loadAll()
+        if playLastChannel,
+           let lastID = UserDefaults.standard.string(forKey: "drift.macos.lastChannelID"),
+           let channel = channels.first(where: { $0.id == lastID }) {
+            section = channel.kind == .movie ? "Movies" : channel.kind == .episode ? "Series" : "Live"
+            radiosOnly = false
+            showHome = false
+            play(channel)
+            showPlayerOverlay = true
+        }
+    }
+
     private func installPlaylist(_ text: String) throws -> MacPlaylistParseResult {
         let parsed = try MacPlaylistParser.parse(text)
         channels = parsed.entries.map {
@@ -1087,6 +1772,9 @@ struct MacContentView: View {
         if parsed.skippedInvalid > 0 { notes.append(DriftUILanguage.format("skippedInvalid", parsed.skippedInvalid)) }
         if parsed.skippedDuplicates > 0 { notes.append(DriftUILanguage.format("skippedDuplicates", parsed.skippedDuplicates)) }
         importNote = notes.isEmpty ? nil : notes.joined(separator: " ")
+        showHome = true
+        radiosOnly = false
+        markCatalogueRefreshed()
         return parsed
     }
 
@@ -1096,6 +1784,7 @@ struct MacContentView: View {
         playbackRetryCount = 0
         saveProgress()
         selectedChannelID = channel.id
+        UserDefaults.standard.set(channel.id, forKey: "drift.macos.lastChannelID")
         library.recordRecentlyWatched(id: channel.id, profileID: activeProfileID)
         let asset = AVURLAsset(url: channel.url)
         let item = AVPlayerItem(asset: asset)
@@ -1345,5 +2034,25 @@ private enum KidsModePINStore {
 
     private enum PINError: Error {
         case keychain(OSStatus)
+    }
+}
+
+private struct MacPlayerSurface: NSViewRepresentable {
+    let player: AVPlayer
+    let fill: Bool
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.player = player
+        view.controlsStyle = .inline
+        view.videoGravity = fill ? .resizeAspectFill : .resizeAspect
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        if view.player !== player {
+            view.player = player
+        }
+        view.videoGravity = fill ? .resizeAspectFill : .resizeAspect
     }
 }

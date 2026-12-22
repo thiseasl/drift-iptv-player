@@ -68,11 +68,15 @@ import com.drift.iptvplayer.ui.theme.tvFocus
 fun CategoriesScreen(
     type: ContentType,
     initialCategory: String?,
+    radiosOnly: Boolean = false,
     onBack: () -> Unit,
     onOpen: (Channel, List<Channel>) -> Unit,
-    vm: CategoriesViewModel = viewModel(key = "categories-${type.name}"),
+    onOpenType: (ContentType, Boolean) -> Unit = { _, _ -> },
+    onOpenGuide: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
+    vm: CategoriesViewModel = viewModel(key = "categories-${type.name}-$radiosOnly"),
 ) {
-    LaunchedEffect(type, initialCategory) { vm.load(type, initialCategory) }
+    LaunchedEffect(type, initialCategory, radiosOnly) { vm.load(type, initialCategory, radiosOnly) }
     val state by vm.state.collectAsState()
     BackHandler(enabled = true, onBack = onBack)
 
@@ -86,16 +90,40 @@ fun CategoriesScreen(
     }
 
     val titleRes = when (type) {
-        ContentType.TV -> R.string.tab_tv
+        ContentType.TV -> if (radiosOnly) R.string.tab_radios else R.string.tab_tv
         ContentType.MOVIE -> R.string.tab_movies
         ContentType.SERIES -> R.string.tab_series
     }
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(IptvPalette.BackgroundDeep)
-            .padding(horizontal = 48.dp, vertical = 24.dp),
+            .background(IptvPalette.BackgroundDeep),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(72.dp)
+                .fillMaxHeight()
+                .background(Color(0xFF050814))
+                .padding(vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RailButton("▣", type == ContentType.MOVIE) { onOpenType(ContentType.MOVIE, false) }
+            RailButton("▤", type == ContentType.SERIES) { onOpenType(ContentType.SERIES, false) }
+            RailButton("▶", type == ContentType.TV && !radiosOnly) { onOpenType(ContentType.TV, false) }
+            RailButton("◉", radiosOnly) { onOpenType(ContentType.TV, true) }
+            RailButton("☰", false, onOpenGuide)
+            RailButton("⚙", false, onOpenSettings)
+            RailButton("⌂", false, onBack)
+            Spacer(Modifier.weight(1f))
+            RailButton("⏻", false, onBack)
+        }
+    Column(
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().height(56.dp),
@@ -142,6 +170,7 @@ fun CategoriesScreen(
                             label = DisplayNames.clean(cat),
                             selected = isSelected,
                             onClick = { vm.select(cat) },
+                            total = state.categoryCounts[cat] ?: 0,
                         )
                     }
                 }
@@ -173,10 +202,10 @@ fun CategoriesScreen(
                                 .tvFocus(focused, shape, FocusStyle.ChipScale),
                             shape = ClickableSurfaceDefaults.shape(shape),
                             colors = ClickableSurfaceDefaults.colors(
-                                containerColor = if (selected) IptvPalette.AccentDeep else Color.Transparent,
-                                contentColor = IptvPalette.TextPrimary,
-                                focusedContainerColor = IptvPalette.Accent,
-                                focusedContentColor = Color.White,
+                                containerColor = if (selected) IptvPalette.AccentSoft else Color.Transparent,
+                                contentColor = if (selected) Color(0xFF080B18) else IptvPalette.TextPrimary,
+                                focusedContainerColor = IptvPalette.AccentSoft,
+                                focusedContentColor = Color(0xFF080B18),
                             ),
                             scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
                         ) {
@@ -199,8 +228,11 @@ fun CategoriesScreen(
                                 )
                                 Text(
                                     text = "${index + 1}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = IptvPalette.TextSecondary,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = Color.White,
+                                    modifier = Modifier
+                                        .background(IptvPalette.Accent, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
                                 )
                             }
                         }
@@ -298,6 +330,33 @@ fun CategoriesScreen(
                     }
                 }
             }
+        }
+    }
+    }
+}
+
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+private fun RailButton(label: String, selected: Boolean, onClick: () -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(999.dp)
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .size(44.dp)
+            .onFocusChanged { focused = it.isFocused }
+            .border(1.dp, if (selected || focused) IptvPalette.AccentSoft else Color.White.copy(alpha = 0.18f), shape),
+        shape = ClickableSurfaceDefaults.shape(shape),
+        colors = ClickableSurfaceDefaults.colors(
+            containerColor = if (selected) IptvPalette.AccentSoft.copy(alpha = 0.25f) else Color.White.copy(alpha = 0.08f),
+            contentColor = Color.White,
+            focusedContainerColor = IptvPalette.AccentSoft,
+            focusedContentColor = Color(0xFF080B18),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
+    ) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(label, fontWeight = FontWeight.Bold)
         }
     }
 }

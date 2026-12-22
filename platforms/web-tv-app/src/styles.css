@@ -29,7 +29,151 @@ button { cursor: pointer; }
   padding: 28px clamp(20px, 5vw, 72px);
   border-bottom: 1px solid rgba(255,255,255,.08);
 }
+.brand-lockup { display: flex; align-items: center; gap: 12px; }
+.brand-logo, .home-logo { width: 72px; height: 72px; border-radius: 16px; object-fit: cover; background: #080b18; }
+.home-logo { width: 148px; height: 148px; margin: 0 auto 12px; display: block; }
 .brand { font-size: 30px; font-weight: 850; letter-spacing: .18em; }
+.empty-setup-panel {
+  min-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 24px 36px;
+}
+.empty-warning {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: #fff;
+  color: #080b18;
+  font-size: 42px;
+  font-weight: 900;
+}
+.home-panel {
+  min-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px 24px 36px;
+}
+.home-brand { margin: 0 0 8px; font-size: 42px; letter-spacing: .04em; }
+.home-brand span { color: #59d5e6; }
+.home-list, .home-licence, .home-device { color: #d7def2; }
+.home-licence { color: #59d5e6; font-weight: 800; }
+.home-device { font-size: 13px; }
+.home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 180px)); gap: 18px; margin: 28px 0 18px; }
+.home-tile {
+  min-height: 168px;
+  border: 1px solid rgba(255,255,255,.22);
+  border-radius: 18px;
+  background: rgba(16, 24, 48, .92);
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+.home-tile:focus, .home-tile:hover { outline: 3px solid #59d5e6; }
+.home-icon { display: block; font-size: 42px; margin-bottom: 10px; }
+.home-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+#app.home-mode .topbar { display: none; }
+#app.home-mode main { width: 100%; margin: 0; }
+.live-layout { display: grid; grid-template-columns: 64px 240px minmax(280px, 1fr) minmax(280px, 1.1fr); gap: 12px; min-height: 70vh; }
+.icon-rail { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.icon-rail button {
+  width: 44px; height: 44px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18);
+  background: #171f38; color: #fff; font-size: 16px;
+}
+.icon-rail button.active, .icon-rail button:focus { outline: 2px solid #59d5e6; }
+.empty-device-row { display: flex; align-items: center; gap: 18px; margin: 12px 0; }
+.empty-qr { background: #fff; border-radius: 8px; }
+.playlist-circles { display: flex; gap: 24px; justify-content: center; flex-wrap: wrap; margin: 24px 0; }
+.playlist-circles button {
+  width: 180px; height: 180px; border-radius: 999px; border: 1px solid rgba(255,255,255,.55);
+  background: transparent; color: #fff; font-size: 20px; font-weight: 800;
+}
+.info-grid { display: grid; grid-template-columns: 1fr 1fr 180px; gap: 18px; }
+.settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.channel-number {
+  min-width: 42px; text-align: center; border-radius: 999px; background: #2864f0; color: #fff;
+  font-size: 12px; font-weight: 800; padding: 4px 8px;
+}
+.poster-card { min-height: 240px; flex-direction: column; align-items: stretch; }
+.poster-card .channel-logo { width: 100%; height: 180px; flex-basis: auto; }
+.category-rail { display: flex; flex-direction: column; gap: 8px; max-height: 78vh; overflow: auto; }
+.category-rail button {
+  text-align: left;
+  min-height: 58px;
+  border: 0;
+  border-radius: 12px;
+  padding: 10px 14px;
+  background: #151d36;
+  color: #fff;
+}
+.category-rail button.active { background: #59d5e6; color: #081018; }
+.channel-grid { display: flex; flex-direction: column; gap: 6px; max-height: 78vh; overflow: auto; }
+.channel-card { border-radius: 10px; min-height: 58px; background: #18233f; cursor: pointer; }
+.channel-card.active { background: #59d5e6; color: #081018; }
+.channel-card.active .channel-details p { color: #123; }
+.preview-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #10182c;
+  min-height: 70vh;
+}
+.preview-art {
+  min-height: 240px;
+  border-radius: 12px;
+  background: #070b16 center/contain no-repeat;
+  display: grid;
+  place-items: center;
+  color: #9feaf1;
+  font-size: 42px;
+  font-weight: 800;
+}
+.preview-now {
+  padding: 14px;
+  border-radius: 12px;
+  background: #59d5e6;
+  color: #081018;
+  font-weight: 700;
+}
+.preview-schedule { color: #c5cee6; font-size: 13px; }
+#app.settings-open::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 4, 10, .72);
+  z-index: 17;
+}
+.settings-modal {
+  position: fixed;
+  z-index: 19;
+  inset: 8vh 12vw;
+  width: auto;
+  margin: 0;
+  overflow: auto;
+}
+.catalogue-panel:not(.live-tv-layout) .live-layout {
+  display: grid;
+  grid-template-columns: 64px 240px minmax(0, 1fr);
+}
+.catalogue-panel:not(.live-tv-layout) .preview-pane {
+  display: none;
+}
+.catalogue-panel:not(.live-tv-layout) .channel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+  max-height: none;
+}
 .tagline, .muted { color: #9da8c6; }
 .tagline { margin-top: 3px; font-size: 13px; }
 .product-label, .section-kicker {
@@ -90,7 +234,7 @@ input:focus, select:focus, button:focus-visible {
 .catalogue-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
 .toolbar { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(160px, 260px); gap: 12px; margin: 24px 0 12px; }
 .profile-control { align-self: center; margin: 0; }
-.channel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.catalogue-panel .channel-grid { display: flex; flex-direction: column; gap: 6px; }
 .channel-card {
   display: flex;
   align-items: center;
@@ -146,6 +290,8 @@ video { width: 100%; height: 100%; min-height: 0; background: #000; object-fit: 
   main { width: calc(100% - 28px); margin-top: 22px; }
   .toolbar { grid-template-columns: 1fr; }
   .catalogue-heading { align-items: flex-start; }
+  .home-tiles, .live-layout, .info-grid { grid-template-columns: 1fr; }
+  .settings-modal { inset: 12px; }
 }
 
 

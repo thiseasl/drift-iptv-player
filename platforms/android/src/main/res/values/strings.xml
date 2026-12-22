@@ -55,6 +55,7 @@
     <string name="tab_tv">Live TV</string>
     <string name="tab_movies">Movies</string>
     <string name="tab_series">Series</string>
+    <string name="tab_radios">Radios</string>
     <string name="channels_empty_type_tv">No channels available.</string>
     <string name="channels_empty_type_movies">No movies available from this source.</string>
     <string name="channels_empty_type_series">No series available from this source.</string>

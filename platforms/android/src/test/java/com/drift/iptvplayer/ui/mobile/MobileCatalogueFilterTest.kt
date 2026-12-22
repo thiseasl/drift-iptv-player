@@ -84,6 +84,32 @@ class MobileCatalogueFilterTest {
     }
 
     @Test
+    fun radiosOnlyKeepsChannelsWithRadioInNameOrGroup() {
+        val mixed = listOf(
+            Item("tv", "TV", "Alpha Radio", "Greece"),
+            Item("news", "TV", "News 24", "News"),
+            Item("gr", "TV", "ERA", "Ραδιόφωνο"),
+        )
+        assertEquals(
+            listOf("tv", "gr"),
+            MobileCatalogueFilter.filter(
+                items = mixed,
+                selectedType = "TV",
+                selectedGroup = "All",
+                search = "",
+                favoriteIds = emptySet(),
+                favoritesOnly = false,
+                kidsMode = false,
+                id = Item::id,
+                type = Item::type,
+                name = Item::name,
+                group = Item::group,
+                radiosOnly = true,
+            ).map(Item::id),
+        )
+    }
+
+    @Test
     fun allCategoryIncludesItemsWithoutAGroup() {
         val ungrouped = listOf(Item("5", "TV", "Local", null))
         assertEquals(listOf("5"), MobileCatalogueFilter.filter(

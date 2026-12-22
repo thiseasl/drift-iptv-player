@@ -18,6 +18,14 @@ final class MacXtreamServiceTests: XCTestCase {
         ))
     }
 
+    func testAcceptsHTTPXtreamServerURL() throws {
+        XCTAssertNoThrow(try MacXtreamService(
+            serverAddress: "http://provider.example:8080",
+            username: "user",
+            password: "pass"
+        ))
+    }
+
     func testRequiresCredentials() {
         XCTAssertThrowsError(try MacXtreamService(
             serverAddress: "https://provider.example",

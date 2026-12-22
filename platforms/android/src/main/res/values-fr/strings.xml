@@ -50,6 +50,7 @@
     <string name="tab_tv">TV en direct</string>
     <string name="tab_movies">Films</string>
     <string name="tab_series">Séries</string>
+    <string name="tab_radios">Radios</string>
     <string name="channels_empty_type_tv">Aucune chaîne disponible.</string>
     <string name="channels_empty_type_movies">Aucun film disponible depuis cette source.</string>
     <string name="channels_empty_type_series">Aucune série disponible depuis cette source.</string>

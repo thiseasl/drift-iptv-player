@@ -12,12 +12,12 @@ import androidx.compose.material3.MaterialTheme as M3MaterialTheme
 import androidx.compose.material3.darkColorScheme as m3DarkColorScheme
 
 object IptvPalette {
-    val BackgroundDeep = Color(0xFF03071A)
+    val BackgroundDeep = Color(0xFF080B18)
     val BackgroundLift = Color(0xFF11192C)
     val SurfaceLift = Color(0xFF19243A)
     val SurfaceElevated = Color(0xFF222E45)
     val Accent = Color(0xFF2864F0)
-    val AccentSoft = Color(0xFF27D8F2)
+    val AccentSoft = Color(0xFF59D5E6)
     val AccentDeep = Color(0xFF172A78)
     val AccentViolet = Color(0xFF9B5CFF)
     val TextPrimary = Color(0xFFF4F4F6)

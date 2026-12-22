@@ -1,5 +1,7 @@
 import AVFoundation
 import AVKit
+import CoreImage
+import CoreImage.CIFilterBuiltins
 import Foundation
 import SwiftUI
 import Security
@@ -115,6 +117,14 @@ struct TVHomeView: View {
     @State private var connectionStatus: String?
     @State private var backupText = ""
     @State private var uiLanguage = DriftUILanguage.current()
+    @State private var showHome = true
+    @State private var radiosOnly = false
+    @State private var showSourceSetup = false
+    @State private var showLanguageSheet = false
+    @State private var showExitConfirm = false
+    @State private var previewEntryID: String?
+    @State private var librarySection = "Live"
+    @StateObject private var licensing = AppleLicensingService(platform: "tvos")
     @State private var subtitleURL = ""
     @State private var externalSubtitleCues: [DriftSubtitleParser.Cue] = []
     @State private var externalSubtitleText: String?
@@ -165,12 +175,99 @@ struct TVHomeView: View {
             let matchesRecentlyWatched = !recentlyWatchedOnly || recentlyWatchedIDs.contains(key)
             let matchesContinueWatching = !continueWatchingOnly || watchProgressSeconds[key] != nil
             let matchesKidsMode = !isKidsProfile || !TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category)
-            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched && matchesContinueWatching && matchesKidsMode
+            let haystack = "\(entry.name) \(entry.category)".lowercased()
+            let matchesRadio = !radiosOnly || haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")
+            return matchesSearch && matchesCategory && matchesFavorites && matchesRecentlyWatched && matchesContinueWatching && matchesKidsMode && matchesRadio
         }
     }
 
+    private var tvHomeDashboard: some View {
+        VStack(spacing: 28) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 180, height: 180)
+            }
+            Text("DRIFT Player").font(.largeTitle.bold())
+            Text("Current playlist: \(sourceName.isEmpty ? "DRIFT" : sourceName)")
+            Text("Active · \(licensing.status)").foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+            HStack(spacing: 24) {
+                tvHomeTile(DriftUILanguage.text("live")) { openTVLibrary(section: "Live", radios: false) }
+                tvHomeTile(DriftUILanguage.text("movies")) { openTVLibrary(section: "Movies", radios: false) }
+                tvHomeTile(DriftUILanguage.text("series")) { openTVLibrary(section: "Series", radios: false) }
+                tvHomeTile(DriftUILanguage.text("radios")) { openTVLibrary(section: "Live", radios: true) }
+            }
+            HStack(spacing: 18) {
+                Button(DriftUILanguage.text("refresh")) { Task { await loadSelectedSource() } }
+                Button("Change Playlist") { showHome = false; showSourceSetup = true }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button("Information") { showHelp = true }
+                Button("Power") { showExitConfirm = true }
+            }
+            Text("DRIFT is a media player only. No channels are included.").foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+    }
+
+    private func tvHomeTile(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.title2.bold()).frame(width: 220, height: 160)
+                .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
+                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var tvSetupScreen: some View {
+        VStack(spacing: 22) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 140, height: 140)
+            }
+            Text("DRIFT Player").font(.largeTitle.bold())
+            Image(systemName: "exclamationmark.bubble.fill").font(.system(size: 54))
+            Text("No playlist is associated with this Device ID").font(.title2.bold())
+            Text("Add your playlist in DRIFT. Website upload does not sync into this app yet.")
+                .foregroundStyle(.secondary)
+            if let qr = tvQRImage(licensing.deviceCode) {
+                Image(uiImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 140, height: 140)
+                    .background(.white)
+            }
+            Text("Your Device ID: \(licensing.deviceCode)")
+                .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+                .fontWeight(.bold)
+            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            HStack(spacing: 18) {
+                Button("Upload your playlist") { showSourceSetup = true }
+                Button(DriftUILanguage.text("refresh")) { Task { await loadSelectedSource() } }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button("Power") { showExitConfirm = true }
+            }
+            if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
+            Text("DRIFT is a media player only, and does not include any channels")
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .task { await licensing.register() }
+    }
+
     var body: some View {
+        ZStack {
         NavigationStack {
+            Group {
+            if entries.isEmpty && !showSourceSetup {
+                if savedSources.isEmpty { tvSetupScreen } else { tvChoosePlaylistScreen }
+            } else if !entries.isEmpty && showHome {
+                tvHomeDashboard
+            } else if !entries.isEmpty && !showSourceSetup {
+                tvLibraryChrome
+            } else {
             VStack(alignment: .leading, spacing: 22) {
                 HStack {
                     VStack(alignment: .leading, spacing: 5) {
@@ -402,6 +499,8 @@ struct TVHomeView: View {
                     Text(errorMessage).foregroundStyle(.red).font(.callout)
                 }
             }
+            }
+            }
             .padding(44)
             .background(Color(red: 0.02, green: 0.03, blue: 0.09))
             .navigationTitle("")
@@ -565,6 +664,203 @@ struct TVHomeView: View {
                 tvKidsPINPrompt
             }
         }
+        if showLanguageSheet {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 12) {
+                Text("Change the language").font(.title2.bold())
+                ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                    Button(choice.1) {
+                        uiLanguage = choice.0
+                        DriftUILanguage.set(choice.0)
+                        showLanguageSheet = false
+                    }
+                }
+                Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
+            }
+            .padding(36)
+            .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
+        }
+        if showExitConfirm {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 18) {
+                Text("Exit the application").font(.title2.bold())
+                Text("Are you sure you want to close this application?")
+                HStack {
+                    Button("Stay in the App") { showExitConfirm = false }
+                    Button("Exit") { showExitConfirm = false }
+                }
+            }
+            .padding(36)
+            .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
+        }
+        }
+    }
+
+    private func openTVLibrary(section: String, radios: Bool) {
+        librarySection = section
+        radiosOnly = radios
+        selectedCategory = "All"
+        showHome = false
+        if sourceMode == .xtream {
+            selectedXtreamCatalogue = section == "Movies" ? .movies : section == "Series" ? .series : .live
+            Task { await loadXtreamCatalogue() }
+        }
+    }
+
+    private var tvChoosePlaylistScreen: some View {
+        VStack(spacing: 24) {
+            if let image = UIImage(named: "drift-logo") {
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 140, height: 140)
+            }
+            Text("DRIFT Player").font(.largeTitle.bold())
+            Text("Choose Your Playlist").font(.title.bold())
+            HStack(spacing: 28) {
+                ForEach(savedSources) { source in
+                    Button {
+                        applySavedSource(id: source.id)
+                        Task { await loadSelectedSource() }
+                    } label: {
+                        Text(source.displayName)
+                            .font(.title3.bold())
+                            .frame(width: 180, height: 180)
+                            .background(Circle().stroke(Color.white.opacity(0.55), lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            HStack(spacing: 18) {
+                Button(DriftUILanguage.text("refresh")) { Task { await loadSelectedSource() } }
+                Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button("Information") { showHelp = true }
+                Button("Power") { showExitConfirm = true }
+            }
+            Text("Your Device ID: \(licensing.deviceCode)").foregroundStyle(.secondary)
+            Text("DRIFT is a media player only, and does not include any channels").foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .task { await licensing.register() }
+    }
+
+    private var tvLibraryEntries: [TVPlaylistEntry] {
+        filteredEntries.filter { entry in
+            let path = entry.streamURL?.path.lowercased() ?? ""
+            switch librarySection {
+            case "Movies": return path.contains("/movie/") || selectedXtreamCatalogue == .movies
+            case "Series": return path.contains("/series/") || entry.seriesID != nil || selectedXtreamCatalogue == .series
+            default: return selectedXtreamCatalogue == .live || (!path.contains("/movie/") && !path.contains("/series/") && entry.seriesID == nil)
+            }
+        }
+    }
+
+    private var tvLibraryChrome: some View {
+        let cyan = Color(red: 0.35, green: 0.84, blue: 0.90)
+        let preview = tvLibraryEntries.first(where: { $0.id == previewEntryID }) ?? tvLibraryEntries.first
+        let categories = Array(Set(tvLibraryEntries.map(\.category).filter { !$0.isEmpty })).sorted()
+        return HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 12) {
+                Button("Movies") { openTVLibrary(section: "Movies", radios: false) }
+                Button("Series") { openTVLibrary(section: "Series", radios: false) }
+                Button("Live TV") { openTVLibrary(section: "Live", radios: false) }
+                Button("Radios") { openTVLibrary(section: "Live", radios: true) }
+                Button("Favourites") { favoritesOnly.toggle() }
+                Button("Settings") { showPremiumActivation = true }
+                Button("Home") { showHome = true }
+                Button("Language") { showLanguageSheet = true }
+                Button("Information") { showHelp = true }
+                Spacer()
+                Button("Power") { showExitConfirm = true }
+            }
+            .frame(width: 160)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Button("All  Total: \(tvLibraryEntries.count)") { selectedCategory = "All" }
+                    ForEach(categories, id: \.self) { category in
+                        Button("\(category)  Total: \(tvLibraryEntries.filter { $0.category == category }.count)") {
+                            selectedCategory = category
+                        }
+                    }
+                }
+            }
+            .frame(width: 280)
+            if librarySection == "Live" {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        ForEach(Array(tvLibraryEntries.enumerated()), id: \.element.id) { index, entry in
+                            Button {
+                                previewEntryID = entry.id
+                            } label: {
+                                HStack {
+                                    Text(entry.name).lineLimit(1)
+                                    Spacer()
+                                    Text("\(index + 1)")
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(Color(red: 0.16, green: 0.39, blue: 0.94), in: Capsule())
+                                }
+                                .padding(10)
+                                .background(preview?.id == entry.id ? cyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+                                .foregroundStyle(preview?.id == entry.id ? Color.black : Color.white)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(librarySection == "Live" ? (radiosOnly ? "Radios" : "Live TV") : librarySection)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(cyan, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(.black)
+                    if let preview {
+                        Text(preview.name).font(.title2.bold())
+                        Text(preview.category).foregroundStyle(.secondary)
+                        if let schedule = guideByChannel[preview.epgChannelId ?? ""] {
+                            if let now = schedule.now { Text(now.title).padding(12).background(cyan, in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.black) }
+                            if let next = schedule.next { Text(next.title).foregroundStyle(.secondary) }
+                        }
+                        Button("Play") { play(preview) }
+                    } else {
+                        Text("Select a channel")
+                    }
+                    Spacer()
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                ScrollView {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 16)], spacing: 16) {
+                        ForEach(tvLibraryEntries) { entry in
+                            Button {
+                                if let seriesID = entry.seriesID {
+                                    Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
+                                } else {
+                                    play(entry)
+                                }
+                            } label: {
+                                VStack(alignment: .leading) {
+                                    AsyncImage(url: entry.logoURL) { image in
+                                        image.resizable().scaledToFill()
+                                    } placeholder: { Color.white.opacity(0.08) }
+                                    .frame(height: 220).clipped()
+                                    Text(entry.name).lineLimit(2)
+                                }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .padding(24)
+        .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .foregroundStyle(.white)
+    }
+
+    private func tvQRImage(_ value: String) -> UIImage? {
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(value.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
+              let cgImage = CIContext().createCGImage(output, from: output.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 
     private func applySavedSource(id: String) {

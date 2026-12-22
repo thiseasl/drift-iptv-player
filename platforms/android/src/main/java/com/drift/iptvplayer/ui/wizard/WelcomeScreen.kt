@@ -14,11 +14,20 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.platform.LocalContext
+import com.drift.iptvplayer.IptvApp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.draw.clip
@@ -47,84 +56,78 @@ fun WelcomeScreen(onConfigure: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 64.dp, vertical = 36.dp),
             verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.Start,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AsyncImage(
-                    model = R.drawable.drift_logo,
-                    contentDescription = stringResource(R.string.app_name),
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(112.dp),
-                )
-            }
-            Spacer(Modifier.height(16.dp))
+            AsyncImage(
+                model = R.drawable.drift_logo,
+                contentDescription = stringResource(R.string.app_name),
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(112.dp),
+            )
+            Spacer(Modifier.height(12.dp))
             Text(
-                text = stringResource(R.string.wizard_welcome_title),
+                text = "DRIFT Player",
                 style = MaterialTheme.typography.displaySmall.copy(
                     fontWeight = FontWeight.ExtraBold,
                     color = IptvPalette.TextPrimary,
                 ),
             )
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(16.dp))
             Text(
-                text = stringResource(R.string.wizard_welcome_body),
-                modifier = Modifier.widthIn(max = 720.dp),
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = IptvPalette.TextSecondary,
+                text = "No playlist is associated with this Device ID",
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    color = IptvPalette.TextPrimary,
                 ),
             )
-
-            Spacer(Modifier.height(24.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                WizardStep(
-                    number = "1",
-                    title = stringResource(R.string.wizard_step1_title),
-                    body = stringResource(R.string.wizard_step1_body),
-                )
-                WizardStep(
-                    number = "2",
-                    title = stringResource(R.string.wizard_step2_title),
-                    body = stringResource(R.string.wizard_step2_body),
-                )
-                WizardStep(
-                    number = "3",
-                    title = stringResource(R.string.wizard_step3_title),
-                    body = stringResource(R.string.wizard_step3_body),
-                )
-            }
-
-            Spacer(Modifier.height(32.dp))
-
-            // Typing on a Android TV device D-pad is painful; flag the USB-keyboard fallback up-front
-            // so users who have one handy reach for it before entering a 60-char URL.
+            Spacer(Modifier.height(8.dp))
             Text(
-                text = stringResource(R.string.wizard_keyboard_hint),
-                style = MaterialTheme.typography.labelMedium.copy(
-                    color = IptvPalette.TextTertiary,
-                    letterSpacing = 1.sp,
-                ),
+                text = "Add your playlist in DRIFT. Website upload does not sync into this app yet.",
                 modifier = Modifier.widthIn(max = 720.dp),
+                style = MaterialTheme.typography.bodyLarge.copy(color = IptvPalette.TextSecondary),
             )
-
             Spacer(Modifier.height(20.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(
-                    onClick = onConfigure,
-                    modifier = Modifier.width(320.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.wizard_configure),
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.padding(vertical = 4.dp),
-                    )
+            WelcomeDeviceId()
+            Spacer(Modifier.height(12.dp))
+            com.drift.iptvplayer.ui.settings.PhoneSetupPanel(qrSize = 132.dp)
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(onClick = onConfigure, modifier = Modifier.width(240.dp)) {
+                    Text("Upload your playlist", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 }
-                Spacer(Modifier.width(40.dp))
-                com.drift.iptvplayer.ui.settings.PhoneSetupPanel(qrSize = 110.dp)
+                Button(onClick = onConfigure, modifier = Modifier.width(160.dp)) {
+                    Text("Refresh")
+                }
+                Button(onClick = onConfigure, modifier = Modifier.width(180.dp)) {
+                    Text("Language")
+                }
             }
+            Spacer(Modifier.height(24.dp))
+            Text(
+                text = "DRIFT is a media player only, and does not include any channels",
+                style = MaterialTheme.typography.bodySmall.copy(color = IptvPalette.AccentSoft),
+            )
         }
     }
+}
+
+@Composable
+private fun WelcomeDeviceId() {
+    val context = LocalContext.current
+    var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    LaunchedEffect(Unit) {
+        val client = IptvApp.get().driftLicensing
+        deviceCode = if (!client.isConfigured()) {
+            context.getString(R.string.premium_not_configured)
+        } else {
+            runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
+                .getOrElse { context.getString(R.string.premium_registration_unavailable) }
+        }
+    }
+    Text(
+        text = "Your Device ID: $deviceCode",
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Color(0xFF59D5E6)),
+    )
 }
 
 @Composable

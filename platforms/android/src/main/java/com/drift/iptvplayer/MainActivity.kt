@@ -183,7 +183,7 @@ private sealed interface Route {
     data object ProfilePicker : Route
     data class MovieDetail(val channelId: String, val preview: Channel? = null) : Route
     data class SeriesDetail(val seriesId: String, val preview: Channel? = null) : Route
-    data class Categories(val type: ContentType, val category: String?) : Route
+    data class Categories(val type: ContentType, val category: String?, val radiosOnly: Boolean = false) : Route
     data object Guide : Route
     data class PinGate(val target: Route) : Route
 }
@@ -333,6 +333,7 @@ private fun AppRouteHost(
             Route.Channels -> ChannelsScreen(
                 onOpenSettings = { onNavigate(Route.Settings) },
                 onOpenCategories = { type, category -> onNavigate(Route.Categories(type, category)) },
+                onOpenRadios = { onNavigate(Route.Categories(ContentType.TV, null, radiosOnly = true)) },
             )
             is Route.MovieDetail -> MovieDetailScreen(
                 channelId = route.channelId,
@@ -360,7 +361,11 @@ private fun AppRouteHost(
             is Route.Categories -> CategoriesScreen(
                 type = route.type,
                 initialCategory = route.category,
+                radiosOnly = route.radiosOnly,
                 onBack = onBack,
+                onOpenType = { type, radios -> onReplace(Route.Categories(type, null, radiosOnly = radios)) },
+                onOpenGuide = { onNavigate(Route.Guide) },
+                onOpenSettings = { onNavigate(Route.Settings) },
                 onOpen = { channel, list ->
                     when (channel.type) {
                         ContentType.MOVIE -> onNavigate(Route.MovieDetail(channel.id, channel))
