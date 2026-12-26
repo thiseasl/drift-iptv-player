@@ -61,6 +61,7 @@
 - Apple tvOS has a native SwiftUI/AVPlayer client with HTTPS M3U/M3U8 loading, Xtream Live/Movies/Series and episode browsing, Keychain-backed source credentials, up to eight saved sources, XMLTV Now/Next, search/category filtering, favourites, Recently Watched, Continue Watching/resume, and native audio/subtitle selection. Xtream EPG uses provider channel identifiers. The client now supports up to eight profiles with 24-character names, profile-scoped favourites/history/progress, Kids Mode label filtering, a Keychain-hashed PIN required to leave Kids Mode, and bounded AVPlayer retry. Adaptive recovery and provider/device QA remain outstanding. A manual tvOS CI dispatch is available for platform-branch validation.
 - VIDAA, Whale TV and Titan OS now have TV-runtime app bundles with the shared player feature set. Partner access, physical-device validation and store review remain outstanding.
 - Android-based Fire TV may share the Android app where device/API compatibility permits; Vega OS requires its separate client.
+- Linux is not an approved DRIFT target. No Linux desktop or Linux TV client is in scope unless it is later approved.
 
 ### Commercial entitlement infrastructure
 - Supabase schema and server-side device registration/revocation and entitlement snapshot functions are implemented. Entitlement resolution handles verified active, grace-period, billing-retry, expiry and revocation states; backend CI passed after the grace-period correction (PR #193).
