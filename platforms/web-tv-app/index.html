@@ -331,15 +331,52 @@
         <p id="help-copy" class="privacy-note">Help: add an authorised M3U or Xtream source, then use Live TV, Movies, Series, Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID shown in Premium / Device. DRIFT does not sell channels or playlists.</p>
       </section>
 
+      <section id="details-modal" class="panel settings-modal details-modal" hidden>
+        <div class="details-layout">
+          <div id="details-poster" class="details-poster"></div>
+          <div class="details-copy">
+            <div class="section-kicker">MOVIE</div>
+            <h2 id="details-title">Movie</h2>
+            <p id="details-meta" class="muted"></p>
+            <p id="details-plot" class="details-plot"></p>
+            <p id="details-progress" class="muted" hidden></p>
+            <div class="home-actions">
+              <button id="details-continue" class="primary-button" type="button" hidden>Continue</button>
+              <button id="details-beginning" class="primary-button" type="button">Play from beginning</button>
+              <button id="details-trailer" class="secondary-button" type="button" hidden>Trailer</button>
+              <button id="details-favourite" class="secondary-button" type="button">Favourite</button>
+              <button id="details-back" class="secondary-button" type="button">Back</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="continue-modal" class="panel settings-modal" hidden>
+        <div class="player-header">
+          <div><div class="section-kicker">DRIFT</div><h2>Do you want to continue from where you left off?</h2></div>
+        </div>
+        <p id="continue-title" class="muted"></p>
+        <p id="continue-progress" class="muted"></p>
+        <div class="home-actions">
+          <button id="continue-resume" class="primary-button" type="button">Continue</button>
+          <button id="continue-beginning" class="secondary-button" type="button">Play from beginning</button>
+          <button id="continue-close" class="secondary-button" type="button">Close</button>
+        </div>
+      </section>
+
       <div id="series-modal" class="player-modal" hidden>
         <div class="player-header">
           <div>
             <div class="section-kicker" data-i18n="series">SERIES</div>
             <h2 id="series-title">Episodes</h2>
+            <p id="series-meta" class="muted"></p>
           </div>
           <button id="close-series" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
-        <div id="series-episodes" class="channel-grid"></div>
+        <div class="series-layout">
+          <div id="series-poster" class="details-poster"></div>
+          <div id="series-episodes" class="channel-grid"></div>
+        </div>
         <p id="series-error" class="error-message" role="alert"></p>
       </div>
 
@@ -350,6 +387,7 @@
           <p id="loading-copy">Downloading the list …</p>
           <div class="loading-progress" aria-hidden="true"><span id="loading-progress-bar"></span></div>
           <p id="loading-percent" class="muted">Working…</p>
+          <p id="loading-size" class="muted" hidden></p>
           <button id="loading-cancel" class="secondary-button" type="button">Press BACK to cancel</button>
           <p id="loading-device" class="home-device"></p>
         </div>
@@ -357,13 +395,20 @@
 
       <div id="player-modal" class="player-modal" hidden>
         <nav id="player-rail" class="player-rail" aria-label="Player controls">
-          <button type="button" class="hit-target" data-player-rail="return" title="Return">↩</button>
-          <button type="button" class="hit-target" data-player-rail="channels" title="Channels">☰</button>
-          <button type="button" class="hit-target" data-player-rail="favourite" title="Favourites">♥</button>
-          <button type="button" class="hit-target" data-player-rail="size" title="Video size">⛶</button>
-          <button type="button" class="hit-target" data-player-rail="subtitles" title="Subtitles">CC</button>
-          <button type="button" class="hit-target" data-player-rail="replay" title="Replay">↺</button>
+          <button type="button" class="hit-target" data-player-rail="return" title="Return" aria-label="Return">↩</button>
+          <button type="button" class="hit-target" data-player-rail="channels" title="Channels" aria-label="Channels">☰</button>
+          <button type="button" class="hit-target" data-player-rail="favourite" title="Favourites" aria-label="Favourites">♥</button>
+          <button type="button" class="hit-target" data-player-rail="size" title="Video size" aria-label="Video size">⛶</button>
+          <button type="button" class="hit-target" data-player-rail="subtitles" title="Subtitles" aria-label="Subtitles">CC</button>
+          <button type="button" class="hit-target" data-player-rail="replay" title="Replay" aria-label="Replay">↺</button>
         </nav>
+        <p id="player-rail-tip" class="player-rail-tip" hidden></p>
+        <div id="player-seek" class="player-seek" hidden>
+          <span id="player-elapsed">00:00</span>
+          <input id="player-seek-bar" type="range" min="0" max="1000" value="0" aria-label="Seek" />
+          <span id="player-remaining">00:00</span>
+          <span id="player-resolution" class="muted"></span>
+        </div>
         <div class="player-header">
           <div>
             <div class="section-kicker" data-i18n="nowPlaying">NOW PLAYING</div>

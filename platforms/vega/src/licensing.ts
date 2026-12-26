@@ -4,7 +4,7 @@ import { createInstallationId } from "./installation-id";
 import { DRIFT_SUPABASE_ANON_KEY, DRIFT_SUPABASE_URL } from "./drift-config";
 import { postJson } from "./licensing-http";
 import { readProtectedSecret, writeProtectedSecret } from "./vega-keyvault";
-import { uiText } from "@drift/web-tv-core";
+import { playbackAllowed, uiText, type DriftPlaybackEntitlement } from "@drift/web-tv-core";
 import type { VegaSecretStore } from "./vega-secure-storage";
 
 type Session = {
@@ -61,6 +61,7 @@ async function writeLicensingSecret(key: string, value: string): Promise<void> {
 export class VegaLicensingClient {
   private session: Session | null = null;
   private device: VegaDevice | null = null;
+  private entitlement: DriftPlaybackEntitlement | null = null;
   private readonly baseUrl = BASE_URL.replace(/\/$/, "");
 
   get isConfigured(): boolean {
@@ -152,16 +153,42 @@ export class VegaLicensingClient {
   }
 
   async refreshEntitlement(language = "en"): Promise<string> {
+    const snapshot = await this.refreshEntitlementSnapshot();
+    if (snapshot.active && snapshot.type === "FREE_TRIAL") {
+      return uiText(language, "trialActive");
+    }
+    return snapshot.active
+      ? uiText(language, "premiumActive", { type: snapshot.type ?? "Premium" })
+      : uiText(language, "freeTier");
+  }
+
+  async refreshEntitlementSnapshot(): Promise<DriftPlaybackEntitlement> {
     const device = await this.register();
-    const result = await this.call<{ entitlement: { active: boolean; type: string } }>(
+    const result = await this.call<{ entitlement: DriftPlaybackEntitlement & { type: string } }>(
       "entitlement-snapshot",
       { deviceId: device.id },
     );
-    if (result.entitlement.active && result.entitlement.type === "FREE_TRIAL") {
-      return uiText(language, "trialActive");
+    this.entitlement = result.entitlement;
+    await AsyncStorage.setItem("drift:entitlement:snapshot:v1", JSON.stringify(result.entitlement));
+    return result.entitlement;
+  }
+
+  async cachedEntitlement(): Promise<DriftPlaybackEntitlement | null> {
+    if (this.entitlement) return this.entitlement;
+    const stored = await AsyncStorage.getItem("drift:entitlement:snapshot:v1");
+    if (!stored) return null;
+    try {
+      this.entitlement = JSON.parse(stored) as DriftPlaybackEntitlement;
+      return this.entitlement;
+    } catch {
+      return null;
     }
-    return result.entitlement.active
-      ? uiText(language, "premiumActive", { type: result.entitlement.type })
-      : uiText(language, "freeTier");
+  }
+
+  async playbackAllowed(): Promise<boolean> {
+    return playbackAllowed({
+      licensingConfigured: this.isConfigured,
+      entitlement: await this.cachedEntitlement(),
+    });
   }
 }

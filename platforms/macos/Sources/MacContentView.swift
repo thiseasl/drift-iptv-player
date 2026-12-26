@@ -47,6 +47,8 @@ struct MacContentView: View {
     @State private var errorMessage: String?
     @State private var importNote: String?
     @State private var isLoading = false
+    @State private var loadingDetail = "Downloading the list …"
+    @State private var loadingFraction: Double?
     @State private var player = AVPlayer()
     @State private var audioSelectionGroup: AVMediaSelectionGroup?
     @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
@@ -92,6 +94,8 @@ struct MacContentView: View {
     @State private var showSearchModal = false
     @State private var showPlayerOverlay = false
     @State private var detailsChannel: MacChannel?
+    @State private var detailsPlot: String?
+    @State private var detailsTrailerURL: URL?
     @State private var continuePromptChannel: MacChannel?
     @State private var showChoosePlaylist = false
     @State private var uploadKind = "Link"
@@ -316,7 +320,10 @@ struct MacContentView: View {
             if kidsModeEnabled && !KidsModePINStore.hasPIN {
                 kidsPINAction = .setup
             }
-            Task { await licensing.register() }
+            Task {
+                await licensing.register()
+                await licensing.refreshEntitlement()
+            }
         }
         .sheet(isPresented: $showPremiumActivation) {
             macPremiumActivationSheet
@@ -628,11 +635,16 @@ struct MacContentView: View {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 14) {
                 macLogo(size: 72)
-                ProgressView()
-                    .controlSize(.large)
+                if let loadingFraction {
+                    ProgressView(value: min(max(loadingFraction, 0), 1))
+                        .frame(width: 240)
+                } else {
+                    ProgressView()
+                        .controlSize(.large)
+                }
                 Text(section == "Movies" ? "MOVIES" : section == "Series" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE")
                     .font(.title2.bold())
-                Text(channels.isEmpty ? "Downloading the list …" : "Reading the list …")
+                Text(loadingDetail)
                     .foregroundStyle(.secondary)
                 Button("Press BACK to cancel") { cancelLoading() }
                     .buttonStyle(.plain)
@@ -1681,7 +1693,10 @@ struct MacContentView: View {
     private func openVODItem(_ channel: MacChannel) {
         selectedChannelID = channel.id
         if channel.kind == .movie {
+            detailsPlot = nil
+            detailsTrailerURL = DriftTrailerURL.fromMetadata(channel.metadata)
             detailsChannel = channel
+            Task { await loadMacMovieDetails(channel) }
             return
         }
         if channel.kind == .episode,
@@ -1695,14 +1710,17 @@ struct MacContentView: View {
 
     private func macDetailsModal(_ channel: MacChannel) -> some View {
         let progress = library.watchProgress(profileID: activeProfileID)[channel.id]
+        let trailerURL = detailsTrailerURL ?? DriftTrailerURL.fromMetadata(channel.metadata)
         return macModal(title: channel.name, wide: true) {
             HStack(alignment: .top, spacing: 18) {
-                macArtwork(channel.logoURL, fallback: channel.name)
-                    .frame(width: 180, height: 250)
-                    .background(Color.black)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
                 VStack(alignment: .leading, spacing: 10) {
                     Text(channel.group).foregroundStyle(.secondary)
+                    if let detailsPlot, !detailsPlot.isEmpty {
+                        Text(detailsPlot)
+                            .font(.callout)
+                            .foregroundStyle(.white.opacity(0.86))
+                            .lineLimit(5)
+                    }
                     if let progress, progress.isResumeCandidate {
                         Text("Watched \(Int(progress.seconds))s of \(Int(progress.duration))s")
                             .font(.caption)
@@ -1721,6 +1739,11 @@ struct MacContentView: View {
                             play(channel, fromBeginning: true)
                             showPlayerOverlay = true
                         }
+                        if let trailerURL {
+                            macFilledButton("Trailer", expands: false) {
+                                NSWorkspace.shared.open(trailerURL)
+                            }
+                        }
                         macFilledButton("Favourite", expands: false) {
                             let favoured = library.favouriteIDs(profileID: activeProfileID).contains(channel.id)
                             library.setFavourite(!favoured, id: channel.id, profileID: activeProfileID)
@@ -1729,7 +1752,29 @@ struct MacContentView: View {
                         macFilledButton("Back", expands: false) { detailsChannel = nil }
                     }
                 }
+                macArtwork(channel.logoURL, fallback: channel.name)
+                    .frame(width: 180, height: 250)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
             }
+        }
+    }
+
+    @MainActor
+    private func loadMacMovieDetails(_ channel: MacChannel) async {
+        detailsPlot = nil
+        detailsTrailerURL = DriftTrailerURL.fromMetadata(channel.metadata)
+        guard channel.id.hasPrefix("xtream-movie-") else { return }
+        let streamID = String(channel.id.dropFirst("xtream-movie-".count))
+        guard !streamID.isEmpty else { return }
+        do {
+            let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+            let info = try await service.loadVodInfo(streamID: streamID)
+            guard detailsChannel?.id == channel.id else { return }
+            detailsPlot = info.plot
+            detailsTrailerURL = DriftTrailerURL.normalized(info.trailerRaw) ?? detailsTrailerURL
+        } catch {
+            detailsTrailerURL = DriftTrailerURL.fromMetadata(channel.metadata)
         }
     }
 
@@ -1992,16 +2037,22 @@ struct MacContentView: View {
     private func cancelLoading() {
         loadGeneration += 1
         isLoading = false
+        loadingFraction = nil
     }
 
     private func beginLoad() -> Int {
         loadGeneration += 1
+        loadingDetail = "Downloading the list …"
+        loadingFraction = nil
         isLoading = true
         return loadGeneration
     }
 
     private func finishLoad(_ generation: Int) {
-        if generation == loadGeneration { isLoading = false }
+        if generation == loadGeneration {
+            isLoading = false
+            loadingFraction = nil
+        }
     }
 
     private func kidsPINTitle(_ action: KidsPINAction) -> String {
@@ -2425,8 +2476,10 @@ struct MacContentView: View {
         defer { finishLoad(generation) }
         do {
             guard let url = validatedURL(playlistAddress, allowQuery: true) else { throw PlaylistError.invalidURL }
-            let data = try await download(url, limit: playlistByteLimit)
+            let data = try await download(url, limit: playlistByteLimit, reportProgress: true)
             guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
+            loadingFraction = nil
             let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
             if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                 epgAddress = guide.absoluteString
@@ -2464,6 +2517,7 @@ struct MacContentView: View {
         defer { finishLoad(generation) }
         do {
             let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
+            loadingDetail = "Reading the list …"
             async let liveResult = loadSection({ try await service.loadLiveCatalogue() }, empty: .emptyCatalogue)
             async let movieResult = loadSection({ try await service.loadVodCatalogue() }, empty: .emptyVodCatalogue)
             async let seriesResult = loadSection({ try await service.loadSeriesCatalogue() }, empty: .emptySeriesCatalogue)
@@ -2471,6 +2525,7 @@ struct MacContentView: View {
             let moviesLoaded = await movieResult
             let seriesLoaded = await seriesResult
             guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
             for result in [liveLoaded.map { _ in () }, moviesLoaded.map { _ in () }, seriesLoaded.map { _ in () }] {
                 if case .failure(let error) = result, Self.isUnauthorized(error) { throw error }
             }
@@ -2633,6 +2688,11 @@ struct MacContentView: View {
     }
 
     private func play(_ channel: MacChannel, fromBeginning: Bool = false) {
+        guard licensing.playbackAllowed else {
+            showPremiumActivation = true
+            errorMessage = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this Mac."
+            return
+        }
         playbackRetryTask?.cancel()
         playbackRetryTask = nil
         playbackRetryCount = 0
@@ -2741,7 +2801,7 @@ struct MacContentView: View {
         return url
     }
 
-    private func download(_ url: URL, limit: Int) async throws -> Data {
+    private func download(_ url: URL, limit: Int, reportProgress: Bool = false) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 30
         let configuration = URLSessionConfiguration.ephemeral
@@ -2757,9 +2817,24 @@ struct MacContentView: View {
         }
         if response.expectedContentLength > limit { throw PlaylistError.tooLarge }
         var data = Data()
+        let expected = response.expectedContentLength
         for try await byte in bytes {
+            try Task.checkCancellation()
             if data.count >= limit { throw PlaylistError.tooLarge }
             data.append(byte)
+            if reportProgress, data.count == 1 || data.count % 65_536 == 0 {
+                if expected > 0 {
+                    loadingFraction = min(0.99, Double(data.count) / Double(expected))
+                    loadingDetail = "Downloading the list … \(Int((loadingFraction ?? 0) * 100))%"
+                } else {
+                    loadingFraction = nil
+                    loadingDetail = "Downloading the list … \(data.count / 1024) KB"
+                }
+            }
+        }
+        if reportProgress {
+            loadingDetail = "Reading the list …"
+            loadingFraction = expected > 0 ? 1 : nil
         }
         return data
     }

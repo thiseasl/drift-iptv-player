@@ -1,6 +1,7 @@
 package com.drift.iptvplayer.mobile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -52,6 +52,8 @@ import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.data.ContentType
 import com.drift.iptvplayer.data.db.ChannelEntity
 import com.drift.iptvplayer.data.db.ProgrammeEntity
+import com.drift.iptvplayer.ui.common.DriftIconSidebar
+import com.drift.iptvplayer.ui.common.DriftSidebarActions
 import com.drift.iptvplayer.ui.common.formatEpgClock
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +68,7 @@ internal fun MobileLibraryPane(
     onSelectGroup: (String) -> Unit,
     search: String,
     onSearch: (String) -> Unit,
+    searchOpen: Boolean,
     favoritesOnly: Boolean,
     onToggleFavoritesOnly: () -> Unit,
     channels: List<ChannelEntity>,
@@ -73,14 +76,22 @@ internal fun MobileLibraryPane(
     programmesByEpgKey: Map<String, List<ProgrammeEntity>>,
     epgNow: Long,
     miniChannel: ChannelEntity?,
+    locked: Boolean,
     onSelectChannel: (ChannelEntity) -> Unit,
     onOpenSeries: (ChannelEntity) -> Unit,
     onToggleFavorite: (ChannelEntity) -> Unit,
     onPlay: (ChannelEntity, Long) -> Unit,
+    onCatchUp: (ChannelEntity) -> Unit,
     onBackToHome: () -> Unit,
     onBackMini: () -> Unit,
+    onReload: () -> Unit,
+    onSettings: () -> Unit,
+    onInformation: () -> Unit,
+    onLock: () -> Unit,
+    onVoiceSearch: () -> Unit,
+    onToggleSearch: () -> Unit,
+    onExit: () -> Unit,
 ) {
-    val context = LocalContext.current
     var preview by remember(selectedType, selectedGroup, channels) { mutableStateOf(channels.firstOrNull()) }
     var movieResumeMs by remember { mutableLongStateOf(0L) }
     LaunchedEffect(preview?.id) {
@@ -97,149 +108,170 @@ internal fun MobileLibraryPane(
     val counts = remember(channels, groups) {
         groups.associateWith { group -> channels.count { it.groupTitle?.trim() == group } }
     }
+    val active = miniChannel ?: preview
 
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Button(onClick = onBackToHome, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back / Menu") }
-            OutlinedTextField(
-                value = search,
-                onValueChange = onSearch,
-                label = { Text("Search") },
-                singleLine = true,
-                modifier = Modifier.weight(1f).testTag("mobile.search"),
-            )
-            FilterChip(
-                selected = favoritesOnly,
-                onClick = onToggleFavoritesOnly,
-                label = { Text("Favourites") },
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LazyColumn(
-                modifier = Modifier
-                    .width(210.dp)
-                    .fillMaxHeight()
-                    .background(IptvPalette.SurfaceElevated, RoundedCornerShape(12.dp))
-                    .padding(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                item {
-                    CategoryRow("All", channels.size, selectedGroup == "All") { onSelectGroup("All") }
-                }
-                items(groups, key = { it }) { group ->
-                    CategoryRow(group, counts[group] ?: 0, selectedGroup == group) { onSelectGroup(group) }
-                }
+    Row(Modifier.fillMaxSize()) {
+        DriftIconSidebar(
+            actions = DriftSidebarActions(
+                onDashboard = onBackToHome,
+                onFavourites = onToggleFavoritesOnly,
+                onFullScreen = { active?.let { if (it.streamUrl != null) onPlay(it, 0L) } },
+                onLock = onLock,
+                onSearch = onToggleSearch,
+                onVoiceSearch = onVoiceSearch,
+                onReload = onReload,
+                onSettings = onSettings,
+                onInformation = onInformation,
+                onExit = onExit,
+                favouritesSelected = favoritesOnly,
+                searchSelected = searchOpen,
+                locked = locked,
+            ),
+        )
+        Column(Modifier.weight(1f).fillMaxHeight().padding(10.dp)) {
+            if (searchOpen || search.isNotBlank()) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = onSearch,
+                    label = { Text("Search") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("mobile.search"),
+                )
+                Spacer(Modifier.height(8.dp))
             }
-            if (selectedType == ContentType.TV.name) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LazyColumn(
                     modifier = Modifier
-                        .weight(1f)
+                        .width(210.dp)
                         .fillMaxHeight()
                         .background(IptvPalette.SurfaceElevated, RoundedCornerShape(12.dp))
-                        .padding(6.dp),
+                        .padding(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
-                        val selected = preview?.id == channel.id || miniChannel?.id == channel.id
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp)
-                                .background(
-                                    if (selected) IptvPalette.AccentSoft else Color.Transparent,
-                                    RoundedCornerShape(8.dp),
-                                )
-                                .clickable {
-                                    preview = channel
-                                    onSelectChannel(channel)
-                                }
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            channel.logoUrl?.takeIf { it.isNotBlank() }?.let {
-                                AsyncImage(model = it, contentDescription = null, modifier = Modifier.width(36.dp).height(28.dp))
-                            }
-                            Text(
-                                channel.name,
-                                color = if (selected) Color(0xFF080B18) else Color.White,
-                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                "${index + 1}",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
+                    item {
+                        CategoryRow("All", channels.size, selectedGroup == "All") { onSelectGroup("All") }
+                    }
+                    items(groups, key = { it }) { group ->
+                        CategoryRow(group, counts[group] ?: 0, selectedGroup == group) { onSelectGroup(group) }
+                    }
+                }
+                if (selectedType == ContentType.TV.name) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .background(IptvPalette.SurfaceElevated, RoundedCornerShape(12.dp))
+                            .padding(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        itemsIndexed(channels, key = { _, channel -> channel.id }) { index, channel ->
+                            val selected = preview?.id == channel.id || miniChannel?.id == channel.id
+                            Row(
                                 modifier = Modifier
-                                    .background(IptvPalette.Accent, RoundedCornerShape(999.dp))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                }
-                MobilePreviewPane(
-                    channel = miniChannel ?: preview,
-                    playing = miniChannel != null,
-                    programmes = (miniChannel ?: preview)?.epgChannelId?.let { programmesByEpgKey[it] }.orEmpty(),
-                    epgNow = epgNow,
-                    favorite = (miniChannel ?: preview)?.id in favoriteIds,
-                    movieResumeMs = 0L,
-                    radiosOnly = radiosOnly,
-                    onFavorite = { (miniChannel ?: preview)?.let(onToggleFavorite) },
-                    onPlay = { channel, resume -> onPlay(channel, resume) },
-                    onBackMini = onBackMini,
-                    onOpenSeries = onOpenSeries,
-                )
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(128.dp),
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(channels, key = { it.id }) { channel ->
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    preview = channel
-                                    if (channel.type == ContentType.SERIES.name) onOpenSeries(channel)
+                                    .fillMaxWidth()
+                                    .heightIn(min = 48.dp)
+                                    .background(
+                                        if (selected) IptvPalette.AccentSoft else Color.Transparent,
+                                        RoundedCornerShape(8.dp),
+                                    )
+                                    .clickable {
+                                        preview = channel
+                                        onSelectChannel(channel)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                channel.logoUrl?.takeIf { it.isNotBlank() }?.let {
+                                    AsyncImage(model = it, contentDescription = null, modifier = Modifier.width(36.dp).height(28.dp))
                                 }
-                                .background(
-                                    if (preview?.id == channel.id) IptvPalette.SurfaceElevated else Color.Transparent,
-                                    RoundedCornerShape(10.dp),
+                                Text(
+                                    channel.name,
+                                    color = if (selected) Color(0xFF080B18) else Color.White,
+                                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
-                                .padding(6.dp),
-                        ) {
-                            AsyncImage(
-                                model = channel.logoUrl,
-                                contentDescription = channel.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxWidth().height(160.dp).background(IptvPalette.BackgroundDeep, RoundedCornerShape(8.dp)),
-                            )
-                            Text(channel.name, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                                Text(
+                                    "${index + 1}",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .background(IptvPalette.Accent, RoundedCornerShape(999.dp))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
+                    MobilePreviewPane(
+                        channel = active,
+                        playing = miniChannel != null,
+                        programmes = active?.epgChannelId?.let { programmesByEpgKey[it] }.orEmpty(),
+                        epgNow = epgNow,
+                        favorite = active?.id in favoriteIds,
+                        movieResumeMs = 0L,
+                        radiosOnly = radiosOnly,
+                        onFavorite = { active?.let(onToggleFavorite) },
+                        onPlay = { channel, resume -> onPlay(channel, resume) },
+                        onMiniPlayer = {
+                            active?.let { channel ->
+                                if (channel.streamUrl != null) onSelectChannel(channel)
+                            }
+                        },
+                        onCatchUp = { active?.let(onCatchUp) },
+                        onBackMini = onBackMini,
+                        onOpenSeries = onOpenSeries,
+                    )
+                } else {
+                    LazyVerticalGrid(
+                        columns = GridCells.Adaptive(128.dp),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(channels, key = { it.id }) { channel ->
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        preview = channel
+                                        if (channel.type == ContentType.SERIES.name) onOpenSeries(channel)
+                                    }
+                                    .background(
+                                        if (preview?.id == channel.id) IptvPalette.SurfaceElevated else Color.Transparent,
+                                        RoundedCornerShape(10.dp),
+                                    )
+                                    .padding(6.dp),
+                            ) {
+                                AsyncImage(
+                                    model = channel.logoUrl,
+                                    contentDescription = channel.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxWidth().height(160.dp).background(IptvPalette.BackgroundDeep, RoundedCornerShape(8.dp)),
+                                )
+                                Text(channel.name, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                            }
+                        }
+                    }
+                    MobilePreviewPane(
+                        channel = preview,
+                        playing = false,
+                        programmes = emptyList(),
+                        epgNow = epgNow,
+                        favorite = preview?.id in favoriteIds,
+                        movieResumeMs = movieResumeMs,
+                        radiosOnly = false,
+                        onFavorite = { preview?.let(onToggleFavorite) },
+                        onPlay = { channel, resume -> onPlay(channel, resume) },
+                        onMiniPlayer = {
+                            preview?.let { channel ->
+                                if (channel.streamUrl != null) onSelectChannel(channel)
+                            }
+                        },
+                        onCatchUp = {},
+                        onBackMini = onBackToHome,
+                        onOpenSeries = onOpenSeries,
+                    )
                 }
-                MobilePreviewPane(
-                    channel = preview,
-                    playing = false,
-                    programmes = emptyList(),
-                    epgNow = epgNow,
-                    favorite = preview?.id in favoriteIds,
-                    movieResumeMs = movieResumeMs,
-                    radiosOnly = false,
-                    onFavorite = { preview?.let(onToggleFavorite) },
-                    onPlay = { channel, resume -> onPlay(channel, resume) },
-                    onBackMini = onBackToHome,
-                    onOpenSeries = onOpenSeries,
-                )
             }
         }
     }
@@ -251,6 +283,7 @@ private fun CategoryRow(label: String, total: Int, selected: Boolean, onClick: (
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
+            .border(1.dp, if (selected) IptvPalette.AccentSoft else Color.Transparent, RoundedCornerShape(8.dp))
             .background(if (selected) IptvPalette.AccentSoft else Color.Transparent, RoundedCornerShape(8.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 8.dp),
@@ -271,6 +304,8 @@ private fun MobilePreviewPane(
     radiosOnly: Boolean,
     onFavorite: () -> Unit,
     onPlay: (ChannelEntity, Long) -> Unit,
+    onMiniPlayer: () -> Unit,
+    onCatchUp: () -> Unit,
     onBackMini: () -> Unit,
     onOpenSeries: (ChannelEntity) -> Unit,
 ) {
@@ -289,11 +324,11 @@ private fun MobilePreviewPane(
     DisposableEffect(player) { onDispose { player?.release() } }
 
     Column(
-        modifier = Modifier.width(250.dp).fillMaxHeight(),
+        modifier = Modifier.width(280.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().height(150.dp).background(Color.Black, RoundedCornerShape(12.dp)),
+            modifier = Modifier.fillMaxWidth().height(160.dp).background(Color.Black, RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (player != null) {
@@ -305,6 +340,16 @@ private fun MobilePreviewPane(
                         }
                     },
                     modifier = Modifier.fillMaxSize(),
+                )
+                Text(
+                    text = "PLAYING",
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .background(Color(0xCC1B8A4A), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                 )
             } else {
                 AsyncImage(
@@ -322,6 +367,11 @@ private fun MobilePreviewPane(
         next?.let {
             Text("Next ${formatEpgClock(it.startMs)}  ${it.title}", color = IptvPalette.TextSecondary, maxLines = 1, fontSize = 12.sp)
         }
+        if ((channel?.archiveDays ?: 0) > 0) {
+            Button(onClick = onCatchUp, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                Text("Catch Up")
+            }
+        }
         if (channel?.type == ContentType.SERIES.name) {
             Button(onClick = { channel.let(onOpenSeries) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                 Text("Seasons / Episodes")
@@ -335,6 +385,9 @@ private fun MobilePreviewPane(
                     Text("Play from beginning")
                 }
             } else {
+                Button(onClick = onMiniPlayer, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
+                    Text("Mini player")
+                }
                 Button(onClick = { onPlay(channel, 0L) }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                     Text(if (playing) "Enlarge" else "Play")
                 }

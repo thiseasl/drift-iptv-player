@@ -57,6 +57,13 @@ export class DriftLicensingClient {
     this.baseUrl = config.supabaseUrl.replace(/\/$/, "");
   }
 
+  get isConfigured(): boolean {
+    return this.baseUrl.startsWith("https://") &&
+      !this.baseUrl.includes("YOUR_PROJECT_REF") &&
+      this.config.anonKey.length > 0 &&
+      this.config.anonKey !== "YOUR_SUPABASE_ANON_KEY";
+  }
+
   private async authRequest(path: string, body: unknown): Promise<AuthSession> {
     const response = await fetch(`${this.baseUrl}/auth/v1/${path}`, {
       method: "POST",
@@ -170,6 +177,17 @@ export class DriftLicensingClient {
       "entitlement-snapshot",
       { deviceId: device.id },
     );
+    await this.storage.setItem("drift.entitlement.snapshot.v1", JSON.stringify(result.entitlement));
     return result.entitlement;
+  }
+
+  async cachedEntitlement(): Promise<DriftEntitlement | null> {
+    const stored = await this.storage.getItem("drift.entitlement.snapshot.v1");
+    if (!stored) return null;
+    try {
+      return JSON.parse(stored) as DriftEntitlement;
+    } catch {
+      return null;
+    }
   }
 }

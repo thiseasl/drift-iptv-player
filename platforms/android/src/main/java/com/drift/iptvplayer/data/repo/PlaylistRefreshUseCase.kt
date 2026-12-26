@@ -4,6 +4,8 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +35,11 @@ class PlaylistRefreshUseCase(
 
     private val mutex = Mutex()
     private val epgMutex = Mutex()
+    @Volatile private var activeRefreshJob: Job? = null
+
+    fun cancelActiveRefresh() {
+        activeRefreshJob?.cancel()
+    }
 
     private val _refreshing = MutableStateFlow(false)
     /** True while the catalogue (not the EPG) is being fetched and written. */
@@ -60,6 +67,7 @@ class PlaylistRefreshUseCase(
             return _lastError.value?.let { Result.failure(IllegalStateException(it)) } ?: Result.success(Unit)
         }
         try {
+            activeRefreshJob = currentCoroutineContext()[Job]
             _refreshing.value = true
             _lastError.value = null
             val result = withContext(Dispatchers.IO) {
@@ -78,6 +86,7 @@ class PlaylistRefreshUseCase(
             }
             return result
         } finally {
+            activeRefreshJob = null
             _refreshing.value = false
             _progress.value = null
             mutex.unlock()

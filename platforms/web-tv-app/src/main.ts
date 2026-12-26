@@ -5,6 +5,7 @@ import {
   parseM3u,
   parseXtreamAccountStatus,
   parseXtreamSeriesEpisodes,
+  parseXtreamVodInfo,
   stableJavaHashHex,
   parseXmltvNowNext,
   parseXmltvSchedule,
@@ -36,6 +37,7 @@ import {
   canRetryPlayback,
   playbackRetryDelayMs,
   shouldRetryPlayback,
+  playbackAllowed,
   type SavedSourceRecord,
   type TvProfile,
   type XmltvNowNext,
@@ -121,10 +123,36 @@ async function fetchWithTimeout(
   }
 }
 
+function formatByteSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatClock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "00:00";
+  const total = Math.floor(seconds);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const remaining = total % 60;
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`
+    : `${String(minutes).padStart(2, "0")}:${String(remaining).padStart(2, "0")}`;
+}
+
+function resumeCandidate(channelId: string): number {
+  const seconds = watchProgress[channelId];
+  return typeof seconds === "number" && seconds > 30 ? seconds : 0;
+}
+
 async function readBoundedPlaylist(response: Response): Promise<string> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_PLAYLIST_BYTES) {
     throw new Error(uiText(uiLanguage, "playlistTooLarge"));
+  }
+  if (Number.isFinite(contentLength) && contentLength > 0) {
+    setLoadingProgress(0, contentLength, 0);
   }
 
   if (!response.body || typeof response.body.getReader !== "function" || typeof TextDecoder === "undefined") {
@@ -132,6 +160,7 @@ async function readBoundedPlaylist(response: Response): Promise<string> {
     if (new Blob([text]).size > MAX_PLAYLIST_BYTES) {
       throw new Error(uiText(uiLanguage, "playlistTooLarge"));
     }
+    setLoadingProgress(100, contentLength > 0 ? contentLength : new Blob([text]).size, new Blob([text]).size);
     return text;
   }
 
@@ -148,9 +177,14 @@ async function readBoundedPlaylist(response: Response): Promise<string> {
         await reader.cancel();
         throw new Error(uiText(uiLanguage, "playlistTooLarge"));
       }
+      const percent = Number.isFinite(contentLength) && contentLength > 0
+        ? Math.min(99, Math.round((receivedBytes / contentLength) * 100))
+        : null;
+      setLoadingProgress(percent, contentLength > 0 ? contentLength : null, receivedBytes);
       chunks.push(decoder.decode(value, { stream: true }));
     }
     chunks.push(decoder.decode());
+    setLoadingProgress(100, contentLength > 0 ? contentLength : receivedBytes, receivedBytes);
     return chunks.join("");
   } catch (error) {
     await reader.cancel().catch(() => undefined);
@@ -333,12 +367,49 @@ let loading = false;
 const loadingOverlay = document.getElementById("loading-overlay");
 const loadingCopy = document.getElementById("loading-copy");
 const loadingSection = document.getElementById("loading-section");
-function setLoadingOverlay(active: boolean, copy = "Downloading the list …"): void {
+const loadingPercent = document.getElementById("loading-percent");
+const loadingSize = document.getElementById("loading-size");
+const loadingProgress = document.querySelector<HTMLElement>(".loading-progress");
+const loadingProgressBar = document.getElementById("loading-progress-bar");
+let loadingSectionName = "LIVE";
+function currentLoadingSection(): string {
+  if (radiosOnly || catalogueSection === "radios") return "RADIO";
+  if (catalogueSection === "movies") return "MOVIES";
+  if (catalogueSection === "series") return "SERIES";
+  return "LIVE";
+}
+function setLoadingProgress(percent: number | null, totalBytes: number | null, receivedBytes: number): void {
+  if (loadingPercent) {
+    loadingPercent.textContent = percent == null ? "Working…" : `Reading ${percent}%`;
+  }
+  if (loadingSize) {
+    if (receivedBytes > 0) {
+      loadingSize.hidden = false;
+      loadingSize.textContent = totalBytes && totalBytes > 0
+        ? `${formatByteSize(receivedBytes)} / ${formatByteSize(totalBytes)}`
+        : formatByteSize(receivedBytes);
+    } else {
+      loadingSize.hidden = true;
+      loadingSize.textContent = "";
+    }
+  }
+  if (loadingProgress && loadingProgressBar) {
+    if (percent == null) {
+      loadingProgress.classList.remove("determinate");
+      loadingProgressBar.style.width = "";
+    } else {
+      loadingProgress.classList.add("determinate");
+      loadingProgressBar.style.width = `${Math.max(0, Math.min(100, percent))}%`;
+    }
+  }
+}
+function setLoadingOverlay(active: boolean, copy = "Downloading the list …", section = currentLoadingSection()): void {
   loading = active;
+  loadingSectionName = section;
   if (loadingOverlay) loadingOverlay.hidden = !active;
   if (loadingCopy) loadingCopy.textContent = copy;
-  const section = radiosOnly ? "RADIO" : channels[0]?.type === "MOVIE" ? "MOVIES" : channels[0]?.type === "SERIES" ? "SERIES" : "LIVE";
   if (loadingSection) loadingSection.textContent = section;
+  if (active) setLoadingProgress(null, null, 0);
   refreshDeviceChrome();
 }
 document.getElementById("loading-cancel")?.addEventListener("click", () => setLoadingOverlay(false));
@@ -632,6 +703,15 @@ function showHomePanel(): void {
 function startPreviewPlayback(channel: PlaylistChannel): void {
   const video = document.getElementById("preview-video") as HTMLVideoElement | null;
   if (!video || !channel.streamUrl) return;
+  void ensurePlaybackEntitlement().then((allowed) => {
+    if (!allowed) return;
+    startPreviewPlaybackNow(channel);
+  });
+}
+
+function startPreviewPlaybackNow(channel: PlaylistChannel): void {
+  const video = document.getElementById("preview-video") as HTMLVideoElement | null;
+  if (!video || !channel.streamUrl) return;
   previewArt.hidden = true;
   video.hidden = false;
   if (video.src !== channel.streamUrl) {
@@ -791,6 +871,7 @@ element<HTMLButtonElement>("home-change-source").addEventListener("click", () =>
 previewPlay.addEventListener("click", () => {
   if (!previewChannel) return;
   if (previewChannel.type === "SERIES") void openSeries(previewChannel);
+  else if (previewChannel.type === "MOVIE") void openMovieDetails(previewChannel);
   else void startPlayback(previewChannel);
 });
 element<HTMLButtonElement>("preview-mini").addEventListener("click", () => {
@@ -807,7 +888,41 @@ element<HTMLButtonElement>("preview-back").addEventListener("click", () => {
   showHomePanel();
 });
 closePlayerButton.addEventListener("click", stopPlayback);
+function videoSizeLabel(): string {
+  if (aspectRatioSelect.value === "fill") return "FILL";
+  if (aspectRatioSelect.value === "auto") return "FULL SCREEN";
+  return "FIT";
+}
+function showPlayerRailTip(action: string | undefined): void {
+  const tip = document.getElementById("player-rail-tip");
+  if (!tip) return;
+  const labels: Record<string, string> = {
+    return: "Return",
+    channels: "Channels",
+    favourite: "Favourites",
+    size: "Video size",
+    subtitles: "Subtitles",
+    replay: "Replay",
+  };
+  if (!action || !labels[action]) {
+    tip.hidden = true;
+    return;
+  }
+  tip.hidden = false;
+  tip.replaceChildren();
+  tip.append(labels[action] ?? action);
+  if (action === "size") {
+    const value = document.createElement("strong");
+    value.textContent = videoSizeLabel();
+    tip.append(value);
+  }
+  document.querySelectorAll<HTMLButtonElement>("#player-rail [data-player-rail]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.playerRail === action);
+  });
+}
 document.querySelectorAll<HTMLButtonElement>("#player-rail [data-player-rail]").forEach((button) => {
+  button.addEventListener("focus", () => showPlayerRailTip(button.dataset.playerRail));
+  button.addEventListener("mouseenter", () => showPlayerRailTip(button.dataset.playerRail));
   button.addEventListener("click", () => {
     const action = button.dataset.playerRail;
     if (action === "return" || action === "channels") stopPlayback();
@@ -821,6 +936,7 @@ document.querySelectorAll<HTMLButtonElement>("#player-rail [data-player-rail]").
       aspect.dispatchEvent(new Event("change"));
     } else if (action === "subtitles") element<HTMLSelectElement>("subtitle-track").focus();
     else if (action === "replay") restartPlaybackButton.click();
+    showPlayerRailTip(action);
   });
 });
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
@@ -965,7 +1081,7 @@ videoPlayer.addEventListener("error", () => {
 
 async function connectSource(): Promise<void> {
   if (loading) return;
-  setLoadingOverlay(true, "Downloading the list …");
+  setLoadingOverlay(true, sourceMode.value === "xtream" ? "Getting categories …" : "Downloading the list …", "LIVE");
   connectButton.disabled = true;
   connectButton.textContent = uiText(uiLanguage, "connecting");
   formError.textContent = "";
@@ -995,11 +1111,13 @@ async function connectSource(): Promise<void> {
       if (!accountResponse.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "providerRequest"), status: accountResponse.status }));
       const accountError = xtreamAccountError(parseXtreamAccountStatus(await accountResponse.json()));
       if (accountError) throw new Error(accountError);
+      setLoadingOverlay(true, "Downloading the list …", "LIVE");
       const [response, categoriesResponse] = await Promise.all([
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_streams")),
         fetchWithTimeout(buildXtreamApiUrl(credentials, "get_live_categories")),
       ]);
       if (!response.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "providerRequest"), status: response.status }));
+      setLoadingOverlay(true, "Reading the list …", "LIVE");
       const rows = await response.json() as XtreamLiveStream[];
       const categories = categoriesResponse.ok
         ? await categoriesResponse.json() as XtreamLiveCategory[]
@@ -1007,6 +1125,7 @@ async function connectSource(): Promise<void> {
       const categoryNames = new Map(
         categories.map((category) => [String(category.category_id), category.category_name]),
       );
+      setLoadingOverlay(true, "Organising the list…", "LIVE");
       channels = rows.map((row) => {
         const id = String(row.stream_id);
         const extension = row.container_extension?.trim() || "ts";
@@ -1065,7 +1184,9 @@ async function connectSource(): Promise<void> {
       const url = playlistUrlInput.value.trim();
       if (!isHttpUrl(url)) throw new Error(uiText(uiLanguage, "invalidPlaylistUrl"));
       sourceIdentity = `m3u|${url}`;
-      channels = parseM3u(await downloadPlaylist(url));
+      const playlistText = await downloadPlaylist(url);
+      setLoadingOverlay(true, "Organising the list…", "LIVE");
+      channels = parseM3u(playlistText);
       rememberSavedSource({ type: "m3u", playlistUrl: url });
     }
 
@@ -1138,11 +1259,13 @@ async function loadXmltvGuide(generation: number): Promise<void> {
 
 async function loadXtreamMovies(): Promise<void> {
   if (!activeCredentials || loading) return;
-  setLoadingOverlay(true, "Downloading the list …");
+  catalogueSection = "movies";
+  setLoadingOverlay(true, "Getting categories…", "MOVIES");
   loadMoviesButton.disabled = true;
   loadMoviesButton.textContent = uiText(uiLanguage, "loadingMovies");
   catalogueError.textContent = "";
   try {
+    setLoadingOverlay(true, "Downloading the list …", "MOVIES");
     const [streamsResponse, categoriesResponse] = await Promise.all([
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_streams")),
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_categories")),
@@ -1169,6 +1292,7 @@ async function loadXtreamMovies(): Promise<void> {
       };
     });
     if (movies.length === 0) throw new Error(uiText(uiLanguage, "noMovies"));
+    setLoadingOverlay(true, "Organising the list…", "MOVIES");
     channels = movies;
     populateCategories();
     searchInput.value = "";
@@ -1187,11 +1311,13 @@ async function loadXtreamMovies(): Promise<void> {
 
 async function loadXtreamSeries(): Promise<void> {
   if (!activeCredentials || loading) return;
-  setLoadingOverlay(true, "Downloading the list …");
+  catalogueSection = "series";
+  setLoadingOverlay(true, "Getting categories…", "SERIES");
   loadSeriesButton.disabled = true;
   loadSeriesButton.textContent = uiText(uiLanguage, "loadingSeries");
   catalogueError.textContent = "";
   try {
+    setLoadingOverlay(true, "Downloading the list …", "SERIES");
     const [streamsResponse, categoriesResponse] = await Promise.all([
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series")),
       fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_categories")),
@@ -1217,6 +1343,7 @@ async function loadXtreamSeries(): Promise<void> {
       };
     });
     if (series.length === 0) throw new Error(uiText(uiLanguage, "noSeries"));
+    setLoadingOverlay(true, "Organising the list…", "SERIES");
     channels = series;
     populateCategories();
     searchInput.value = "";
@@ -1251,6 +1378,19 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
   seriesTitle.textContent = series.name;
   seriesEpisodes.replaceChildren();
   seriesError.textContent = "";
+  const seriesPoster = document.getElementById("series-poster");
+  const seriesMeta = document.getElementById("series-meta");
+  if (seriesPoster) {
+    seriesPoster.replaceChildren();
+    if (series.logoUrl) {
+      seriesPoster.style.backgroundImage = `url("${series.logoUrl}")`;
+      seriesPoster.textContent = "";
+    } else {
+      seriesPoster.style.backgroundImage = "";
+      seriesPoster.textContent = series.name.slice(0, 1).toUpperCase();
+    }
+  }
+  if (seriesMeta) seriesMeta.textContent = series.groupTitle || uiText(uiLanguage, "uncategorised");
   seriesModal.hidden = false;
   try {
     const response = await fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_series_info", {
@@ -1258,6 +1398,12 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     }));
     if (!response.ok) throw new Error(uiText(uiLanguage, "requestFailed", { operation: uiText(uiLanguage, "episodeRequest"), status: response.status }));
     const payload: unknown = await response.json();
+    const seriesInfo = parseXtreamVodInfo(payload);
+    if (seriesMeta && seriesInfo.plot) seriesMeta.textContent = [series.groupTitle, seriesInfo.genre].filter(Boolean).join(" · ");
+    if (seriesPoster && seriesInfo.coverUrl) {
+      seriesPoster.style.backgroundImage = `url("${seriesInfo.coverUrl}")`;
+      seriesPoster.textContent = "";
+    }
     const episodes = filterAdultContent(
       parseXtreamSeriesEpisodes(payload),
       isActiveKidsProfile(),
@@ -1289,21 +1435,28 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
       const subtitle = document.createElement("p");
       subtitle.textContent = uiText(uiLanguage, "seasonEpisode", { season: episode.season, episode: episode.episodeNumber || "—" });
       details.append(name, subtitle);
+      const episodeChannel: PlaylistChannel = {
+        id: `xt-episode:${episodeId}`,
+        name: name.textContent || uiText(uiLanguage, "episodeFallback"),
+        logoUrl: series.logoUrl,
+        groupTitle: series.name,
+        streamUrl: buildXtreamStreamUrl(activeCredentials!, "series", `${episodeId}.${extension}`),
+        epgChannelId: null,
+        type: "MOVIE",
+      };
+      if (resumeCandidate(episodeChannel.id) > 0 || (watchProgress[episodeChannel.id] ?? 0) > 0) {
+        const watched = document.createElement("span");
+        watched.className = "series-episode-watched";
+        watched.textContent = "✓";
+        name.append(watched);
+      }
       const play = document.createElement("button");
       play.className = "play-button";
       play.type = "button";
       play.textContent = uiText(uiLanguage, "play");
       play.addEventListener("click", () => {
         seriesModal.hidden = true;
-        void startPlayback({
-          id: `xt-episode:${episodeId}`,
-          name: name.textContent || uiText(uiLanguage, "episodeFallback"),
-          logoUrl: null,
-          groupTitle: series.name,
-          streamUrl: buildXtreamStreamUrl(activeCredentials!, "series", `${episodeId}.${extension}`),
-          epgChannelId: null,
-          type: "MOVIE",
-        });
+        openContinueOrPlay(episodeChannel);
       });
       card.append(details, play);
       seriesEpisodes.append(card);
@@ -1313,6 +1466,163 @@ async function openSeries(series: PlaylistChannel): Promise<void> {
     seriesError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "episodesLoadFailed");
   }
 }
+
+let detailsChannel: PlaylistChannel | null = null;
+let detailsTrailerUrl: string | null = null;
+let continueChannel: PlaylistChannel | null = null;
+
+function setPosterArt(target: HTMLElement | null, url: string | null | undefined, fallback: string): void {
+  if (!target) return;
+  target.replaceChildren();
+  if (url) {
+    target.style.backgroundImage = `url("${url}")`;
+    target.textContent = "";
+  } else {
+    target.style.backgroundImage = "";
+    target.textContent = fallback.slice(0, 1).toUpperCase();
+  }
+}
+
+async function openMovieDetails(channel: PlaylistChannel): Promise<void> {
+  detailsChannel = channel;
+  detailsTrailerUrl = null;
+  const modal = document.getElementById("details-modal");
+  const title = document.getElementById("details-title");
+  const meta = document.getElementById("details-meta");
+  const plot = document.getElementById("details-plot");
+  const progress = document.getElementById("details-progress");
+  const continueButton = document.getElementById("details-continue") as HTMLButtonElement | null;
+  const trailerButton = document.getElementById("details-trailer") as HTMLButtonElement | null;
+  const favouriteButton = document.getElementById("details-favourite");
+  if (!modal || !title || !meta || !plot || !progress || !continueButton || !trailerButton || !favouriteButton) {
+    void startPlayback(channel);
+    return;
+  }
+  title.textContent = channel.name;
+  meta.textContent = channel.groupTitle || uiText(uiLanguage, "uncategorised");
+  plot.textContent = "";
+  setPosterArt(document.getElementById("details-poster"), channel.logoUrl, channel.name);
+  const resumeSeconds = resumeCandidate(channel.id);
+  continueButton.hidden = resumeSeconds <= 0;
+  progress.hidden = resumeSeconds <= 0;
+  progress.textContent = resumeSeconds > 0 ? `Watched ${formatClock(resumeSeconds)}` : "";
+  trailerButton.hidden = true;
+  favouriteButton.textContent = favoriteIds.has(channel.id) ? "Remove favourite" : "Favourite";
+  modal.hidden = false;
+  continueButton.focus();
+
+  if (!activeCredentials || !channel.id.startsWith("xt-movie:")) return;
+  try {
+    const response = await fetchWithTimeout(buildXtreamApiUrl(activeCredentials, "get_vod_info", {
+      vod_id: channel.id.replace("xt-movie:", ""),
+    }));
+    if (!response.ok) return;
+    const info = parseXtreamVodInfo(await response.json());
+    if (detailsChannel?.id !== channel.id) return;
+    const bits = [channel.groupTitle, info.genre, info.duration, info.rating ? `Rating ${info.rating}` : null].filter(Boolean);
+    meta.textContent = bits.join(" · ") || uiText(uiLanguage, "uncategorised");
+    plot.textContent = info.plot ?? "";
+    if (info.coverUrl) setPosterArt(document.getElementById("details-poster"), info.coverUrl, channel.name);
+    detailsTrailerUrl = info.trailerUrl;
+    trailerButton.hidden = !detailsTrailerUrl;
+  } catch {
+    // Details still work from catalogue metadata when the provider info call fails.
+  }
+}
+
+function openContinueOrPlay(channel: PlaylistChannel): void {
+  if (resumeCandidate(channel.id) <= 0) {
+    void startPlayback(channel);
+    return;
+  }
+  continueChannel = channel;
+  const modal = document.getElementById("continue-modal");
+  const title = document.getElementById("continue-title");
+  const progress = document.getElementById("continue-progress");
+  if (!modal || !title || !progress) {
+    void startPlayback(channel);
+    return;
+  }
+  title.textContent = channel.name;
+  progress.textContent = `Watched ${formatClock(resumeCandidate(channel.id))}`;
+  modal.hidden = false;
+  document.getElementById("continue-resume")?.focus();
+}
+
+function updatePlayerSeekChrome(channel: PlaylistChannel): void {
+  const seek = document.getElementById("player-seek");
+  if (!seek) return;
+  seek.hidden = channel.type === "TV";
+}
+
+function refreshPlayerSeek(): void {
+  const seek = document.getElementById("player-seek");
+  const bar = document.getElementById("player-seek-bar") as HTMLInputElement | null;
+  const elapsed = document.getElementById("player-elapsed");
+  const remaining = document.getElementById("player-remaining");
+  const resolution = document.getElementById("player-resolution");
+  if (!seek || seek.hidden || !bar || !elapsed || !remaining) return;
+  const position = mediaEngine.getPositionSeconds();
+  const duration = mediaEngine.getDurationSeconds();
+  elapsed.textContent = formatClock(position);
+  remaining.textContent = duration > 0 ? `-${formatClock(Math.max(0, duration - position))}` : "00:00";
+  if (duration > 0) bar.value = String(Math.round((position / duration) * 1000));
+  if (resolution) {
+    resolution.textContent = videoPlayer.videoWidth > 0 ? `${videoPlayer.videoWidth}x${videoPlayer.videoHeight}` : "";
+  }
+}
+
+document.getElementById("details-continue")?.addEventListener("click", () => {
+  const channel = detailsChannel;
+  const modal = document.getElementById("details-modal");
+  if (modal) modal.hidden = true;
+  if (channel) void startPlayback(channel);
+});
+document.getElementById("details-beginning")?.addEventListener("click", () => {
+  const channel = detailsChannel;
+  const modal = document.getElementById("details-modal");
+  if (modal) modal.hidden = true;
+  if (channel) void startPlayback(channel, true);
+});
+document.getElementById("details-trailer")?.addEventListener("click", () => {
+  if (!detailsTrailerUrl) return;
+  window.open(detailsTrailerUrl, "_blank", "noopener");
+});
+document.getElementById("details-favourite")?.addEventListener("click", () => {
+  if (!detailsChannel) return;
+  toggleFavorite(detailsChannel);
+  const favouriteButton = document.getElementById("details-favourite");
+  if (favouriteButton) favouriteButton.textContent = favoriteIds.has(detailsChannel.id) ? "Remove favourite" : "Favourite";
+});
+document.getElementById("details-back")?.addEventListener("click", () => {
+  const modal = document.getElementById("details-modal");
+  if (modal) modal.hidden = true;
+});
+document.getElementById("continue-resume")?.addEventListener("click", () => {
+  const channel = continueChannel;
+  const modal = document.getElementById("continue-modal");
+  if (modal) modal.hidden = true;
+  if (channel) void startPlayback(channel);
+});
+document.getElementById("continue-beginning")?.addEventListener("click", () => {
+  const channel = continueChannel;
+  const modal = document.getElementById("continue-modal");
+  if (modal) modal.hidden = true;
+  if (channel) void startPlayback(channel, true);
+});
+document.getElementById("continue-close")?.addEventListener("click", () => {
+  const modal = document.getElementById("continue-modal");
+  if (modal) modal.hidden = true;
+});
+document.getElementById("player-seek-bar")?.addEventListener("change", (event) => {
+  const duration = mediaEngine.getDurationSeconds();
+  if (duration <= 0) return;
+  const value = Number((event.target as HTMLInputElement).value);
+  mediaEngine.seekTo((value / 1000) * duration);
+});
+window.setInterval(() => {
+  if (!playerModal.hidden) refreshPlayerSeek();
+}, 1000);
 
 function isActiveKidsProfile(): boolean {
   return isKidsProfile(profiles, activeProfileId);
@@ -1718,7 +2028,8 @@ function renderCatalogue(): void {
     card.addEventListener("click", (event) => {
       if ((event.target as HTMLElement).closest("button")) return;
       updatePreview(channel);
-      if (channel.type !== "SERIES") startPreviewPlayback(channel);
+      if (channel.type === "MOVIE") void openMovieDetails(channel);
+      else if (channel.type !== "SERIES") startPreviewPlayback(channel);
       renderCatalogue();
     });
 
@@ -1778,6 +2089,7 @@ function renderCatalogue(): void {
     play.textContent = channel.type === "SERIES" ? uiText(uiLanguage, "episodes") : uiText(uiLanguage, "play");
     play.addEventListener("click", () => {
       if (channel.type === "SERIES") void openSeries(channel);
+      else if (channel.type === "MOVIE") void openMovieDetails(channel);
       else void startPlayback(channel);
     });
 
@@ -1821,10 +2133,37 @@ function selectTrack(kind: "AUDIO" | "TEXT", value: string): void {
   }
 }
 
-async function startPlayback(channel: PlaylistChannel): Promise<void> {
+async function ensurePlaybackEntitlement(): Promise<boolean> {
+  if (!licensingClient?.isConfigured) return true;
+  try {
+    await licensingClient.refreshEntitlement();
+  } catch {
+    // Keep the last verified snapshot if the refresh cannot complete.
+  }
+  const allowed = playbackAllowed({
+    licensingConfigured: true,
+    entitlement: await licensingClient.cachedEntitlement(),
+  });
+  if (!allowed) {
+    catalogueError.textContent = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this device.";
+    if (premiumPanel) premiumPanel.hidden = false;
+    void initializePremiumPanel();
+  }
+  return allowed;
+}
+
+let playbackFromBeginning = false;
+
+async function startPlayback(channel: PlaylistChannel, fromBeginning = false): Promise<void> {
   if (isActiveKidsProfile() && isAdultContent(channel.name, channel.groupTitle)) {
     catalogueError.textContent = uiText(uiLanguage, "kidsHidden");
     return;
+  }
+  if (!(await ensurePlaybackEntitlement())) return;
+  playbackFromBeginning = fromBeginning;
+  if (fromBeginning && channel.type !== "TV") {
+    delete watchProgress[channel.id];
+    persistLibraryState();
   }
   const generation = ++playbackGeneration;
   saveCurrentWatchProgress();
@@ -1842,12 +2181,15 @@ async function startPlayback(channel: PlaylistChannel): Promise<void> {
   playerModal.hidden = false;
   togglePlaybackButton.textContent = uiText(uiLanguage, "pause");
   togglePlaybackButton.disabled = true;
+  showPlayerRailTip("return");
+  updatePlayerSeekChrome(channel);
   await startPlaybackAttempt(channel, generation);
 }
 
 async function startPlaybackAttempt(channel: PlaylistChannel, generation: number): Promise<void> {
+  if (!(await ensurePlaybackEntitlement())) return;
   try {
-    const resumeSeconds = channel.type === "TV" ? 0 : (watchProgress[channel.id] ?? 0);
+    const resumeSeconds = channel.type === "TV" || playbackFromBeginning ? 0 : (watchProgress[channel.id] ?? 0);
     await mediaEngine.play(channel.streamUrl, resumeSeconds);
     // Closing or replacing the player while a native/browser start is pending invalidates
     // this continuation; never resurrect a stopped session or its progress timer.
@@ -1922,6 +2264,10 @@ function stopPlayback(): void {
   playerModal.hidden = true;
   playerError.textContent = "";
   playerStatus.textContent = "";
+  const seek = document.getElementById("player-seek");
+  const tip = document.getElementById("player-rail-tip");
+  if (seek) seek.hidden = true;
+  if (tip) tip.hidden = true;
 }
 
 // TV remotes commonly emit arrow keys, Enter and Escape/Back. Keep native input
@@ -1990,6 +2336,18 @@ document.addEventListener("keydown", (event) => {
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
+      return;
+    }
+    const detailsModal = document.getElementById("details-modal");
+    if (detailsModal && !detailsModal.hidden) {
+      event.preventDefault();
+      detailsModal.hidden = true;
+      return;
+    }
+    const continueModal = document.getElementById("continue-modal");
+    if (continueModal && !continueModal.hidden) {
+      event.preventDefault();
+      continueModal.hidden = true;
       return;
     }
     if (!seriesModal.hidden) {
@@ -2661,6 +3019,10 @@ function scheduleAutoRefresh(): void {
   if (!autoRefreshEnabled) return;
   autoRefreshTimer = window.setInterval(() => {
     if ((!cataloguePanel.hidden || !homePanel.hidden) && !loading) void connectSource();
+  }, 6 * 60 * 60 * 1000);
+}
+}
+);
   }, 6 * 60 * 60 * 1000);
 }
 }

@@ -12,8 +12,20 @@ data class PlaylistSnapshot(
 )
 
 /** What a running import has done so far, for the first-run loading screen. */
-data class ImportProgress(val stage: Stage, val count: Int) {
+data class ImportProgress(
+    val stage: Stage,
+    val count: Int,
+    val bytesRead: Long = 0,
+    val totalBytes: Long? = null,
+) {
     enum class Stage { Downloading, Live, Movies, Series, Saving }
+
+    val fraction: Float?
+        get() {
+            val total = totalBytes ?: return null
+            if (total <= 0L) return null
+            return (bytesRead.toDouble() / total.toDouble()).toFloat().coerceIn(0f, 1f)
+        }
 }
 
 interface PlaylistRepository {

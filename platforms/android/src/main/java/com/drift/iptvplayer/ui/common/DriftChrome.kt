@@ -54,7 +54,16 @@ fun importProgressLabel(progress: ImportProgress?): String {
     if (progress == null) return "Loading catalogue"
     val count = java.text.NumberFormat.getIntegerInstance(Locale.ENGLISH).format(progress.count)
     return when (progress.stage) {
-        ImportProgress.Stage.Downloading -> "Downloading playlist"
+        ImportProgress.Stage.Downloading -> {
+            val fraction = progress.fraction
+            if (fraction != null) {
+                "Downloading playlist · ${(fraction * 100).toInt()}%"
+            } else if (progress.bytesRead > 0) {
+                "Downloading playlist · ${progress.bytesRead / 1024} KB"
+            } else {
+                "Downloading playlist"
+            }
+        }
         ImportProgress.Stage.Live -> "Reading live channels · $count"
         ImportProgress.Stage.Movies -> "Reading movies · $count"
         ImportProgress.Stage.Series -> "Reading series · $count"
@@ -121,11 +130,21 @@ fun DriftLoadingOverlay(
                 color = Color.White,
                 fontWeight = FontWeight.Bold,
             )
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth().height(8.dp),
-                color = IptvPalette.Accent,
-                trackColor = IptvPalette.BackgroundDeep,
-            )
+            val fraction = progress?.fraction
+            if (fraction != null) {
+                LinearProgressIndicator(
+                    progress = { fraction },
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = IptvPalette.Accent,
+                    trackColor = IptvPalette.BackgroundDeep,
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth().height(8.dp),
+                    color = IptvPalette.Accent,
+                    trackColor = IptvPalette.BackgroundDeep,
+                )
+            }
             progress?.takeIf { it.count > 0 }?.let {
                 Text("${it.count} items", color = IptvPalette.TextSecondary, fontSize = 13.sp)
             }

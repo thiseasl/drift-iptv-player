@@ -7,7 +7,8 @@ enum BoundedPlaylistDownloader {
     static func download(
         from url: URL,
         maximumBytes: Int = PlaylistLoadLimits.maximumFileSizeBytes,
-        session: URLSession = ProviderURLSession.shared
+        session: URLSession = ProviderURLSession.shared,
+        onProgress: (@Sendable (Int, Int64) -> Void)? = nil
     ) async throws -> (fileURL: URL, response: URLResponse) {
         let request = URLRequest(url: url)
         let (bytes, response) = try await session.bytes(for: request)
@@ -44,6 +45,7 @@ enum BoundedPlaylistDownloader {
         var totalBytes = 0
 
         for try await byte in bytes {
+            try Task.checkCancellation()
             guard totalBytes < maximumBytes else {
                 throw PlaylistSizeError.fileTooLarge
             }
@@ -52,8 +54,10 @@ enum BoundedPlaylistDownloader {
             if buffer.count == 64 * 1024 {
                 try handle.write(contentsOf: buffer)
                 buffer.removeAll(keepingCapacity: true)
+                onProgress?(totalBytes, response.expectedContentLength)
             }
         }
+        onProgress?(totalBytes, response.expectedContentLength)
 
         if !buffer.isEmpty {
             try handle.write(contentsOf: buffer)

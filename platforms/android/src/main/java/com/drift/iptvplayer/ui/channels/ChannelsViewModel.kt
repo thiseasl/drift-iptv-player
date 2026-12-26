@@ -850,6 +850,10 @@ class ChannelsViewModel : ViewModel() {
         app.appScope.launch { app.refreshUseCase() }
     }
 
+    fun cancelRefresh() {
+        app.refreshUseCase.cancelActiveRefresh()
+    }
+
     /**
      * Sets up a cache-first "Populair nu" rail. The matched channel IDs are the source of
      * truth: seeded from the 24h cache on launch (so the rail appears the instant Room

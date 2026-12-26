@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
 
             WebView.CoreWebView2.Settings.AreDevToolsEnabled = false;
             WebView.CoreWebView2.AddHostObjectToScript("driftSecureStorage", new DriftSecureStorageBridge());
+            DriftHttpProxy.Attach(WebView.CoreWebView2);
             WebView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
             WebView.CoreWebView2.Settings.IsStatusBarEnabled = false;
             WebView.CoreWebView2.Settings.IsZoomControlEnabled = true;

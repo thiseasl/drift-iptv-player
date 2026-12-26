@@ -9,6 +9,8 @@ sub runTask()
         activationUrl: ""
         status: ""
         error: ""
+        entitlementActive: invalid
+        entitlementExpiresAt: ""
     }
 
     baseUrl = trimTrailingSlash(m.top.supabaseUrl)
@@ -106,15 +108,31 @@ sub runTask()
             result.error = getDriftError(entitlementResponse, rokuUiText("licenceRefreshFailed"))
         else if entitlementResponse.entitlement = invalid then
             result.error = getDriftError(entitlementResponse, rokuUiText("licenceRefreshFailed"))
-        else if entitlementResponse.entitlement.active = true and entitlementResponse.entitlement.type = "FREE_TRIAL" then
-            result.status = rokuUiText("trialActive")
-        else if entitlementResponse.entitlement.active = true then
-            result.status = rokuUiText("premiumActive") + entitlementResponse.entitlement.type + "."
         else
-            result.status = rokuUiText("freeTier")
+            result.entitlementActive = entitlementResponse.entitlement.active = true
+            if entitlementResponse.entitlement.expiresAt <> invalid then
+                result.entitlementExpiresAt = entitlementResponse.entitlement.expiresAt
+            end if
+            persistRokuEntitlement(section, result.entitlementActive, result.entitlementExpiresAt)
+            if entitlementResponse.entitlement.active = true and entitlementResponse.entitlement.type = "FREE_TRIAL" then
+                result.status = rokuUiText("trialActive")
+            else if entitlementResponse.entitlement.active = true then
+                result.status = rokuUiText("premiumActive") + entitlementResponse.entitlement.type + "."
+            else
+                result.status = rokuUiText("freeTier")
+            end if
         end if
     else
         result.status = rokuUiText("deviceRegistered")
+        entitlementPayload = { deviceId: device.id }
+        entitlementResponse = postDriftJson(baseUrl, "/functions/v1/entitlement-snapshot", anonKey, session.access_token, entitlementPayload)
+        if entitlementResponse <> invalid and entitlementResponse.entitlement <> invalid then
+            result.entitlementActive = entitlementResponse.entitlement.active = true
+            if entitlementResponse.entitlement.expiresAt <> invalid then
+                result.entitlementExpiresAt = entitlementResponse.entitlement.expiresAt
+            end if
+            persistRokuEntitlement(section, result.entitlementActive, result.entitlementExpiresAt)
+        end if
     end if
 
     m.top.result = result

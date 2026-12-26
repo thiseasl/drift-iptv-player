@@ -38,8 +38,16 @@ class M3uPlaylistRepository(
                 }
                 val body = response.body ?: error("Lege playlist")
                 if (body.contentLength() > MAX_PLAYLIST_BYTES) throw PlaylistTooLargeException()
+                val totalBytes = body.contentLength().takeIf { it > 0 }
+                onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0, 0, totalBytes))
+                var lastReported = 0L
                 val channels = body.byteStream().use { input ->
-                    SizeLimitedInputStream(input).use { bounded ->
+                    SizeLimitedInputStream(input, onBytesRead = { read ->
+                        if (read == totalBytes || read - lastReported >= 32_768) {
+                            lastReported = read
+                            onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0, read, totalBytes))
+                        }
+                    }).use { bounded ->
                         InputStreamReader(bounded, StandardCharsets.UTF_8).buffered().useLines { M3uParser.parse(it) }
                     }
                 }
@@ -70,8 +78,16 @@ class M3uFilePlaylistRepository(
         onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0))
         require(file.isFile && file.canRead()) { "Imported playlist file is missing. Please import it again." }
         if (file.length() > MAX_PLAYLIST_BYTES) throw PlaylistTooLargeException()
+        val totalBytes = file.length().takeIf { it > 0 }
+        onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0, 0, totalBytes))
+        var lastReported = 0L
         val channels = file.inputStream().use { input ->
-            SizeLimitedInputStream(input).use { bounded ->
+            SizeLimitedInputStream(input, onBytesRead = { read ->
+                if (read == totalBytes || read - lastReported >= 32_768) {
+                    lastReported = read
+                    onProgress(ImportProgress(ImportProgress.Stage.Downloading, 0, read, totalBytes))
+                }
+            }).use { bounded ->
                 InputStreamReader(bounded, Charsets.UTF_8).buffered().useLines { M3uParser.parse(it) }
             }
         }

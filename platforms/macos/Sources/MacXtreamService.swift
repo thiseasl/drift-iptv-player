@@ -104,6 +104,22 @@ public struct MacXtreamService {
         return movies
     }
 
+    public func loadVodInfo(streamID: String) async throws -> MacXtreamVodInfo {
+        guard Self.pathToken(streamID) != nil else { throw MacXtreamError.invalidResponse }
+        let data = try await request(action: "get_vod_info", extra: [URLQueryItem(name: "vod_id", value: streamID)])
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw MacXtreamError.invalidResponse
+        }
+        let info = (root["info"] as? [String: Any]) ?? root
+        let movieData = root["movie_data"] as? [String: Any]
+        return MacXtreamVodInfo(
+            plot: Self.string(info["plot"]) ?? Self.string(info["description"]),
+            trailerRaw: Self.string(info["youtube_trailer"])
+                ?? Self.string(info["trailer"])
+                ?? Self.string(movieData?["youtube_trailer"])
+        )
+    }
+
     public func loadSeriesCatalogue() async throws -> [MacXtreamSeriesItem] {
         let (categories, rows) = try await catalogue(categoriesAction: "get_series_categories", itemsAction: "get_series")
         let series = rows.compactMap { row -> MacXtreamSeriesItem? in
@@ -255,6 +271,11 @@ public struct MacXtreamMovie: Identifiable, Equatable {
     public let group: String
     public let streamURL: URL
     public let logoURL: URL?
+}
+
+public struct MacXtreamVodInfo: Equatable {
+    public let plot: String?
+    public let trailerRaw: String?
 }
 
 public struct MacXtreamSeriesItem: Identifiable, Equatable {

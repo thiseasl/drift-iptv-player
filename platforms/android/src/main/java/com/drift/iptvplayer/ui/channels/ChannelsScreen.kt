@@ -165,6 +165,7 @@ fun ChannelsScreen(
     var showExitConfirm by remember { mutableStateOf(false) }
     var showLanguageGrid by remember { mutableStateOf(false) }
     var showSearch by remember { mutableStateOf(false) }
+    var showSettingsModal by remember { mutableStateOf(false) }
     var hasCatchup by remember { mutableStateOf(false) }
     LaunchedEffect(state.totalChannelCount) {
         hasCatchup = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -172,8 +173,9 @@ fun ChannelsScreen(
                 .any { it.archiveDays > 0 }
         }
     }
-    BackHandler(enabled = showSearch || showLanguageGrid || showExitConfirm) {
+    BackHandler(enabled = showSearch || showLanguageGrid || showExitConfirm || showSettingsModal) {
         when {
+            showSettingsModal -> showSettingsModal = false
             showExitConfirm -> showExitConfirm = false
             showLanguageGrid -> showLanguageGrid = false
             showSearch -> {
@@ -199,7 +201,10 @@ fun ChannelsScreen(
                 // (say 8 channels) isn't stuck on skeleton forever.
                 (state.loading || state.refreshing) &&
                     state.totalChannelCount < SKELETON_MIN_COUNT ->
-                    com.drift.iptvplayer.ui.common.DriftLoadingOverlay(progress = state.importProgress)
+                    com.drift.iptvplayer.ui.common.DriftLoadingOverlay(
+                        progress = state.importProgress,
+                        onCancel = vm::cancelRefresh,
+                    )
 
                 state.error != null && !state.hasAnyChannels ->
                     ErrorState(
@@ -209,12 +214,9 @@ fun ChannelsScreen(
                     )
 
                 showSearch -> Column(Modifier.fillMaxSize().padding(24.dp)) {
-                    androidx.compose.material3.OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = vm::setSearchQuery,
-                        label = { androidx.compose.material3.Text("Search") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                    com.drift.iptvplayer.ui.common.DriftSearchKeyboard(
+                        query = state.searchQuery,
+                        onQueryChange = vm::setSearchQuery,
                     )
                     Spacer(Modifier.height(12.dp))
                     SearchResultsView(
@@ -230,7 +232,7 @@ fun ChannelsScreen(
                     state = state,
                     onOpenType = { type -> onOpenCategories(type, null) },
                     onOpenRadios = onOpenRadios,
-                    onOpenSettings = onOpenSettings,
+                    onOpenSettings = { showSettingsModal = true },
                     onOpenGuide = onOpenGuide,
                     onOpenSearch = { showSearch = true },
                     onOpenContinue = { channel -> onPlay(channel) },
@@ -247,6 +249,20 @@ fun ChannelsScreen(
                 onExit = onExit,
             )
         }
+        if (showSettingsModal) {
+            com.drift.iptvplayer.ui.common.DriftSettingsModal(
+                onClose = { showSettingsModal = false },
+                onLanguage = { showLanguageGrid = true },
+                onChangePlaylist = {
+                    showSettingsModal = false
+                    onOpenSettings()
+                },
+                onPremium = {
+                    showSettingsModal = false
+                    onOpenSettings()
+                },
+            )
+        }
         if (showLanguageGrid) {
             com.drift.iptvplayer.ui.common.DriftLanguageGrid(
                 selected = uiLanguage,
@@ -260,7 +276,10 @@ fun ChannelsScreen(
             )
         }
         if (state.refreshing && state.totalChannelCount >= SKELETON_MIN_COUNT) {
-            com.drift.iptvplayer.ui.common.DriftLoadingOverlay(progress = state.importProgress)
+            com.drift.iptvplayer.ui.common.DriftLoadingOverlay(
+                progress = state.importProgress,
+                onCancel = vm::cancelRefresh,
+            )
         }
     }
 }
@@ -3366,7 +3385,14 @@ private fun importProgressLabel(progress: com.drift.iptvplayer.data.repo.ImportP
     if (progress == null) return null
     val count = java.text.NumberFormat.getIntegerInstance(java.util.Locale.ENGLISH).format(progress.count)
     return when (progress.stage) {
-        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> stringResource(R.string.import_downloading)
+        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> {
+            val fraction = progress.fraction
+            if (fraction != null) {
+                stringResource(R.string.import_downloading) + " · ${(fraction * 100).toInt()}%"
+            } else {
+                stringResource(R.string.import_downloading)
+            }
+        }
         com.drift.iptvplayer.data.repo.ImportProgress.Stage.Live -> stringResource(R.string.import_live, count)
         com.drift.iptvplayer.data.repo.ImportProgress.Stage.Movies -> stringResource(R.string.import_movies, count)
         com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> stringResource(R.string.import_series, count)

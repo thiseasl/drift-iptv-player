@@ -89,7 +89,30 @@ sub init()
     m.loadingPanel = m.top.findNode("loadingPanel")
     m.loadingSectionLabel = m.top.findNode("loadingSectionLabel")
     m.loadingCopyLabel = m.top.findNode("loadingCopyLabel")
+    m.loadingPercentLabel = m.top.findNode("loadingPercentLabel")
     m.loadingDeviceLabel = m.top.findNode("loadingDeviceLabel")
+    m.detailsPanel = m.top.findNode("detailsPanel")
+    m.detailsPoster = m.top.findNode("detailsPoster")
+    m.detailsTitle = m.top.findNode("detailsTitle")
+    m.detailsMeta = m.top.findNode("detailsMeta")
+    m.detailsPlot = m.top.findNode("detailsPlot")
+    m.detailsProgress = m.top.findNode("detailsProgress")
+    m.detailsContinueButton = m.top.findNode("detailsContinueButton")
+    m.detailsBeginningButton = m.top.findNode("detailsBeginningButton")
+    m.detailsFavouriteButton = m.top.findNode("detailsFavouriteButton")
+    m.detailsBackButton = m.top.findNode("detailsBackButton")
+    m.detailsDeviceLabel = m.top.findNode("detailsDeviceLabel")
+    m.continuePanel = m.top.findNode("continuePanel")
+    m.continueTitleLabel = m.top.findNode("continueTitleLabel")
+    m.continueProgressLabel = m.top.findNode("continueProgressLabel")
+    m.continueResumeButton = m.top.findNode("continueResumeButton")
+    m.continueBeginningButton = m.top.findNode("continueBeginningButton")
+    m.continueCloseButton = m.top.findNode("continueCloseButton")
+    m.settingsPlaylistQr = m.top.findNode("settingsPlaylistQr")
+    m.playerRailTip = m.top.findNode("playerRailTip")
+    m.pendingDetailsItem = invalid
+    m.pendingContinueItem = invalid
+    m.playFromBeginning = false
     m.languagePanel = m.top.findNode("languagePanel")
     m.settingsPanel = m.top.findNode("settingsPanel")
     m.exitPanel = m.top.findNode("exitPanel")
@@ -274,6 +297,13 @@ sub init()
     if m.playerSizeButton <> invalid then m.playerSizeButton.observeField("buttonSelected", "onCycleAspectRatio")
     if m.playerSubsButton <> invalid then m.playerSubsButton.observeField("buttonSelected", "onCycleSubtitleTrack")
     if m.playerReplayButton <> invalid then m.playerReplayButton.observeField("buttonSelected", "onRestartPlayback")
+    if m.detailsContinueButton <> invalid then m.detailsContinueButton.observeField("buttonSelected", "onDetailsContinue")
+    if m.detailsBeginningButton <> invalid then m.detailsBeginningButton.observeField("buttonSelected", "onDetailsBeginning")
+    if m.detailsFavouriteButton <> invalid then m.detailsFavouriteButton.observeField("buttonSelected", "onDetailsFavourite")
+    if m.detailsBackButton <> invalid then m.detailsBackButton.observeField("buttonSelected", "onDetailsBack")
+    if m.continueResumeButton <> invalid then m.continueResumeButton.observeField("buttonSelected", "onContinueResume")
+    if m.continueBeginningButton <> invalid then m.continueBeginningButton.observeField("buttonSelected", "onContinueBeginning")
+    if m.continueCloseButton <> invalid then m.continueCloseButton.observeField("buttonSelected", "onContinueClose")
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
     m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
@@ -566,6 +596,19 @@ sub onCycleAspectRatio()
         m.aspectRatioMode = "fit"
     end if
     applyAspectRatio()
+    updatePlayerRailTip()
+end sub
+
+sub onPlayerSizeFocused()
+    updatePlayerRailTip()
+end sub
+
+sub updatePlayerRailTip()
+    if m.playerRailTip = invalid then return
+    label = "FIT"
+    if m.aspectRatioMode = "fill" then label = "FILL"
+    if m.aspectRatioMode = "stretch" then label = "FULL SCREEN"
+    m.playerRailTip.text = "Video size  " + label
 end sub
 
 sub onCycleAudioTrack()
@@ -819,6 +862,11 @@ end sub
 
 sub startPreviewPlayback(item as Object)
     if item = invalid or item.url = invalid then return
+    if not rokuPlaybackAllowed()
+        m.status.text = "Your DRIFT trial or licence has ended. Open Premium / Device to activate. Saved playlists stay on this Roku."
+        onPremiumOpen()
+        return
+    end if
     if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description) then return
     streamFormat = rokuStreamFormat(item.url)
     if streamFormat = "" then return
@@ -1067,6 +1115,16 @@ sub onRadiosCatalogue()
 end sub
 
 sub loadXtreamMode(mode as String, seriesId as String)
+    section = "LIVE"
+    copy = "Getting categories…"
+    if mode = "movie"
+        section = "MOVIES"
+        copy = "Downloading the list …"
+    else if mode = "series" or mode = "episodes"
+        section = "SERIES"
+        copy = "Downloading the list …"
+    end if
+    showLoadingOverlay(section, copy)
     if mode <> "episodes"
         m.showingFavorites = false
         m.favoriteParentChannels = invalid
@@ -1147,6 +1205,10 @@ sub renderCatalogue()
         if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter and matchesKidsFilter and matchesSection
             item = content.CreateChild("ContentNode")
             item.title = channelName
+            if channelIdForFilter <> "" and m.watchProgress.DoesExist(channelIdForFilter)
+                watchedSeconds = m.watchProgress[channelIdForFilter]
+                if watchedSeconds <> invalid and watchedSeconds > 0 then item.title = channelName + "  ✓"
+            end if
             item.description = "Nº " + StrI(filteredCount + 1) + "  ·  " + groupTitle
             item.url = channel.url
             item.hdPosterUrl = channel.logoUrl
@@ -1544,6 +1606,11 @@ sub onChannelSelected()
     if item.DoesExist("contentType") and item.contentType <> invalid
         contentType = item.contentType
     end if
+    if contentType = "MOVIE" and not m.showingEpisodes and (m.detailsPanel = invalid or not m.detailsPanel.visible)
+        showMovieDetails(item)
+        return
+    end if
+
     if contentType = "SERIES"
         m.epgNow.text = ""
         m.epgNext.text = ""
@@ -1571,9 +1638,23 @@ sub onChannelSelected()
         end if
     end if
 
+    if not rokuPlaybackAllowed()
+        m.status.text = "Your DRIFT trial or licence has ended. Open Premium / Device to activate. Saved playlists stay on this Roku."
+        onPremiumOpen()
+        return
+    end if
+
     if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description)
         m.status.text = rokuUiText("kidsHidden")
         return
+    end if
+
+    if m.showingEpisodes and not m.playFromBeginning and m.selectedChannelId <> "" and m.watchProgress.DoesExist(m.selectedChannelId)
+        resumePosition = m.watchProgress[m.selectedChannelId]
+        if resumePosition <> invalid and resumePosition > 30 and (m.continuePanel = invalid or not m.continuePanel.visible)
+            showContinueDialog(item, resumePosition)
+            return
+        end if
     end if
 
     if contentType = "TV" then loadEpgForItem(item)
@@ -1594,10 +1675,11 @@ sub onChannelSelected()
     videoContent.url = streamUrl
     videoContent.title = item.title
     videoContent.streamFormat = streamFormat
-    if m.currentProgressId <> "" and m.watchProgress.DoesExist(m.currentProgressId)
+    if not m.playFromBeginning and m.currentProgressId <> "" and m.watchProgress.DoesExist(m.currentProgressId)
         resumePosition = m.watchProgress[m.currentProgressId]
         if resumePosition <> invalid and resumePosition > 30 then videoContent.playStart = resumePosition
     end if
+    m.playFromBeginning = false
 
     m.playbackRetryTimer.control = "stop"
     m.playbackRetryCount = 0
@@ -1769,6 +1851,12 @@ end sub
 
 sub onRestartPlayback()
     if not m.video.visible then return
+    if not rokuPlaybackAllowed()
+        m.video.control = "stop"
+        m.status.text = "Your DRIFT trial or licence has ended. Open Premium / Device to activate. Saved playlists stay on this Roku."
+        onPremiumOpen()
+        return
+    end if
     m.video.seek = 0
     m.video.control = "play"
 end sub
@@ -1776,6 +1864,14 @@ end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if press and key = "back" and m.loadingPanel <> invalid and m.loadingPanel.visible
         hideLoadingOverlay()
+        return true
+    end if
+    if press and key = "back" and m.continuePanel <> invalid and m.continuePanel.visible
+        onContinueClose()
+        return true
+    end if
+    if press and key = "back" and m.detailsPanel <> invalid and m.detailsPanel.visible
+        onDetailsBack()
         return true
     end if
     if press and key = "back" and m.exitPanel <> invalid and m.exitPanel.visible
@@ -1878,6 +1974,7 @@ sub showLoadingOverlay(section as String, copy as String)
     if m.loadingPanel = invalid then return
     if m.loadingSectionLabel <> invalid then m.loadingSectionLabel.text = section
     if m.loadingCopyLabel <> invalid then m.loadingCopyLabel.text = copy
+    if m.loadingPercentLabel <> invalid then m.loadingPercentLabel.text = "Working…"
     refreshOverlayDeviceLabels()
     m.loadingPanel.visible = true
 end sub
@@ -1892,6 +1989,7 @@ sub refreshOverlayDeviceLabels()
     if m.languageDeviceLabel <> invalid then m.languageDeviceLabel.text = footer
     if m.settingsDeviceLabel <> invalid then m.settingsDeviceLabel.text = footer
     if m.exitDeviceLabel <> invalid then m.exitDeviceLabel.text = footer
+    if m.detailsDeviceLabel <> invalid then m.detailsDeviceLabel.text = footer
     if m.settingsTimezoneLabel <> invalid then m.settingsTimezoneLabel.text = "Time zone  Auto"
 end sub
 
@@ -1941,6 +2039,10 @@ sub onOpenSettings()
     updatePlayLastButton()
     if m.settingsPanel <> invalid
         m.settingsPanel.visible = true
+        if m.settingsPlaylistQr <> invalid and m.registeredDeviceId <> invalid and m.registeredDeviceId <> ""
+            m.settingsPlaylistQr.text = m.registeredDeviceId
+            m.settingsPlaylistQr.visible = true
+        end if
         m.settingsLanguageButton.SetFocus(true)
     end if
 end sub
@@ -2909,5 +3011,113 @@ sub maybePlayLastChannel()
             return
         end if
     end for
+end sub
+
+sub showMovieDetails(item as Object)
+    if item = invalid or m.detailsPanel = invalid then return
+    if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description)
+        m.status.text = rokuUiText("kidsHidden")
+        return
+    end if
+    m.pendingDetailsItem = item
+    if m.detailsTitle <> invalid then m.detailsTitle.text = item.title
+    meta = ""
+    if item.DoesExist("description") and item.description <> invalid then meta = item.description
+    if m.detailsMeta <> invalid then m.detailsMeta.text = meta
+    if m.detailsPlot <> invalid then m.detailsPlot.text = ""
+    posterUrl = ""
+    if item.DoesExist("hdPosterUrl") and item.hdPosterUrl <> invalid then posterUrl = item.hdPosterUrl
+    if posterUrl = "" and item.DoesExist("logoUrl") and item.logoUrl <> invalid then posterUrl = item.logoUrl
+    if m.detailsPoster <> invalid then m.detailsPoster.uri = posterUrl
+    resumeSeconds = 0
+    channelId = ""
+    if item.DoesExist("channelId") and item.channelId <> invalid then channelId = item.channelId
+    if channelId <> "" and m.watchProgress.DoesExist(channelId)
+        stored = m.watchProgress[channelId]
+        if stored <> invalid then resumeSeconds = stored
+    end if
+    if m.detailsContinueButton <> invalid then m.detailsContinueButton.visible = resumeSeconds > 30
+    if m.detailsProgress <> invalid
+        if resumeSeconds > 30
+            m.detailsProgress.text = "Watched " + StrI(Int(resumeSeconds)) + "s"
+        else
+            m.detailsProgress.text = ""
+        end if
+    end if
+    if m.detailsFavouriteButton <> invalid
+        if channelId <> "" and m.favorites.DoesExist(channelId)
+            m.detailsFavouriteButton.text = "Remove favourite"
+        else
+            m.detailsFavouriteButton.text = "Favourite"
+        end if
+    end if
+    refreshOverlayDeviceLabels()
+    m.detailsPanel.visible = true
+    if resumeSeconds > 30 and m.detailsContinueButton <> invalid
+        m.detailsContinueButton.SetFocus(true)
+    else if m.detailsBeginningButton <> invalid
+        m.detailsBeginningButton.SetFocus(true)
+    end if
+end sub
+
+sub onDetailsContinue()
+    if m.detailsPanel <> invalid then m.detailsPanel.visible = false
+    m.playFromBeginning = false
+    onChannelSelected()
+end sub
+
+sub onDetailsBeginning()
+    if m.detailsPanel <> invalid then m.detailsPanel.visible = false
+    m.playFromBeginning = true
+    if m.pendingDetailsItem <> invalid and m.pendingDetailsItem.DoesExist("channelId") and m.pendingDetailsItem.channelId <> invalid
+        if m.watchProgress.DoesExist(m.pendingDetailsItem.channelId) then m.watchProgress.Delete(m.pendingDetailsItem.channelId)
+    end if
+    onChannelSelected()
+end sub
+
+sub onDetailsFavourite()
+    onToggleFavorite()
+    if m.detailsFavouriteButton = invalid then return
+    channelId = m.selectedChannelId
+    if channelId <> "" and m.favorites.DoesExist(channelId)
+        m.detailsFavouriteButton.text = "Remove favourite"
+    else
+        m.detailsFavouriteButton.text = "Favourite"
+    end if
+end sub
+
+sub onDetailsBack()
+    if m.detailsPanel <> invalid then m.detailsPanel.visible = false
+    m.pendingDetailsItem = invalid
+    m.channelList.SetFocus(true)
+end sub
+
+sub showContinueDialog(item as Object, resumeSeconds as Integer)
+    m.pendingContinueItem = item
+    if m.continueTitleLabel <> invalid then m.continueTitleLabel.text = item.title
+    if m.continueProgressLabel <> invalid then m.continueProgressLabel.text = "Watched " + StrI(Int(resumeSeconds)) + "s"
+    if m.continuePanel <> invalid
+        m.continuePanel.visible = true
+        m.continueResumeButton.SetFocus(true)
+    end if
+end sub
+
+sub onContinueResume()
+    if m.continuePanel <> invalid then m.continuePanel.visible = false
+    m.playFromBeginning = false
+    onChannelSelected()
+end sub
+
+sub onContinueBeginning()
+    if m.continuePanel <> invalid then m.continuePanel.visible = false
+    m.playFromBeginning = true
+    if m.selectedChannelId <> "" and m.watchProgress.DoesExist(m.selectedChannelId) then m.watchProgress.Delete(m.selectedChannelId)
+    onChannelSelected()
+end sub
+
+sub onContinueClose()
+    if m.continuePanel <> invalid then m.continuePanel.visible = false
+    m.pendingContinueItem = invalid
+    m.channelList.SetFocus(true)
 end sub
 

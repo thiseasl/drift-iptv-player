@@ -123,6 +123,7 @@ class IptvApp : Application(), ImageLoaderFactory {
         appScope.launch {
             if (driftLicensing.isConfigured()) {
                 runCatching { driftLicensing.registerDevice() }
+                runCatching { driftLicensing.refreshEntitlement() }
             }
         }
     }

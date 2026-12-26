@@ -411,12 +411,13 @@
         </Group>
 
         <Group id="playerRail" translation="[24,280]" visible="false">
-            <Button id="playerReturnButton" translation="[0,0]" minWidth="72" text="Return" />
-            <Button id="playerChannelsButton" translation="[0,70]" minWidth="72" text="Channels" />
-            <Button id="playerFavButton" translation="[0,140]" minWidth="72" text="Fav" />
-            <Button id="playerSizeButton" translation="[0,210]" minWidth="72" text="Size" />
+            <Button id="playerReturnButton" translation="[0,0]" minWidth="72" text="↩" />
+            <Button id="playerChannelsButton" translation="[0,70]" minWidth="72" text="☰" />
+            <Button id="playerFavButton" translation="[0,140]" minWidth="72" text="♥" />
+            <Button id="playerSizeButton" translation="[0,210]" minWidth="72" text="⛶" />
             <Button id="playerSubsButton" translation="[0,280]" minWidth="72" text="CC" />
-            <Button id="playerReplayButton" translation="[0,350]" minWidth="72" text="Replay" />
+            <Button id="playerReplayButton" translation="[0,350]" minWidth="72" text="↺" />
+            <Label id="playerRailTip" translation="[90,210]" width="280" height="36" text="" color="0xFFFFFFFF" font="font:SmallBoldSystemFont" />
         </Group>
 
         <Group id="loadingPanel" visible="false">
@@ -424,7 +425,8 @@
             <Label translation="[0,360]" width="1920" height="60" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
             <Label id="loadingSectionLabel" translation="[0,440]" width="1920" height="50" text="LIVE" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
             <Label id="loadingCopyLabel" translation="[0,500]" width="1920" height="40" text="Downloading the list …" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
-            <Label translation="[0,560]" width="1920" height="40" text="Press BACK to cancel" horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Label id="loadingPercentLabel" translation="[0,545]" width="1920" height="36" text="Working…" horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Label translation="[0,590]" width="1920" height="40" text="Press BACK to cancel" horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
             <Label id="loadingDeviceLabel" translation="[0,980]" width="1920" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
         </Group>
 
@@ -451,8 +453,34 @@
             <Button id="settingsPremiumButton" translation="[960,380]" text="Premium / Device" />
             <Button id="settingsPlayLastButton" translation="[400,430]" text="Play last channel: Off" />
             <Label translation="[400,500]" width="1120" height="36" text="Kids PIN lock. The MAC address is shown for identity and is not used as a lock." color="0x9DA8C6FF" font="font:SmallSystemFont" />
-            <Label id="settingsDeviceLabel" translation="[400,530]" width="1120" height="40" text="" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <QRCode id="settingsPlaylistQr" translation="[400,545]" width="160" height="160" pixel="4" visible="false" />
+            <Label translation="[580,560]" width="700" height="36" text="Add or update playlists" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Label id="settingsDeviceLabel" translation="[580,600]" width="700" height="40" text="" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
             <Button id="settingsCloseButton" translation="[860,820]" text="Close" />
+        </Group>
+
+        <Group id="detailsPanel" visible="false">
+            <Rectangle width="1920" height="1080" color="0x080B18F2" />
+            <Poster id="detailsPoster" translation="[120,180]" width="280" height="400" loadDisplayMode="scaleToFit" />
+            <Label id="detailsTitle" translation="[440,180]" width="1300" height="60" text="" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label id="detailsMeta" translation="[440,250]" width="1300" height="40" text="" color="0x9DA8C6FF" font="font:MediumSystemFont" />
+            <Label id="detailsPlot" translation="[440,300]" width="1300" height="160" text="" color="0xD7DEF2FF" wrap="true" font="font:SmallSystemFont" />
+            <Label id="detailsProgress" translation="[440,470]" width="1300" height="36" text="" color="0x59D5E6FF" font="font:SmallBoldSystemFont" />
+            <Button id="detailsContinueButton" translation="[440,530]" minWidth="220" text="Continue" />
+            <Button id="detailsBeginningButton" translation="[680,530]" minWidth="280" text="Play from beginning" />
+            <Button id="detailsFavouriteButton" translation="[980,530]" minWidth="220" text="Favourite" />
+            <Button id="detailsBackButton" translation="[1220,530]" minWidth="160" text="Back" />
+            <Label id="detailsDeviceLabel" translation="[0,980]" width="1920" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+        </Group>
+
+        <Group id="continuePanel" visible="false">
+            <Rectangle translation="[460,300]" width="1000" height="420" color="0x11172DFF" />
+            <Label translation="[460,330]" width="1000" height="60" text="Do you want to continue from where you left off?" horizAlign="center" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+            <Label id="continueTitleLabel" translation="[500,400]" width="920" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
+            <Label id="continueProgressLabel" translation="[500,445]" width="920" height="36" text="" horizAlign="center" color="0x59D5E6FF" font="font:SmallBoldSystemFont" />
+            <Button id="continueResumeButton" translation="[560,510]" minWidth="220" text="Continue" />
+            <Button id="continueBeginningButton" translation="[820,510]" minWidth="280" text="Play from beginning" />
+            <Button id="continueCloseButton" translation="[1140,510]" minWidth="160" text="Close" />
         </Group>
 
         <Group id="exitPanel" visible="false">

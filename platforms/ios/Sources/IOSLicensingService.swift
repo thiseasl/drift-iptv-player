@@ -22,6 +22,8 @@ final class IOSLicensingService: ObservableObject {
     @Published private(set) var activationURL: URL?
     @Published private(set) var qrImage: CGImage?
     @Published private(set) var isBusy = false
+    @Published private(set) var entitlementActive: Bool? = IOSLicensingService.storedEntitlementActive()
+    @Published private(set) var entitlementExpiresAt: Date? = IOSLicensingService.storedEntitlementExpiry()
 
     private struct Device: Decodable {
         let id: String
@@ -41,6 +43,14 @@ final class IOSLicensingService: ObservableObject {
         baseURL.hasPrefix("https://") &&
             !baseURL.contains("YOUR_PROJECT_REF") &&
             !anonKey.isEmpty
+    }
+
+    var playbackAllowed: Bool {
+        DriftEntitlementGate.playbackAllowed(
+            licensingConfigured: isConfigured,
+            active: entitlementActive,
+            expiresAt: entitlementExpiresAt
+        )
     }
 
     func persistAppMAC() {
@@ -164,6 +174,7 @@ final class IOSLicensingService: ObservableObject {
         guard let entitlement = response["entitlement"] as? [String: Any] else {
             throw LicensingError.invalidResponse
         }
+        persistEntitlement(entitlement)
         if entitlement["active"] as? Bool == true,
            entitlement["type"] as? String == "FREE_TRIAL" {
             return DriftUILanguage.text("trialActive")
@@ -172,6 +183,28 @@ final class IOSLicensingService: ObservableObject {
             return DriftUILanguage.format("premiumActive", entitlement["type"] as? String ?? "Premium")
         }
         return DriftUILanguage.text("freeTier")
+    }
+
+    private func persistEntitlement(_ entitlement: [String: Any]) {
+        let active = entitlement["active"] as? Bool ?? false
+        entitlementActive = active
+        UserDefaults.standard.set(active, forKey: "drift.entitlement.active")
+        if let raw = entitlement["expiresAt"] as? String, let date = DriftEntitlementGate.parseExpiry(raw) {
+            entitlementExpiresAt = date
+            UserDefaults.standard.set(raw, forKey: "drift.entitlement.expiresAt")
+        } else {
+            entitlementExpiresAt = nil
+            UserDefaults.standard.removeObject(forKey: "drift.entitlement.expiresAt")
+        }
+    }
+
+    private static func storedEntitlementActive() -> Bool? {
+        guard UserDefaults.standard.object(forKey: "drift.entitlement.active") != nil else { return nil }
+        return UserDefaults.standard.bool(forKey: "drift.entitlement.active")
+    }
+
+    private static func storedEntitlementExpiry() -> Date? {
+        DriftEntitlementGate.parseExpiry(UserDefaults.standard.string(forKey: "drift.entitlement.expiresAt"))
     }
 
     private func authSession() async throws -> String {

@@ -3,6 +3,38 @@ function rokuTrimWhitespace(value as String) as String
     return value.Trim()
 end function
 
+sub persistRokuEntitlement(section as Object, active as Boolean, expiresAt as String)
+    if section = invalid then return
+    if active then
+        section.Write("driftEntitlementActive", "true")
+    else
+        section.Write("driftEntitlementActive", "false")
+    end if
+    if expiresAt = invalid then expiresAt = ""
+    section.Write("driftEntitlementExpiresAt", expiresAt)
+    section.Flush()
+end sub
+
+function rokuPlaybackAllowed() as Boolean
+    config = invalid
+    if m.global <> invalid then
+        ' Licensing stays optional until public client values are injected.
+    end if
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return true
+    stored = section.Read("driftEntitlementActive")
+    if stored = invalid or stored = "" then return true
+    if stored = "false" then return false
+    expiresAt = section.Read("driftEntitlementExpiresAt")
+    if expiresAt <> invalid and expiresAt <> ""
+        expiry = CreateObject("roDateTime")
+        expiry.FromISO8601String(expiresAt)
+        now = CreateObject("roDateTime")
+        if expiry.AsSeconds() > 0 and expiry.AsSeconds() <= now.AsSeconds() then return false
+    end if
+    return true
+end function
+
 function rokuDefaultProfiles() as Object
     return [{ id: "default", name: "Default", kids: false }]
 end function
