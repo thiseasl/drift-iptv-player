@@ -113,7 +113,26 @@ button > * { pointer-events: none; }
 .loading-card { background: #101830; border-radius: 18px; padding: 28px; text-align: center; min-width: 280px; }
 .loading-progress { width: min(360px, 80vw); height: 10px; margin: 16px auto 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
 .loading-progress span { display: block; height: 100%; width: 18%; background: linear-gradient(90deg, #18a9c5, #426be0); animation: loading-slide 1.2s ease-in-out infinite; }
+.loading-progress.determinate span { animation: none; width: 0%; transform: none; }
 @keyframes loading-slide { 0% { transform: translateX(-40%); } 100% { transform: translateX(420%); } }
+.details-layout, .series-layout { display: flex; gap: 24px; align-items: flex-start; }
+.details-poster {
+  width: 220px; min-width: 180px; height: 320px; border-radius: 12px; background: #070b16 center/cover no-repeat;
+  display: grid; place-items: center; color: #9feaf1; font-size: 42px; font-weight: 800;
+}
+.details-copy { flex: 1; }
+.details-plot { max-height: 8.5em; overflow: auto; }
+.player-rail-tip {
+  position: absolute; left: 82px; top: 50%; transform: translateY(-50%);
+  margin: 0; padding: 8px 12px; border-radius: 10px; background: rgba(8,11,24,.88);
+  color: #fff; font-weight: 800; z-index: 6;
+}
+.player-rail-tip strong { color: #f5d76e; margin-left: 8px; }
+.player-seek {
+  position: absolute; left: 90px; right: 28px; bottom: 22px; display: flex; align-items: center; gap: 10px; z-index: 6;
+}
+.player-seek input { flex: 1; }
+.series-episode-watched { color: #1f9d55; font-weight: 800; margin-left: 8px; }
 .playing-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #1f9d55; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .preview-meta { display: flex; justify-content: space-between; align-items: center; }
 .language-choice.active { outline: 3px solid #f5d76e; background: #243056; }
@@ -144,6 +163,9 @@ button > * { pointer-events: none; }
 .player-rail button {
   width: 52px; height: 52px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
   background: rgba(8,11,24,.82); color: #fff; font-size: 18px;
+}
+.player-rail button:focus, .player-rail button.active {
+  outline: 3px solid #f5d76e; background: #f5d76e; color: #081018;
 }
 .player-modal { position: relative; }
 #app.home-mode .topbar { display: none; }

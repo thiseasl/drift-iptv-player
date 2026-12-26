@@ -68,6 +68,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import com.drift.iptvplayer.R
+import com.drift.iptvplayer.ui.common.DriftPlayerRail
 import com.drift.iptvplayer.ui.theme.IptvPalette
 
 @UnstableApi
@@ -114,6 +115,11 @@ fun PlayerScreen(
     onExitOnError: () -> Unit,
     onPlayNextEpisodeNow: () -> Unit,
     onCancelNextEpisode: () -> Unit,
+    favorite: Boolean = false,
+    onReturn: () -> Unit = {},
+    onOpenChannelList: () -> Unit = {},
+    onToggleFavorite: () -> Unit = {},
+    onCycleAspect: () -> Unit = {},
 ) {
     var playerViewHandle by remember { mutableStateOf<PlayerView?>(null) }
     Box(
@@ -272,6 +278,26 @@ fun PlayerScreen(
                     onInteraction = onControlsInteraction,
                 )
             }
+        }
+
+        AnimatedVisibility(
+            visible = controls != null,
+            enter = fadeIn(tween(160)),
+            exit = fadeOut(tween(220)),
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp),
+        ) {
+            DriftPlayerRail(
+                isLive = controls?.isLive == true,
+                favorite = favorite,
+                onReturn = onReturn,
+                onChannels = onOpenChannelList,
+                onFavourite = onToggleFavorite,
+                onVideoSize = onCycleAspect,
+                onReplay = {
+                    if (controls?.isLive == true) onStartOver() else onFromStart()
+                },
+                onSubtitles = onOpenTracks,
+            )
         }
 
         // Live-TV channel list — left-hand side, full height.

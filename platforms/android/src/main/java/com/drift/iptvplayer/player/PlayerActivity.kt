@@ -19,6 +19,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -65,6 +67,7 @@ import com.drift.iptvplayer.data.db.WatchProgressEntity
 import com.drift.iptvplayer.data.db.WatchedEpisodeEntity
 import com.drift.iptvplayer.data.remote.HttpClient
 import com.drift.iptvplayer.data.db.toDomain
+import com.drift.iptvplayer.ui.settings.DriftPremiumSection
 import com.drift.iptvplayer.ui.theme.IptvTheme
 
 @OptIn(UnstableApi::class)
@@ -120,6 +123,7 @@ class PlayerActivity : ComponentActivity() {
     private var statsOverlayVisible by mutableStateOf(false)
     private var statsSnapshot by mutableStateOf<StatsSnapshot?>(null)
     private var aspectMode by mutableStateOf(AspectMode.FIT)
+    private var currentFavorite by mutableStateOf(false)
     private var playbackSpeed by mutableStateOf(1.0f)
     private var tracksSnapshot by mutableStateOf(TracksSnapshot())
     private var subtitleDelayMs by mutableStateOf(0L)
@@ -206,6 +210,28 @@ class PlayerActivity : ComponentActivity() {
 
         if (intent.getStringExtra(EXTRA_CHANNEL_ID) == null) { finish(); return }
 
+        val licensing = IptvApp.get().driftLicensing
+        if (!licensing.playbackAllowed()) {
+            setContent {
+                IptvTheme {
+                    androidx.compose.foundation.layout.Column(
+                        modifier = androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .padding(24.dp),
+                    ) {
+                        androidx.compose.material3.Text(
+                            "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this device.",
+                        )
+                        DriftPremiumSection()
+                        androidx.compose.material3.Button(onClick = { finish() }) {
+                            androidx.compose.material3.Text("Back")
+                        }
+                    }
+                }
+            }
+            return
+        }
+
         setContent {
             IptvTheme {
                 androidx.compose.foundation.layout.Box(modifier = androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -269,6 +295,10 @@ class PlayerActivity : ComponentActivity() {
                             onSelectChannelGroup = ::selectChannelGroup,
                             onZapFromList = ::zapFromList,
                             onPlayerViewReady = { view -> playerViewRef = view },
+                            favorite = currentFavorite,
+                            onReturn = { finish() },
+                            onToggleFavorite = ::toggleCurrentFavorite,
+                            onCycleAspect = ::cycleAspectMode,
                         )
                     } else {
                         PlayerScreen(
@@ -355,6 +385,11 @@ class PlayerActivity : ComponentActivity() {
                                 nextEpisodeInfo = null
                                 nextEpisodeCancelled = true
                             },
+                            favorite = currentFavorite,
+                            onReturn = { finish() },
+                            onOpenChannelList = ::openChannelList,
+                            onToggleFavorite = ::toggleCurrentFavorite,
+                            onCycleAspect = ::cycleAspectMode,
                         )
                     }
                     com.drift.iptvplayer.ui.reminders.ReminderHost(onWatch = ::zapToChannelId)
@@ -800,6 +835,7 @@ class PlayerActivity : ComponentActivity() {
         currentIndex = index
         currentChannelType = channel.type
         currentItemId = channel.id
+        refreshFavoriteState(channel.id)
         droppedFrames = 0
         errorOverlay = null
         // Channel change resets the auto-retry budget: a dead stream on the previous
@@ -865,6 +901,34 @@ class PlayerActivity : ComponentActivity() {
     }
 
     /** Replays the programme that is on now from its start, via the channel's archive. */
+    private fun refreshFavoriteState(channelId: String) {
+        lifecycleScope.launch {
+            val ids = withContext(Dispatchers.IO) {
+                dao.observeFavoriteIds(IptvApp.get().activeProfileId.value).first()
+            }
+            if (currentItemId == channelId) currentFavorite = channelId in ids
+        }
+    }
+
+    private fun toggleCurrentFavorite() {
+        val id = currentItemId ?: return
+        lifecycleScope.launch {
+            val profileId = IptvApp.get().activeProfileId.value
+            withContext(Dispatchers.IO) {
+                if (currentFavorite) dao.removeFavorite(profileId, id) else dao.addFavorite(profileId, id)
+            }
+            currentFavorite = !currentFavorite
+        }
+    }
+
+    private fun cycleAspectMode() {
+        aspectMode = when (aspectMode) {
+            AspectMode.FIT -> AspectMode.FILL
+            AspectMode.FILL -> AspectMode.ZOOM
+            AspectMode.ZOOM -> AspectMode.FIT
+        }
+    }
+
     private fun startOver() {
         val live = channels.getOrNull(currentIndex)?.takeIf { it.type == ContentType.TV } ?: return
         val programme = liveProgramme ?: return

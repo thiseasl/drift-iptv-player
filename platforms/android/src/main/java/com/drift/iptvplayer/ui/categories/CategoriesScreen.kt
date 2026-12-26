@@ -37,8 +37,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
@@ -78,7 +80,12 @@ import com.drift.iptvplayer.ui.channels.ChannelsUiState
 import com.drift.iptvplayer.ui.channels.PosterCard
 import com.drift.iptvplayer.ui.common.DriftDeviceIdFooter
 import com.drift.iptvplayer.ui.common.DriftExitConfirm
+import com.drift.iptvplayer.ui.common.DriftIconSidebar
+import com.drift.iptvplayer.ui.common.DriftLanguageGrid
 import com.drift.iptvplayer.ui.common.DriftLoadingOverlay
+import com.drift.iptvplayer.ui.common.DriftSearchKeyboard
+import com.drift.iptvplayer.ui.common.DriftSettingsModal
+import com.drift.iptvplayer.ui.common.DriftSidebarActions
 import com.drift.iptvplayer.ui.common.formatEpgClock
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.FocusStyle
@@ -109,8 +116,19 @@ fun CategoriesScreen(
     val state by vm.state.collectAsState()
     var showExitConfirm by remember { mutableStateOf(false) }
     var searchOpen by remember { mutableStateOf(false) }
+    var showSettingsModal by remember { mutableStateOf(false) }
+    var showLanguageGrid by remember { mutableStateOf(false) }
+    var showHelp by remember { mutableStateOf(false) }
+    val kidsMode by IptvApp.get().kidsMode.collectAsState()
+    val pinSet by IptvApp.get().settings.parentalPinSet.collectAsState(initial = false)
+    val uiLanguage by IptvApp.get().settings.uiLanguage.collectAsState(initial = "en")
+    val languageContext = LocalContext.current
+    val scope = rememberCoroutineScope()
     BackHandler(enabled = true) {
         when {
+            showSettingsModal -> showSettingsModal = false
+            showLanguageGrid -> showLanguageGrid = false
+            showHelp -> showHelp = false
             showExitConfirm -> showExitConfirm = false
             searchOpen || state.searchQuery.isNotBlank() -> {
                 searchOpen = false
@@ -137,29 +155,29 @@ fun CategoriesScreen(
 
     Box(Modifier.fillMaxSize().background(IptvPalette.BackgroundDeep)) {
         Row(modifier = Modifier.fillMaxSize()) {
-            Column(
-                modifier = Modifier
-                    .width(72.dp)
-                    .fillMaxHeight()
-                    .background(Color(0xFF050814))
-                    .padding(vertical = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                RailIcon(Icons.Filled.Home, "Dashboard", false, onBack)
-                RailIcon(Icons.Filled.Movie, "Movies", type == ContentType.MOVIE) { onOpenType(ContentType.MOVIE, false) }
-                RailIcon(Icons.Filled.VideoLibrary, "Series", type == ContentType.SERIES) { onOpenType(ContentType.SERIES, false) }
-                RailIcon(Icons.Filled.LiveTv, "Live", type == ContentType.TV && !radiosOnly) { onOpenType(ContentType.TV, false) }
-                RailIcon(Icons.Filled.Radio, "Radio", radiosOnly) { onOpenType(ContentType.TV, true) }
-                RailIcon(Icons.Filled.Favorite, "Favourites", state.selected == ChannelsUiState.FAVORITES || state.selected == ChannelsUiState.MY_LIST) {
-                    vm.select(if (type == ContentType.TV) ChannelsUiState.FAVORITES else ChannelsUiState.MY_LIST)
-                }
-                RailIcon(Icons.Filled.Search, "Search", searchOpen) { searchOpen = true }
-                RailIcon(Icons.Outlined.Info, "Guide", false, onOpenGuide)
-                RailIcon(Icons.Filled.Settings, "Settings", false, onOpenSettings)
-                Spacer(Modifier.weight(1f))
-                RailIcon(Icons.Filled.PowerSettingsNew, "Exit", false) { showExitConfirm = true }
-            }
+            DriftIconSidebar(
+                actions = DriftSidebarActions(
+                    onDashboard = onBack,
+                    onFavourites = {
+                        vm.select(if (type == ContentType.TV) ChannelsUiState.FAVORITES else ChannelsUiState.MY_LIST)
+                    },
+                    onFullScreen = {
+                        state.items.firstOrNull { it.streamUrl != null }?.let { channel ->
+                            onOpen(channel, state.items.filter { it.streamUrl != null })
+                        }
+                    },
+                    onLock = onOpenSettings,
+                    onSearch = { searchOpen = true },
+                    onVoiceSearch = { searchOpen = true },
+                    onReload = vm::refresh,
+                    onSettings = { showSettingsModal = true },
+                    onInformation = { showHelp = true },
+                    onExit = { showExitConfirm = true },
+                    favouritesSelected = state.selected == ChannelsUiState.FAVORITES || state.selected == ChannelsUiState.MY_LIST,
+                    searchSelected = searchOpen,
+                    locked = kidsMode && pinSet,
+                ),
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -189,12 +207,9 @@ fun CategoriesScreen(
                 }
                 if (searchOpen || state.searchQuery.isNotBlank()) {
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = vm::setSearchQuery,
-                        label = { androidx.compose.material3.Text(stringResource(R.string.mobile_search_catalogue)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
+                    DriftSearchKeyboard(
+                        query = state.searchQuery,
+                        onQueryChange = vm::setSearchQuery,
                     )
                 }
                 Spacer(Modifier.height(10.dp))
@@ -342,6 +357,50 @@ fun CategoriesScreen(
         }
         if (showExitConfirm) {
             DriftExitConfirm(onStay = { showExitConfirm = false }, onExit = onExit)
+        }
+        if (showSettingsModal) {
+            DriftSettingsModal(
+                onClose = { showSettingsModal = false },
+                onLanguage = { showLanguageGrid = true },
+                onChangePlaylist = {
+                    showSettingsModal = false
+                    onOpenSettings()
+                },
+                onPremium = {
+                    showSettingsModal = false
+                    onOpenSettings()
+                },
+            )
+        }
+        if (showLanguageGrid) {
+            DriftLanguageGrid(
+                selected = uiLanguage,
+                onSelect = { code ->
+                    scope.launch {
+                        IptvApp.get().settings.setUiLanguage(code)
+                        (languageContext as? android.app.Activity)?.recreate()
+                    }
+                },
+                onClose = { showLanguageGrid = false },
+            )
+        }
+        if (showHelp) {
+            Box(
+                modifier = Modifier.fillMaxSize().background(Color(0xCC080B18)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(520.dp)
+                        .background(IptvPalette.SurfaceElevated, RoundedCornerShape(18.dp))
+                        .padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    androidx.tv.material3.Text("DRIFT Help", color = Color.White)
+                    androidx.tv.material3.Text(stringResource(R.string.settings_help_body), color = IptvPalette.TextSecondary)
+                    Button(onClick = { showHelp = false }) { androidx.tv.material3.Text("Close") }
+                }
+            }
         }
     }
 }

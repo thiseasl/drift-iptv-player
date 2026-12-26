@@ -28,14 +28,15 @@ class M3uFilePlaylistRepositoryTest {
 
             assertEquals(2, snapshot.channels.size)
             assertEquals(listOf(ContentType.TV, ContentType.MOVIE), snapshot.channels.map { it.type })
+            assertEquals(ImportProgress.Stage.Downloading, progress.first().stage)
+            assertTrue(progress.any { it.stage == ImportProgress.Stage.Downloading && it.totalBytes != null && it.bytesRead == it.totalBytes })
             assertEquals(
                 listOf(
-                    ImportProgress(ImportProgress.Stage.Downloading, 0),
                     ImportProgress(ImportProgress.Stage.Live, 1),
                     ImportProgress(ImportProgress.Stage.Movies, 1),
                     ImportProgress(ImportProgress.Stage.Series, 0),
                 ),
-                progress,
+                progress.filter { it.stage != ImportProgress.Stage.Downloading },
             )
         } finally {
             file.delete()

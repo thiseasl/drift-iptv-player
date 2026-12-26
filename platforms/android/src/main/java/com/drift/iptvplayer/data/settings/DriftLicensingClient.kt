@@ -168,24 +168,60 @@ class DriftLicensingClient(context: Context) {
     }
 
     fun entitlementSummary(): String {
+        val snapshot = refreshEntitlement()
+        return if (snapshot.active && snapshot.type == "FREE_TRIAL") {
+            appContext.getString(R.string.premium_trial_active)
+        } else if (snapshot.active) {
+            appContext.getString(R.string.premium_active_type, snapshot.type)
+        } else {
+            appContext.getString(R.string.premium_free_tier)
+        }
+    }
+
+    fun refreshEntitlement(): DriftEntitlementSnapshot {
         val device = registerDevice()
         val result = function(
             "entitlement-snapshot",
             JSONObject().put("deviceId", device.databaseId),
         )
         val entitlement = result.getJSONObject("entitlement")
-        return if (entitlement.optBoolean("active") && entitlement.optString("type") == "FREE_TRIAL") {
-            appContext.getString(R.string.premium_trial_active)
-        } else if (entitlement.optBoolean("active")) {
-            appContext.getString(R.string.premium_active_type, entitlement.optString("type"))
-        } else {
-            appContext.getString(R.string.premium_free_tier)
-        }
+        val snapshot = DriftEntitlementSnapshot(
+            type = entitlement.optString("type").ifBlank { "FREE" },
+            active = entitlement.optBoolean("active"),
+            expiresAt = entitlement.optString("expiresAt").takeIf { it.isNotBlank() && it != "null" },
+        )
+        persistSnapshot(snapshot)
+        return snapshot
+    }
+
+    fun cachedEntitlement(): DriftEntitlementSnapshot? {
+        val raw = preferences.getString(KEY_ENTITLEMENT, null) ?: return null
+        val parsed = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        return DriftEntitlementSnapshot(
+            type = parsed.optString("type").ifBlank { "FREE" },
+            active = parsed.optBoolean("active"),
+            expiresAt = parsed.optString("expiresAt").takeIf { it.isNotBlank() && it != "null" },
+        )
+    }
+
+    fun playbackAllowed(): Boolean =
+        DriftEntitlementGate.playbackAllowed(isConfigured(), cachedEntitlement())
+
+    private fun persistSnapshot(snapshot: DriftEntitlementSnapshot) {
+        preferences.edit().putString(
+            KEY_ENTITLEMENT,
+            JSONObject()
+                .put("type", snapshot.type)
+                .put("active", snapshot.active)
+                .put("expiresAt", snapshot.expiresAt ?: JSONObject.NULL)
+                .toString(),
+        ).apply()
     }
 
     private companion object {
         const val PREFERENCES = "drift_licensing_v1"
         const val KEY_INSTALLATION_ID = "installation_id"
         const val KEY_AUTH_SESSION = "encrypted_auth_session"
+        const val KEY_ENTITLEMENT = "entitlement_snapshot_v1"
     }
 }

@@ -184,6 +184,10 @@ class CategoriesViewModel : ViewModel() {
         searchQuery.value = query
     }
 
+    fun refresh() {
+        app.appScope.launch { app.refreshUseCase(force = true) }
+    }
+
     fun toggleFavorite(channelId: String) {
         viewModelScope.launch {
             val profile = profileId.value

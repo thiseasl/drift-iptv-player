@@ -15,6 +15,7 @@ private struct PlaylistChannel: Identifiable, Sendable {
     let streamURL: URL?
     let contentType: String
     let logoURL: URL?
+    var trailerURL: URL? = nil
 }
 
 struct ContentView: View {
@@ -67,6 +68,9 @@ struct ContentView: View {
     @State private var selectedSeries: XtreamSeriesItem?
     @State private var resumeEpisodeID: String?
     @State private var isLoading = false
+    @State private var loadGeneration = 0
+    @State private var loadingDetail = "Downloading the list …"
+    @State private var loadingFraction: Double?
     @State private var showPremiumActivation = false
     @State private var showHelp = false
     @State private var errorMessage: String?
@@ -86,6 +90,8 @@ struct ContentView: View {
     @State private var showSettingsModal = false
     @State private var showLibrarySearch = false
     @State private var selectedMovie: PlaylistChannel?
+    @State private var movieDetailsPlot: String?
+    @State private var movieDetailsTrailerURL: URL?
     @State private var playerResumeOverride: Double?
     @State private var playLastChannel = UserDefaults.standard.bool(forKey: "drift.ios.playLastChannel")
     @State private var searchWithinCategory = UserDefaults.standard.bool(forKey: "drift.ios.searchWithinCategory")
@@ -491,13 +497,17 @@ struct ContentView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
         .overlay {
             if isLoading {
                 IOSLoadingOverlay(
                     sectionTitle: selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE",
-                    detail: channels.isEmpty ? "Downloading the list …" : "Reading the list …",
-                    onCancel: { isLoading = false }
+                    detail: loadingDetail,
+                    fraction: loadingFraction,
+                    onCancel: cancelLoading
                 )
             }
         }
@@ -580,7 +590,10 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
         .foregroundStyle(.white)
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
         .onAppear {
             if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("--ui-testing") })
                 || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
@@ -637,7 +650,10 @@ struct ContentView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
         .foregroundStyle(.white)
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
     }
 
     private var iosLibraryChrome: some View {
@@ -727,7 +743,10 @@ struct ContentView: View {
                                 ForEach(Array(filteredChannels.enumerated()), id: \.element.id) { index, channel in
                                     Button {
                                         previewChannelID = channel.id
-                                        if let url = channel.streamURL {
+                                        if !licensing.playbackAllowed {
+                                            showPremiumActivation = true
+                                            errorMessage = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this device."
+                                        } else if let url = channel.streamURL {
                                             previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
                                             previewPlayer.play()
                                         }
@@ -798,7 +817,10 @@ struct ContentView: View {
                                 }
                                 HStack {
                                     Button("Mini player") {
-                                        if let url = preview.streamURL {
+                                        if !licensing.playbackAllowed {
+                                            showPremiumActivation = true
+                                            errorMessage = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this device."
+                                        } else if let url = preview.streamURL {
                                             previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
                                             previewPlayer.play()
                                         }
@@ -857,8 +879,9 @@ struct ContentView: View {
             if isLoading {
                 IOSLoadingOverlay(
                     sectionTitle: selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE",
-                    detail: "Downloading the list …",
-                    onCancel: { isLoading = false }
+                    detail: loadingDetail,
+                    fraction: loadingFraction,
+                    onCancel: cancelLoading
                 )
             }
         }
@@ -921,11 +944,15 @@ struct ContentView: View {
                     logoURL: channel.logoURL
                 )
             } else if channel.streamURL != nil {
+                movieDetailsPlot = nil
+                movieDetailsTrailerURL = channel.trailerURL
                 selectedMovie = channel
             }
             return
         }
         if channel.contentType == "MOVIE" {
+            movieDetailsPlot = nil
+            movieDetailsTrailerURL = channel.trailerURL
             selectedMovie = channel
             return
         }
@@ -1688,7 +1715,9 @@ struct ContentView: View {
                 Text(DriftUILanguage.text("deletePlaylistBody"))
             }
             .fullScreenCover(item: $selectedChannel, onDismiss: { playerResumeOverride = nil }) { channel in
-                if let url = channel.streamURL {
+                if !licensing.playbackAllowed {
+                    IOSPremiumActivationView()
+                } else if let url = channel.streamURL {
                     PlayerSheet(
                         url: url,
                         title: channel.name,
@@ -1707,6 +1736,8 @@ struct ContentView: View {
                     title: movie.name,
                     category: movie.groupTitle ?? "Movies",
                     logoURL: movie.logoURL,
+                    plot: movieDetailsPlot,
+                    trailerURL: movieDetailsTrailerURL ?? movie.trailerURL,
                     progressFraction: {
                         guard let progress = watchProgress[movie.id], progress.duration > 0 else { return nil }
                         return progress.position / progress.duration
@@ -1722,9 +1753,17 @@ struct ContentView: View {
                         selectedMovie = nil
                         selectedChannel = movie
                     },
+                    onTrailer: {
+                        if let url = movieDetailsTrailerURL ?? movie.trailerURL {
+                            UIApplication.shared.open(url)
+                        }
+                    },
                     onFavourite: { toggleFavorite(movie.id) },
                     onBack: { selectedMovie = nil }
                 )
+                .task(id: movie.id) {
+                    await loadMovieDetails(movie)
+                }
             }
             .sheet(item: $selectedSeries, onDismiss: { resumeEpisodeID = nil }) { series in
                 SeriesEpisodesSheet(
@@ -1868,7 +1907,8 @@ struct ContentView: View {
                 deviceCode: licensing.deviceCode,
                 macAddress: licensing.appMAC,
                 licenceStatus: licensing.status,
-                qrImage: iosQRImage(licensing.deviceCode),
+                playlistQR: iosQRImage(licensing.deviceCode),
+                pinQR: iosQRImage("DRIFT PIN · \(licensing.deviceCode)"),
                 autoRefreshEnabled: $autoRefreshEnabled,
                 playLastChannel: $playLastChannel,
                 searchWithinCategory: $searchWithinCategory,
@@ -1998,10 +2038,34 @@ struct ContentView: View {
     }
 
     @MainActor
-    private func connectXtream() async {
+    private func cancelLoading() {
+        loadGeneration += 1
+        isLoading = false
+        loadingFraction = nil
+    }
+
+    @MainActor
+    private func beginLoad(detail: String) -> Int {
+        loadGeneration += 1
+        loadingDetail = detail
+        loadingFraction = nil
         isLoading = true
+        return loadGeneration
+    }
+
+    @MainActor
+    private func finishLoad(_ generation: Int) {
+        if generation == loadGeneration {
+            isLoading = false
+            loadingFraction = nil
+        }
+    }
+
+    @MainActor
+    private func connectXtream() async {
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
 
         do {
             let service = try XtreamService(
@@ -2009,7 +2073,10 @@ struct ContentView: View {
                 username: xtreamUsername,
                 password: xtreamPassword
             )
+            loadingDetail = "Reading the list …"
             let result = try await service.loadLiveCatalogue()
+            guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
             catalogueMode = "Live"
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
@@ -2042,9 +2109,9 @@ struct ContentView: View {
 
     @MainActor
     private func loadXtreamMovies() async {
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
 
         do {
             let service = try XtreamService(
@@ -2052,7 +2119,10 @@ struct ContentView: View {
                 username: xtreamUsername,
                 password: xtreamPassword
             )
+            loadingDetail = "Reading the list …"
             let movies = try await service.loadVodCatalogue()
+            guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
             replaceChannels(ofType: "MOVIE", with: movies.map { item in
@@ -2086,10 +2156,28 @@ struct ContentView: View {
     }
 
     @MainActor
+    private func loadMovieDetails(_ movie: PlaylistChannel) async {
+        movieDetailsPlot = nil
+        movieDetailsTrailerURL = movie.trailerURL
+        guard movie.id.hasPrefix("xt-movie:"),
+              let service = makeXtreamService() else { return }
+        let streamID = String(movie.id.dropFirst("xt-movie:".count))
+        guard !streamID.isEmpty else { return }
+        do {
+            let info = try await service.loadVodInfo(streamID: streamID)
+            guard selectedMovie?.id == movie.id else { return }
+            movieDetailsPlot = info.plot
+            movieDetailsTrailerURL = info.trailerURL ?? movie.trailerURL
+        } catch {
+            movieDetailsTrailerURL = movie.trailerURL
+        }
+    }
+
+    @MainActor
     private func loadXtreamSeries() async {
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
 
         do {
             let service = try XtreamService(
@@ -2097,7 +2185,10 @@ struct ContentView: View {
                 username: xtreamUsername,
                 password: xtreamPassword
             )
+            loadingDetail = "Reading the list …"
             let series = try await service.loadSeriesCatalogue()
+            guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
             replaceChannels(ofType: "SERIES", with: series.map { item in
@@ -2262,7 +2353,7 @@ struct ContentView: View {
     @MainActor
     private func importPlaylistFile(from selectedURL: URL) {
         Task {
-            isLoading = true
+            let generation = beginLoad(detail: "Reading the list …")
             errorMessage = nil
             do {
                 // Playlist files can be large. Keep document-provider reads, UTF-8
@@ -2311,10 +2402,10 @@ struct ContentView: View {
                 }
                 localPlaylistFileName = fileName
                 sourceType = "M3UFile"
-                isLoading = false
+                finishLoad(generation)
                 await loadPlaylist()
             } catch {
-                isLoading = false
+                finishLoad(generation)
                 errorMessage = error.localizedDescription
             }
         }
@@ -2331,13 +2422,15 @@ struct ContentView: View {
             }
         }
 
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
 
         do {
             let data: Data
             if isLocalFile {
+                loadingDetail = "Reading the list …"
+                loadingFraction = nil
                 guard !localPlaylistFileName.isEmpty else { throw PlaylistLoadError.missingLocalFile }
                 let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
                 let fileURL = documents.appendingPathComponent("playlist-imports", isDirectory: true)
@@ -2355,8 +2448,20 @@ struct ContentView: View {
             } else {
                 guard let url = URL(string: trimmed) else { throw PlaylistLoadError.invalidURL }
                 // Stream to a temporary file with a hard transfer-time byte ceiling.
-                let (temporaryFile, response) = try await BoundedPlaylistDownloader.download(from: url)
+                let (temporaryFile, response) = try await BoundedPlaylistDownloader.download(from: url) { received, expected in
+                    Task { @MainActor in
+                        guard generation == self.loadGeneration else { return }
+                        if expected > 0 {
+                            self.loadingFraction = min(0.99, Double(received) / Double(expected))
+                            self.loadingDetail = "Downloading the list … \(Int((self.loadingFraction ?? 0) * 100))%"
+                        } else {
+                            self.loadingFraction = nil
+                            self.loadingDetail = "Downloading the list … \(received / 1024) KB"
+                        }
+                    }
+                }
                 defer { try? FileManager.default.removeItem(at: temporaryFile) }
+                guard generation == loadGeneration else { return }
                 guard let http = response as? HTTPURLResponse,
                       (200..<300).contains(http.statusCode) else {
                     throw PlaylistLoadError.invalidResponse
@@ -2370,6 +2475,8 @@ struct ContentView: View {
                 throw PlaylistLoadError.invalidEncoding
             }
 
+            loadingDetail = "Reading the list …"
+            loadingFraction = nil
             // Parse and map large catalogues away from the main actor to keep navigation responsive.
             let mapped = await Task.detached(priority: .userInitiated) {
                 M3uParser.shared.parse(content: text).map { item in
@@ -2385,10 +2492,12 @@ struct ContentView: View {
                 }
             }.value
 
+            guard generation == loadGeneration else { return }
             guard !mapped.isEmpty else {
                 throw PlaylistLoadError.emptyPlaylist
             }
 
+            loadingDetail = "Organising the list…"
             channels = mapped
             catalogueMode = "Playlist"
             selectedPlaylistType = "All"
@@ -2974,6 +3083,21 @@ private struct PlayerSheet: View {
     }
 
     private func startPlayback(resetRetryBudget: Bool = false) {
+        let configured = (Bundle.main.object(forInfoDictionaryKey: "DRIFT_SUPABASE_URL") as? String ?? "").hasPrefix("https://")
+            && !((Bundle.main.object(forInfoDictionaryKey: "DRIFT_SUPABASE_URL") as? String ?? "").contains("YOUR_PROJECT_REF"))
+            && !((Bundle.main.object(forInfoDictionaryKey: "DRIFT_SUPABASE_ANON_KEY") as? String ?? "").isEmpty)
+        let storedActive: Bool? = UserDefaults.standard.object(forKey: "drift.entitlement.active") == nil
+            ? nil
+            : UserDefaults.standard.bool(forKey: "drift.entitlement.active")
+        if !DriftEntitlementGate.playbackAllowed(
+            licensingConfigured: configured,
+            active: storedActive,
+            expiresAt: DriftEntitlementGate.parseExpiry(UserDefaults.standard.string(forKey: "drift.entitlement.expiresAt"))
+        ) {
+            playbackError = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this device."
+            isPlaying = false
+            return
+        }
         if resetRetryBudget {
             retryCount = 0
             retryTask?.cancel()

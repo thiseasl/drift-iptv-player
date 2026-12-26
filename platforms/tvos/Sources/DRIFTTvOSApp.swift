@@ -16,6 +16,7 @@ private struct TVPlaylistEntry: Identifiable {
     let streamURL: URL?
     let seriesID: String?
     let logoURL: URL?
+    var trailerURL: URL? = nil
 }
 
 private enum TVSourceMode: String, CaseIterable, Identifiable {
@@ -112,6 +113,9 @@ struct TVHomeView: View {
     @State private var subtitleSelectionGroup: AVMediaSelectionGroup?
     @State private var mediaSelectionGeneration = 0
     @State private var isLoading = false
+    @State private var loadGeneration = 0
+    @State private var loadingDetail = "Downloading the list …"
+    @State private var loadingFraction: Double?
     @State private var errorMessage: String?
     @State private var showHelp = false
     @State private var connectionStatus: String?
@@ -127,6 +131,10 @@ struct TVHomeView: View {
     @State private var previewPlayer = AVPlayer()
     @State private var librarySection = "Live"
     @State private var showLibrarySearch = false
+    @State private var detailsEntry: TVPlaylistEntry?
+    @State private var detailsPlot: String?
+    @State private var detailsTrailerURL: URL?
+    @State private var continuePromptEntry: TVPlaylistEntry?
     @StateObject private var licensing = AppleLicensingService(platform: "tvos")
     @State private var subtitleURL = ""
     @State private var externalSubtitleCues: [DriftSubtitleParser.Cue] = []
@@ -221,7 +229,10 @@ struct TVHomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
     }
 
     private func tvLibraryNavButton(_ title: String, action: @escaping () -> Void) -> some View {
@@ -294,7 +305,10 @@ struct TVHomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
     }
 
     var body: some View {
@@ -461,7 +475,7 @@ struct TVHomeView: View {
                                 } else if let seriesID = entry.seriesID {
                                     Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
                                 } else {
-                                    play(entry)
+                                    openTVItem(entry)
                                 }
                             } label: {
                                 HStack(spacing: 18) {
@@ -548,15 +562,19 @@ struct TVHomeView: View {
             .fullScreenCover(item: $selectedEntry, onDismiss: stopPlayback) { entry in
                 HStack(spacing: 0) {
                 VStack(spacing: 14) {
-                    TVPlayerRailButton(icon: "arrow.uturn.backward", tooltip: "Return") { selectedEntry = nil }
-                    TVPlayerRailButton(icon: "list.bullet", tooltip: "Channels") { selectedEntry = nil }
+                    TVPlayerRailButton(icon: "arrow.uturn.backward", tooltip: "Return", selected: true) { selectedEntry = nil }
+                    if !isVOD(entry) {
+                        TVPlayerRailButton(icon: "list.bullet", tooltip: "Channels") { selectedEntry = nil }
+                    }
                     TVPlayerRailButton(icon: "heart", tooltip: "Favourites") { toggleFavorite(entry) }
                     TVPlayerRailButton(icon: "rectangle.arrowtriangle.2.inward", tooltip: "Video size") {
                         videoGravity = videoGravity == .resizeAspect ? .resizeAspectFill : .resizeAspect
                     }
-                    TVPlayerRailButton(icon: "captions.bubble", tooltip: "Subtitles") {
-                        if let subtitleSelectionGroup, let option = subtitleSelectionGroup.options.first {
-                            player?.currentItem?.select(option, in: subtitleSelectionGroup)
+                    if isVOD(entry) {
+                        TVPlayerRailButton(icon: "captions.bubble", tooltip: "Subtitles") {
+                            if let subtitleSelectionGroup, let option = subtitleSelectionGroup.options.first {
+                                player?.currentItem?.select(option, in: subtitleSelectionGroup)
+                            }
                         }
                     }
                     TVPlayerRailButton(icon: "gobackward", tooltip: "Replay") {
@@ -566,8 +584,9 @@ struct TVHomeView: View {
                     Spacer()
                 }
                 .padding(.vertical, 24)
-                .frame(width: 110)
-                .background(Color.black.opacity(0.55))
+                .padding(.horizontal, 12)
+                .background(Color.black.opacity(0.45), in: Capsule())
+                .padding(.leading, 18)
                 VStack(spacing: 18) {
                     HStack {
                         Text(entry.name).font(.headline)
@@ -777,6 +796,69 @@ struct TVHomeView: View {
             .padding(36)
             .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
         }
+        if let detailsEntry {
+            TVMovieDetailsView(
+                title: detailsEntry.name,
+                category: detailsEntry.category,
+                logoURL: detailsEntry.logoURL,
+                plot: detailsPlot,
+                trailerURL: detailsTrailerURL ?? detailsEntry.trailerURL,
+                progressSeconds: watchProgressSeconds[favoriteKey(for: detailsEntry)],
+                isFavorite: favoriteIDs.contains(favoriteKey(for: detailsEntry)),
+                onContinue: {
+                    let entry = detailsEntry
+                    self.detailsEntry = nil
+                    play(entry)
+                },
+                onPlayBeginning: {
+                    let entry = detailsEntry
+                    self.detailsEntry = nil
+                    play(entry, fromBeginning: true)
+                },
+                onTrailer: {
+                    if let url = detailsTrailerURL ?? detailsEntry.trailerURL {
+                        UIApplication.shared.open(url)
+                    }
+                },
+                onFavourite: { toggleFavorite(detailsEntry) },
+                onBack: { self.detailsEntry = nil }
+            )
+            .task(id: detailsEntry.id) {
+                await loadTVMovieDetails(detailsEntry)
+            }
+        }
+        if let continuePromptEntry {
+            TVContinueDialog(
+                title: continuePromptEntry.name,
+                progressSeconds: watchProgressSeconds[favoriteKey(for: continuePromptEntry)] ?? 0,
+                onContinue: {
+                    let entry = continuePromptEntry
+                    self.continuePromptEntry = nil
+                    play(entry)
+                },
+                onPlayBeginning: {
+                    let entry = continuePromptEntry
+                    self.continuePromptEntry = nil
+                    play(entry, fromBeginning: true)
+                },
+                onClose: { self.continuePromptEntry = nil }
+            )
+        }
+        if showLibrarySearch {
+            TVSearchOverlay(
+                searchText: $searchText,
+                results: tvSearchResults,
+                previewTitle: tvSearchResults.first?.title,
+                onSelect: { id in
+                    if let entry = entries.first(where: { $0.id == id }) {
+                        showLibrarySearch = false
+                        rememberSearch(searchText)
+                        openTVItem(entry)
+                    }
+                },
+                onClose: { showLibrarySearch = false }
+            )
+        }
         if showSettingsModal {
             TVSettingsModal(
                 deviceCode: licensing.deviceCode,
@@ -802,14 +884,21 @@ struct TVHomeView: View {
         if isLoading && showHome {
             TVLoadingOverlay(
                 sectionTitle: "LIVE",
-                detail: "Downloading the list …",
-                onCancel: { isLoading = false }
+                detail: loadingDetail,
+                fraction: loadingFraction,
+                onCancel: cancelLoading
             )
         }
         }
         .onExitCommand {
             if selectedEntry != nil {
                 selectedEntry = nil
+            } else if detailsEntry != nil {
+                detailsEntry = nil
+            } else if continuePromptEntry != nil {
+                continuePromptEntry = nil
+            } else if showLibrarySearch {
+                showLibrarySearch = false
             } else if showSettingsModal {
                 showSettingsModal = false
             } else if showLanguageSheet {
@@ -874,7 +963,10 @@ struct TVHomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
-        .task { await licensing.register() }
+        .task {
+            await licensing.register()
+            await licensing.refreshEntitlement()
+        }
     }
 
     private var tvLibraryEntries: [TVPlaylistEntry] {
@@ -904,8 +996,7 @@ struct TVHomeView: View {
                 Text(activeProfileName)
             }
             if showLibrarySearch {
-                TextField(DriftUILanguage.text("search"), text: $searchText)
-                    .onSubmit { rememberSearch(searchText) }
+                Text("Search is open").foregroundStyle(.secondary)
             }
             if isShowingEpisodes {
                 Button("Back to series: \(selectedSeriesName)") {
@@ -919,7 +1010,7 @@ struct TVHomeView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack {
                         ForEach(continueEntries.prefix(8)) { entry in
-                            Button("Continue · \(entry.name)") { play(entry) }
+                            Button("Continue · \(entry.name)") { openTVItem(entry) }
                         }
                     }
                 }
@@ -1026,7 +1117,7 @@ struct TVHomeView: View {
                                 if let seriesID = entry.seriesID {
                                     Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
                                 } else {
-                                    play(entry)
+                                    openTVItem(entry)
                                 }
                             } label: {
                                 VStack(alignment: .leading) {
@@ -1052,8 +1143,9 @@ struct TVHomeView: View {
             if isLoading {
                 TVLoadingOverlay(
                     sectionTitle: librarySection.uppercased(),
-                    detail: "Downloading the list …",
-                    onCancel: { isLoading = false }
+                    detail: loadingDetail,
+                    fraction: loadingFraction,
+                    onCancel: cancelLoading
                 )
             }
         }
@@ -1061,6 +1153,11 @@ struct TVHomeView: View {
 
     private func startPreview(_ entry: TVPlaylistEntry) {
         previewEntryID = entry.id
+        guard licensing.playbackAllowed else {
+            showPremiumActivation = true
+            errorMessage = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this Apple TV."
+            return
+        }
         guard let url = entry.streamURL else { return }
         previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
         previewPlayer.play()
@@ -1156,15 +1253,39 @@ struct TVHomeView: View {
     }
 
     @MainActor
+    private func cancelLoading() {
+        loadGeneration += 1
+        isLoading = false
+        loadingFraction = nil
+    }
+
+    @MainActor
+    private func beginLoad(detail: String) -> Int {
+        loadGeneration += 1
+        loadingDetail = detail
+        loadingFraction = nil
+        isLoading = true
+        return loadGeneration
+    }
+
+    @MainActor
+    private func finishLoad(_ generation: Int) {
+        if generation == loadGeneration {
+            isLoading = false
+            loadingFraction = nil
+        }
+    }
+
+    @MainActor
     private func loadXtreamCatalogue() async {
         let serverAddress = xtreamServer.trimmingCharacters(in: .whitespacesAndNewlines)
         guard TVPlaylistStore.isSafeHTTPSURL(serverAddress) else {
             errorMessage = DriftUILanguage.text("httpsXtreamOnly")
             return
         }
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
         do {
             let username = xtreamUsername.trimmingCharacters(in: .whitespacesAndNewlines)
             let sourceScope = TVPlaylistStore.xtreamSourceScope(
@@ -1179,9 +1300,12 @@ struct TVHomeView: View {
             let loadedEntries: [TVPlaylistEntry]
             var loadedGuide: [String: TVProgrammeSchedule] = [:]
             var guideError: String?
+            loadingDetail = "Reading the list …"
             switch selectedXtreamCatalogue {
             case .live:
                 let channels = try await service.loadLiveCatalogue()
+                guard generation == loadGeneration else { return }
+                loadingDetail = "Organising the list…"
                 loadedEntries = channels.map {
                     TVPlaylistEntry(
                         id: "xtream:\(sourceScope):live:\($0.id)",
@@ -1206,7 +1330,10 @@ struct TVHomeView: View {
                     }
                 }
             case .movies:
-                loadedEntries = try await service.loadVodCatalogue().map {
+                let movies = try await service.loadVodCatalogue()
+                guard generation == loadGeneration else { return }
+                loadingDetail = "Organising the list…"
+                loadedEntries = movies.map {
                     TVPlaylistEntry(
                         id: "xtream:\(sourceScope):movie:\($0.id)",
                         name: $0.name,
@@ -1218,7 +1345,10 @@ struct TVHomeView: View {
                     )
                 }
             case .series:
-                loadedEntries = try await service.loadSeriesCatalogue().map {
+                let series = try await service.loadSeriesCatalogue()
+                guard generation == loadGeneration else { return }
+                loadingDetail = "Organising the list…"
+                loadedEntries = series.map {
                     TVPlaylistEntry(
                         id: "xtream:\(sourceScope):series:\($0.id)",
                         name: $0.name,
@@ -1265,9 +1395,9 @@ struct TVHomeView: View {
     @MainActor
     private func loadEpisodes(seriesID: String, seriesName: String) async {
         guard !isLoading else { return }
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
         do {
             let credentials = activeXtreamCredentials ?? TVXtreamCredentials(
                 serverAddress: xtreamServer,
@@ -1279,7 +1409,10 @@ struct TVHomeView: View {
                 username: credentials.username,
                 password: credentials.password
             )
+            loadingDetail = "Reading the list …"
             let loaded = try await service.loadEpisodes(seriesID: seriesID)
+            guard generation == loadGeneration else { return }
+            loadingDetail = "Organising the list…"
             let sourceScope = TVPlaylistStore.xtreamSourceScope(
                 serverAddress: credentials.serverAddress,
                 username: credentials.username
@@ -1313,9 +1446,9 @@ struct TVHomeView: View {
             errorMessage = DriftUILanguage.text("httpsPlaylistOnly")
             return
         }
-        isLoading = true
+        let generation = beginLoad(detail: "Downloading the list …")
         errorMessage = nil
-        defer { isLoading = false }
+        defer { finishLoad(generation) }
         do {
             var request = URLRequest(url: url)
             request.timeoutInterval = 30
@@ -1329,15 +1462,31 @@ struct TVHomeView: View {
                 throw TVPlaylistError.tooLarge
             }
             var data = Data()
+            let expected = response.expectedContentLength
             for try await byte in bytes {
+                try Task.checkCancellation()
                 data.append(byte)
                 if data.count > 25 * 1024 * 1024 { throw TVPlaylistError.tooLarge }
+                if data.count == 1 || data.count % 65_536 == 0 {
+                    if expected > 0 {
+                        loadingFraction = min(0.99, Double(data.count) / Double(expected))
+                        loadingDetail = "Downloading the list … \(Int((loadingFraction ?? 0) * 100))%"
+                    } else {
+                        loadingFraction = nil
+                        loadingDetail = "Downloading the list … \(data.count / 1024) KB"
+                    }
+                }
             }
+            guard generation == loadGeneration else { return }
+            loadingDetail = "Reading the list …"
+            loadingFraction = nil
             guard let text = String(data: data, encoding: .utf8) else {
                 throw TVPlaylistError.invalidEncoding
             }
             let parsed = parseM3U(text)
+            guard generation == loadGeneration else { return }
             guard !parsed.isEmpty else { throw TVPlaylistError.empty }
+            loadingDetail = "Organising the list…"
             entries = parsed
             TVPlaylistStore.save(value)
             rememberSavedSource(
@@ -1426,7 +1575,11 @@ struct TVHomeView: View {
                     epgChannelId: Self.attribute("tvg-id", in: pendingLine),
                     streamURL: url,
                     seriesID: nil,
-                    logoURL: Self.attribute("tvg-logo", in: pendingLine).flatMap(URL.init(string:))
+                    logoURL: Self.attribute("tvg-logo", in: pendingLine).flatMap(URL.init(string:)),
+                    trailerURL: DriftTrailerURL.normalized(
+                        Self.attribute("tvg-trailer", in: pendingLine)
+                            ?? Self.attribute("trailer", in: pendingLine)
+                    )
                 ))
                 pendingName = nil
                 pendingCategory = ""
@@ -1541,7 +1694,68 @@ struct TVHomeView: View {
         TVProfileStore.saveFavoriteIDs(favoriteIDs, profileID: activeProfileID)
     }
 
-    private func play(_ entry: TVPlaylistEntry) {
+    private func isVOD(_ entry: TVPlaylistEntry) -> Bool {
+        let path = entry.streamURL?.path.lowercased() ?? ""
+        return path.contains("/movie/") || path.contains("/series/") || isShowingEpisodes || librarySection == "Movies" || librarySection == "Series"
+    }
+
+    private func openTVItem(_ entry: TVPlaylistEntry) {
+        if let seriesID = entry.seriesID {
+            Task { await loadEpisodes(seriesID: seriesID, seriesName: entry.name) }
+            return
+        }
+        if isVOD(entry) {
+            let progress = watchProgressSeconds[favoriteKey(for: entry)] ?? 0
+            if isShowingEpisodes, progress > 30 {
+                continuePromptEntry = entry
+                return
+            }
+            detailsPlot = nil
+            detailsTrailerURL = entry.trailerURL
+            detailsEntry = entry
+            return
+        }
+        play(entry)
+    }
+
+    private var tvSearchResults: [(id: String, title: String)] {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard query.count >= 3 else { return [] }
+        return tvLibraryEntries
+            .filter { $0.name.localizedCaseInsensitiveContains(query) || $0.category.localizedCaseInsensitiveContains(query) }
+            .prefix(24)
+            .map { (id: $0.id, title: $0.name) }
+    }
+
+    @MainActor
+    private func loadTVMovieDetails(_ entry: TVPlaylistEntry) async {
+        detailsPlot = nil
+        detailsTrailerURL = entry.trailerURL
+        guard entry.id.contains(":movie:"),
+              let credentials = activeXtreamCredentials ?? TVPlaylistStore.loadXtreamCredentials() else { return }
+        let streamID = entry.id.split(separator: ":").last.map(String.init) ?? ""
+        guard !streamID.isEmpty else { return }
+        do {
+            let service = try XtreamService(
+                serverAddress: credentials.serverAddress,
+                username: credentials.username,
+                password: credentials.password
+            )
+            let info = try await service.loadVodInfo(streamID: streamID)
+            guard detailsEntry?.id == entry.id else { return }
+            detailsPlot = info.plot
+            detailsTrailerURL = info.trailerURL ?? entry.trailerURL
+        } catch {
+            detailsTrailerURL = entry.trailerURL
+        }
+    }
+
+    private func play(_ entry: TVPlaylistEntry, fromBeginning: Bool = false) {
+        guard licensing.playbackAllowed else {
+            showPremiumActivation = true
+            errorMessage = "Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this Apple TV."
+            return
+        }
         guard let streamURL = entry.streamURL else { return }
         previewPlayer.pause()
         if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
@@ -1566,8 +1780,11 @@ struct TVHomeView: View {
         let key = favoriteKey(for: entry)
         recordedPlaybackKey = nil
         activePlaybackKey = key
-        if let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
+        if !fromBeginning, let resumeSeconds = watchProgressSeconds[key], resumeSeconds > 30 {
             next.seek(to: CMTime(seconds: resumeSeconds, preferredTimescale: 600))
+        } else if fromBeginning {
+            watchProgressSeconds.removeValue(forKey: key)
+            TVProfileStore.saveWatchProgress(watchProgressSeconds, profileID: activeProfileID)
         }
         _ = next.addPeriodicTimeObserver(
             forInterval: CMTime(seconds: 0.25, preferredTimescale: 600),
@@ -1682,6 +1899,11 @@ struct TVHomeView: View {
     }
 
     private func restartTVPlayback(_ entry: TVPlaylistEntry) {
+        guard licensing.playbackAllowed else {
+            stopPlayback()
+            showPremiumActivation = true
+            return
+        }
         guard let streamURL = entry.streamURL else { return }
         if let token = playbackTimeObserver, let player {
             player.removeTimeObserver(token)

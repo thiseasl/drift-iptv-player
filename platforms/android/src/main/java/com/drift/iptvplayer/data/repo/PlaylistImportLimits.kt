@@ -19,8 +19,13 @@ internal class SizeLimitedInputStream(
     input: InputStream,
     private val maximumBytes: Long = MAX_PLAYLIST_BYTES,
     private val tooLargeException: () -> IOException = { PlaylistTooLargeException() },
+    private val onBytesRead: ((Long) -> Unit)? = null,
 ) : FilterInputStream(input) {
     private var bytesRead = 0L
+
+    private fun reportProgress() {
+        onBytesRead?.invoke(bytesRead)
+    }
 
     init {
         require(maximumBytes >= 0) { "Maximum size cannot be negative." }
@@ -33,7 +38,10 @@ internal class SizeLimitedInputStream(
             throw tooLargeException()
         }
         val value = super.read()
-        if (value != -1) bytesRead++
+        if (value != -1) {
+            bytesRead++
+            reportProgress()
+        }
         return value
     }
 
@@ -46,7 +54,10 @@ internal class SizeLimitedInputStream(
         }
         val remaining = (maximumBytes - bytesRead).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         val count = super.read(buffer, offset, minOf(length, remaining))
-        if (count > 0) bytesRead += count
+        if (count > 0) {
+            bytesRead += count
+            reportProgress()
+        }
         return count
     }
 
@@ -60,6 +71,7 @@ internal class SizeLimitedInputStream(
         val remaining = maximumBytes - bytesRead
         val skipped = super.skip(minOf(count, remaining))
         bytesRead += skipped
+        if (skipped > 0) reportProgress()
         return skipped
     }
 

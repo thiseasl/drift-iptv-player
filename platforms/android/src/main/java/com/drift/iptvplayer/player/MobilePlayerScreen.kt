@@ -62,6 +62,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.drift.iptvplayer.R
+import com.drift.iptvplayer.ui.common.DriftPlayerRail
 import com.drift.iptvplayer.ui.theme.IptvPalette
 import kotlinx.coroutines.delay
 
@@ -114,6 +115,10 @@ fun MobilePlayerScreen(
     onSelectChannelGroup: (Int) -> Unit,
     onZapFromList: (ChannelGroup, com.drift.iptvplayer.data.Channel) -> Unit,
     onPlayerViewReady: (PlayerView) -> Unit,
+    favorite: Boolean = false,
+    onReturn: () -> Unit = {},
+    onToggleFavorite: () -> Unit = {},
+    onCycleAspect: () -> Unit = {},
 ) {
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
@@ -330,6 +335,20 @@ fun MobilePlayerScreen(
                     }
                 }
             }
+            DriftPlayerRail(
+                isLive = controls?.isLive == true,
+                favorite = favorite,
+                onReturn = onReturn,
+                onChannels = onOpenChannelList,
+                onFavourite = onToggleFavorite,
+                onVideoSize = onCycleAspect,
+                onReplay = {
+                    if (controls?.isLive == true) onStartOver() else onSeekTo(0L)
+                    onControlsInteraction()
+                },
+                onSubtitles = onOpenTracks,
+                modifier = Modifier.align(Alignment.CenterStart).padding(start = 12.dp),
+            )
         }
 
         if (statsOverlayVisible && statsSnapshot != null) {

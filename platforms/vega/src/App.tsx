@@ -37,6 +37,7 @@ import {
   parseM3u,
   parseXtreamAccountStatus,
   parseXtreamSeriesEpisodes,
+  parseXtreamVodInfo,
   xtreamAccountError,
   parseXmltvNowNext,
   parseXmltvSchedule,
@@ -67,6 +68,7 @@ import {
   canRetryPlayback,
   playbackRetryDelayMs,
   shouldRetryPlayback,
+  playbackAllowed,
   type SavedSourceRecord,
   type ProfileId,
   type TvProfile,
@@ -113,10 +115,16 @@ async function fetchProviderJson<T>(url: string, operation: string, language: st
   }
 }
 
-function downloadPlaylistText(url: string, language: string): Promise<string> {
+function downloadPlaylistText(
+  url: string,
+  language: string,
+  onProgress?: (loaded: number, total: number) => void,
+  registerAbort?: (abort: () => void) => void,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
     let settled = false;
+    registerAbort?.(() => request.abort());
 
     const fail = (message: string) => {
       if (settled) return;
@@ -130,7 +138,9 @@ function downloadPlaylistText(url: string, language: string): Promise<string> {
     request.onprogress = (event) => {
       if (event.loaded > MAX_PLAYLIST_BYTES) {
         fail(uiText(language, "playlistTooLarge"));
+        return;
       }
+      onProgress?.(event.loaded, event.lengthComputable ? event.total : 0);
     };
     request.onload = () => {
       if (settled) return;
@@ -337,6 +347,15 @@ export default function App() {
   const [languageVisible, setLanguageVisible] = useState(false);
   const [exitVisible, setExitVisible] = useState(false);
   const [settingsVisible, setSettingsVisible] = useState(false);
+  const [selectedMovie, setSelectedMovie] = useState<PlaylistChannel | null>(null);
+  const [moviePlot, setMoviePlot] = useState("");
+  const [movieMeta, setMovieMeta] = useState("");
+  const [movieTrailer, setMovieTrailer] = useState("");
+  const [continueItem, setContinueItem] = useState<PlaylistChannel | null>(null);
+  const [playerRailTip, setPlayerRailTip] = useState("");
+  const [loadingCopy, setLoadingCopy] = useState("Downloading the list …");
+  const [loadingPercent, setLoadingPercent] = useState<number | null>(null);
+  const [settingsQrMatrix, setSettingsQrMatrix] = useState<boolean[][]>([]);
   const [playLastChannel, setPlayLastChannel] = useState(false);
   const [backupText, setBackupText] = useState("");
   const [uiLanguage, setUiLanguage] = useState("en");
@@ -358,6 +377,24 @@ export default function App() {
   const seriesRequestGenerationRef = useRef(new RequestGeneration());
   const progressTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const profileLoadGenerationRef = useRef(0);
+  const catalogueLoadGenerationRef = useRef(0);
+  const catalogueAbortRef = useRef<(() => void) | null>(null);
+
+  function beginCatalogueLoad(copy: string): number {
+    catalogueLoadGenerationRef.current += 1;
+    setLoadingCopy(copy);
+    setLoadingPercent(null);
+    setLoading(true);
+    return catalogueLoadGenerationRef.current;
+  }
+
+  function cancelCatalogueLoad() {
+    catalogueLoadGenerationRef.current += 1;
+    catalogueAbortRef.current?.();
+    catalogueAbortRef.current = null;
+    setLoading(false);
+    setLoadingPercent(null);
+  }
 
   const initializePlayer = useCallback(async () => {
     if (playerRef.current) return;
@@ -401,6 +438,7 @@ export default function App() {
       void licensingClient.register().then((device) => {
         setPremiumDeviceCode(device.deviceId);
         void resolveDisplayMac(device.deviceId).then(setDisplayMac).catch(() => undefined);
+        void licensingClient.refreshEntitlementSnapshot().catch(() => undefined);
       }).catch(() => {
         void resolveDisplayMac("DRIFT").then(setDisplayMac).catch(() => undefined);
       });
@@ -505,6 +543,14 @@ export default function App() {
         stopPlayback();
         return true;
       }
+      if (continueItem) {
+        setContinueItem(null);
+        return true;
+      }
+      if (selectedMovie) {
+        setSelectedMovie(null);
+        return true;
+      }
       if (selectedSeries) {
         seriesRequestGenerationRef.current.invalidate();
         setSelectedSeries(null);
@@ -512,7 +558,7 @@ export default function App() {
         return true;
       }
       if (loading) {
-        setLoading(false);
+        cancelCatalogueLoad();
         return true;
       }
       if (exitVisible) {
@@ -738,7 +784,7 @@ export default function App() {
 
   async function connectSource() {
     if (loading) return;
-    setLoading(true);
+    const generation = beginCatalogueLoad("Downloading the list …");
     setError("");
     setGuideByChannel(new Map());
     setScheduleByChannel(new Map());
@@ -752,9 +798,31 @@ export default function App() {
         // Validate the scheme without relying on DOM URL typings.
         const validationError = validateM3uSourceUrl(url, uiLanguage);
         if (validationError) throw new Error(validationError);
-        const playlistText = await downloadPlaylistText(url, uiLanguage);
+        const playlistText = await downloadPlaylistText(
+          url,
+          uiLanguage,
+          (loaded, total) => {
+            if (generation !== catalogueLoadGenerationRef.current) return;
+            if (total > 0) {
+              const percent = Math.min(99, Math.round((loaded / total) * 100));
+              setLoadingPercent(percent);
+              setLoadingCopy("Downloading the list … " + percent + "%");
+            } else if (loaded > 0) {
+              setLoadingPercent(null);
+              setLoadingCopy("Downloading the list … " + Math.round(loaded / 1024) + " KB");
+            }
+          },
+          (abort) => {
+            catalogueAbortRef.current = abort;
+          },
+        );
+        if (generation !== catalogueLoadGenerationRef.current) return;
+        setLoadingCopy("Reading the list …");
+        setLoadingPercent(null);
         const parsed = parseM3u(playlistText);
         if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noPlaylistChannels"));
+        if (generation !== catalogueLoadGenerationRef.current) return;
+        setLoadingCopy("Organising the list…");
         loadedChannels = parsed;
         setChannels(parsed);
         setCredentials(null);
@@ -1278,9 +1346,12 @@ export default function App() {
 
   async function loadXtreamCatalogue(mode: "MOVIE" | "SERIES") {
     if (!credentials || loading) return;
+    setCatalogueMode(mode);
+    setLoadingCopy("Getting categories…");
     setLoading(true);
     setError("");
     try {
+      setLoadingCopy("Downloading the list …");
       const action = mode === "MOVIE" ? "get_vod_streams" : "get_series";
       const categoryAction = mode === "MOVIE" ? "get_vod_categories" : "get_series_categories";
       const [rows, categories] = await Promise.all([
@@ -1295,6 +1366,7 @@ export default function App() {
           uiLanguage,
         ).catch(() => []),
       ]);
+      setLoadingCopy("Organising the list…");
       const names = new Map(categories.map((item) => [String(item.category_id), item.category_name]));
       const mapped: PlaylistChannel[] = rows.map((row) => {
         const vod = row as XtreamVodStream;
@@ -1326,6 +1398,7 @@ export default function App() {
 
   async function loadXtreamLive() {
     if (!credentials || loading) return;
+    setLoadingCopy("Getting categories…");
     setLoading(true);
     setError("");
     try {
@@ -1341,6 +1414,7 @@ export default function App() {
           uiLanguage,
         ).catch(() => [] as XtreamCategory[]),
       ]);
+      setLoadingCopy("Organising the list…");
       const liveCategoryNames = new Map(liveCategories.map((item) => [String(item.category_id), item.category_name]));
       const live = rows.map((row) => {
         const id = String(row.stream_id);
@@ -1408,10 +1482,60 @@ export default function App() {
       }
     }
   }
-  async function playChannel(channel: PlaylistChannel, isRetry = false, asPreview = false) {
+  function resumeSecondsFor(channelId: string): number {
+    const seconds = watchProgressRef.current[channelId] ?? 0;
+    return seconds > 30 ? seconds : 0;
+  }
+
+  async function openMovieDetails(channel: PlaylistChannel) {
+    setSelectedMovie(channel);
+    setMoviePlot("");
+    setMovieMeta(channel.groupTitle || uiText(uiLanguage, "uncategorised"));
+    setMovieTrailer("");
+    if (!credentials || !channel.id.startsWith("xt-movie:")) return;
+    try {
+      const info = parseXtreamVodInfo(await fetchProviderJson<unknown>(
+        buildXtreamApiUrl(credentials, "get_vod_info", { vod_id: channel.id.replace("xt-movie:", "") }).toString(),
+        uiText(uiLanguage, "movieRequest"),
+        uiLanguage,
+      ));
+      setMoviePlot(info.plot ?? "");
+      setMovieMeta([channel.groupTitle, info.genre, info.duration, info.rating ? `Rating ${info.rating}` : null].filter(Boolean).join(" · "));
+      setMovieTrailer(info.trailerUrl ?? "");
+      if (info.coverUrl) setSelectedMovie({ ...channel, logoUrl: info.coverUrl });
+    } catch {
+      // Catalogue metadata is enough when the provider info call fails.
+    }
+  }
+
+  function openContinueOrPlay(channel: PlaylistChannel) {
+    if (resumeSecondsFor(channel.id) <= 0) {
+      void playChannel(channel);
+      return;
+    }
+    setContinueItem(channel);
+  }
+
+  async function playChannel(channel: PlaylistChannel, isRetry = false, asPreview = false, fromBeginning = false) {
     if (isKidsProfile && isAdultContent(channel.name, channel.groupTitle)) {
       setError(uiText(uiLanguage, "kidsHidden"));
       return;
+    }
+    if (licensingClient.isConfigured) {
+      try {
+        await licensingClient.refreshEntitlementSnapshot();
+      } catch {
+        // Keep the last verified snapshot if the refresh cannot complete.
+      }
+      const allowed = playbackAllowed({
+        licensingConfigured: true,
+        entitlement: await licensingClient.cachedEntitlement(),
+      });
+      if (!allowed) {
+        setError("Your DRIFT trial or licence has ended. Activate Premium to play. Saved playlists stay on this TV.");
+        void openPremiumPanel();
+        return;
+      }
     }
     if (!playerRef.current || !playerReady) {
       setError(uiText(uiLanguage, "playerInitializing"));
@@ -1422,7 +1546,13 @@ export default function App() {
     const generation = ++playbackGenerationRef.current;
     const adaptiveType = getAdaptiveStreamType(channel.streamUrl) ?? await resolveAdaptiveStreamType(channel.streamUrl);
     if (generation !== playbackGenerationRef.current) return;
-    const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
+    if (fromBeginning && channel.type !== "TV") {
+      const nextProgress = { ...watchProgressRef.current };
+      delete nextProgress[channel.id];
+      watchProgressRef.current = nextProgress;
+      setWatchProgress(nextProgress);
+    }
+    const resumeSeconds = channel.type === "TV" || fromBeginning ? 0 : (watchProgressRef.current[channel.id] ?? 0);
     setError("");
     setPreviewPlayback(asPreview && channel.type === "TV");
     setSelectedChannel(channel);
@@ -1613,9 +1743,13 @@ export default function App() {
       {selectedSeries ? (
         <View style={styles.catalogue}>
           <View style={styles.catalogueHeader}>
-            <View>
-              <Text style={styles.eyebrow}>{uiText(uiLanguage, "seriesEpisodes")}</Text>
-              <Text style={styles.title}>{selectedSeries.name}</Text>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              {!!selectedSeries.logoUrl && <Image source={{ uri: selectedSeries.logoUrl }} style={styles.detailsPoster} />}
+              <View>
+                <Text style={styles.eyebrow}>{uiText(uiLanguage, "seriesEpisodes")}</Text>
+                <Text style={styles.title}>{selectedSeries.name}</Text>
+                <Text style={styles.muted}>{selectedSeries.groupTitle || uiText(uiLanguage, "uncategorised")}</Text>
+              </View>
             </View>
             <Pressable focusable onPress={() => { seriesRequestGenerationRef.current.invalidate();
         setSelectedSeries(null); setSeriesEpisodes([]); setError(""); }} style={styles.secondaryButton}>
@@ -1628,9 +1762,9 @@ export default function App() {
             keyExtractor={(item) => item.id}
             renderItem={({ item }) => (
               <Pressable focusable onPress={() => { seriesRequestGenerationRef.current.invalidate();
-        setSelectedSeries(null); void playChannel(item); }} style={styles.channel}>
+        setSelectedSeries(null); openContinueOrPlay(item); }} style={styles.channel}>
                 <View style={styles.channelInfo}>
-                  <Text style={styles.channelName}>{item.name}</Text>
+                  <Text style={styles.channelName}>{item.name}{(watchProgress[item.id] ?? 0) > 0 ? "  ✓" : ""}</Text>
                   <Text style={styles.muted}>{item.groupTitle}</Text>
                 </View>
                 <Text style={styles.playLabel}>{item.type === "SERIES" ? uiText(uiLanguage, "episodes") : uiText(uiLanguage, "playLabel")}</Text>
@@ -1641,13 +1775,14 @@ export default function App() {
       ) : selectedChannel && playerReady && !previewPlayback ? (
         <View style={styles.playerScreen}>
           <View style={styles.playerRail}>
-            <Pressable focusable onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>↩</Text></Pressable>
-            <Pressable focusable onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>☰</Text></Pressable>
-            <Pressable focusable onPress={() => toggleFavorite(selectedChannel.id)} style={styles.railButton}><Text style={styles.buttonText}>♥</Text></Pressable>
-            <Pressable focusable onPress={cycleVideoScalingMode} style={styles.railButton}><Text style={styles.buttonText}>⛶</Text></Pressable>
-            <Pressable focusable onPress={cycleSubtitleTrack} style={styles.railButton}><Text style={styles.buttonText}>CC</Text></Pressable>
-            <Pressable focusable onPress={restartPlayback} style={styles.railButton}><Text style={styles.buttonText}>↺</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip("Return")} onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>↩</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip("Channels")} onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>☰</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip("Favourites")} onPress={() => toggleFavorite(selectedChannel.id)} style={styles.railButton}><Text style={styles.buttonText}>♥</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip(`Video size  ${videoScalingMode === "fit" ? "FIT" : videoScalingMode === "fill" ? "FILL" : "FULL SCREEN"}`)} onPress={cycleVideoScalingMode} style={styles.railButton}><Text style={styles.buttonText}>⛶</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip("Subtitles")} onPress={cycleSubtitleTrack} style={styles.railButton}><Text style={styles.buttonText}>CC</Text></Pressable>
+            <Pressable focusable onFocus={() => setPlayerRailTip("Replay")} onPress={restartPlayback} style={styles.railButton}><Text style={styles.buttonText}>↺</Text></Pressable>
           </View>
+          {!!playerRailTip && <Text style={styles.playerRailTip}>{playerRailTip}</Text>}
           <View style={styles.playerHeader}>
             <View>
               <Text style={styles.eyebrow}>{uiText(uiLanguage, "nowPlaying")}</Text>
@@ -1680,67 +1815,21 @@ export default function App() {
               showCaptions={subtitleTrackIndex >= 0}
             />
           )}
-          <TextInput
-            value={subtitleUrl}
-            onChangeText={setSubtitleUrl}
-            placeholder={uiText(uiLanguage, "subtitleUrl")}
-            placeholderTextColor="#8793ad"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            style={styles.input}
-          />
           {!!externalSubtitle && <Text style={styles.externalSubtitle}>{externalSubtitle}</Text>}
-          <View style={styles.transportRow}>
-            <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(-10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
-              <Text style={styles.buttonText}>−10s</Text>
-            </Pressable>
-            <Pressable focusable onPress={() => void togglePlayback()} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{isPaused ? uiText(uiLanguage, "play") : uiText(uiLanguage, "pause")}</Text>
-            </Pressable>
-            <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
-              <Text style={styles.buttonText}>+10s</Text>
-            </Pressable>
-            <Pressable focusable onPress={cycleAudioTrack} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "audio")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={cycleSubtitleTrack} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "subtitles")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={() => {
-              if (!subtitleUrl.trim()) {
-                setError(uiText(uiLanguage, "needSubtitleUrl"));
-                return;
-              }
-              void fetch(subtitleUrl.trim()).then((response) => response.text()).then((text) => {
-                const cues = parseSubtitleCues(text);
-                if (cues.length === 0) {
-                  setError(uiText(uiLanguage, "subtitleFailed"));
-                  return;
-                }
-                setSubtitleCues(cues);
-                setError("");
-              }).catch(() => setError(uiText(uiLanguage, "subtitleFailed")));
-            }} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "loadSubtitle")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={cycleVideoScalingMode} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{videoScalingMode === "fit" ? uiText(uiLanguage, "fit") : videoScalingMode === "fill" ? uiText(uiLanguage, "fill") : uiText(uiLanguage, "stretch")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={cyclePlaybackRate} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{`${playbackRate}x`}</Text>
-            </Pressable>
-            <Pressable focusable onPress={() => stepLiveChannel(-1)} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "previous")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={() => stepLiveChannel(1)} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "next")}</Text>
-            </Pressable>
-            <Pressable focusable onPress={restartPlayback} style={styles.transportButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "restart")}</Text>
-            </Pressable>
-            <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : uiText(uiLanguage, "liveLabel")}</Text>
-          </View>
+          {selectedChannel.type !== "TV" && (
+            <View style={styles.transportRow}>
+              <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(-10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
+                <Text style={styles.buttonText}>−10s</Text>
+              </Pressable>
+              <Pressable focusable onPress={() => void togglePlayback()} style={styles.transportButton}>
+                <Text style={styles.buttonText}>{isPaused ? uiText(uiLanguage, "play") : uiText(uiLanguage, "pause")}</Text>
+              </Pressable>
+              <Pressable focusable disabled={playbackDuration <= 0} onPress={() => seekBy(10)} style={[styles.transportButton, playbackDuration <= 0 && styles.transportDisabled]}>
+                <Text style={styles.buttonText}>+10s</Text>
+              </Pressable>
+              <Text style={styles.playbackTime}>{playbackDuration > 0 ? `${formatPlaybackTime(playbackPosition)} / ${formatPlaybackTime(playbackDuration)}` : uiText(uiLanguage, "liveLabel")}</Text>
+            </View>
+          )}
           {!!error && <Text style={styles.error}>{error}</Text>}
         </View>
       ) : channels.length === 0 && savedSources.length > 0 && !showSourceForm ? (
@@ -1941,7 +2030,7 @@ export default function App() {
             <Pressable focusable onPress={() => void connectSource()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "refreshCatalogue")}</Text></Pressable>
             <Pressable focusable onPress={() => { setChannels([]); setShowHome(true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Change Playlist</Text></Pressable>
             <Pressable focusable onPress={() => setLanguageVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "language")}: {uiLanguage}</Text></Pressable>
-            <Pressable focusable onPress={() => setSettingsVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "settings")}</Text></Pressable>
+            <Pressable focusable onPress={() => { setSettingsVisible(true); if (premiumDeviceCode) setSettingsQrMatrix(createQrMatrix(premiumDeviceCode)); }} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "settings")}</Text></Pressable>
             <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Information</Text></Pressable>
             <Pressable focusable onPress={() => setExitVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Power</Text></Pressable>
           </View>
@@ -1974,7 +2063,7 @@ export default function App() {
               <Text style={styles.buttonText}>{uiText(uiLanguage, "changeSource")}</Text>
             </Pressable>
           </View>
-          <View style={styles.modeRow}>
+          <View style={[styles.modeRow, styles.hiddenChrome]}>
             {profiles.map((profile) => (
               <Pressable
                 key={profile.id}
@@ -1986,7 +2075,7 @@ export default function App() {
               </Pressable>
             ))}
           </View>
-          <View style={styles.modeRow}>
+          <View style={[styles.modeRow, styles.hiddenChrome]}>
             <TextInput
               value={profileName}
               onChangeText={setProfileName}
@@ -2082,7 +2171,7 @@ export default function App() {
               <Text style={styles.buttonText}>{isKidsProfile ? uiText(uiLanguage, "disableKids") : uiText(uiLanguage, "enableKids")}</Text>
             </Pressable>
           </View>
-          <View style={styles.modeRow}>
+          <View style={[styles.modeRow, styles.hiddenChrome]}>
             <Pressable
               focusable
               onPress={() => {
@@ -2112,7 +2201,7 @@ export default function App() {
               </>
             ) : null}
           </View>
-          <View style={styles.modeRow}>
+          <View style={[styles.modeRow, styles.hiddenChrome]}>
             {([
               ["ALL", uiText(uiLanguage, "all")],
               ["FAVOURITES", uiText(uiLanguage, "favourites")],
@@ -2125,7 +2214,7 @@ export default function App() {
             ))}
           </View>
           {credentials && (
-            <View style={styles.modeRow}>
+            <View style={[styles.modeRow, styles.hiddenChrome]}>
               <Pressable focusable onPress={() => void loadXtreamLive()} style={[styles.modeButton, catalogueMode === "TV" && styles.modeActive]}>
                 <Text style={styles.buttonText}>{uiText(uiLanguage, "liveTv")}</Text>
               </Pressable>
@@ -2152,7 +2241,7 @@ export default function App() {
               <Text style={styles.buttonText}>◉</Text>
             </Pressable>
             <Pressable focusable onPress={() => setShowHome(true)} style={styles.railButton}><Text style={styles.buttonText}>⌂</Text></Pressable>
-            <Pressable focusable onPress={() => setSettingsVisible(true)} style={styles.railButton}><Text style={styles.buttonText}>⚙</Text></Pressable>
+            <Pressable focusable onPress={() => { setSettingsVisible(true); if (premiumDeviceCode) setSettingsQrMatrix(createQrMatrix(premiumDeviceCode)); }} style={styles.railButton}><Text style={styles.buttonText}>⚙</Text></Pressable>
             <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.railButton}><Text style={styles.buttonText}>i</Text></Pressable>
           </View>
           <FlatList
@@ -2191,7 +2280,7 @@ export default function App() {
             style={styles.input}
           />
           {searchHistory.length > 0 && (
-            <View style={styles.modeRow}>
+            <View style={[styles.modeRow, styles.hiddenChrome]}>
               {searchHistory.map((item) => (
                 <Pressable key={item} focusable onPress={() => setQuery(item)} style={styles.categoryButton}>
                   <Text style={styles.buttonText}>{item === "All" ? uiText(uiLanguage, "all") : item}</Text>
@@ -2224,7 +2313,7 @@ export default function App() {
                   focusable
                   onFocus={() => setFocusedChannelId(item.id)}
                   onBlur={() => setFocusedChannelId(null)}
-                  onPress={() => item.type === "SERIES" ? void openSeries(item) : void playChannel(item)}
+                  onPress={() => item.type === "SERIES" ? void openSeries(item) : item.type === "MOVIE" ? void openMovieDetails(item) : void playChannel(item)}
                   style={styles.channelBody}
                 >
                   {!!item.logoUrl && <Image source={{ uri: item.logoUrl }} style={styles.channelLogo} />}
@@ -2337,6 +2426,18 @@ export default function App() {
             <Text style={styles.muted}>Search within the selected category is used by the catalogue filter.</Text>
             <Text style={styles.muted}>Time zone  Auto · UTC{`${-new Date().getTimezoneOffset() >= 0 ? "+" : "-"}${String(Math.floor(Math.abs(-new Date().getTimezoneOffset()) / 60)).padStart(2, "0")}:${String(Math.abs(-new Date().getTimezoneOffset()) % 60).padStart(2, "0")}`}</Text>
             <Pressable focusable onPress={() => { setSettingsVisible(false); setLanguageVisible(true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Language</Text></Pressable>
+            {settingsQrMatrix.length > 0 && (
+              <View style={styles.premiumQrWrap}>
+                {settingsQrMatrix.map((line, rowIndex) => (
+                  <View key={rowIndex} style={styles.premiumQrRow}>
+                    {line.map((dark, columnIndex) => (
+                      <View key={columnIndex} style={{ width: 4, height: 4, backgroundColor: dark ? "#000000" : "#ffffff" }} />
+                    ))}
+                  </View>
+                ))}
+              </View>
+            )}
+            <Text style={styles.muted}>Add or update playlists</Text>
             <Pressable focusable onPress={() => { setSavingKidsPin(true); setKidsPinVisible(true); setPendingKidsProfile(null); setKidsPin(""); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Change your PIN</Text></Pressable>
             {kidsPinVisible && settingsVisible ? (
               <>
@@ -2363,12 +2464,51 @@ export default function App() {
           </View>
         </View>
       )}
+      {selectedMovie && (
+        <View style={styles.loadingOverlay}>
+          <View style={[styles.overlayCard, { flexDirection: "row", alignItems: "flex-start", gap: 18 }]}>
+            {!!selectedMovie.logoUrl && <Image source={{ uri: selectedMovie.logoUrl }} style={styles.detailsPoster} />}
+            <View style={{ flex: 1 }}>
+              <Text style={styles.eyebrow}>MOVIE</Text>
+              <Text style={styles.title}>{selectedMovie.name}</Text>
+              <Text style={styles.muted}>{movieMeta}</Text>
+              {!!moviePlot && <Text style={styles.muted}>{moviePlot}</Text>}
+              {resumeSecondsFor(selectedMovie.id) > 0 && <Text style={styles.homeLicence}>Watched {formatPlaybackTime(resumeSecondsFor(selectedMovie.id))}</Text>}
+              <View style={styles.modeRow}>
+                {resumeSecondsFor(selectedMovie.id) > 0 && (
+                  <Pressable focusable onPress={() => { const movie = selectedMovie; setSelectedMovie(null); void playChannel(movie); }} style={styles.primaryButton}><Text style={styles.buttonText}>Continue</Text></Pressable>
+                )}
+                <Pressable focusable onPress={() => { const movie = selectedMovie; setSelectedMovie(null); void playChannel(movie, false, false, true); }} style={styles.primaryButton}><Text style={styles.buttonText}>Play from beginning</Text></Pressable>
+                {!!movieTrailer && (
+                  <Pressable focusable onPress={() => void Linking.openURL(movieTrailer)} style={styles.secondaryButton}><Text style={styles.buttonText}>Trailer</Text></Pressable>
+                )}
+                <Pressable focusable onPress={() => toggleFavorite(selectedMovie.id)} style={styles.secondaryButton}><Text style={styles.buttonText}>{favoriteIds.includes(selectedMovie.id) ? "Remove favourite" : "Favourite"}</Text></Pressable>
+                <Pressable focusable onPress={() => setSelectedMovie(null)} style={styles.secondaryButton}><Text style={styles.buttonText}>Back</Text></Pressable>
+              </View>
+            </View>
+          </View>
+        </View>
+      )}
+      {continueItem && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.title}>Do you want to continue from where you left off?</Text>
+            <Text style={styles.muted}>{continueItem.name}</Text>
+            <Text style={styles.homeLicence}>Watched {formatPlaybackTime(resumeSecondsFor(continueItem.id))}</Text>
+            <View style={styles.modeRow}>
+              <Pressable focusable onPress={() => { const item = continueItem; setContinueItem(null); void playChannel(item); }} style={styles.primaryButton}><Text style={styles.buttonText}>Continue</Text></Pressable>
+              <Pressable focusable onPress={() => { const item = continueItem; setContinueItem(null); void playChannel(item, false, false, true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Play from beginning</Text></Pressable>
+              <Pressable focusable onPress={() => setContinueItem(null)} style={styles.secondaryButton}><Text style={styles.buttonText}>Close</Text></Pressable>
+            </View>
+          </View>
+        </View>
+      )}
       {loading && (
         <View style={styles.loadingOverlay}>
           <View style={styles.overlayCard}>
             <Text style={styles.brand}>DRIFT</Text>
             <Text style={styles.title}>{radiosOnly ? "RADIO" : catalogueMode === "MOVIE" ? "MOVIES" : catalogueMode === "SERIES" ? "SERIES" : "LIVE"}</Text>
-            <Text style={styles.muted}>Downloading the list …</Text>
+            <Text style={styles.muted}>{loadingCopy}</Text>
             <ActivityIndicator color="#59d5e6" />
             <Text style={styles.muted}>Press BACK to cancel</Text>
             <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}  ·  Version 0.1.0  ·  © DRIFT</Text>
@@ -2388,6 +2528,8 @@ const styles = StyleSheet.create({
   languageChoice: { width: 240, minHeight: 64, borderRadius: 12, backgroundColor: "#202b49", alignItems: "center", justifyContent: "center" },
   playingBadge: { alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden", backgroundColor: "#1f9d55", color: "#ffffff", fontWeight: "800", fontSize: 12 },
   playerRail: { position: "absolute", left: 12, top: 120, zIndex: 4 },
+  playerRailTip: { position: "absolute", left: 72, top: 168, zIndex: 5, color: "#ffffff", backgroundColor: "rgba(8,11,24,0.88)", paddingHorizontal: 12, paddingVertical: 8, borderRadius: 10, fontWeight: "800" },
+  detailsPoster: { width: 160, height: 230, borderRadius: 12, backgroundColor: "#070b16" },
   posterCard: { flex: 1, minHeight: 220, margin: 6, backgroundColor: "#141c34", borderRadius: 12, padding: 10, borderWidth: 2, borderColor: "transparent" },
   loadingOverlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(8,11,24,0.78)", alignItems: "center", justifyContent: "center", zIndex: 20 },
   hiddenChrome: { display: "none" },

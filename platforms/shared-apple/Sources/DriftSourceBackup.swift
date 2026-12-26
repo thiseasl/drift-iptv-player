@@ -4,6 +4,31 @@ import Foundation
 /// Apple does not expose the hardware MAC to iOS, iPadOS, or tvOS apps.
 /// DRIFT shows a stable app MAC derived once from Device ID and stored in Keychain.
 /// Licensing continues to use Device ID.
+
+enum DriftEntitlementGate {
+    static func playbackAllowed(
+        licensingConfigured: Bool,
+        active: Bool?,
+        expiresAt: Date?
+    ) -> Bool {
+        guard licensingConfigured else { return true }
+        guard let active else { return true }
+        if !active { return false }
+        if let expiresAt, expiresAt <= Date() { return false }
+        return true
+    }
+
+    static func parseExpiry(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        let fractional = ISO8601DateFormatter()
+        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = fractional.date(from: raw) { return date }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: raw)
+    }
+}
+
 enum DriftDeviceIdentity {
     static let macFieldTitle = "MAC"
     static let keychainAccount = "drift-app-mac"
@@ -18,6 +43,31 @@ enum DriftDeviceIdentity {
         var bytes = Array(digest.prefix(6))
         bytes[0] = (bytes[0] | 0x02) & 0xFE
         return bytes.map { String(format: "%02x", $0) }.joined(separator: ":")
+    }
+}
+
+/// Accepts only a real http(s) trailer URL, or an 11-character YouTube id.
+/// Empty, placeholder, and non-web values are rejected so the UI can omit Trailer.
+enum DriftTrailerURL {
+    static func normalized(_ raw: String?) -> URL? {
+        guard var value = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty else { return nil }
+        let lowered = value.lowercased()
+        if ["n/a", "na", "none", "null", "undefined", "0", "-"].contains(lowered) { return nil }
+        if value.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil {
+            value = "https://www.youtube.com/watch?v=\(value)"
+        }
+        guard let url = URL(string: value),
+              let scheme = url.scheme?.lowercased(),
+              ["http", "https"].contains(scheme),
+              let host = url.host, !host.isEmpty else { return nil }
+        return url
+    }
+
+    static func fromMetadata(_ metadata: [String: String]) -> URL? {
+        for key in ["trailer", "tvg-trailer", "youtube_trailer", "youtube-trailer", "trailer_url"] {
+            if let url = normalized(metadata[key]) { return url }
+        }
+        return nil
     }
 }
 

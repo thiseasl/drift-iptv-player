@@ -113,6 +113,10 @@ import com.drift.iptvplayer.ui.theme.IptvTheme
 import com.drift.iptvplayer.ui.profiles.ProfilesViewModel
 import com.drift.iptvplayer.ui.mobile.MobileCatalogueFilter
 import com.drift.iptvplayer.ui.common.DriftLoadingOverlay
+import com.drift.iptvplayer.ui.common.DriftSettingsModal
+import com.drift.iptvplayer.ui.common.DriftLanguageGrid
+import com.drift.iptvplayer.data.catchup.Catchup
+import android.widget.Toast
 
 class MobileActivity : ComponentActivity() {
 
@@ -321,6 +325,8 @@ private fun MobileHome(
     var groupSearch by rememberSaveable { mutableStateOf("") }
     var showCategoryPicker by remember { mutableStateOf(false) }
     var search by rememberSaveable { mutableStateOf("") }
+    var searchOpen by rememberSaveable { mutableStateOf(false) }
+    var showSettingsModal by remember { mutableStateOf(false) }
     var formError by remember { mutableStateOf<String?>(null) }
     var playlistName by remember { mutableStateOf("") }
     var showPlaylistMenu by remember { mutableStateOf(false) }
@@ -409,8 +415,13 @@ private fun MobileHome(
 
     // Keep Android system Back inside the mobile navigation hierarchy instead of
     // unexpectedly closing the app from source settings or a series detail page.
-    BackHandler(enabled = miniChannel != null || selectedSeries != null || (editing && source != null) || (!showHome && !editing && channels.isNotEmpty())) {
+    BackHandler(enabled = showSettingsModal || searchOpen || miniChannel != null || selectedSeries != null || (editing && source != null) || (!showHome && !editing && channels.isNotEmpty())) {
         when {
+            showSettingsModal -> showSettingsModal = false
+            searchOpen -> {
+                searchOpen = false
+                search = ""
+            }
             miniChannel != null -> miniChannel = null
             selectedSeries != null -> selectedSeries = null
             editing && source != null -> {
@@ -489,14 +500,15 @@ private fun MobileHome(
         color = IptvPalette.BackgroundDeep,
     ) {
       Box(Modifier.fillMaxSize()) {
+        val libraryVisible = selectedSeries == null && !showEmptySetup && !editing && !(showHome && channels.isNotEmpty()) && channels.isNotEmpty()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (editing) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(horizontal = 20.dp, vertical = 24.dp)
+                .then(if (libraryVisible) Modifier else Modifier.padding(horizontal = 20.dp, vertical = 24.dp))
                 .imePadding(),
         ) {
-            Row(
+            if (!libraryVisible) Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -802,39 +814,6 @@ private fun MobileHome(
                     confirmButton = { Button(onClick = { showHelpDialog = false }) { Text(stringResource(R.string.mobile_close)) } },
                 )
             }
-            if (showLanguageDialog) {
-                AlertDialog(
-                    onDismissRequest = { showLanguageDialog = false },
-                    title = { Text("Change the language") },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(
-                                "en" to "English",
-                                "el" to "Ελληνικά",
-                                "es" to "Español",
-                                "fr" to "Français",
-                                "de" to "Deutsch",
-                            ).chunked(2).forEach { row ->
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    row.forEach { (code, label) ->
-                                        Button(
-                                            onClick = {
-                                                scope.launch {
-                                                    app.settings.setUiLanguage(code)
-                                                    (context as? android.app.Activity)?.recreate()
-                                                }
-                                            },
-                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                                        ) { Text(label) }
-                                    }
-                                    if (row.size == 1) Spacer(Modifier.weight(1f))
-                                }
-                            }
-                        }
-                    },
-                    confirmButton = { Button(onClick = { showLanguageDialog = false }) { Text(stringResource(R.string.mobile_close)) } },
-                )
-            }
             if (showExitConfirm) {
                 AlertDialog(
                     onDismissRequest = { showExitConfirm = false },
@@ -1063,7 +1042,7 @@ private fun MobileHome(
                     onRadios = { selectedType = ContentType.TV.name; radiosOnly = true; selectedGroup = "All"; showHome = false },
                     onRefresh = { scope.launch { app.refreshUseCase(force = true) } },
                     onChangePlaylist = { editing = true },
-                    onSettings = { showPremiumDialog = true },
+                    onSettings = { showSettingsModal = true },
                     onHelp = { showHelpDialog = true },
                     onLanguage = { showLanguageDialog = true },
                     onExit = { showExitConfirm = true },
@@ -1119,6 +1098,7 @@ private fun MobileHome(
                         onSelectGroup = { selectedGroup = it },
                         search = search,
                         onSearch = { search = it },
+                        searchOpen = searchOpen,
                         favoritesOnly = favoritesOnly,
                         onToggleFavoritesOnly = { favoritesOnly = !favoritesOnly },
                         channels = visibleChannels,
@@ -1126,6 +1106,7 @@ private fun MobileHome(
                         programmesByEpgKey = programmesByEpgKey,
                         epgNow = epgNow,
                         miniChannel = miniChannel,
+                        locked = pinSet && kidsMode,
                         onSelectChannel = { channel ->
                             if (channel.streamUrl != null) miniChannel = channel
                         },
@@ -1137,12 +1118,76 @@ private fun MobileHome(
                             }
                         },
                         onPlay = onPlay,
+                        onCatchUp = { channel ->
+                            scope.launch {
+                                val now = System.currentTimeMillis()
+                                val programmes = channel.epgChannelId?.let { programmesByEpgKey[it] }.orEmpty()
+                                val current = programmes.firstOrNull { it.startMs <= now && it.stopMs > now }
+                                val item = if (current != null) {
+                                    Catchup.item(channel.toDomain(), current.title, current.startMs, current.stopMs)
+                                } else {
+                                    null
+                                }
+                                if (item?.streamUrl != null) {
+                                    context.startActivity(
+                                        Intent(context, PlayerActivity::class.java).apply {
+                                            putExtra(PlayerActivity.EXTRA_CHANNEL_ID, item.id)
+                                            putExtra(PlayerActivity.EXTRA_MOBILE_MODE, true)
+                                            putExtra(PlayerActivity.EXTRA_ADHOC_IDS, arrayOf(item.id))
+                                            putExtra(PlayerActivity.EXTRA_ADHOC_URLS, arrayOf(item.streamUrl))
+                                            putExtra(PlayerActivity.EXTRA_ADHOC_NAMES, arrayOf(item.name))
+                                            putExtra(PlayerActivity.EXTRA_ADHOC_TYPE, item.type.name)
+                                        },
+                                    )
+                                }
+                            }
+                        },
                         onBackToHome = { showHome = true; miniChannel = null },
                         onBackMini = { miniChannel = null },
+                        onReload = { scope.launch { app.refreshUseCase(force = true) } },
+                        onSettings = { showSettingsModal = true },
+                        onInformation = { showHelpDialog = true },
+                        onLock = {
+                            pinError = null
+                            pinPrompt = if (pinSet) MobilePinPrompt.ConfirmCurrentThenSetup else MobilePinPrompt.Setup
+                        },
+                        onVoiceSearch = {
+                            searchOpen = true
+                            Toast.makeText(context, "Use the search field or the system keyboard.", Toast.LENGTH_SHORT).show()
+                        },
+                        onToggleSearch = { searchOpen = !searchOpen },
+                        onExit = { showExitConfirm = true },
                     )
                     }
                 }
             }
+        }
+        if (showLanguageDialog) {
+            DriftLanguageGrid(
+                selected = uiLanguage,
+                onSelect = { code ->
+                    scope.launch {
+                        app.settings.setUiLanguage(code)
+                        (context as? android.app.Activity)?.recreate()
+                    }
+                },
+                onClose = { showLanguageDialog = false },
+            )
+        }
+        if (showSettingsModal) {
+            DriftSettingsModal(
+                onClose = { showSettingsModal = false },
+                onLanguage = { showLanguageDialog = true },
+                onChangePlaylist = {
+                    showSettingsModal = false
+                    editing = true
+                },
+                onPremium = {
+                    showSettingsModal = false
+                    showPremiumDialog = true
+                },
+                onProfiles = { showProfileMenu = true },
+            )
         }
         if (refreshing) {
             DriftLoadingOverlay(

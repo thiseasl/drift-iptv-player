@@ -4,6 +4,8 @@ import { CategoryFilter, prefixCode } from "../category-filter.js";
 import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
 import { buildXtreamAccountUrl, buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
+import { parseXtreamVodInfo } from "../xtream-vod-info.js";
+import { normalizeTrailerUrl } from "../trailer-url.js";
 import { parseXmltvNowNext, parseXmltvSchedule, parseXmltvTimestamp } from "../xmltv.js";
 import { parseXtreamAccountStatus, xtreamAccountError } from "../xtream-account.js";
 import {
@@ -201,6 +203,34 @@ test("Xtream series episode normalizer safely handles empty and invalid payloads
   assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: [] }), []);
   assert.deepEqual(parseXtreamSeriesEpisodes({ episodes: null }), []);
   assert.deepEqual(parseXtreamSeriesEpisodes(null), []);
+});
+
+test("Trailer URLs accept http(s) and YouTube ids, and reject placeholders", () => {
+  assert.equal(normalizeTrailerUrl("dQw4w9wgGcQ"), "https://www.youtube.com/watch?v=dQw4w9wgGcQ");
+  assert.equal(normalizeTrailerUrl("https://cdn.example/trailer.mp4"), "https://cdn.example/trailer.mp4");
+  assert.equal(normalizeTrailerUrl("n/a"), null);
+  assert.equal(normalizeTrailerUrl("javascript:alert(1)"), null);
+  assert.equal(normalizeTrailerUrl(""), null);
+});
+
+test("Xtream VOD info reads plot, rating and a real trailer URL", () => {
+  const info = parseXtreamVodInfo({
+    info: {
+      plot: "A quiet harbour town.",
+      genre: "Drama",
+      duration: "01:42:00",
+      rating: "7.4",
+      youtube_trailer: "dQw4w9wgGcQ",
+      movie_image: "https://cdn.example/poster.jpg",
+    },
+  });
+  assert.equal(info.plot, "A quiet harbour town.");
+  assert.equal(info.genre, "Drama");
+  assert.equal(info.duration, "01:42:00");
+  assert.equal(info.rating, "7.4");
+  assert.equal(info.trailerUrl, "https://www.youtube.com/watch?v=dQw4w9wgGcQ");
+  assert.equal(info.coverUrl, "https://cdn.example/poster.jpg");
+  assert.equal(parseXtreamVodInfo({ info: { trailer: "none" } }).trailerUrl, null);
 });
 test("M3U parser handles CRLF, blank lines, malformed entries and duplicate fallback IDs", () => {
   const content = [

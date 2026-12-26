@@ -52,6 +52,11 @@ struct XtreamVodMovie: Identifiable {
     let logoURL: URL?
 }
 
+struct XtreamVodInfo {
+    let plot: String?
+    let trailerURL: URL?
+}
+
 struct XtreamSeriesItem: Identifiable {
     let id: String
     let name: String
@@ -190,6 +195,24 @@ struct XtreamService {
 
         guard !movies.isEmpty else { throw XtreamServiceError.emptyVodCatalogue }
         return movies
+    }
+
+    func loadVodInfo(streamID: String) async throws -> XtreamVodInfo {
+        let data = try await request(path: "player_api.php", action: "get_vod_info", extra: [
+            URLQueryItem(name: "vod_id", value: streamID)
+        ])
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw XtreamServiceError.invalidResponse
+        }
+        let info = (root["info"] as? [String: Any]) ?? root
+        let movieData = root["movie_data"] as? [String: Any]
+        let trailer = DriftTrailerURL.normalized(Self.string(info["youtube_trailer"]))
+            ?? DriftTrailerURL.normalized(Self.string(info["trailer"]))
+            ?? DriftTrailerURL.normalized(Self.string(movieData?["youtube_trailer"]))
+        return XtreamVodInfo(
+            plot: Self.string(info["plot"]) ?? Self.string(info["description"]),
+            trailerURL: trailer
+        )
     }
 
     func loadSeriesCatalogue() async throws -> [XtreamSeriesItem] {
