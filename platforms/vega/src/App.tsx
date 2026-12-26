@@ -1785,19 +1785,23 @@ export default function App() {
           <Text style={styles.brand}>DRIFT</Text>
           <Text style={styles.subtitle}>Player</Text>
           <Text style={styles.muted}>Current playlist: {sourceName || "DRIFT"}</Text>
-          <Text style={styles.homeLicence}>Active · DRIFT Device ID activation</Text>
+          <Text style={styles.homeLicence}>YOUR PLAYLIST LINK STATUS</Text>
+          <Text style={styles.homeLicence}>Playlist saved · DRIFT Device ID activation</Text>
           <View style={styles.homeTiles}>
             <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamLive(); }} style={styles.homeTile}>
-              <Text style={styles.homeTileText}>{uiText(uiLanguage, "liveTv")}</Text>
+              <Text style={styles.homeTileText}>LIVE</Text>
+              <Text style={styles.muted}>Local</Text>
             </Pressable>
             <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("MOVIE"); else setCatalogueMode("MOVIE"); }} style={styles.homeTile}>
-              <Text style={styles.homeTileText}>{uiText(uiLanguage, "movies")}</Text>
+              <Text style={styles.homeTileText}>MOVIES</Text>
+              <Text style={styles.muted}>Local</Text>
             </Pressable>
             <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("SERIES"); else setCatalogueMode("SERIES"); }} style={styles.homeTile}>
-              <Text style={styles.homeTileText}>{uiText(uiLanguage, "series")}</Text>
+              <Text style={styles.homeTileText}>SERIES</Text>
+              <Text style={styles.muted}>Local</Text>
             </Pressable>
             <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(true); setShowHome(false); }} style={styles.homeTile}>
-              <Text style={styles.homeTileText}>{uiText(uiLanguage, "radios")}</Text>
+              <Text style={styles.homeTileText}>RADIO</Text>
             </Pressable>
           </View>
           <View style={styles.modeRow}>

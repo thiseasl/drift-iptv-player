@@ -55,7 +55,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
@@ -298,6 +303,7 @@ private fun MobileHome(
     }
     var selectedType by rememberSaveable { mutableStateOf(ContentType.TV.name) }
     var showHome by rememberSaveable { mutableStateOf(true) }
+    var miniChannel by remember { mutableStateOf<ChannelEntity?>(null) }
     var radiosOnly by rememberSaveable { mutableStateOf(false) }
     var showProfileMenu by remember { mutableStateOf(false) }
     var showProfileEditor by remember { mutableStateOf(false) }
@@ -395,8 +401,9 @@ private fun MobileHome(
 
     // Keep Android system Back inside the mobile navigation hierarchy instead of
     // unexpectedly closing the app from source settings or a series detail page.
-    BackHandler(enabled = selectedSeries != null || (editing && source != null) || (!showHome && !editing && channels.isNotEmpty())) {
+    BackHandler(enabled = miniChannel != null || selectedSeries != null || (editing && source != null) || (!showHome && !editing && channels.isNotEmpty())) {
         when {
+            miniChannel != null -> miniChannel = null
             selectedSeries != null -> selectedSeries = null
             editing && source != null -> {
                 editing = false
@@ -1013,6 +1020,9 @@ private fun MobileHome(
             } else if (showHome && channels.isNotEmpty()) {
                 MobilePlayerHome(
                     playlistName = savedPlaylists.firstOrNull { it.id == activePlaylistId }?.name ?: "DRIFT",
+                    hasLive = channels.any { it.type == ContentType.TV.name },
+                    hasMovies = channels.any { it.type == ContentType.MOVIE.name },
+                    hasSeries = channels.any { it.type == ContentType.SERIES.name },
                     onLive = { selectedType = ContentType.TV.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
                     onMovies = { selectedType = ContentType.MOVIE.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
                     onSeries = { selectedType = ContentType.SERIES.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
@@ -1415,7 +1425,7 @@ private fun MobileHome(
                                 onClick = {
                                     when {
                                         channel.type == ContentType.SERIES.name -> selectedSeries = channel
-                                        channel.streamUrl != null -> onPlay(channel, 0L)
+                                        channel.streamUrl != null -> miniChannel = channel
                                     }
                                 },
                             ) {
@@ -1486,7 +1496,8 @@ private fun MobileHome(
                                                 Button(onClick = { selectedSeries = channel }) { Text(stringResource(R.string.mobile_open)) }
                                             }
                                             channel.streamUrl != null -> {
-                                                Button(onClick = { onPlay(channel, 0L) }) { Text(stringResource(R.string.mobile_play)) }
+                                                Button(onClick = { miniChannel = channel }) { Text("Mini player") }
+                                                Button(onClick = { onPlay(channel, 0L) }) { Text("Enlarge") }
                                             }
                                             else -> Text(stringResource(R.string.mobile_unavailable), color = IptvPalette.TextSecondary)
                                         }
@@ -1497,6 +1508,57 @@ private fun MobileHome(
                     }
                 }
             }
+        }
+        miniChannel?.let { channel ->
+            MobileMiniPlayer(
+                channel = channel,
+                onEnlarge = {
+                    miniChannel = null
+                    onPlay(channel, 0L)
+                },
+                onBack = { miniChannel = null },
+            )
+        }
+    }
+}
+
+@Composable
+private fun MobileMiniPlayer(
+    channel: ChannelEntity,
+    onEnlarge: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val context = LocalContext.current
+    val player = remember(channel.id) {
+        ExoPlayer.Builder(context).build().apply {
+            channel.streamUrl?.let { setMediaItem(MediaItem.fromUri(it)) }
+            prepare()
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF080B18))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    this.player = player
+                    useController = false
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(180.dp),
+        )
+        Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = onBack) { Text("Back / Menu") }
+            Button(onClick = onEnlarge) { Text("Enlarge") }
         }
     }
 }
@@ -1705,6 +1767,9 @@ private fun SeriesDetailMobile(
 @Composable
 private fun MobilePlayerHome(
     playlistName: String,
+    hasLive: Boolean,
+    hasMovies: Boolean,
+    hasSeries: Boolean,
     onLive: () -> Unit,
     onMovies: () -> Unit,
     onSeries: () -> Unit,
@@ -1714,6 +1779,17 @@ private fun MobilePlayerHome(
     onSettings: () -> Unit,
     onHelp: () -> Unit,
 ) {
+    val context = LocalContext.current
+    var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    LaunchedEffect(Unit) {
+        val client = IptvApp.get().driftLicensing
+        deviceCode = if (!client.isConfigured()) {
+            context.getString(R.string.premium_not_configured)
+        } else {
+            runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
+                .getOrElse { context.getString(R.string.premium_registration_unavailable) }
+        }
+    }
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -1723,25 +1799,23 @@ private fun MobilePlayerHome(
             model = R.drawable.drift_logo,
             contentDescription = stringResource(R.string.app_name),
             contentScale = ContentScale.Fit,
-            modifier = Modifier.height(120.dp),
+            modifier = Modifier.height(96.dp),
         )
         Spacer(Modifier.height(8.dp))
         Text("DRIFT Player", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("YOUR PLAYLIST LINK STATUS", color = Color.White, fontWeight = FontWeight.Bold)
         Text("Current playlist: $playlistName", color = IptvPalette.TextSecondary)
-        Text("Active · DRIFT Device ID activation", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
+        Text("Playlist saved · DRIFT Device ID activation", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            MobileHomeTile(stringResource(R.string.tab_tv), Modifier.weight(1f), onLive)
-            MobileHomeTile(stringResource(R.string.tab_movies), Modifier.weight(1f), onMovies)
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            MobileHomeTile(stringResource(R.string.tab_series), Modifier.weight(1f), onSeries)
-            MobileHomeTile(stringResource(R.string.tab_radios), Modifier.weight(1f), onRadios)
+            MobileHomeTile("LIVE", hasLive, Modifier.weight(1f), onLive)
+            MobileHomeTile("MOVIES", hasMovies, Modifier.weight(1f), onMovies)
+            MobileHomeTile("SERIES", hasSeries, Modifier.weight(1f), onSeries)
+            MobileHomeTile("RADIO", false, Modifier.weight(1f), onRadios)
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_refresh)) }
+            Button(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("Reload / Try Again") }
             Button(onClick = onChangePlaylist, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_change_playlist)) }
         }
         Spacer(Modifier.height(8.dp))
@@ -1750,6 +1824,8 @@ private fun MobilePlayerHome(
             Button(onClick = onHelp, modifier = Modifier.weight(1f)) { Text("Information") }
         }
         Spacer(Modifier.height(12.dp))
+        Text("Local opens the list saved on this device, faster and without downloading.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("Device ID $deviceCode", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         Text("DRIFT is a media player only, and does not include any channels", color = Color(0xFF59D5E6), style = MaterialTheme.typography.bodySmall)
     }
 }
@@ -1808,13 +1884,16 @@ private fun MobileEmptySetup(
 }
 
 @Composable
-private fun MobileHomeTile(title: String, modifier: Modifier, onClick: () -> Unit) {
+private fun MobileHomeTile(title: String, local: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = modifier.height(110.dp),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(title, fontWeight = FontWeight.Bold)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(title, fontWeight = FontWeight.Bold)
+                if (local) Text("Local", style = MaterialTheme.typography.labelSmall)
+            }
         }
     }
 }

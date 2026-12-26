@@ -328,6 +328,17 @@ const mediaEngine = createMediaEngine(videoPlayer, avPlaySurface, (message) => {
 let channels: PlaylistChannel[] = [];
 let activeCredentials: XtreamCredentials | null = null;
 let loading = false;
+const loadingOverlay = document.getElementById("loading-overlay");
+const loadingCopy = document.getElementById("loading-copy");
+const loadingSection = document.getElementById("loading-section");
+function setLoadingOverlay(active: boolean, copy = "Downloading the list …"): void {
+  loading = active;
+  if (loadingOverlay) loadingOverlay.hidden = !active;
+  if (loadingCopy) loadingCopy.textContent = copy;
+  const section = radiosOnly ? "RADIO" : channels[0]?.type === "MOVIE" ? "MOVIES" : channels[0]?.type === "SERIES" ? "SERIES" : "LIVE";
+  if (loadingSection) loadingSection.textContent = section;
+}
+document.getElementById("loading-cancel")?.addEventListener("click", () => setLoadingOverlay(false));
 let activeSourceScope = "";
 let activeProfileId = readActiveProfile();
 let favoriteIds = new Set<string>();
@@ -536,9 +547,22 @@ function showHomePanel(): void {
   refreshDeviceChrome();
 }
 
+function startPreviewPlayback(channel: PlaylistChannel): void {
+  const video = document.getElementById("preview-video") as HTMLVideoElement | null;
+  if (!video || !channel.streamUrl) return;
+  previewArt.hidden = true;
+  video.hidden = false;
+  if (video.src !== channel.streamUrl) {
+    video.src = channel.streamUrl;
+  }
+  void video.play().catch(() => undefined);
+}
+
 function updatePreview(channel: PlaylistChannel | null): void {
   previewChannel = channel;
+  const previewVideo = document.getElementById("preview-video") as HTMLVideoElement | null;
   if (!channel) {
+    previewArt.hidden = false;
     previewArt.style.backgroundImage = "";
     previewArt.textContent = "DRIFT";
     previewTitle.textContent = "Select a channel";
@@ -546,6 +570,10 @@ function updatePreview(channel: PlaylistChannel | null): void {
     previewNow.hidden = true;
     previewNext.textContent = "";
     previewPlay.disabled = true;
+    if (previewVideo) {
+      previewVideo.pause();
+      previewVideo.hidden = true;
+    }
     return;
   }
   previewPlay.disabled = false;
@@ -626,6 +654,10 @@ previewPlay.addEventListener("click", () => {
   if (!previewChannel) return;
   if (previewChannel.type === "SERIES") void openSeries(previewChannel);
   else void startPlayback(previewChannel);
+});
+element<HTMLButtonElement>("preview-mini").addEventListener("click", () => {
+  if (!previewChannel || previewChannel.type === "SERIES") return;
+  startPreviewPlayback(previewChannel);
 });
 closePlayerButton.addEventListener("click", stopPlayback);
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
@@ -760,7 +792,7 @@ videoPlayer.addEventListener("error", () => {
 
 async function connectSource(): Promise<void> {
   if (loading) return;
-  loading = true;
+  setLoadingOverlay(true, "Downloading the list …");
   connectButton.disabled = true;
   connectButton.textContent = uiText(uiLanguage, "connecting");
   formError.textContent = "";
@@ -894,7 +926,7 @@ async function connectSource(): Promise<void> {
       : error instanceof Error ? error.message : uiText(uiLanguage, "sourceLoadFailed");
     formError.textContent = message;
   } finally {
-    loading = false;
+    setLoadingOverlay(false);
     connectButton.disabled = false;
     connectButton.textContent = uiText(uiLanguage, "saveAndConnect");
   }
@@ -929,7 +961,7 @@ async function loadXmltvGuide(generation: number): Promise<void> {
 
 async function loadXtreamMovies(): Promise<void> {
   if (!activeCredentials || loading) return;
-  loading = true;
+  setLoadingOverlay(true, "Downloading the list …");
   loadMoviesButton.disabled = true;
   loadMoviesButton.textContent = uiText(uiLanguage, "loadingMovies");
   catalogueError.textContent = "";
@@ -970,7 +1002,7 @@ async function loadXtreamMovies(): Promise<void> {
   } catch (error) {
     catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "catalogueLoadFailed");
   } finally {
-    loading = false;
+    setLoadingOverlay(false);
     loadMoviesButton.disabled = false;
     loadMoviesButton.textContent = uiText(uiLanguage, "loadMovies");
   }
@@ -978,7 +1010,7 @@ async function loadXtreamMovies(): Promise<void> {
 
 async function loadXtreamSeries(): Promise<void> {
   if (!activeCredentials || loading) return;
-  loading = true;
+  setLoadingOverlay(true, "Downloading the list …");
   loadSeriesButton.disabled = true;
   loadSeriesButton.textContent = uiText(uiLanguage, "loadingSeries");
   catalogueError.textContent = "";
@@ -1018,7 +1050,7 @@ async function loadXtreamSeries(): Promise<void> {
   } catch (error) {
     catalogueError.textContent = error instanceof Error ? error.message : uiText(uiLanguage, "catalogueLoadFailed");
   } finally {
-    loading = false;
+    setLoadingOverlay(false);
     loadSeriesButton.disabled = false;
     loadSeriesButton.textContent = uiText(uiLanguage, "loadSeries");
   }
@@ -1502,6 +1534,7 @@ function renderCatalogue(): void {
     card.addEventListener("click", (event) => {
       if ((event.target as HTMLElement).closest("button")) return;
       updatePreview(channel);
+      if (channel.type !== "SERIES") startPreviewPlayback(channel);
       renderCatalogue();
     });
 

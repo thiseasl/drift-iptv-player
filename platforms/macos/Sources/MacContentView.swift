@@ -89,6 +89,8 @@ struct MacContentView: View {
     @State private var showInfoModal = false
     @State private var showSearchModal = false
     @State private var showPlayerOverlay = false
+    @State private var detailsChannel: MacChannel?
+    @State private var continuePromptChannel: MacChannel?
     @State private var showChoosePlaylist = false
     @State private var uploadKind = "Link"
     @State private var libraryFilter = "All"
@@ -266,6 +268,9 @@ struct MacContentView: View {
             if showInfoModal { macInfoModal }
             if showSearchModal { macSearchModal }
             if showPlayerOverlay { macPlayerOverlay }
+            if let detailsChannel { macDetailsModal(detailsChannel) }
+            if let continuePromptChannel { macContinueModal(continuePromptChannel) }
+            if isLoading { macLoadingOverlay }
         }
         .background(driftNavy)
         .onAppear {
@@ -539,12 +544,60 @@ struct MacContentView: View {
 
     private var macFooter: some View {
         VStack(spacing: 4) {
-            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+            Text("Device ID \(licensing.deviceCode)  ·  Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")  ·  © DRIFT")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("DRIFT is a media player only, and does not include any channels")
                 .font(.caption)
                 .foregroundStyle(driftCyan)
+        }
+    }
+
+    private var macPlaylistStatusCard: some View {
+        VStack(spacing: 8) {
+            Text("YOUR PLAYLIST LINK STATUS")
+                .font(.caption.bold())
+                .tracking(1.2)
+            HStack(spacing: 10) {
+                Text(channels.isEmpty ? "No playlist" : "Playlist saved")
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background((channels.isEmpty ? Color.orange : Color.green).opacity(0.25), in: Capsule())
+                Text(licensing.status)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+            }
+            Text("Licence status is for this Device ID. Playlist expiry is shown only when the provider supplies it.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 28)
+        .padding(.vertical, 14)
+        .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
+    }
+
+    private var macLoadingOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 14) {
+                macLogo(size: 72)
+                ProgressView()
+                    .controlSize(.large)
+                Text(section == "Movies" ? "MOVIES" : section == "Series" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE")
+                    .font(.title2.bold())
+                Text(channels.isEmpty ? "Downloading the list …" : "Reading the list …")
+                    .foregroundStyle(.secondary)
+                Button("Press BACK to cancel") { isLoading = false }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.1), in: Capsule())
+                    .contentShape(Capsule())
+            }
+            .padding(28)
+            .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
+            .foregroundStyle(.white)
         }
     }
 
@@ -589,16 +642,18 @@ struct MacContentView: View {
     }
 
     private var macLanguageModal: some View {
-        macModal(title: "Change the language") {
-            ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                macFilledButton(
-                    choice.1,
-                    fill: uiLanguage == choice.0 ? driftCyan : Color.white.opacity(0.08),
-                    foreground: uiLanguage == choice.0 ? Color.black : Color.white
-                ) {
-                    uiLanguage = choice.0
-                    DriftUILanguage.set(choice.0)
-                    showLanguageSheet = false
+        macModal(title: "Language", wide: true) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                    macFilledButton(
+                        "\(choice.1)  \(choice.0.uppercased())",
+                        fill: uiLanguage == choice.0 ? driftCyan : Color.white.opacity(0.08),
+                        foreground: uiLanguage == choice.0 ? Color.black : Color.white
+                    ) {
+                        uiLanguage = choice.0
+                        DriftUILanguage.set(choice.0)
+                        showLanguageSheet = false
+                    }
                 }
             }
             macFilledButton(DriftUILanguage.text("close")) { showLanguageSheet = false }
@@ -726,6 +781,25 @@ struct MacContentView: View {
                 }
                 .frame(width: 180)
             }
+            HStack(spacing: 18) {
+                VStack(spacing: 8) {
+                    if let qr = macQRImage(licensing.deviceCode) {
+                        Image(nsImage: qr).interpolation(.none).resizable().frame(width: 110, height: 110).background(.white)
+                    }
+                    Text("Add or update playlists").font(.caption)
+                    Text("Device ID \(licensing.deviceCode)").font(.caption2).foregroundStyle(driftCyan)
+                }
+                VStack(spacing: 8) {
+                    Image(systemName: "lock.fill").font(.title)
+                    macFilledButton("Change your PIN", expands: false) {
+                        kidsPINAction = KidsModePINStore.hasPIN ? .disable : .setup
+                    }
+                    Text("Kids PIN lock. Hardware MAC lock is not used.")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+            }
             macFilledButton(DriftUILanguage.text("close")) { showSettingsModal = false }
         }
     }
@@ -778,10 +852,36 @@ struct MacContentView: View {
     }
 
     private var macSearchModal: some View {
-        macModal(title: "Search") {
+        macModal(title: "Search", wide: true) {
             TextField(DriftUILanguage.text("search"), text: $searchText)
                 .textFieldStyle(.roundedBorder)
                 .onSubmit { rememberSearch(); showSearchModal = false }
+            let keys = Array("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 9), spacing: 6) {
+                ForEach(keys, id: \.self) { key in
+                    Button(String(key)) { searchText.append(key) }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity, minHeight: 32)
+                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                        .contentShape(RoundedRectangle(cornerRadius: 6))
+                }
+                Button("⌫") { if !searchText.isEmpty { searchText.removeLast() } }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                Button("Search") { rememberSearch(); showSearchModal = false }
+                    .buttonStyle(.plain)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 6))
+                    .foregroundStyle(.black)
+            }
+            if searchText.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
+                Text("The minimum length is 3 characters").font(.caption).foregroundStyle(.secondary)
+            } else if filteredChannels.isEmpty {
+                Text("No results.").foregroundStyle(.secondary)
+            } else {
+                Text("\(filteredChannels.count) results").font(.caption).foregroundStyle(driftCyan)
+            }
             macFilledButton(DriftUILanguage.text("close")) { showSearchModal = false }
         }
     }
@@ -813,51 +913,27 @@ struct MacContentView: View {
 
     private var macHomeDashboard: some View {
         VStack(spacing: 16) {
-            macLogo(size: 120)
-            Text("DRIFT Player").font(.system(size: 36, weight: .bold))
-            Text("Current playlist: \(sourceName.isEmpty ? "DRIFT" : sourceName)")
-            HStack(spacing: 10) {
-                Text("Active")
-                Text(licensing.status)
-            }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.black.opacity(0.35), in: Capsule())
-            .overlay(Capsule().stroke(driftCyan.opacity(0.5)))
+            macLogo(size: 92)
+            macPlaylistStatusCard
             HStack(spacing: 16) {
-                macHomeTile(DriftUILanguage.text("live"), "play.tv") { openLibrary(section: "Live", radios: false) }
-                macHomeTile(DriftUILanguage.text("movies"), "film") { openLibrary(section: "Movies", radios: false) }
-                macHomeTile(DriftUILanguage.text("series"), "rectangle.stack") { openLibrary(section: "Series", radios: false) }
-                macHomeTile(DriftUILanguage.text("radios"), "dot.radiowaves.left.and.right") { openLibrary(section: "Live", radios: true) }
+                macHomeTile("LIVE", "play.tv", local: !channels.isEmpty) { openLibrary(section: "Live", radios: false) }
+                macHomeTile("MOVIES", "film", local: channels.contains { $0.kind == .movie }) { openLibrary(section: "Movies", radios: false) }
+                macHomeTile("SERIES", "rectangle.stack", local: !seriesCatalogue.isEmpty || channels.contains { $0.kind == .episode }) { openLibrary(section: "Series", radios: false) }
+                macHomeTile("RADIO", "dot.radiowaves.left.and.right", local: channels.contains { channel in
+                    let haystack = "\(channel.name) \(channel.group)".lowercased()
+                    return haystack.contains("radio") || haystack.contains("ραδι") || haystack.contains("radyo")
+                }) { openLibrary(section: "Live", radios: true) }
             }
             .frame(maxWidth: 920)
-            if let lastRefreshAt {
-                Text("Last refresh: \(lastRefreshAt.formatted(date: .numeric, time: .shortened))")
-                    .font(.caption)
-                    .foregroundStyle(driftCyan)
-            }
             HStack(spacing: 10) {
-                macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
-                macActionButton("Change Playlist") {
-                    player.pause()
-                    player.replaceCurrentItem(with: nil)
-                    channels = []
-                    seriesCatalogue = []
-                    showHome = true
-                    showPlayerOverlay = false
-                    if savedSources.isEmpty { showUploadSheet = true }
-                }
-                macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macActionButton("Reload / Try Again") { Task { await refreshCatalogue() } }
                 macActionButton(DriftUILanguage.text("settings")) { showSettingsModal = true }
-                Button { showInfoModal = true } label: {
-                    Image(systemName: "info.circle")
-                        .frame(width: 42, height: 36)
-                        .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
-                        .contentShape(RoundedRectangle(cornerRadius: 10))
-                }
-                .buttonStyle(.plain)
+                macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 macPowerButton
             }
+            Text("Local opens the list saved on this Mac, faster and without downloading. Open the card to get the latest list.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Spacer()
             macFooter
         }
@@ -878,13 +954,20 @@ struct MacContentView: View {
         }
     }
 
-    private func macHomeTile(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func macHomeTile(_ title: String, _ icon: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 12) {
                 Image(systemName: icon).font(.system(size: 36))
                 Text(title).font(.headline)
+                if local {
+                    Text("Local · \(lastRefreshAt?.formatted(date: .abbreviated, time: .omitted) ?? "saved")")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.white.opacity(0.12), in: Capsule())
+                }
             }
-            .frame(maxWidth: .infinity, minHeight: 150)
+            .frame(maxWidth: .infinity, minHeight: 168)
             .background(driftPanel, in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
             .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -915,29 +998,34 @@ struct MacContentView: View {
 
     private var macIconRail: some View {
         VStack(spacing: 10) {
-            macRailButton("film", selected: section == "Movies") { openLibrary(section: "Movies", radios: false) }
-            macRailButton("rectangle.stack", selected: section == "Series") { openLibrary(section: "Series", radios: false) }
-            macRailButton("play.tv", selected: section == "Live" && !radiosOnly) { openLibrary(section: "Live", radios: false) }
-            macRailButton("dot.radiowaves.left.and.right", selected: radiosOnly) { openLibrary(section: "Live", radios: true) }
-            macRailButton("list.bullet.rectangle", selected: false) { showGuide = selectedChannel != nil }
-            macRailButton("heart", selected: libraryFilter == "Favourites") {
+            macRailButton("square.grid.2x2", selected: false, tooltip: "Dashboard") { showHome = true }
+            macRailButton("list.bullet", selected: libraryFilter == "Favourites", tooltip: "Favourites list") {
                 libraryFilter = libraryFilter == "Favourites" ? "All" : "Favourites"
             }
-            macRailButton("lock", selected: kidsModeEnabled) { requestKidsModeToggle() }
-            macRailButton("magnifyingglass", selected: showSearchModal) { showSearchModal = true }
-            macRailButton("gearshape", selected: showSettingsModal) { showSettingsModal = true }
-            macRailButton("list.bullet", selected: false) { showHome = true }
-            macRailButton("globe", selected: showLanguageSheet) { showLanguageSheet = true }
-            macRailButton("info.circle", selected: showInfoModal) { showInfoModal = true }
+            macRailButton("arrow.up.left.and.arrow.down.right", selected: showPlayerOverlay, tooltip: "Full screen") {
+                if selectedChannel != nil { showPlayerOverlay = true }
+            }
+            macRailButton("lock", selected: kidsModeEnabled, tooltip: "Lock / Unlock") { requestKidsModeToggle() }
+            macRailButton("heart", selected: false, tooltip: "Add to favorites") {
+                if let id = selectedChannelID {
+                    let favoured = library.favouriteIDs(profileID: activeProfileID).contains(id)
+                    library.setFavourite(!favoured, id: id, profileID: activeProfileID)
+                    libraryRevision += 1
+                }
+            }
+            macRailButton("magnifyingglass", selected: showSearchModal, tooltip: "Search") { showSearchModal = true }
+            macRailButton("arrow.clockwise", selected: false, tooltip: "Reload") { Task { await refreshCatalogue() } }
+            macRailButton("gearshape", selected: showSettingsModal, tooltip: "Settings") { showSettingsModal = true }
+            macRailButton("info.circle", selected: showInfoModal, tooltip: "Information") { showInfoModal = true }
             Spacer()
-            macRailButton("power", selected: false) { showExitConfirm = true }
+            macRailButton("power", selected: false, tooltip: "Exit the application") { showExitConfirm = true }
         }
         .padding(.vertical, 12)
         .frame(width: 64)
         .background(Color.black.opacity(0.28))
     }
 
-    private func macRailButton(_ icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func macRailButton(_ icon: String, selected: Bool, tooltip: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
                 .font(.system(size: 16, weight: .semibold))
@@ -947,22 +1035,30 @@ struct MacContentView: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .help(tooltip)
     }
 
     private var macLibraryTopBar: some View {
         HStack {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+                Text(context.date.formatted(date: .omitted, time: .shortened))
+                    .font(.caption.bold())
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.white.opacity(0.08), in: Capsule())
+            }
             macLogo(size: 36)
             Text("DRIFT Player").font(.headline)
             Spacer()
             VStack(alignment: .leading, spacing: 2) {
-                Text(section == "Live" ? (radiosOnly ? "Radios" : "Live TV") : section)
+                Text(section == "Live" ? (radiosOnly ? "RADIO" : "LIVE") : section.uppercased())
                     .font(.caption.bold())
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(driftCyan, in: RoundedRectangle(cornerRadius: 6))
+                    .background(Color.yellow, in: RoundedRectangle(cornerRadius: 6))
                     .foregroundStyle(.black)
                 Text(category == "All" ? (libraryFilter == "All" ? "ALL" : libraryFilter.uppercased()) : category)
-                    .font(.caption)
+                    .font(.title3.bold())
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
@@ -1038,6 +1134,7 @@ struct MacContentView: View {
                     let selected = selectedChannelID == channel.id
                     Button {
                         selectedChannelID = channel.id
+                        play(channel)
                     } label: {
                         HStack(spacing: 10) {
                             macArtwork(channel.logoURL, fallback: channel.name)
@@ -1072,7 +1169,7 @@ struct MacContentView: View {
             ZStack {
                 Color.black
                 if let channel = selectedChannel {
-                    if player.currentItem != nil, selectedChannelID == channel.id, player.rate != 0 {
+                    if player.currentItem != nil, selectedChannelID == channel.id {
                         MacPlayerSurface(player: player, fill: aspectMode == .fill)
                     } else {
                         macArtwork(channel.logoURL, fallback: channel.name)
@@ -1109,17 +1206,30 @@ struct MacContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(driftPanel, in: RoundedRectangle(cornerRadius: 10))
                 }
-                Button {
-                    play(channel)
-                    showPlayerOverlay = true
-                } label: {
-                    Text("Play")
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 10)
-                        .background(driftBlue, in: RoundedRectangle(cornerRadius: 8))
-                        .contentShape(RoundedRectangle(cornerRadius: 8))
+                HStack(spacing: 8) {
+                    Button {
+                        play(channel)
+                    } label: {
+                        Text("Mini player")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(driftBlue, in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
+                    Button {
+                        play(channel)
+                        showPlayerOverlay = true
+                    } label: {
+                        Text("Enlarge")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(driftCyan, in: RoundedRectangle(cornerRadius: 8))
+                            .foregroundStyle(.black)
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             } else {
                 Text("TV Programs").font(.title3.bold())
                 Text("Select a channel").foregroundStyle(.secondary)
@@ -1134,15 +1244,19 @@ struct MacContentView: View {
     private var macPosterGrid: some View {
         ScrollView {
             if showingSeriesCatalogue {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-                    ForEach(filteredSeries) { series in
-                        Button {
-                            Task { await loadEpisodes(for: series) }
-                        } label: {
-                            macPosterCard(title: series.name, logo: nil, favouriteID: "xtream-series-\(series.id)")
-                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                if category == "All" && libraryFilter == "All" && searchText.isEmpty {
+                    macGroupedSeriesRows
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
+                        ForEach(filteredSeries) { series in
+                            Button {
+                                Task { await loadEpisodes(for: series) }
+                            } label: {
+                                macPosterCard(title: series.name, logo: nil, favouriteID: "xtream-series-\(series.id)")
+                                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 }
             } else {
@@ -1154,13 +1268,53 @@ struct MacContentView: View {
                     }
                     .padding(.bottom, 8)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
-                    ForEach(filteredChannels) { channel in
-                        Button {
-                            play(channel)
-                            showPlayerOverlay = true
-                        } label: {
+                if section == "Movies" && category == "All" && libraryFilter == "All" && searchText.isEmpty && openSeries == nil {
+                    macGroupedMovieRows
+                } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
+                        ForEach(filteredChannels) { channel in
+                            Button {
+                                openVODItem(channel)
+                            } label: {
+                                macPosterCard(title: channel.name, logo: channel.logoURL, favouriteID: channel.id)
+                                    .contentShape(RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var macGroupedMovieRows: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            macMovieRow(title: "RECENTLY ADDED", items: Array(filteredChannels.prefix(12)))
+            ForEach(categories.filter { $0 != "All" }.prefix(8), id: \.self) { group in
+                macMovieRow(title: group, items: Array(filteredChannels.filter { $0.group == group }.prefix(12)))
+            }
+        }
+    }
+
+    private var macGroupedSeriesRows: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            macSeriesRow(title: "RECENTLY ADDED", items: Array(filteredSeries.prefix(12)))
+            ForEach(categories.filter { $0 != "All" }.prefix(8), id: \.self) { group in
+                macSeriesRow(title: group, items: Array(filteredSeries.filter { $0.group == group }.prefix(12)))
+            }
+        }
+    }
+
+    private func macMovieRow(title: String, items: [MacChannel]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(items) { channel in
+                        Button { openVODItem(channel) } label: {
                             macPosterCard(title: channel.name, logo: channel.logoURL, favouriteID: channel.id)
+                                .frame(width: 150)
                                 .contentShape(RoundedRectangle(cornerRadius: 12))
                         }
                         .buttonStyle(.plain)
@@ -1168,7 +1322,104 @@ struct MacContentView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private func macSeriesRow(title: String, items: [MacXtreamSeriesItem]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.headline)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 12) {
+                    ForEach(items) { series in
+                        Button { Task { await loadEpisodes(for: series) } } label: {
+                            macPosterCard(title: series.name, logo: nil, favouriteID: "xtream-series-\(series.id)")
+                                .frame(width: 150)
+                                .contentShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+        }
+    }
+
+    private func openVODItem(_ channel: MacChannel) {
+        selectedChannelID = channel.id
+        if channel.kind == .movie {
+            detailsChannel = channel
+            return
+        }
+        if channel.kind == .episode,
+           library.watchProgress(profileID: activeProfileID)[channel.id]?.isResumeCandidate == true {
+            continuePromptChannel = channel
+            return
+        }
+        play(channel)
+        showPlayerOverlay = true
+    }
+
+    private func macDetailsModal(_ channel: MacChannel) -> some View {
+        let progress = library.watchProgress(profileID: activeProfileID)[channel.id]
+        return macModal(title: channel.name, wide: true) {
+            HStack(alignment: .top, spacing: 18) {
+                macArtwork(channel.logoURL, fallback: channel.name)
+                    .frame(width: 180, height: 250)
+                    .background(Color.black)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(channel.group).foregroundStyle(.secondary)
+                    if let progress, progress.isResumeCandidate {
+                        Text("Watched \(Int(progress.seconds))s of \(Int(progress.duration))s")
+                            .font(.caption)
+                            .foregroundStyle(driftCyan)
+                    }
+                    HStack {
+                        if progress?.isResumeCandidate == true {
+                            macFilledButton("Continue", fill: driftCyan, foreground: .black, expands: false) {
+                                detailsChannel = nil
+                                play(channel)
+                                showPlayerOverlay = true
+                            }
+                        }
+                        macFilledButton("Play from beginning", expands: false) {
+                            detailsChannel = nil
+                            play(channel, fromBeginning: true)
+                            showPlayerOverlay = true
+                        }
+                        macFilledButton("Favourite", expands: false) {
+                            let favoured = library.favouriteIDs(profileID: activeProfileID).contains(channel.id)
+                            library.setFavourite(!favoured, id: channel.id, profileID: activeProfileID)
+                            libraryRevision += 1
+                        }
+                        macFilledButton("Back", expands: false) { detailsChannel = nil }
+                    }
+                }
+            }
+        }
+    }
+
+    private func macContinueModal(_ channel: MacChannel) -> some View {
+        let progress = library.watchProgress(profileID: activeProfileID)[channel.id]
+        return macModal(title: "Do you want to continue from where you left off?") {
+            Text(channel.name).font(.headline)
+            if let progress {
+                Text("Watched \(Int(progress.seconds))s of \(Int(progress.duration))s")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                macFilledButton("Continue", fill: driftCyan, foreground: .black) {
+                    continuePromptChannel = nil
+                    play(channel)
+                    showPlayerOverlay = true
+                }
+                macFilledButton("Play from beginning") {
+                    continuePromptChannel = nil
+                    play(channel, fromBeginning: true)
+                    showPlayerOverlay = true
+                }
+            }
+            macFilledButton("Close") { continuePromptChannel = nil }
+        }
     }
 
     private func macPosterCard(title: String, logo: URL?, favouriteID: String) -> some View {
@@ -1205,32 +1456,72 @@ struct MacContentView: View {
     private var macPlayerOverlay: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            VStack(spacing: 0) {
-                HStack {
-                    Button {
+            HStack(spacing: 0) {
+                VStack(spacing: 12) {
+                    macRailButton("arrow.uturn.backward", selected: true, tooltip: "Return") {
                         showPlayerOverlay = false
-                    } label: {
-                        Text("Close")
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
-                    Text(selectedChannel?.name ?? DriftUILanguage.text("player")).font(.headline)
-                    Spacer()
+                    macRailButton("list.bullet", selected: false, tooltip: "Channels") {
+                        showPlayerOverlay = false
+                    }
+                    macRailButton("heart", selected: false, tooltip: "Add to favorites") {
+                        if let id = selectedChannelID {
+                    let favoured = library.favouriteIDs(profileID: activeProfileID).contains(id)
+                    library.setFavourite(!favoured, id: id, profileID: activeProfileID)
+                    libraryRevision += 1
                 }
-                .padding()
-                MacPlayerSurface(player: player, fill: aspectMode == .fill)
-                    .background(.black)
-                    .overlay(alignment: .bottom) {
-                        if let externalSubtitleText, !externalSubtitleText.isEmpty {
-                            Text(externalSubtitleText)
-                                .padding(8)
-                                .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
-                                .padding(.bottom, 24)
+                    }
+                    macRailButton("rectangle.arrowtriangle.2.inward", selected: aspectMode == .fill, tooltip: "Video size") {
+                        aspectMode = aspectMode == .fit ? .fill : .fit
+                    }
+                    if selectedChannel?.kind != .live {
+                        macRailButton("captions.bubble", selected: subtitleSelectionGroup != nil, tooltip: "Subtitles") {
+                            if let subtitleSelectionGroup, let option = subtitleSelectionGroup.options.first {
+                                player.currentItem?.select(option, in: subtitleSelectionGroup)
+                            }
                         }
                     }
-                macPlayerControls
+                    macRailButton("gobackward", selected: false, tooltip: "Replay") {
+                        player.seek(to: .zero)
+                        player.play()
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 18)
+                .frame(width: 72)
+                .background(Color.black.opacity(0.45))
+                VStack(spacing: 0) {
+                    HStack {
+                        Button {
+                            showPlayerOverlay = false
+                        } label: {
+                            Text("Back / Menu")
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        Text(selectedChannel?.name ?? DriftUILanguage.text("player")).font(.headline)
+                        Spacer()
+                        Text("PLAYING")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.green.opacity(0.3), in: Capsule())
+                    }
+                    .padding()
+                    MacPlayerSurface(player: player, fill: aspectMode == .fill)
+                        .background(.black)
+                        .overlay(alignment: .bottom) {
+                            if let externalSubtitleText, !externalSubtitleText.isEmpty {
+                                Text(externalSubtitleText)
+                                    .padding(8)
+                                    .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
+                                    .padding(.bottom, 24)
+                            }
+                        }
+                    macPlayerControls
+                }
             }
             .foregroundStyle(.white)
         }
@@ -1795,7 +2086,7 @@ struct MacContentView: View {
         return parsed
     }
 
-    private func play(_ channel: MacChannel) {
+    private func play(_ channel: MacChannel, fromBeginning: Bool = false) {
         playbackRetryTask?.cancel()
         playbackRetryTask = nil
         playbackRetryCount = 0
@@ -1817,7 +2108,7 @@ struct MacContentView: View {
         subtitleTimer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
             externalSubtitleText = DriftSubtitleParser.text(at: player.currentTime().seconds, in: externalSubtitleCues)
         }
-        if channel.kind != .live,
+        if channel.kind != .live, !fromBeginning,
            let progress = library.watchProgress(profileID: activeProfileID)[channel.id],
            progress.isResumeCandidate {
             item.seek(to: CMTime(seconds: progress.seconds, preferredTimescale: 600)) { _ in }

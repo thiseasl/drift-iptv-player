@@ -10,7 +10,7 @@
     <application>
         <activity
             android:name=".MainActivity"
-            android:screenOrientation="unspecified"
+            android:screenOrientation="sensorLandscape"
             tools:replace="android:screenOrientation">
             <intent-filter>
                 <category
@@ -21,13 +21,13 @@
 
         <activity
             android:name=".player.PlayerActivity"
-            android:screenOrientation="unspecified"
+            android:screenOrientation="sensorLandscape"
             tools:replace="android:screenOrientation" />
 
         <activity
             android:name=".mobile.MobileActivity"
             android:exported="true"
-            android:screenOrientation="unspecified">
+            android:screenOrientation="sensorLandscape">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

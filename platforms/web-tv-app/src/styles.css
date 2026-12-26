@@ -91,6 +91,9 @@ button > * { pointer-events: none; }
 }
 .home-tile:focus, .home-tile:hover { outline: 3px solid #59d5e6; }
 .home-icon { display: block; font-size: 42px; margin-bottom: 10px; }
+.home-local { margin-top: 8px; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.12); }
+.loading-overlay { position: fixed; inset: 0; background: rgba(8,11,24,.72); display: flex; align-items: center; justify-content: center; z-index: 40; }
+.loading-card { background: #101830; border-radius: 18px; padding: 28px; text-align: center; min-width: 280px; }
 .home-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
 #app.home-mode .topbar { display: none; }
 #app.home-mode main { width: 100%; margin: 0; }
@@ -147,6 +150,7 @@ button > * { pointer-events: none; }
   background: #10182c;
   min-height: 70vh;
 }
+.preview-video { width: 100%; min-height: 240px; background: #000; border-radius: 12px; }
 .preview-art {
   min-height: 240px;
   border-radius: 12px;

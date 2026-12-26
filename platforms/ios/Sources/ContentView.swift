@@ -83,6 +83,7 @@ struct ContentView: View {
     @State private var showSourceSetup = false
     @State private var showLanguageSheet = false
     @State private var previewChannelID: String?
+    @State private var previewPlayer = AVPlayer()
     @StateObject private var licensing = IOSLicensingService()
 
     private var activeProfileName: String {
@@ -432,27 +433,49 @@ struct ContentView: View {
     }
 
     private var iosHomeDashboard: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 16) {
             if let image = UIImage(named: "drift-logo") {
-                Image(uiImage: image).resizable().scaledToFit().frame(width: 132, height: 132)
+                Image(uiImage: image).resizable().scaledToFit().frame(width: 96, height: 96)
             }
-            Text("DRIFT Player").font(.title.bold())
-            Text("Current playlist: \(activePlaylistName)").foregroundStyle(.secondary)
-            Text("Active · \(licensing.status)").foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90)).fontWeight(.bold)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 14) {
-                homeTile(DriftUILanguage.text("live"), "play.tv") { selectedPlaylistType = "TV"; radiosOnly = false; showHome = false }
-                homeTile(DriftUILanguage.text("movies"), "film") { selectedPlaylistType = "MOVIE"; radiosOnly = false; showHome = false }
-                homeTile(DriftUILanguage.text("series"), "rectangle.stack") { selectedPlaylistType = "SERIES"; radiosOnly = false; showHome = false }
-                homeTile(DriftUILanguage.text("radios"), "dot.radiowaves.left.and.right") { selectedPlaylistType = "TV"; radiosOnly = true; showHome = false }
+            VStack(spacing: 8) {
+                Text("YOUR PLAYLIST LINK STATUS").font(.caption.bold()).tracking(1.1)
+                HStack(spacing: 10) {
+                    Text(channels.isEmpty ? "No playlist" : "Playlist saved")
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background((channels.isEmpty ? Color.orange : Color.green).opacity(0.25), in: Capsule())
+                    Text(licensing.status)
+                        .padding(.horizontal, 10).padding(.vertical, 4)
+                        .background(Color.white.opacity(0.08), in: Capsule())
+                }
+                Text("Licence status is for this Device ID. Playlist expiry is shown only when the provider supplies it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 12)
+            .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
+            HStack(spacing: 14) {
+                homeTile("LIVE", "play.tv", local: !channels.isEmpty) { selectedPlaylistType = "TV"; radiosOnly = false; showHome = false }
+                homeTile("MOVIES", "film", local: channels.contains { $0.contentType == "MOVIE" }) { selectedPlaylistType = "MOVIE"; radiosOnly = false; showHome = false }
+                homeTile("SERIES", "rectangle.stack", local: channels.contains { $0.contentType == "SERIES" }) { selectedPlaylistType = "SERIES"; radiosOnly = false; showHome = false }
+                homeTile("RADIO", "dot.radiowaves.left.and.right", local: channels.contains(where: isRadioChannel)) { selectedPlaylistType = "TV"; radiosOnly = true; showHome = false }
             }
             HStack {
-                Button(DriftUILanguage.text("refresh")) { Task { await loadPlaylist() } }
+                Button("Reload / Try Again") { Task { await loadPlaylist() } }
                 Button("Change Playlist") { showHome = false; showSourceSetup = true }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
                 Button("Information") { showHelp = true }
             }
             .buttonStyle(.bordered)
+            Text("Local opens the list saved on this device, faster and without downloading. Open the card to get the latest list.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            Text("Device ID \(licensing.deviceCode)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text("DRIFT is a media player only. No channels are included.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -460,13 +483,35 @@ struct ContentView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .overlay {
+            if isLoading {
+                Color.black.opacity(0.55).ignoresSafeArea()
+                VStack(spacing: 12) {
+                    ProgressView().controlSize(.large)
+                    Text(selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE")
+                        .font(.title2.bold())
+                    Text(channels.isEmpty ? "Downloading the list …" : "Reading the list …")
+                    Button("Press BACK to cancel") { isLoading = false }
+                }
+                .padding(24)
+                .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
+                .foregroundStyle(.white)
+            }
+        }
     }
 
-    private func homeTile(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
+    private func homeTile(_ title: String, _ icon: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 10) {
                 Image(systemName: icon).font(.largeTitle)
                 Text(title).font(.headline)
+                if local {
+                    Text("Local")
+                        .font(.caption2.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.white.opacity(0.12), in: Capsule())
+                }
             }
             .frame(maxWidth: .infinity, minHeight: 120)
             .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
@@ -632,6 +677,10 @@ struct ContentView: View {
                                 ForEach(Array(filteredChannels.enumerated()), id: \.element.id) { index, channel in
                                     Button {
                                         previewChannelID = channel.id
+                                        if let url = channel.streamURL {
+                                            previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+                                            previewPlayer.play()
+                                        }
                                     } label: {
                                         HStack {
                                             Text(channel.name).lineLimit(1)
@@ -653,6 +702,9 @@ struct ContentView: View {
                         }
                         VStack(alignment: .leading, spacing: 8) {
                             if let preview {
+                                VideoPlayer(player: previewPlayer)
+                                    .frame(height: 160)
+                                    .clipShape(RoundedRectangle(cornerRadius: 10))
                                 Text(preview.name).font(.headline)
                                 Text(preview.groupTitle ?? "Live TV").foregroundStyle(.secondary)
                                 if let epgID = preview.epgChannelId, let schedule = epgByChannelID[epgID] {
@@ -665,8 +717,19 @@ struct ContentView: View {
                                         Text(next.title).font(.caption)
                                     }
                                 }
-                                Button("Play") { selectedChannel = preview }
-                                    .buttonStyle(.borderedProminent)
+                                HStack {
+                                    Button("Mini player") {
+                                        if let url = preview.streamURL {
+                                            previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+                                            previewPlayer.play()
+                                        }
+                                    }
+                                    Button("Enlarge") {
+                                        previewPlayer.pause()
+                                        selectedChannel = preview
+                                    }
+                                }
+                                .buttonStyle(.borderedProminent)
                             } else {
                                 Text("Select a channel").foregroundStyle(.secondary)
                             }
@@ -1554,20 +1617,22 @@ struct ContentView: View {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 10) {
                 Text("Change the language").font(.title3.bold())
-                ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                    Button {
-                        uiLanguage = choice.0
-                        DriftUILanguage.set(choice.0)
-                        showLanguageSheet = false
-                    } label: {
-                        Text(choice.1)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(uiLanguage == choice.0 ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
-                            .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
-                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                        Button {
+                            uiLanguage = choice.0
+                            DriftUILanguage.set(choice.0)
+                            showLanguageSheet = false
+                        } label: {
+                            Text("\(choice.1)  \(choice.0.uppercased())")
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
+                                .background(uiLanguage == choice.0 ? Color(red: 0.35, green: 0.84, blue: 0.90) : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                                .foregroundStyle(uiLanguage == choice.0 ? Color.black : Color.white)
+                                .contentShape(RoundedRectangle(cornerRadius: 8))
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
                 Button {
                     showLanguageSheet = false
@@ -1580,7 +1645,7 @@ struct ContentView: View {
                 .buttonStyle(.plain)
             }
             .padding(22)
-            .frame(width: 320)
+            .frame(width: 520)
             .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
             .foregroundStyle(.white)
         }
@@ -2476,7 +2541,7 @@ private struct PlayerSheet: View {
                         player?.playImmediately(atRate: Float(playbackRate))
                     }
                     .accessibilityLabel(DriftUILanguage.text("restartPlayback"))
-                    Button(DriftUILanguage.text("done")) {
+                    Button("Back / Menu") {
                         saveCurrentProgress()
                         player?.pause()
                         dismiss()

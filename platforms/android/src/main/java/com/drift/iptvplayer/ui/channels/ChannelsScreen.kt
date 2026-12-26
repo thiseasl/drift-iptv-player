@@ -98,7 +98,9 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.drift.iptvplayer.IptvApp
 import com.drift.iptvplayer.R
 import com.drift.iptvplayer.data.Channel
@@ -242,10 +244,15 @@ private fun HomeDashboard(
         }
         Spacer(Modifier.height(6.dp))
         Text(
+            text = "YOUR PLAYLIST LINK STATUS",
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+            color = IptvPalette.TextPrimary,
+        )
+        Text(
             text = if (state.error != null && state.totalChannelCount > 0) {
                 stringResource(R.string.dashboard_refresh_failed_cached, state.totalChannelCount)
             } else if (state.totalChannelCount > 0) {
-                "Current playlist: DRIFT · ${state.totalChannelCount} items"
+                "Playlist saved · ${state.totalChannelCount} items"
             } else {
                 state.error ?: stringResource(R.string.dashboard_connect_playlist)
             },
@@ -256,10 +263,14 @@ private fun HomeDashboard(
         )
         Spacer(Modifier.height(5.dp))
         Text(
-            text = stringResource(R.string.dashboard_expiration, state.playlistExpirationLabel),
+            text = if (state.playlistExpirationLabel.isBlank()) {
+                "Licence status is for this Device ID. Playlist expiry is shown only when the provider supplies it."
+            } else {
+                stringResource(R.string.dashboard_expiration, state.playlistExpirationLabel)
+            },
             style = MaterialTheme.typography.labelMedium,
             color = IptvPalette.AccentSoft,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
         Spacer(Modifier.height(18.dp))
@@ -269,29 +280,33 @@ private fun HomeDashboard(
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             DashboardTile(
-                title = stringResource(R.string.tab_tv),
+                title = "LIVE",
                 icon = Icons.Filled.LiveTv,
+                local = state.totalChannelCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.TV) },
             )
             DashboardTile(
-                title = stringResource(R.string.tab_movies),
+                title = "MOVIES",
                 icon = Icons.Filled.Movie,
+                local = state.totalChannelCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.MOVIE) },
             )
             DashboardTile(
-                title = stringResource(R.string.tab_series),
+                title = "SERIES",
                 icon = Icons.Filled.VideoLibrary,
+                local = state.totalChannelCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.SERIES) },
             )
             DashboardTile(
-                title = stringResource(R.string.tab_radios),
+                title = "RADIO",
                 icon = Icons.Filled.Radio,
+                local = false,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = onOpenRadios,
@@ -302,7 +317,7 @@ private fun HomeDashboard(
             modifier = Modifier.widthIn(max = 920.dp).fillMaxWidth().height(44.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            DashboardActionTile(stringResource(R.string.dashboard_refresh), Icons.Filled.Refresh, Modifier.weight(1f).fillMaxHeight(), onRefresh)
+            DashboardActionTile("Reload / Try Again", Icons.Filled.Refresh, Modifier.weight(1f).fillMaxHeight(), onRefresh)
             DashboardActionTile("Change Playlist", Icons.Filled.Settings, Modifier.weight(1.4f).fillMaxHeight(), onOpenSettings)
             DashboardLanguageChip(Modifier.weight(1.15f).fillMaxHeight(), onOpenSettings)
             DashboardActionTile("Settings", Icons.Filled.Settings, Modifier.weight(1f).fillMaxHeight(), onOpenSettings)
@@ -317,6 +332,12 @@ private fun HomeDashboard(
             )
         }
         Text(
+            text = "Local opens the list saved on this TV, faster and without downloading.",
+            style = MaterialTheme.typography.bodySmall,
+            color = IptvPalette.TextSecondary,
+        )
+        HomeDeviceIdFooter()
+        Text(
             text = "DRIFT is a media player only, and does not include any channels",
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.AccentSoft,
@@ -324,11 +345,32 @@ private fun HomeDashboard(
     }
 }
 
+@Composable
+private fun HomeDeviceIdFooter() {
+    val context = LocalContext.current
+    var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    LaunchedEffect(Unit) {
+        val client = IptvApp.get().driftLicensing
+        deviceCode = if (!client.isConfigured()) {
+            context.getString(R.string.premium_not_configured)
+        } else {
+            runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
+                .getOrElse { context.getString(R.string.premium_registration_unavailable) }
+        }
+    }
+    Text(
+        text = "Device ID $deviceCode",
+        style = MaterialTheme.typography.bodySmall,
+        color = IptvPalette.TextSecondary,
+    )
+}
+
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 private fun DashboardTile(
     title: String,
     icon: ImageVector,
+    local: Boolean,
     gradient: List<Color>,
     modifier: Modifier,
     onClick: () -> Unit,
@@ -353,6 +395,10 @@ private fun DashboardTile(
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(50.dp))
                 Spacer(Modifier.height(12.dp))
                 Text(title.uppercase(), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Black), color = Color.White)
+                if (local) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Local", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                }
             }
         }
     }

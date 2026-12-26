@@ -187,22 +187,30 @@ struct TVHomeView: View {
                 Image(uiImage: image).resizable().scaledToFit().frame(width: 180, height: 180)
             }
             Text("DRIFT Player").font(.largeTitle.bold())
-            Text("Current playlist: \(sourceName.isEmpty ? "DRIFT" : sourceName)")
-            Text("Active · \(licensing.status)").foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+            VStack(spacing: 8) {
+                Text("YOUR PLAYLIST LINK STATUS").font(.caption.bold())
+                Text("Playlist saved · \(licensing.status)").foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
+                Text("Licence status is for this Device ID. Playlist expiry is shown only when the provider supplies it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
             HStack(spacing: 24) {
-                tvHomeTile(DriftUILanguage.text("live")) { openTVLibrary(section: "Live", radios: false) }
-                tvHomeTile(DriftUILanguage.text("movies")) { openTVLibrary(section: "Movies", radios: false) }
-                tvHomeTile(DriftUILanguage.text("series")) { openTVLibrary(section: "Series", radios: false) }
-                tvHomeTile(DriftUILanguage.text("radios")) { openTVLibrary(section: "Live", radios: true) }
+                tvHomeTile("LIVE", local: true) { openTVLibrary(section: "Live", radios: false) }
+                tvHomeTile("MOVIES", local: true) { openTVLibrary(section: "Movies", radios: false) }
+                tvHomeTile("SERIES", local: true) { openTVLibrary(section: "Series", radios: false) }
+                tvHomeTile("RADIO", local: false) { openTVLibrary(section: "Live", radios: true) }
             }
             HStack(spacing: 18) {
-                Button(DriftUILanguage.text("refresh")) { Task { await loadSelectedSource() } }
+                Button("Reload / Try Again") { Task { await loadSelectedSource() } }
                 Button("Change Playlist") { showHome = false; showSourceSetup = true }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
                 Button("Information") { showHelp = true }
                 Button("Power") { showExitConfirm = true }
             }
+            Text("Local opens the list saved on this TV, faster and without downloading.")
+                .foregroundStyle(.secondary)
+            Text("Device ID \(licensing.deviceCode)").foregroundStyle(.secondary)
             Text("DRIFT is a media player only. No channels are included.").foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -214,12 +222,20 @@ struct TVHomeView: View {
             .frame(maxWidth: .infinity)
     }
 
-    private func tvHomeTile(_ title: String, action: @escaping () -> Void) -> some View {
+    private func tvHomeTile(_ title: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.title2.bold()).frame(width: 220, height: 160)
-                .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
-                .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
-                .contentShape(RoundedRectangle(cornerRadius: 18))
+            VStack(spacing: 10) {
+                Text(title).font(.title2.bold())
+                if local {
+                    Text("Local").font(.caption.bold())
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.white.opacity(0.12), in: Capsule())
+                }
+            }
+            .frame(width: 220, height: 160)
+            .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
+            .contentShape(RoundedRectangle(cornerRadius: 18))
         }
         .buttonStyle(.plain)
     }

@@ -321,12 +321,13 @@
             <Rectangle width="1920" height="1080" color="0x080B18FF" />
             <Label translation="[0,80]" width="1920" height="70" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
             <Label id="homeListLabel" translation="[0,170]" width="1920" height="40" text="Current playlist: DRIFT" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
-            <Label translation="[0,220]" width="1920" height="40" text="Active · DRIFT Device ID activation" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
-            <Button id="homeLiveButton" translation="[280,340]" minWidth="300" text="Live TV" />
-            <Button id="homeMoviesButton" translation="[620,340]" minWidth="300" text="Movies" />
-            <Button id="homeSeriesButton" translation="[960,340]" minWidth="300" text="Series" />
-            <Button id="homeRadiosButton" translation="[1300,340]" minWidth="300" text="Radios" />
-            <Button id="homeRefreshButton" translation="[420,560]" text="Refresh" />
+            <Label translation="[0,210]" width="1920" height="36" text="YOUR PLAYLIST LINK STATUS" horizAlign="center" color="0xFFFFFFFF" font="font:SmallBoldSystemFont" />
+            <Label translation="[0,246]" width="1920" height="36" text="Playlist saved · DRIFT Device ID activation" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <Button id="homeLiveButton" translation="[280,340]" minWidth="300" text="LIVE  Local" />
+            <Button id="homeMoviesButton" translation="[620,340]" minWidth="300" text="MOVIES  Local" />
+            <Button id="homeSeriesButton" translation="[960,340]" minWidth="300" text="SERIES  Local" />
+            <Button id="homeRadiosButton" translation="[1300,340]" minWidth="300" text="RADIO" />
+            <Button id="homeRefreshButton" translation="[420,560]" text="Reload / Try Again" />
             <Button id="homeChangeButton" translation="[640,560]" text="Change Playlist" />
             <Button id="homeLanguageButton" translation="[920,560]" text="Language" />
             <Button id="homePremiumButton" translation="[1140,560]" text="Settings" />
