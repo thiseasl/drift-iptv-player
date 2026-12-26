@@ -1,4 +1,25 @@
+import CryptoKit
 import Foundation
+
+/// Apple does not expose the hardware MAC to iOS, iPadOS, or tvOS apps.
+/// DRIFT shows a stable app MAC derived once from Device ID and stored in Keychain.
+/// Licensing continues to use Device ID.
+enum DriftDeviceIdentity {
+    static let macFieldTitle = "MAC"
+    static let keychainAccount = "drift-app-mac"
+    static let hardwareUnavailableDetail = "Apple does not expose the hardware MAC on this device. This is the DRIFT app MAC derived from Device ID."
+
+    static func isMACAddress(_ value: String) -> Bool {
+        value.range(of: #"^[0-9a-f]{2}(:[0-9a-f]{2}){5}$"#, options: .regularExpression) != nil
+    }
+
+    static func macAddress(from seed: String) -> String {
+        let digest = SHA256.hash(data: Data(seed.utf8))
+        var bytes = Array(digest.prefix(6))
+        bytes[0] = (bytes[0] | 0x02) & 0xFE
+        return bytes.map { String(format: "%02x", $0) }.joined(separator: ":")
+    }
+}
 
 struct DriftBackupSource: Codable, Equatable {
     var name: String

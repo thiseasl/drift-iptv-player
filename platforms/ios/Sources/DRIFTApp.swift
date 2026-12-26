@@ -20,4 +20,26 @@ final class DRIFTAppDelegate: NSObject, UIApplicationDelegate {
     ) -> UIInterfaceOrientationMask {
         .landscape
     }
+
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        lockLandscape()
+        return true
+    }
+
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        lockLandscape()
+    }
+
+    private func lockLandscape() {
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        if #available(iOS 16.0, *) {
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+        }
+        scene.windows.forEach { window in
+            window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        }
+    }
 }

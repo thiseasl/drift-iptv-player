@@ -3,7 +3,9 @@ import AVKit
 import CoreImage
 import CoreImage.CIFilterBuiltins
 import CryptoKit
+import Darwin
 import Security
+import SystemConfiguration
 import DRIFTmacOSCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -99,8 +101,22 @@ struct MacContentView: View {
     @State private var sortContentAZ = UserDefaults.standard.bool(forKey: "drift.macos.sortContentAZ")
     @State private var searchWithinCategory = UserDefaults.standard.object(forKey: "drift.macos.searchWithinCategory") as? Bool ?? true
     @State private var lastRefreshAt = UserDefaults.standard.object(forKey: "drift.macos.lastRefresh") as? Date
+    @State private var renamePlaylistName = ""
+    @State private var renamingSourceID: String?
+    @State private var pendingProfileID: String?
+    @State private var pendingKidsEnable = false
+    @State private var pendingAddProfileName: String?
+    @State private var loadGeneration = 0
     @StateObject private var licensing = AppleLicensingService(platform: "macos")
     private let library = MacLibraryStore()
+
+    private var displayedDeviceID: String {
+        licensing.deviceCode.hasPrefix("DRFT-") ? licensing.deviceCode : MacLocalDeviceIdentity.code
+    }
+
+    private var displayedMACAddress: String {
+        MacDisplayedMACAddress.value(deviceID: displayedDeviceID)
+    }
 
     private let driftNavy = Color(red: 0.031, green: 0.043, blue: 0.094)
     private let driftCyan = Color(red: 0.349, green: 0.835, blue: 0.902)
@@ -108,6 +124,7 @@ struct MacContentView: View {
     private let driftPanel = Color(red: 0.08, green: 0.11, blue: 0.20)
 
     private var filteredChannels: [MacChannel] {
+        let _ = libraryRevision
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let recent = Set(library.recentlyWatched(profileID: activeProfileID))
@@ -128,6 +145,7 @@ struct MacContentView: View {
             }
             if libraryFilter == "Favourites" && !favourites.contains(channel.id) { return false }
             if libraryFilter == "Recently Watched" && !recent.contains(channel.id) { return false }
+            if libraryFilter == "Continue Watching" && !(channel.kind != .live && progress[channel.id]?.isResumeCandidate == true) { return false }
             if libraryFilter == "All", category != "All", category != "Recently Added", channel.group != category { return false }
             let applySearch = searchWithinCategory || category == "All" || libraryFilter != "All"
             let matchesSearch = !applySearch || query.isEmpty
@@ -144,12 +162,16 @@ struct MacContentView: View {
     }
 
     private var filteredSeries: [MacXtreamSeriesItem] {
+        let _ = libraryRevision
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         let progress = library.watchProgress(profileID: activeProfileID)
         var result = seriesCatalogue.filter { series in
             if kidsModeEnabled && isAdultContent(title: series.name, category: series.group) { return false }
             if libraryFilter == "Favourites" && !favourites.contains("xtream-series-\(series.id)") { return false }
+            if libraryFilter == "Continue Watching" && !channels.contains(where: {
+                $0.seriesID == series.id && progress[$0.id]?.isResumeCandidate == true
+            }) { return false }
             if libraryFilter == "All", category != "All", category != "Recently Added", series.group != category { return false }
             let applySearch = searchWithinCategory || category == "All" || libraryFilter != "All"
             let matchesSearch = !applySearch || query.isEmpty
@@ -194,6 +216,7 @@ struct MacContentView: View {
         if section == "Movies" || section == "Series" {
             rows.append(("Recently Added", sectionItemCount))
             rows.append(("Recently Watched", recentlyWatchedCount))
+            rows.append(("Continue Watching", continueWatchingCount))
         } else {
             rows.append(("Favourites List", favouriteCount))
         }
@@ -215,6 +238,7 @@ struct MacContentView: View {
     }
 
     private var recentlyWatchedCount: Int {
+        let _ = libraryRevision
         let recent = Set(library.recentlyWatched(profileID: activeProfileID))
         if showingSeriesCatalogue {
             return seriesCatalogue.filter { recent.contains("xtream-series-\($0.id)") }.count
@@ -223,8 +247,20 @@ struct MacContentView: View {
     }
 
     private var favouriteCount: Int {
+        let _ = libraryRevision
         let favourites = library.favouriteIDs(profileID: activeProfileID)
         return channels.filter { favourites.contains($0.id) && matchesSection($0) }.count
+    }
+
+    private var continueWatchingCount: Int {
+        let _ = libraryRevision
+        let progress = library.watchProgress(profileID: activeProfileID)
+        if showingSeriesCatalogue {
+            return seriesCatalogue.filter { series in
+                channels.contains { $0.seriesID == series.id && progress[$0.id]?.isResumeCandidate == true }
+            }.count
+        }
+        return channels.filter { matchesSection($0) && progress[$0.id]?.isResumeCandidate == true }.count
     }
 
     private func matchesSection(_ channel: MacChannel) -> Bool {
@@ -250,7 +286,7 @@ struct MacContentView: View {
         ZStack {
             Group {
                 if channels.isEmpty {
-                    if !savedSources.isEmpty && !showUploadSheet {
+                    if !savedSources.isEmpty {
                         macChoosePlaylistScreen
                     } else {
                         macSetupScreen
@@ -268,6 +304,7 @@ struct MacContentView: View {
             if showInfoModal { macInfoModal }
             if showSearchModal { macSearchModal }
             if showPlayerOverlay { macPlayerOverlay }
+            if showChoosePlaylist { macPlaylistManagerModal }
             if let detailsChannel { macDetailsModal(detailsChannel) }
             if let continuePromptChannel { macContinueModal(continuePromptChannel) }
             if isLoading { macLoadingOverlay }
@@ -275,10 +312,14 @@ struct MacContentView: View {
         .background(driftNavy)
         .onAppear {
             restoreSavedSource()
+            restoreActiveProfile()
+            if kidsModeEnabled && !KidsModePINStore.hasPIN {
+                kidsPINAction = .setup
+            }
             Task { await licensing.register() }
         }
         .sheet(isPresented: $showPremiumActivation) {
-            ApplePremiumActivationView(platform: "macos")
+            macPremiumActivationSheet
         }
         .sheet(isPresented: $showHelp) {
             VStack(alignment: .leading, spacing: 12) {
@@ -290,14 +331,21 @@ struct MacContentView: View {
             .frame(minWidth: 420)
         }
         .sheet(isPresented: $showGuide) {
+            let programmes = selectedChannel.flatMap { channel in channel.epgChannelID.flatMap { epgByChannel[$0] } } ?? []
             VStack(alignment: .leading, spacing: 12) {
                 Text(selectedChannel?.name ?? DriftUILanguage.text("guide")).font(.title2.bold())
-                List(selectedChannel.flatMap { channel in channel.epgChannelID.flatMap { epgByChannel[$0] } } ?? []) { programme in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(programme.title).font(.headline)
-                        Text("\(programme.start.formatted(date: .omitted, time: .shortened)) – \(programme.stop.formatted(date: .omitted, time: .shortened))")
-                            .font(.caption).foregroundStyle(.secondary)
-                        if !programme.summary.isEmpty { Text(programme.summary) }
+                if programmes.isEmpty {
+                    Text("No programme information is available for this channel.")
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                } else {
+                    List(programmes) { programme in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(programme.title).font(.headline)
+                            Text("\(programme.start.formatted(date: .omitted, time: .shortened)) – \(programme.stop.formatted(date: .omitted, time: .shortened))")
+                                .font(.caption).foregroundStyle(.secondary)
+                            if !programme.summary.isEmpty { Text(programme.summary) }
+                        }
                     }
                 }
                 Button(DriftUILanguage.text("close")) { showGuide = false }
@@ -336,19 +384,19 @@ struct MacContentView: View {
             kidsPINError = nil
         }) { action in
             VStack(alignment: .leading, spacing: 14) {
-                Text(action == .setup ? DriftUILanguage.text("setKidsPin") : DriftUILanguage.text("disableKids"))
+                Text(kidsPINTitle(action))
                     .font(.title2.bold())
-                Text(action == .setup
+                Text(action == .setup || action == .change
                      ? DriftUILanguage.text("pinHintSetup")
                      : DriftUILanguage.text("pinHintUnlock"))
                     .foregroundStyle(.secondary)
-                SecureField("PIN", text: $kidsPINValue)
+                SecureField(action == .change ? "Current PIN" : "PIN", text: $kidsPINValue)
                     .textFieldStyle(.roundedBorder)
                     .onChange(of: kidsPINValue) { _, value in
                         kidsPINValue = String(value.filter(\.isNumber).prefix(12))
                     }
-                if action == .setup {
-                    SecureField(DriftUILanguage.text("confirmPin"), text: $kidsPINConfirmation)
+                if action == .setup || action == .change {
+                    SecureField(action == .change ? "New PIN" : DriftUILanguage.text("confirmPin"), text: $kidsPINConfirmation)
                         .textFieldStyle(.roundedBorder)
                         .onChange(of: kidsPINConfirmation) { _, value in
                             kidsPINConfirmation = String(value.filter(\.isNumber).prefix(12))
@@ -358,32 +406,18 @@ struct MacContentView: View {
                     Text(kidsPINError).font(.caption).foregroundStyle(.red)
                 }
                 HStack {
-                    Button(DriftUILanguage.text("cancel"), role: .cancel) { kidsPINAction = nil }
+                    Button(DriftUILanguage.text("cancel"), role: .cancel) {
+                        pendingProfileID = nil
+                        pendingAddProfileName = nil
+                        pendingKidsEnable = false
+                        kidsPINAction = nil
+                    }
                     Spacer()
-                    Button(action == .setup ? DriftUILanguage.text("savePin") : DriftUILanguage.text("unlock")) {
-                        if action == .setup {
-                            guard (6...12).contains(kidsPINValue.count),
-                                  kidsPINValue == kidsPINConfirmation else {
-                                kidsPINError = DriftUILanguage.text("pinInvalid")
-                                return
-                            }
-                            do {
-                                try KidsModePINStore.save(kidsPINValue)
-                                kidsPINAction = nil
-                            } catch {
-                                kidsPINError = DriftUILanguage.text("pinSaveFailed")
-                            }
-                        } else {
-                            guard KidsModePINStore.verify(kidsPINValue) else {
-                                kidsPINError = DriftUILanguage.text("pinIncorrect")
-                                return
-                            }
-                            toggleKidsMode()
-                            kidsPINAction = nil
-                        }
+                    Button(kidsPINConfirmTitle(action)) {
+                        handleKidsPINConfirm(action)
                     }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(kidsPINValue.isEmpty || (action == .setup && kidsPINConfirmation.isEmpty))
+                    .disabled(kidsPINValue.isEmpty || ((action == .setup || action == .change) && kidsPINConfirmation.isEmpty))
                 }
             }
             .padding(24)
@@ -433,11 +467,13 @@ struct MacContentView: View {
             player.pause()
         }
         .onChange(of: activeProfileID) { _, profile in
+            UserDefaults.standard.set(profile, forKey: "drift.macos.activeProfile")
             kidsModeEnabled = UserDefaults.standard.bool(forKey: kidsModeKey(profile))
             favouritesOnly = false
             continueOnly = false
             category = "All"
             libraryFilter = "All"
+            searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryKey(profile)) ?? []
         }
         .onChange(of: section) { _, _ in
             if !categories.contains(category) { category = "All" }
@@ -456,7 +492,7 @@ struct MacContentView: View {
             Text("Add your playlist in DRIFT. Website upload does not sync into this app yet.")
                 .foregroundStyle(.secondary)
             HStack(alignment: .center, spacing: 22) {
-                if let qr = macQRImage(licensing.deviceCode) {
+                if let qr = macQRImage(displayedDeviceID) {
                     Image(nsImage: qr)
                         .interpolation(.none)
                         .resizable()
@@ -466,7 +502,10 @@ struct MacContentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Use this Device ID when adding a playlist")
                         .foregroundStyle(driftBlue)
-                    Text("Your Device ID: \(licensing.deviceCode)")
+                    Text("Your Device ID: \(displayedDeviceID)")
+                        .foregroundStyle(driftCyan)
+                        .fontWeight(.bold)
+                    Text("MAC address: \(displayedMACAddress)")
                         .foregroundStyle(driftCyan)
                         .fontWeight(.bold)
                 }
@@ -475,6 +514,7 @@ struct MacContentView: View {
                 macActionButton("Upload your playlist") { showUploadSheet = true }
                 macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
                 macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macActionButton("Device activation") { showPremiumActivation = true }
                 macPowerButton
             }
             if isLoading { ProgressView().controlSize(.small) }
@@ -491,10 +531,14 @@ struct MacContentView: View {
             macBrandHeader
             Text("Choose Your Playlist")
                 .font(.title.bold())
+            Text("MAC address: \(displayedMACAddress)")
+                .foregroundStyle(driftCyan)
+                .fontWeight(.bold)
             HStack(spacing: 28) {
                 ForEach(savedSources) { source in
                     Button {
                         applySavedSource(source)
+                        try? MacCredentialStore.select(id: source.id)
                         Task { await refreshCatalogue() }
                     } label: {
                         Text(localizedSavedSourceName(source))
@@ -511,9 +555,11 @@ struct MacContentView: View {
             .frame(maxWidth: .infinity)
             HStack(spacing: 10) {
                 macActionButton("Upload your playlist") { showUploadSheet = true }
+                macActionButton("Manage playlists") { showChoosePlaylist = true }
                 macActionButton(DriftUILanguage.text("refresh")) { Task { await refreshCatalogue() } }
                 macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 macActionButton("Information") { showInfoModal = true }
+                macActionButton("Device activation") { showPremiumActivation = true }
                 macPowerButton
             }
             if isLoading { ProgressView().controlSize(.small) }
@@ -544,7 +590,7 @@ struct MacContentView: View {
 
     private var macFooter: some View {
         VStack(spacing: 4) {
-            Text("Device ID \(licensing.deviceCode)  ·  Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")  ·  © DRIFT")
+            Text("Device ID \(displayedDeviceID)  ·  MAC \(displayedMACAddress)  ·  Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")  ·  © DRIFT")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("DRIFT is a media player only, and does not include any channels")
@@ -588,7 +634,7 @@ struct MacContentView: View {
                     .font(.title2.bold())
                 Text(channels.isEmpty ? "Downloading the list …" : "Reading the list …")
                     .foregroundStyle(.secondary)
-                Button("Press BACK to cancel") { isLoading = false }
+                Button("Press BACK to cancel") { cancelLoading() }
                     .buttonStyle(.plain)
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
@@ -675,7 +721,7 @@ struct MacContentView: View {
         macModal(title: "Upload your playlist") {
             Text("DRIFT supports M3U playlists and Xtream Codes servers.")
                 .foregroundStyle(.secondary)
-            Text("Your Device ID: \(licensing.deviceCode)")
+            Text("Your Device ID: \(displayedDeviceID)")
                 .font(.caption)
             Picker("Type", selection: $uploadKind) {
                 Text("Link").tag("Link")
@@ -686,13 +732,18 @@ struct MacContentView: View {
             TextField(DriftUILanguage.text("sourceName"), text: $sourceName)
             if uploadKind == "Link" {
                 TextField(DriftUILanguage.text("playlistUrlMac"), text: $playlistAddress)
+                TextField(DriftUILanguage.text("xmltvUrl"), text: $epgAddress)
             } else if uploadKind == "File" {
                 Button(DriftUILanguage.text("importFile")) { showImporter = true }
+                TextField(DriftUILanguage.text("xmltvUrl"), text: $epgAddress)
             } else {
                 TextField(DriftUILanguage.text("serverUrl"), text: $xtreamServer)
                 TextField(DriftUILanguage.text("username"), text: $xtreamUsername)
                 SecureField(DriftUILanguage.text("password"), text: $xtreamPassword)
             }
+            Text("HTTP and HTTPS playlist and Xtream addresses are supported.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             HStack {
                 Button(DriftUILanguage.text("close")) { showUploadSheet = false }
                 Spacer()
@@ -715,6 +766,8 @@ struct MacContentView: View {
 
     private var macSettingsModal: some View {
         macModal(title: "Settings", wide: true) {
+            ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 24) {
                 VStack(alignment: .leading, spacing: 12) {
                     Toggle("Play last played channel on startup", isOn: $playLastChannel)
@@ -756,6 +809,12 @@ struct MacContentView: View {
                             UserDefaults.standard.set(enabled, forKey: "drift.macos.autoRefresh")
                         }
                     HStack {
+                        Text("Time zone")
+                        Spacer()
+                        Text(TimeZone.current.identifier)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack {
                         Button(kidsModeEnabled ? DriftUILanguage.text("kidsOn") : DriftUILanguage.text("kidsOff")) {
                             requestKidsModeToggle()
                         }
@@ -763,16 +822,39 @@ struct MacContentView: View {
                             Button(DriftUILanguage.text("setKidsPin")) { kidsPINAction = .setup }
                         }
                     }
-                    Picker(DriftUILanguage.text("profile"), selection: $activeProfileID) {
+                    Picker(DriftUILanguage.text("profile"), selection: Binding(
+                        get: { activeProfileID },
+                        set: { requestProfileSwitch($0) }
+                    )) {
                         ForEach(profiles, id: \.self) { Text($0.capitalized).tag($0) }
                     }
+                    HStack {
+                        TextField("New profile", text: $newProfileName)
+                            .textFieldStyle(.roundedBorder)
+                        Button(DriftUILanguage.text("addProfile")) { addProfile() }
+                        Button("Rename") { renameActiveProfile() }
+                        Button("Delete") { deleteActiveProfile() }
+                            .disabled(profiles.count < 2)
+                    }
+                    HStack {
+                        Button("Manage playlists") { showChoosePlaylist = true }
+                        Button(DriftUILanguage.text("test")) { Task { await testCurrentConnection() } }
+                            .disabled(isTestingConnection)
+                        Button(DriftUILanguage.text("export")) { exportSavedSources() }
+                        Button(DriftUILanguage.text("import")) { showSourceImporter = true }
+                    }
+                    if let connectionStatus {
+                        Text(connectionStatus).font(.caption).foregroundStyle(driftCyan)
+                    }
+                    Button("Device / Activation") { showPremiumActivation = true }
+                    Button(DriftUILanguage.text("help")) { showHelp = true }
                 }
                 VStack(spacing: 12) {
                     Image(systemName: "key.fill")
                         .font(.system(size: 42))
                         .foregroundStyle(.white)
                     macFilledButton("Change your PIN", expands: false) {
-                        kidsPINAction = KidsModePINStore.hasPIN ? .disable : .setup
+                        kidsPINAction = KidsModePINStore.hasPIN ? .change : .setup
                     }
                     Text("Kids Mode uses a 6–12 digit PIN stored on this Mac.")
                         .font(.caption)
@@ -783,16 +865,16 @@ struct MacContentView: View {
             }
             HStack(spacing: 18) {
                 VStack(spacing: 8) {
-                    if let qr = macQRImage(licensing.deviceCode) {
+                    if let qr = macQRImage(displayedDeviceID) {
                         Image(nsImage: qr).interpolation(.none).resizable().frame(width: 110, height: 110).background(.white)
                     }
                     Text("Add or update playlists").font(.caption)
-                    Text("Device ID \(licensing.deviceCode)").font(.caption2).foregroundStyle(driftCyan)
+                    Text("Device ID \(displayedDeviceID)").font(.caption2).foregroundStyle(driftCyan)
                 }
                 VStack(spacing: 8) {
                     Image(systemName: "lock.fill").font(.title)
                     macFilledButton("Change your PIN", expands: false) {
-                        kidsPINAction = KidsModePINStore.hasPIN ? .disable : .setup
+                        kidsPINAction = KidsModePINStore.hasPIN ? .change : .setup
                     }
                     Text("Kids PIN lock. Hardware MAC lock is not used.")
                         .font(.caption2)
@@ -800,8 +882,73 @@ struct MacContentView: View {
                         .multilineTextAlignment(.center)
                 }
             }
+            }
+            }
+            .frame(maxHeight: 480)
             macFilledButton(DriftUILanguage.text("close")) { showSettingsModal = false }
         }
+    }
+
+    private var macPremiumActivationSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(DriftUILanguage.text("deviceActivation")).font(.title2.bold())
+            Text(DriftUILanguage.text("premiumBody"))
+                .foregroundStyle(.secondary)
+            Text("Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(DriftUILanguage.text("deviceId")).font(.headline)
+            Text(displayedDeviceID)
+                .font(.system(.title2, design: .monospaced).bold())
+                .textSelection(.enabled)
+            Text(DriftUILanguage.text("generatedId"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Text("MAC: \(displayedMACAddress)")
+                .font(.headline)
+            if let image = licensing.qrImage {
+                Image(decorative: image, scale: 1)
+                    .interpolation(.none)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 220, height: 220)
+                    .padding(12)
+                    .background(.white)
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else if let qr = macQRImage(displayedDeviceID) {
+                Image(nsImage: qr)
+                    .interpolation(.none)
+                    .resizable()
+                    .frame(width: 160, height: 160)
+                    .background(.white)
+            }
+            Text(licensing.status)
+                .font(.callout)
+            HStack {
+                Button(licensing.isBusy ? DriftUILanguage.text("pleaseWait") : DriftUILanguage.text("showQr")) {
+                    Task { await licensing.createActivationLink() }
+                }
+                .disabled(licensing.isBusy || !licensing.isConfigured)
+                Button(DriftUILanguage.text("refreshLicence")) {
+                    Task { await licensing.refreshEntitlement() }
+                }
+                .disabled(licensing.isBusy || !licensing.isConfigured)
+            }
+            if let url = licensing.activationURL {
+                Link(DriftUILanguage.text("openActivation"), destination: url)
+            }
+            Text(DriftUILanguage.text("boundLicence"))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button(DriftUILanguage.text("done")) { showPremiumActivation = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(minWidth: 460)
+        .task { await licensing.register() }
     }
 
     private var macInfoModal: some View {
@@ -810,9 +957,13 @@ struct MacContentView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Label("About App", systemImage: "info.circle")
                         .font(.headline)
-                    infoRow("Your Device ID", licensing.deviceCode)
+                    infoRow("Your Device ID", displayedDeviceID)
+                    infoRow("MAC address", displayedMACAddress)
                     infoRow("Plan", licensing.status)
                     infoRow("Version", Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")
+                    Text("Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Divider().background(Color.white.opacity(0.2)).padding(.horizontal, 12)
@@ -827,7 +978,7 @@ struct MacContentView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Divider().background(Color.white.opacity(0.2)).padding(.horizontal, 12)
                 VStack(spacing: 8) {
-                    if let qr = macQRImage(licensing.deviceCode) {
+                    if let qr = macQRImage(displayedDeviceID) {
                         Image(nsImage: qr)
                             .interpolation(.none)
                             .resizable()
@@ -840,7 +991,13 @@ struct MacContentView: View {
                 }
                 .frame(width: 180)
             }
-            macFilledButton(DriftUILanguage.text("close")) { showInfoModal = false }
+            HStack {
+                macFilledButton("Device / Activation") {
+                    showInfoModal = false
+                    showPremiumActivation = true
+                }
+                macFilledButton(DriftUILanguage.text("close")) { showInfoModal = false }
+            }
         }
     }
 
@@ -875,14 +1032,88 @@ struct MacContentView: View {
                     .background(driftCyan, in: RoundedRectangle(cornerRadius: 6))
                     .foregroundStyle(.black)
             }
+            if !searchHistory.isEmpty {
+                HStack {
+                    ForEach(searchHistory, id: \.self) { item in
+                        Button(item) { searchText = item }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                    }
+                }
+            }
             if searchText.trimmingCharacters(in: .whitespacesAndNewlines).count < 3 {
                 Text("The minimum length is 3 characters").font(.caption).foregroundStyle(.secondary)
-            } else if filteredChannels.isEmpty {
+            } else if searchResults.isEmpty {
                 Text("No results.").foregroundStyle(.secondary)
             } else {
-                Text("\(filteredChannels.count) results").font(.caption).foregroundStyle(driftCyan)
+                Text("\(searchResults.count) results").font(.caption).foregroundStyle(driftCyan)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(searchResults, id: \.id) { item in
+                            Button(item.title) {
+                                rememberSearch()
+                                showSearchModal = false
+                                openSearchResult(item)
+                            }
+                            .buttonStyle(.plain)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(8)
+                            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                        }
+                    }
+                }
+                .frame(maxHeight: 180)
             }
             macFilledButton(DriftUILanguage.text("close")) { showSearchModal = false }
+        }
+    }
+
+    private var macPlaylistManagerModal: some View {
+        macModal(title: "Playlists", wide: true) {
+            if savedSources.isEmpty {
+                Text("No saved playlists yet.").foregroundStyle(.secondary)
+            } else {
+                ForEach(savedSources) { source in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(localizedSavedSourceName(source)).font(.headline)
+                            Text(source.kind == .xtream ? "Xtream" : "M3U")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Open") {
+                            applySavedSource(source)
+                            try? MacCredentialStore.select(id: source.id)
+                            showChoosePlaylist = false
+                            Task { await refreshCatalogue() }
+                        }
+                        Button("Rename") {
+                            renamingSourceID = source.id
+                            renamePlaylistName = localizedSavedSourceName(source)
+                        }
+                        Button("Delete") { deleteSavedSource(id: source.id) }
+                    }
+                    .padding(8)
+                    .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+                }
+            }
+            if renamingSourceID != nil {
+                HStack {
+                    TextField(DriftUILanguage.text("sourceName"), text: $renamePlaylistName)
+                        .textFieldStyle(.roundedBorder)
+                    Button("Save name") { renameSelectedPlaylist() }
+                }
+            }
+            HStack {
+                macFilledButton("Add playlist") {
+                    showChoosePlaylist = false
+                    showUploadSheet = true
+                }
+                macFilledButton(DriftUILanguage.text("close")) { showChoosePlaylist = false }
+            }
         }
     }
 
@@ -916,7 +1147,7 @@ struct MacContentView: View {
             macLogo(size: 92)
             macPlaylistStatusCard
             HStack(spacing: 16) {
-                macHomeTile("LIVE", "play.tv", local: !channels.isEmpty) { openLibrary(section: "Live", radios: false) }
+                macHomeTile("LIVE", "play.tv", local: channels.contains { $0.kind == .live }) { openLibrary(section: "Live", radios: false) }
                 macHomeTile("MOVIES", "film", local: channels.contains { $0.kind == .movie }) { openLibrary(section: "Movies", radios: false) }
                 macHomeTile("SERIES", "rectangle.stack", local: !seriesCatalogue.isEmpty || channels.contains { $0.kind == .episode }) { openLibrary(section: "Series", radios: false) }
                 macHomeTile("RADIO", "dot.radiowaves.left.and.right", local: channels.contains { channel in
@@ -927,8 +1158,10 @@ struct MacContentView: View {
             .frame(maxWidth: 920)
             HStack(spacing: 10) {
                 macActionButton("Reload / Try Again") { Task { await refreshCatalogue() } }
+                macActionButton("Change Playlist") { showChoosePlaylist = true }
                 macActionButton(DriftUILanguage.text("settings")) { showSettingsModal = true }
                 macActionButton("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                macActionButton("Information") { showInfoModal = true }
                 macPowerButton
             }
             Text("Local opens the list saved on this Mac, faster and without downloading. Open the card to get the latest list.")
@@ -949,7 +1182,9 @@ struct MacContentView: View {
         libraryFilter = "All"
         searchText = ""
         showHome = false
-        if selectedChannelID == nil {
+        detailsChannel = nil
+        continuePromptChannel = nil
+        if selectedChannelID == nil || !filteredChannels.contains(where: { $0.id == selectedChannelID }) {
             selectedChannelID = filteredChannels.first?.id
         }
     }
@@ -957,7 +1192,10 @@ struct MacContentView: View {
     private func macHomeTile(_ title: String, _ icon: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 12) {
-                Image(systemName: icon).font(.system(size: 36))
+                Image(systemName: icon)
+                    .font(.system(size: 28, weight: .semibold))
+                    .frame(width: 64, height: 64)
+                    .background(Color.white.opacity(0.08), in: Circle())
                 Text(title).font(.headline)
                 if local {
                     Text("Local · \(lastRefreshAt?.formatted(date: .abbreviated, time: .omitted) ?? "saved")")
@@ -998,7 +1236,11 @@ struct MacContentView: View {
 
     private var macIconRail: some View {
         VStack(spacing: 10) {
-            macRailButton("square.grid.2x2", selected: false, tooltip: "Dashboard") { showHome = true }
+            macRailButton("square.grid.2x2", selected: false, tooltip: "Dashboard") {
+                detailsChannel = nil
+                continuePromptChannel = nil
+                showHome = true
+            }
             macRailButton("list.bullet", selected: libraryFilter == "Favourites", tooltip: "Favourites list") {
                 libraryFilter = libraryFilter == "Favourites" ? "All" : "Favourites"
             }
@@ -1067,6 +1309,8 @@ struct MacContentView: View {
                 Text(licensing.status)
                     .font(.caption)
                     .foregroundStyle(driftCyan)
+                    .lineLimit(1)
+                    .frame(maxWidth: 280, alignment: .trailing)
             }
             Button { showInfoModal = true } label: {
                 Label("About App", systemImage: "checkmark.shield")
@@ -1088,6 +1332,7 @@ struct MacContentView: View {
                 ForEach(categoryRows, id: \.name) { row in
                     let selected = (row.name == "Favourites List" && libraryFilter == "Favourites")
                         || (row.name == "Recently Watched" && libraryFilter == "Recently Watched")
+                        || (row.name == "Continue Watching" && libraryFilter == "Continue Watching")
                         || (row.name == "Recently Added" && libraryFilter == "All" && category == "All")
                         || (libraryFilter == "All" && category == row.name)
                     Button {
@@ -1096,6 +1341,9 @@ struct MacContentView: View {
                             category = "All"
                         } else if row.name == "Recently Watched" {
                             libraryFilter = "Recently Watched"
+                            category = "All"
+                        } else if row.name == "Continue Watching" {
+                            libraryFilter = "Continue Watching"
                             category = "All"
                         } else if row.name == "Recently Added" {
                             libraryFilter = "All"
@@ -1181,6 +1429,16 @@ struct MacContentView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 240)
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .topLeading) {
+                if player.currentItem != nil, selectedChannelID != nil {
+                    Text("PLAYING")
+                        .font(.caption.bold())
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Color.green.opacity(0.85), in: Capsule())
+                        .padding(10)
+                }
+            }
             if let channel = selectedChannel {
                 Text(channel.name).font(.title3.bold())
                 Text(channel.group).foregroundStyle(.secondary)
@@ -1206,6 +1464,11 @@ struct MacContentView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(driftPanel, in: RoundedRectangle(cornerRadius: 10))
                 }
+                Button(DriftUILanguage.text("guide")) { showGuide = true }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
                 HStack(spacing: 8) {
                     Button {
                         play(channel)
@@ -1229,6 +1492,19 @@ struct MacContentView: View {
                             .contentShape(RoundedRectangle(cornerRadius: 8))
                     }
                     .buttonStyle(.plain)
+                    Button {
+                        player.pause()
+                        detailsChannel = nil
+                        continuePromptChannel = nil
+                        showHome = true
+                    } label: {
+                        Text("Back / Menu")
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(RoundedRectangle(cornerRadius: 8))
+                    }
+                    .buttonStyle(.plain)
                 }
             } else {
                 Text("TV Programs").font(.title3.bold())
@@ -1242,6 +1518,32 @@ struct MacContentView: View {
     }
 
     private var macPosterGrid: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(section == "Series" ? (openSeries?.name ?? "SERIES") : "MOVIES")
+                    .font(.headline)
+                Spacer()
+                Button("Back / Menu") {
+                    detailsChannel = nil
+                    continuePromptChannel = nil
+                    if openSeries != nil {
+                        openSeries = nil
+                    } else {
+                        player.pause()
+                        showHome = true
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+            }
+            macPosterGridContent
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var macPosterGridContent: some View {
         ScrollView {
             if showingSeriesCatalogue {
                 if category == "All" && libraryFilter == "All" && searchText.isEmpty {
@@ -1270,6 +1572,8 @@ struct MacContentView: View {
                 }
                 if section == "Movies" && category == "All" && libraryFilter == "All" && searchText.isEmpty && openSeries == nil {
                     macGroupedMovieRows
+                } else if openSeries != nil {
+                    macEpisodeList
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 12)], spacing: 12) {
                         ForEach(filteredChannels) { channel in
@@ -1285,11 +1589,43 @@ struct MacContentView: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity)
+    }
+
+    private var macEpisodeList: some View {
+        let progress = library.watchProgress(profileID: activeProfileID)
+        let recent = Set(library.recentlyWatched(profileID: activeProfileID))
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(filteredChannels) { channel in
+                Button {
+                    openVODItem(channel)
+                } label: {
+                    HStack {
+                        Text(channel.name).lineLimit(1)
+                        Spacer()
+                        if recent.contains(channel.id) || progress[channel.id] != nil {
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(driftCyan)
+                        }
+                        favouriteButton(id: channel.id)
+                    }
+                    .padding(10)
+                    .background(driftPanel, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private var continueWatchingMovies: [MacChannel] {
+        let progress = library.watchProgress(profileID: activeProfileID)
+        return channels.filter { $0.kind == .movie && progress[$0.id]?.isResumeCandidate == true }
     }
 
     private var macGroupedMovieRows: some View {
         VStack(alignment: .leading, spacing: 18) {
+            if !continueWatchingMovies.isEmpty {
+                macMovieRow(title: "CONTINUE WATCHING", items: Array(continueWatchingMovies.prefix(12)))
+            }
             macMovieRow(title: "RECENTLY ADDED", items: Array(filteredChannels.prefix(12)))
             ForEach(categories.filter { $0 != "All" }.prefix(8), id: \.self) { group in
                 macMovieRow(title: group, items: Array(filteredChannels.filter { $0.group == group }.prefix(12)))
@@ -1591,18 +1927,202 @@ struct MacContentView: View {
         .padding()
     }
 
+    private var searchResults: [MacSearchHit] {
+        if showingSeriesCatalogue {
+            return filteredSeries.prefix(20).map { MacSearchHit(id: "series-\($0.id)", title: $0.name, series: $0, channel: nil) }
+        }
+        return filteredChannels.prefix(20).map { MacSearchHit(id: $0.id, title: $0.name, series: nil, channel: $0) }
+    }
+
+    private func openSearchResult(_ item: MacSearchHit) {
+        showHome = false
+        if let series = item.series {
+            section = "Series"
+            Task { await loadEpisodes(for: series) }
+            return
+        }
+        guard let channel = item.channel else { return }
+        selectedChannelID = channel.id
+        if channel.kind == .live {
+            section = "Live"
+            play(channel)
+        } else {
+            section = channel.kind == .movie ? "Movies" : "Series"
+            openVODItem(channel)
+        }
+    }
+
     private func rememberSearch() {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !query.isEmpty else { return }
         searchHistory = [query] + searchHistory.filter { $0.caseInsensitiveCompare(query) != .orderedSame }
         searchHistory = Array(searchHistory.prefix(8))
-        UserDefaults.standard.set(searchHistory, forKey: "drift.macos.searchHistory")
+        UserDefaults.standard.set(searchHistory, forKey: searchHistoryKey(activeProfileID))
+    }
+
+    private func searchHistoryKey(_ profileID: String) -> String {
+        "drift.macos.searchHistory.\(profileID)"
+    }
+
+    private func restoreActiveProfile() {
+        if let stored = UserDefaults.standard.string(forKey: "drift.macos.activeProfile"),
+           profiles.contains(stored) {
+            activeProfileID = stored
+        }
+        kidsModeEnabled = UserDefaults.standard.bool(forKey: kidsModeKey(activeProfileID))
+        searchHistory = UserDefaults.standard.stringArray(forKey: searchHistoryKey(activeProfileID))
+            ?? UserDefaults.standard.stringArray(forKey: "drift.macos.searchHistory")
+            ?? []
+    }
+
+    private func requestProfileSwitch(_ next: String) {
+        guard next != activeProfileID else { return }
+        if kidsModeEnabled {
+            pendingProfileID = next
+            guard KidsModePINStore.hasPIN else {
+                kidsPINAction = .setup
+                return
+            }
+            kidsPINAction = .leaveProfile
+            return
+        }
+        activeProfileID = next
+    }
+
+    private func cancelLoading() {
+        loadGeneration += 1
+        isLoading = false
+    }
+
+    private func beginLoad() -> Int {
+        loadGeneration += 1
+        isLoading = true
+        return loadGeneration
+    }
+
+    private func finishLoad(_ generation: Int) {
+        if generation == loadGeneration { isLoading = false }
+    }
+
+    private func kidsPINTitle(_ action: KidsPINAction) -> String {
+        switch action {
+        case .setup: return DriftUILanguage.text("setKidsPin")
+        case .change: return "Change Kids PIN"
+        case .leaveProfile: return "Enter Kids PIN"
+        case .disable: return DriftUILanguage.text("disableKids")
+        }
+    }
+
+    private func kidsPINConfirmTitle(_ action: KidsPINAction) -> String {
+        switch action {
+        case .setup, .change: return DriftUILanguage.text("savePin")
+        default: return DriftUILanguage.text("unlock")
+        }
+    }
+
+    private func handleKidsPINConfirm(_ action: KidsPINAction) {
+        switch action {
+        case .setup:
+            guard (6...12).contains(kidsPINValue.count),
+                  kidsPINValue == kidsPINConfirmation else {
+                kidsPINError = DriftUILanguage.text("pinInvalid")
+                return
+            }
+            do {
+                try KidsModePINStore.save(kidsPINValue)
+                kidsPINAction = nil
+                if pendingKidsEnable {
+                    pendingKidsEnable = false
+                    if !kidsModeEnabled { toggleKidsMode() }
+                }
+                if let pendingAddProfileName {
+                    commitAddProfile(pendingAddProfileName)
+                    self.pendingAddProfileName = nil
+                } else if let pendingProfileID {
+                    activeProfileID = pendingProfileID
+                    self.pendingProfileID = nil
+                }
+            } catch {
+                kidsPINError = DriftUILanguage.text("pinSaveFailed")
+            }
+        case .change:
+            guard KidsModePINStore.verify(kidsPINValue) else {
+                kidsPINError = DriftUILanguage.text("pinIncorrect")
+                return
+            }
+            guard (6...12).contains(kidsPINConfirmation.count) else {
+                kidsPINError = DriftUILanguage.text("pinInvalid")
+                return
+            }
+            do {
+                try KidsModePINStore.save(kidsPINConfirmation)
+                kidsPINAction = nil
+            } catch {
+                kidsPINError = DriftUILanguage.text("pinSaveFailed")
+            }
+        case .disable, .leaveProfile:
+            guard KidsModePINStore.verify(kidsPINValue) else {
+                kidsPINError = DriftUILanguage.text("pinIncorrect")
+                return
+            }
+            if action == .disable {
+                toggleKidsMode()
+            } else if let pendingAddProfileName {
+                commitAddProfile(pendingAddProfileName)
+            } else if let pendingProfileID {
+                activeProfileID = pendingProfileID
+            }
+            pendingProfileID = nil
+            pendingAddProfileName = nil
+            kidsPINAction = nil
+        }
+    }
+
+    private func renameSelectedPlaylist() {
+        guard let renamingSourceID else { return }
+        do {
+            try MacCredentialStore.rename(id: renamingSourceID, name: renamePlaylistName)
+            savedSources = MacCredentialStore.loadAll()
+            if selectedSavedSourceID == renamingSourceID {
+                sourceName = renamePlaylistName.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            self.renamingSourceID = nil
+            renamePlaylistName = ""
+        } catch {
+            errorMessage = DriftUILanguage.text("keychainSaveFailed")
+        }
+    }
+
+    private func deleteSavedSource(id: String) {
+        do {
+            try MacCredentialStore.delete(id: id)
+            savedSources = MacCredentialStore.loadAll()
+            if selectedSavedSourceID == id {
+                channels = []
+                seriesCatalogue = []
+                player.pause()
+                player.replaceCurrentItem(with: nil)
+                if let next = savedSources.first {
+                    applySavedSource(next)
+                } else {
+                    playlistAddress = ""
+                    xtreamServer = ""
+                    xtreamUsername = ""
+                    xtreamPassword = ""
+                    sourceName = ""
+                    selectedSavedSourceID = ""
+                }
+            }
+        } catch {
+            errorMessage = "\(DriftUILanguage.text("sourceRemoveFailed")): \(localizedMacError(error))"
+        }
     }
 
     @MainActor
     private func refreshCatalogue() async {
         if sourceMode == "Xtream" { await loadXtream() }
         else if !playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { await loadRemotePlaylist() }
+        else { restoreBookmarkedPlaylist() }
     }
 
     @MainActor
@@ -1616,7 +2136,7 @@ struct MacContentView: View {
                 let live = try await service.loadLiveCatalogue()
                 connectionStatus = DriftUILanguage.format("connectionLive", live.count)
             } else {
-                guard let url = URL(string: playlistAddress.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                guard let url = validatedURL(playlistAddress, allowQuery: true) else {
                     throw PlaylistError.invalidURL
                 }
                 let data = try await download(url, limit: 25 * 1024 * 1024)
@@ -1803,6 +2323,11 @@ struct MacContentView: View {
             }
             kidsPINAction = .disable
         } else {
+            guard KidsModePINStore.hasPIN else {
+                pendingKidsEnable = true
+                kidsPINAction = .setup
+                return
+            }
             toggleKidsMode()
         }
     }
@@ -1850,6 +2375,20 @@ struct MacContentView: View {
         let name = newProfileName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name.count <= 24, profiles.count < 8,
               !profiles.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) else { return }
+        if kidsModeEnabled {
+            pendingAddProfileName = name
+            pendingProfileID = name
+            guard KidsModePINStore.hasPIN else {
+                kidsPINAction = .setup
+                return
+            }
+            kidsPINAction = .leaveProfile
+            return
+        }
+        commitAddProfile(name)
+    }
+
+    private func commitAddProfile(_ name: String) {
         profiles.append(name)
         profiles.sort { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
         UserDefaults.standard.set(profiles, forKey: "drift.macos.profiles")
@@ -1870,7 +2409,10 @@ struct MacContentView: View {
             library.setFavourite(!key.contains(id), id: id, profileID: activeProfileID)
             libraryRevision &+= 1
         } label: {
-            Image(systemName: library.favouriteIDs(profileID: activeProfileID).contains(id) ? "star.fill" : "star")
+            Image(systemName: {
+                let _ = libraryRevision
+                return library.favouriteIDs(profileID: activeProfileID).contains(id) ? "star.fill" : "star"
+            }())
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
@@ -1879,11 +2421,12 @@ struct MacContentView: View {
 
     @MainActor
     private func loadRemotePlaylist() async {
-        isLoading = true
-        defer { isLoading = false }
+        let generation = beginLoad()
+        defer { finishLoad(generation) }
         do {
             guard let url = validatedURL(playlistAddress, allowQuery: true) else { throw PlaylistError.invalidURL }
             let data = try await download(url, limit: playlistByteLimit)
+            guard generation == loadGeneration else { return }
             let installed = try installPlaylist(String(decoding: data, as: UTF8.self))
             if epgAddress.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let guide = installed.epgURL {
                 epgAddress = guide.absoluteString
@@ -1917,8 +2460,8 @@ struct MacContentView: View {
 
     @MainActor
     private func loadXtream() async {
-        isLoading = true
-        defer { isLoading = false }
+        let generation = beginLoad()
+        defer { finishLoad(generation) }
         do {
             let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
             async let liveResult = loadSection({ try await service.loadLiveCatalogue() }, empty: .emptyCatalogue)
@@ -1927,6 +2470,7 @@ struct MacContentView: View {
             let liveLoaded = await liveResult
             let moviesLoaded = await movieResult
             let seriesLoaded = await seriesResult
+            guard generation == loadGeneration else { return }
             for result in [liveLoaded.map { _ in () }, moviesLoaded.map { _ in () }, seriesLoaded.map { _ in () }] {
                 if case .failure(let error) = result, Self.isUnauthorized(error) { throw error }
             }
@@ -1967,11 +2511,12 @@ struct MacContentView: View {
 
     @MainActor
     private func loadEpisodes(for series: MacXtreamSeriesItem) async {
-        isLoading = true
-        defer { isLoading = false }
+        let generation = beginLoad()
+        defer { finishLoad(generation) }
         do {
             let service = try MacXtreamService(serverAddress: xtreamServer, username: xtreamUsername, password: xtreamPassword)
             let episodes = try await service.loadEpisodes(seriesID: series.id)
+            guard generation == loadGeneration else { return }
             channels.removeAll { $0.seriesID != nil }
             channels.append(contentsOf: episodes.map {
                 MacChannel(
@@ -1982,7 +2527,8 @@ struct MacContentView: View {
                     epgChannelID: nil,
                     logoURL: nil,
                     kind: .episode,
-                    seriesID: series.id
+                    seriesID: series.id,
+                    metadata: ["season": $0.season, "episode": $0.episodeNumber]
                 )
             })
             openSeries = series
@@ -2274,9 +2820,214 @@ private extension Result where Failure == Error {
 }
 
 
+private struct MacSearchHit: Identifiable {
+    let id: String
+    let title: String
+    let series: MacXtreamSeriesItem?
+    let channel: MacChannel?
+}
+
+private enum MacLocalDeviceIdentity {
+    private static let service = "com.drift.iptvplayer.macos.device"
+    private static let account = "local-device-id"
+
+    static var code: String {
+        if let stored = load(), stored.hasPrefix("DRFT-") { return stored }
+        let generated = makeCode()
+        save(generated)
+        return generated
+    }
+
+    private static func makeCode() -> String {
+        var bytes = [UInt8](repeating: 0, count: 12)
+        _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
+        let hex = bytes.map { String(format: "%02X", $0) }.joined()
+        let groups = stride(from: 0, to: hex.count, by: 4).map { index -> String in
+            let start = hex.index(hex.startIndex, offsetBy: index)
+            let end = hex.index(start, offsetBy: 4)
+            return String(hex[start..<end])
+        }
+        return "DRFT-" + groups.joined(separator: "-")
+    }
+
+    private static func load() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func save(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let data = Data(value.utf8)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var insertion = query
+            attributes.forEach { insertion[$0.key] = $0.value }
+            SecItemAdd(insertion as CFDictionary, nil)
+        }
+    }
+}
+
+private enum MacDisplayedMACAddress {
+    static func value(deviceID: String) -> String {
+        if let hardware = primaryInterfaceMAC() {
+            return hardware
+        }
+        return persistedAppMAC(deviceID: deviceID)
+    }
+
+    private static func primaryInterfaceMAC() -> String? {
+        let preferred = primaryInterfaceName()
+        let candidates = ([preferred, "en0", "en1"] + ethernetInterfaceNames()).compactMap { $0 }
+        var seen = Set<String>()
+        for name in candidates where seen.insert(name).inserted {
+            if let mac = macAddress(for: name) { return mac }
+        }
+        return firstHardwareMAC()
+    }
+
+    private static func primaryInterfaceName() -> String? {
+        guard let store = SCDynamicStoreCreate(nil, "drift.macos.mac" as CFString, nil, nil),
+              let value = SCDynamicStoreCopyValue(store, "State:/Network/Global/IPv4" as CFString) as? [String: Any]
+        else { return nil }
+        return value["PrimaryInterface"] as? String
+    }
+
+    private static func ethernetInterfaceNames() -> [String] {
+        interfaceAddresses().compactMap { name, mac in
+            name.hasPrefix("en") && mac != nil ? name : nil
+        }
+    }
+
+    private static func firstHardwareMAC() -> String? {
+        interfaceAddresses().first { name, mac in
+            mac != nil && name != "lo0" && !name.hasPrefix("awdl") && !name.hasPrefix("llw") && !name.hasPrefix("utun")
+        }?.1
+    }
+
+    private static func macAddress(for interface: String) -> String? {
+        interfaceAddresses().first { $0.0 == interface }?.1
+    }
+
+    private static func interfaceAddresses() -> [(String, String?)] {
+        var addresses: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&addresses) == 0, let first = addresses else { return [] }
+        defer { freeifaddrs(addresses) }
+        var result: [(String, String?)] = []
+        var pointer: UnsafeMutablePointer<ifaddrs>? = first
+        while let current = pointer {
+            let name = String(cString: current.pointee.ifa_name)
+            var mac: String?
+            if let addr = current.pointee.ifa_addr, addr.pointee.sa_family == UInt8(AF_LINK) {
+                mac = formattedMAC(from: addr)
+            }
+            if let index = result.firstIndex(where: { $0.0 == name }) {
+                if result[index].1 == nil { result[index].1 = mac }
+            } else {
+                result.append((name, mac))
+            }
+            pointer = current.pointee.ifa_next
+        }
+        return result
+    }
+
+    private static func formattedMAC(from address: UnsafePointer<sockaddr>) -> String? {
+        address.withMemoryRebound(to: sockaddr_dl.self, capacity: 1) { link in
+            let length = Int(link.pointee.sdl_alen)
+            let nameLength = Int(link.pointee.sdl_nlen)
+            guard length == 6 else { return nil }
+            let bytes: [UInt8] = withUnsafePointer(to: link.pointee.sdl_data) { data in
+                data.withMemoryRebound(to: UInt8.self, capacity: nameLength + length) { raw in
+                    (0..<length).map { raw[nameLength + $0] }
+                }
+            }
+            guard isHardwareMAC(bytes) else { return nil }
+            return bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
+        }
+    }
+
+    private static func isHardwareMAC(_ bytes: [UInt8]) -> Bool {
+        guard bytes.count == 6 else { return false }
+        if bytes.allSatisfy({ $0 == 0 }) || bytes.allSatisfy({ $0 == 0xFF }) { return false }
+        if bytes[0] == 0x02 && bytes.dropFirst().allSatisfy({ $0 == 0 }) { return false }
+        let multicast = bytes[0] & 0x01 != 0
+        let locallyAdministered = bytes[0] & 0x02 != 0
+        return !multicast && !locallyAdministered
+    }
+
+    private static func persistedAppMAC(deviceID: String) -> String {
+        if let stored = load(), isMAC(stored) { return stored }
+        let digest = SHA256.hash(data: Data("drift.macos.mac.\(deviceID)".utf8))
+        var bytes = Array(digest.prefix(6))
+        bytes[0] = (bytes[0] | 0x02) & 0xFE
+        var mac = bytes.map { String(format: "%02X", $0) }.joined(separator: ":")
+        if mac == "02:00:00:00:00:00" { mac = "02:00:00:00:00:01" }
+        save(mac)
+        return mac
+    }
+
+    private static func isMAC(_ value: String) -> Bool {
+        value.range(of: #"^([0-9A-F]{2}:){5}[0-9A-F]{2}$"#, options: .regularExpression) != nil
+    }
+
+    private static let service = "com.drift.iptvplayer.macos.device"
+    private static let account = "display-mac"
+
+    private static func load() -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private static func save(_ value: String) {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        let data = Data(value.utf8)
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var insertion = query
+            attributes.forEach { insertion[$0.key] = $0.value }
+            SecItemAdd(insertion as CFDictionary, nil)
+        }
+    }
+}
+
 private enum KidsPINAction: String, Identifiable {
     case setup
     case disable
+    case change
+    case leaveProfile
     var id: String { rawValue }
 }
 

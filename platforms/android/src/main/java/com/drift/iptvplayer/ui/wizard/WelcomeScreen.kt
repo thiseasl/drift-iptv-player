@@ -115,19 +115,29 @@ fun WelcomeScreen(onConfigure: () -> Unit) {
 private fun WelcomeDeviceId() {
     val context = LocalContext.current
     var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    var macAddress by remember { mutableStateOf("…") }
     LaunchedEffect(Unit) {
-        val client = IptvApp.get().driftLicensing
+        val app = IptvApp.get()
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
+        val client = app.driftLicensing
         deviceCode = if (!client.isConfigured()) {
             context.getString(R.string.premium_not_configured)
         } else {
             runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
                 .getOrElse { context.getString(R.string.premium_registration_unavailable) }
         }
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
     }
-    Text(
-        text = "Your Device ID: $deviceCode",
-        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Color(0xFF59D5E6)),
-    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = "Your MAC: $macAddress",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Color(0xFF59D5E6)),
+        )
+        Text(
+            text = "Your Device ID: $deviceCode",
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Color(0xFF59D5E6)),
+        )
+    }
 }
 
 @Composable

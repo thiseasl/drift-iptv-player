@@ -49,6 +49,7 @@ import { createTizenLicensingStorage, readTizenSecret, tizenSecureStorageAvailab
 import { createEncryptedLocalLicensingStorage, readEncryptedLocalSecret, writeEncryptedLocalSecret } from "./encrypted-local-storage.js";
 import { DriftLicensingClient, type DriftLicensingStorage } from "../../web-tv-core/src/licensing.js";
 import { createQrMatrix } from "../../shared-js/qr-matrix.js";
+import { resolveDisplayMac, resolvePlatformMac } from "./device-mac.js";
 import "./styles.css";
 
 type DriftRuntimeConfig = { supabaseUrl?: string; supabaseAnonKey?: string };
@@ -242,6 +243,7 @@ const previewNow = element<HTMLElement>("preview-now");
 const previewNext = element<HTMLElement>("preview-next");
 const previewPlay = element<HTMLButtonElement>("preview-play");
 let radiosOnly = false;
+let catalogueSection: "live" | "movies" | "series" | "radios" = "live";
 let previewChannel: PlaylistChannel | null = null;
 const catalogueCount = element<HTMLParagraphElement>("catalogue-count");
 const searchInput = element<HTMLInputElement>("search");
@@ -337,6 +339,7 @@ function setLoadingOverlay(active: boolean, copy = "Downloading the list …"): 
   if (loadingCopy) loadingCopy.textContent = copy;
   const section = radiosOnly ? "RADIO" : channels[0]?.type === "MOVIE" ? "MOVIES" : channels[0]?.type === "SERIES" ? "SERIES" : "LIVE";
   if (loadingSection) loadingSection.textContent = section;
+  refreshDeviceChrome();
 }
 document.getElementById("loading-cancel")?.addEventListener("click", () => setLoadingOverlay(false));
 let activeSourceScope = "";
@@ -473,6 +476,8 @@ loadSeriesButton.addEventListener("click", () => void loadXtreamSeries());
 closeSeriesButton.addEventListener("click", () => { seriesModal.hidden = true; });
 const choosePlaylistPanel = document.getElementById("choose-playlist-panel");
 const infoModal = document.getElementById("info-modal");
+const languageModal = element<HTMLElement>("language-modal");
+const exitModal = element<HTMLElement>("exit-modal");
 let searchWithinCategory = localStorage.getItem("drift:search-within-category") !== "off";
 
 function drawDeviceQr(canvasId: string, value: string): void {
@@ -493,6 +498,29 @@ function drawDeviceQr(canvasId: string, value: string): void {
   }));
 }
 
+let displayedMacAddress = "";
+let displayedMacSource: "platform" | "app" | "" = "";
+
+function identityFooter(id: string, version: string): string {
+  const mac = displayedMacAddress || "Resolving…";
+  return `Device ID ${id}  ·  MAC ${mac}  ·  Version ${version}  ·  © DRIFT`;
+}
+
+async function refreshDisplayedMac(deviceId: string): Promise<void> {
+  const resolved = await resolveDisplayMac(deviceId);
+  displayedMacAddress = resolved.mac;
+  displayedMacSource = resolved.source;
+  refreshDeviceChrome();
+}
+
+async function refreshPlatformMacIfAvailable(): Promise<void> {
+  const platformMac = await resolvePlatformMac();
+  if (!platformMac) return;
+  displayedMacAddress = platformMac;
+  displayedMacSource = "platform";
+  refreshDeviceChrome();
+}
+
 function refreshDeviceChrome(): void {
   const id = registeredDriftDeviceId;
   const emptyDevice = document.getElementById("empty-device-id");
@@ -500,16 +528,69 @@ function refreshDeviceChrome(): void {
   const chooseFooter = document.getElementById("choose-footer");
   const homeDevice = document.getElementById("home-device");
   const infoDevice = document.getElementById("info-device-id");
+  const infoMac = document.getElementById("info-mac");
+  const settingsDevice = document.getElementById("settings-device-id");
+  const settingsMac = document.getElementById("settings-mac");
+  const settingsFooter = document.getElementById("settings-footer");
+  const languageDevice = document.getElementById("language-device");
+  const exitDevice = document.getElementById("exit-device");
+  const loadingDevice = document.getElementById("loading-device");
+  const premiumMac = document.getElementById("premium-mac");
+  const timezone = document.getElementById("settings-timezone");
   const stamp = new Date().toLocaleString();
+  const version = "0.1.0";
+  const macLabel = displayedMacAddress
+    ? `MAC ${displayedMacAddress}${displayedMacSource === "app" ? " (app)" : ""}`
+    : "MAC Resolving…";
+  if (timezone) {
+    const offsetMinutes = -new Date().getTimezoneOffset();
+    const sign = offsetMinutes >= 0 ? "+" : "-";
+    const abs = Math.abs(offsetMinutes);
+    timezone.textContent = `Auto · UTC${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+  }
+  if (infoMac) infoMac.textContent = macLabel;
+  if (settingsMac) settingsMac.textContent = macLabel;
+  if (premiumMac) premiumMac.textContent = macLabel;
   if (id) {
-    if (emptyDevice) emptyDevice.textContent = `Your Device ID: ${id}`;
-    if (emptyFooter) emptyFooter.textContent = `Your Device ID: ${id}  |  Date: ${stamp}`;
-    if (chooseFooter) chooseFooter.textContent = `Your Device ID: ${id}  |  Date: ${stamp}`;
-    if (homeDevice) homeDevice.textContent = `Your Device ID: ${id}`;
+    if (emptyDevice) emptyDevice.textContent = `Your Device ID: ${id}  ·  ${macLabel}`;
+    if (emptyFooter) emptyFooter.textContent = `Your Device ID: ${id}  ·  ${macLabel}  |  Date: ${stamp}`;
+    if (chooseFooter) chooseFooter.textContent = `Your Device ID: ${id}  ·  ${macLabel}  |  Date: ${stamp}`;
+    if (homeDevice) homeDevice.textContent = identityFooter(id, version);
     if (infoDevice) infoDevice.textContent = id;
+    if (settingsDevice) settingsDevice.textContent = `Device ID ${id}`;
+    const footer = identityFooter(id, version);
+    if (settingsFooter) settingsFooter.textContent = footer;
+    if (languageDevice) languageDevice.textContent = footer;
+    if (exitDevice) exitDevice.textContent = footer;
+    if (loadingDevice) loadingDevice.textContent = footer;
     drawDeviceQr("empty-qr", id);
     drawDeviceQr("info-qr", id);
+    drawDeviceQr("settings-playlist-qr", id);
+  } else {
+    const pending = `Device ID  ·  ${macLabel}  ·  Version ${version}  ·  © DRIFT`;
+    if (homeDevice) homeDevice.textContent = pending;
+    if (emptyFooter) emptyFooter.textContent = pending;
+    if (chooseFooter) chooseFooter.textContent = pending;
+    if (settingsFooter) settingsFooter.textContent = pending;
+    if (languageDevice) languageDevice.textContent = pending;
+    if (exitDevice) exitDevice.textContent = pending;
+    if (loadingDevice) loadingDevice.textContent = pending;
   }
+}
+
+function refreshHomeLocalBadges(): void {
+  const live = channels.some((channel) => channel.type === "TV");
+  const movies = channels.some((channel) => channel.type === "MOVIE");
+  const series = channels.some((channel) => channel.type === "SERIES");
+  const radios = channels.some((channel) => `${channel.name} ${channel.groupTitle ?? ""}`.toLowerCase().includes("radio"));
+  const setBadge = (id: string, visible: boolean) => {
+    const badge = document.getElementById(id);
+    if (badge) badge.hidden = !visible;
+  };
+  setBadge("home-local-live", live);
+  setBadge("home-local-movies", movies);
+  setBadge("home-local-series", series);
+  setBadge("home-local-radio", radios);
 }
 
 function showChoosePlaylistPanel(): void {
@@ -544,6 +625,7 @@ function showHomePanel(): void {
   homePanel.hidden = false;
   appRoot.classList.add("home-mode");
   homeSourceName.textContent = sourceNameInput.value.trim() || "DRIFT";
+  refreshHomeLocalBadges();
   refreshDeviceChrome();
 }
 
@@ -556,11 +638,15 @@ function startPreviewPlayback(channel: PlaylistChannel): void {
     video.src = channel.streamUrl;
   }
   void video.play().catch(() => undefined);
+  const playing = document.getElementById("preview-playing");
+  if (playing) playing.hidden = false;
 }
 
 function updatePreview(channel: PlaylistChannel | null): void {
   previewChannel = channel;
   const previewVideo = document.getElementById("preview-video") as HTMLVideoElement | null;
+  const playing = document.getElementById("preview-playing");
+  const previewNumber = document.getElementById("preview-number");
   if (!channel) {
     previewArt.hidden = false;
     previewArt.style.backgroundImage = "";
@@ -570,6 +656,8 @@ function updatePreview(channel: PlaylistChannel | null): void {
     previewNow.hidden = true;
     previewNext.textContent = "";
     previewPlay.disabled = true;
+    if (playing) playing.hidden = true;
+    if (previewNumber) previewNumber.hidden = true;
     if (previewVideo) {
       previewVideo.pause();
       previewVideo.hidden = true;
@@ -579,6 +667,12 @@ function updatePreview(channel: PlaylistChannel | null): void {
   previewPlay.disabled = false;
   previewTitle.textContent = channel.name;
   previewGroup.textContent = channel.groupTitle || uiText(uiLanguage, "uncategorised");
+  if (previewNumber) {
+    const visibleIndex = [...channelGrid.querySelectorAll(".channel-card")].findIndex((card) => card.classList.contains("active"));
+    previewNumber.hidden = false;
+    previewNumber.textContent = String(Math.max(visibleIndex, 0) + 1);
+  }
+  if (playing) playing.hidden = previewVideo?.hidden !== false;
   if (channel.logoUrl) {
     previewArt.textContent = "";
     previewArt.style.backgroundImage = `url("${channel.logoUrl}")`;
@@ -589,12 +683,46 @@ function updatePreview(channel: PlaylistChannel | null): void {
   const schedule = channel.epgChannelId ? epgNowNext.get(channel.epgChannelId) : undefined;
   if (schedule?.now) {
     previewNow.hidden = false;
-    previewNow.textContent = schedule.now.title;
+    const start = schedule.now.start ? new Date(schedule.now.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
+    previewNow.textContent = start ? `${start}  ${schedule.now.title}` : schedule.now.title;
   } else {
     previewNow.hidden = true;
     previewNow.textContent = "";
   }
-  previewNext.textContent = schedule?.next ? uiText(uiLanguage, "nextPrefix", { title: schedule.next.title }) : "";
+  previewNext.textContent = schedule?.next
+    ? `${schedule.next.start ? new Date(schedule.next.start).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "  " : ""}${uiText(uiLanguage, "nextPrefix", { title: schedule.next.title })}`
+    : "";
+}
+
+function languageLabel(code: string): string {
+  return code === "el" ? "Ελληνικά · EL" : code === "es" ? "Español · ES" : code === "fr" ? "Français · FR" : code === "de" ? "Deutsch · DE" : "English · EN";
+}
+
+function refreshLanguageChrome(): void {
+  const homeLanguage = document.getElementById("home-language");
+  const settingsLanguage = document.getElementById("settings-language");
+  const label = languageLabel(uiLanguage);
+  if (homeLanguage) homeLanguage.textContent = `Language (${uiLanguage.toUpperCase()})`;
+  if (settingsLanguage) settingsLanguage.textContent = label;
+  document.querySelectorAll<HTMLButtonElement>(".language-choice").forEach((button) => {
+    button.classList.toggle("active", button.dataset.language === uiLanguage);
+  });
+}
+
+function maybePlayLastChannel(): void {
+  if (localStorage.getItem("drift:play-last-channel") !== "on") return;
+  const lastId = recentIds[0];
+  const channel = channels.find((item) => item.id === lastId && item.type === "TV");
+  if (channel) void startPlayback(channel);
+}
+
+function requestAppExit(): void {
+  const bridge = window.chrome?.webview;
+  if (bridge?.postMessage) {
+    bridge.postMessage(JSON.stringify({ requestId: "drift-exit", operation: "exit" }));
+    return;
+  }
+  window.close();
 }
 
 function isRadioChannel(channel: PlaylistChannel): boolean {
@@ -602,7 +730,15 @@ function isRadioChannel(channel: PlaylistChannel): boolean {
   return haystack.includes("radio") || haystack.includes("ραδι") || haystack.includes("radyo");
 }
 
+function matchesCatalogueSection(channel: PlaylistChannel): boolean {
+  if (catalogueSection === "radios") return isRadioChannel(channel);
+  if (catalogueSection === "movies") return channel.type === "MOVIE";
+  if (catalogueSection === "series") return channel.type === "SERIES";
+  return channel.type === "TV" && !isRadioChannel(channel);
+}
+
 function openHomeSection(section: "live" | "movies" | "series" | "radios"): void {
+  catalogueSection = section;
   radiosOnly = section === "radios";
   homePanel.hidden = true;
   appRoot.classList.remove("home-mode");
@@ -612,6 +748,7 @@ function openHomeSection(section: "live" | "movies" | "series" | "radios"): void
     if (!loadMoviesButton.hidden) void loadXtreamMovies();
     else {
       cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "movies");
+      populateCategories();
       renderCatalogue();
     }
     return;
@@ -620,6 +757,7 @@ function openHomeSection(section: "live" | "movies" | "series" | "radios"): void
     if (!loadSeriesButton.hidden) void loadXtreamSeries();
     else {
       cataloguePanel.querySelector("h1")!.textContent = uiText(uiLanguage, "series");
+      populateCategories();
       renderCatalogue();
     }
     return;
@@ -659,7 +797,32 @@ element<HTMLButtonElement>("preview-mini").addEventListener("click", () => {
   if (!previewChannel || previewChannel.type === "SERIES") return;
   startPreviewPlayback(previewChannel);
 });
+element<HTMLButtonElement>("preview-back").addEventListener("click", () => {
+  const video = document.getElementById("preview-video") as HTMLVideoElement | null;
+  if (video) {
+    video.pause();
+    video.hidden = true;
+  }
+  previewArt.hidden = false;
+  showHomePanel();
+});
 closePlayerButton.addEventListener("click", stopPlayback);
+document.querySelectorAll<HTMLButtonElement>("#player-rail [data-player-rail]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const action = button.dataset.playerRail;
+    if (action === "return" || action === "channels") stopPlayback();
+    else if (action === "favourite") {
+      const channel = activePlayingChannel ?? previewChannel;
+      if (channel) toggleFavorite(channel);
+    }
+    else if (action === "size") {
+      const aspect = element<HTMLSelectElement>("aspect-ratio");
+      aspect.value = aspect.value === "fit" ? "fill" : aspect.value === "fill" ? "auto" : "fit";
+      aspect.dispatchEvent(new Event("change"));
+    } else if (action === "subtitles") element<HTMLSelectElement>("subtitle-track").focus();
+    else if (action === "replay") restartPlaybackButton.click();
+  });
+});
 togglePlaybackButton.addEventListener("click", () => void togglePlayback());
 seekBackButton.addEventListener("click", () => seekPlayback(-10));
 seekForwardButton.addEventListener("click", () => seekPlayback(10));
@@ -682,14 +845,14 @@ function closeSettingsPanel(): void {
 openSettingsButton.addEventListener("click", openSettingsPanel);
 closeSettingsButton.addEventListener("click", closeSettingsPanel);
 element<HTMLButtonElement>("home-settings").addEventListener("click", openSettingsPanel);
-element<HTMLButtonElement>("home-language").addEventListener("click", () => { languageModal.hidden = false; });
+element<HTMLButtonElement>("home-language").addEventListener("click", () => { languageModal.hidden = false; refreshLanguageChrome(); refreshDeviceChrome(); });
 element<HTMLButtonElement>("home-info").addEventListener("click", () => {
   const infoName = document.getElementById("info-playlist-name");
   if (infoName) infoName.textContent = sourceNameInput.value.trim() || "DRIFT";
   if (infoModal) infoModal.hidden = false;
   refreshDeviceChrome();
 });
-element<HTMLButtonElement>("home-exit").addEventListener("click", () => { exitModal.hidden = false; });
+element<HTMLButtonElement>("home-exit").addEventListener("click", () => { exitModal.hidden = false; refreshDeviceChrome(); });
 element<HTMLButtonElement>("choose-refresh")?.addEventListener("click", () => { void connectSource(); });
 element<HTMLButtonElement>("choose-language")?.addEventListener("click", () => { languageModal.hidden = false; });
 element<HTMLButtonElement>("choose-info")?.addEventListener("click", () => { if (infoModal) infoModal.hidden = false; refreshDeviceChrome(); });
@@ -701,6 +864,14 @@ element<HTMLInputElement>("search-within-category")?.addEventListener("change", 
   renderCatalogue();
 });
 element<HTMLButtonElement>("settings-kids-pin")?.addEventListener("click", () => setKidsPinButton.click());
+element<HTMLButtonElement>("settings-language")?.addEventListener("click", () => { languageModal.hidden = false; refreshLanguageChrome(); });
+const playLastChannelToggle = document.getElementById("play-last-channel") as HTMLInputElement | null;
+if (playLastChannelToggle) {
+  playLastChannelToggle.checked = localStorage.getItem("drift:play-last-channel") === "on";
+  playLastChannelToggle.addEventListener("change", () => {
+    localStorage.setItem("drift:play-last-channel", playLastChannelToggle.checked ? "on" : "off");
+  });
+}
 document.querySelectorAll<HTMLButtonElement>("#icon-rail [data-rail]").forEach((button) => {
   button.addEventListener("click", () => {
     const action = button.dataset.rail;
@@ -711,6 +882,7 @@ document.querySelectorAll<HTMLButtonElement>("#icon-rail [data-rail]").forEach((
     else if (action === "favourites") favoritesFilterButton.click();
     else if (action === "lock") toggleKidsModeButton.click();
     else if (action === "search") searchInput.focus();
+    else if (action === "reload") void connectSource();
     else if (action === "settings") openSettingsPanel();
     else if (action === "home") showHomePanel();
     else if (action === "language") languageModal.hidden = false;
@@ -738,8 +910,6 @@ uiLanguageSelect.addEventListener("change", () => {
 loadSubtitleFileButton.addEventListener("click", () => subtitleFileInput.click());
 subtitleFileInput.addEventListener("change", () => { void loadExternalSubtitleFile(); });
 applyUiLanguage();
-const languageModal = element<HTMLElement>("language-modal");
-const exitModal = element<HTMLElement>("exit-modal");
 element<HTMLButtonElement>("empty-upload").addEventListener("click", () => {
   emptySetupPanel.hidden = true;
   setupPanel.hidden = false;
@@ -755,11 +925,12 @@ document.querySelectorAll<HTMLButtonElement>(".language-choice").forEach((button
     localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, uiLanguage);
     uiLanguageSelect.value = uiLanguage;
     applyUiLanguage();
+    refreshLanguageChrome();
     languageModal.hidden = true;
   });
 });
 element<HTMLButtonElement>("stay-in-app").addEventListener("click", () => { exitModal.hidden = true; });
-element<HTMLButtonElement>("confirm-exit").addEventListener("click", () => { window.close(); });
+element<HTMLButtonElement>("confirm-exit").addEventListener("click", () => { requestAppExit(); });
 previousChannelButton.addEventListener("click", () => { void stepLiveChannel(-1); });
 nextChannelButton.addEventListener("click", () => { void stepLiveChannel(1); });
 restartPlaybackButton.addEventListener("click", restartPlayback);
@@ -771,6 +942,8 @@ syncAutoRefreshButton();
 scheduleAutoRefresh();
 renderSavedSources();
 void restoreLastSavedSource();
+void refreshPlatformMacIfAvailable();
+void initializePremiumPanel();
 audioTrackSelect.addEventListener("change", () => selectTrack("AUDIO", audioTrackSelect.value));
 subtitleTrackSelect.addEventListener("change", () => selectTrack("TEXT", subtitleTrackSelect.value));
 aspectRatioSelect.addEventListener("change", () => mediaEngine.setAspectRatio(aspectRatioSelect.value as "fit" | "fill" | "auto"));
@@ -916,10 +1089,14 @@ async function connectSource(): Promise<void> {
     appRoot.classList.add("home-mode");
     homeSourceName.textContent = sourceNameInput.value.trim() || "DRIFT";
     radiosOnly = false;
+    catalogueSection = "live";
     searchInput.value = "";
     categoryFilter.value = "";
+    refreshHomeLocalBadges();
+    refreshDeviceChrome();
     renderCatalogue();
     void loadXmltvGuide(guideGeneration);
+    maybePlayLastChannel();
   } catch (error) {
     const message = error instanceof TypeError
       ? uiText(uiLanguage, "corsBlocked")
@@ -1057,7 +1234,15 @@ async function loadXtreamSeries(): Promise<void> {
 }
 
 async function openSeries(series: PlaylistChannel): Promise<void> {
-  if (!activeCredentials) return;
+  if (!activeCredentials) {
+    if (series.streamUrl) {
+      void startPlayback({ ...series, type: "MOVIE" });
+      return;
+    }
+    seriesError.textContent = uiText(uiLanguage, "episodesLoadFailed");
+    seriesModal.hidden = false;
+    return;
+  }
   if (isActiveKidsProfile() && isAdultContent(series.name, series.groupTitle)) {
     seriesError.textContent = uiText(uiLanguage, "seriesKidsHidden");
     seriesModal.hidden = false;
@@ -1457,7 +1642,7 @@ function populateCategories(): void {
     isActiveKidsProfile(),
     (channel) => channel.name,
     (channel) => channel.groupTitle,
-  );
+  ).filter(matchesCatalogueSection);
   const categories = [...new Set(visibleChannels.map((channel) => channel.groupTitle).filter((value): value is string => Boolean(value)))].sort();
   categoryFilter.replaceChildren(new Option(uiText(uiLanguage, "allCategories"), ""));
   for (const category of categories) categoryFilter.add(new Option(category, category));
@@ -1495,7 +1680,7 @@ function renderCatalogue(): void {
     isActiveKidsProfile(),
     (channel) => channel.name,
     (channel) => channel.groupTitle,
-  );
+  ).filter(matchesCatalogueSection);
   const filtered = visibleChannels.filter((channel) =>
     (!query ||
       channel.name.toLocaleLowerCase().includes(query) ||
@@ -1504,8 +1689,7 @@ function renderCatalogue(): void {
     (!category || channel.groupTitle === category) &&
     (!favoritesOnly || favoriteIds.has(channel.id)) &&
     (!recentlyWatchedOnly || recentIds.includes(channel.id)) &&
-    (!continueWatchingOnly || watchProgress[channel.id] !== undefined) &&
-    (!radiosOnly || isRadioChannel(channel)),
+    (!continueWatchingOnly || watchProgress[channel.id] !== undefined),
   );
 
   const itemLabel = channels[0]?.type === "MOVIE" ? uiText(uiLanguage, "moviesWord") : channels[0]?.type === "SERIES" ? uiText(uiLanguage, "seriesWord") : uiText(uiLanguage, "channelsWord");
@@ -1778,6 +1962,31 @@ document.addEventListener("keydown", (event) => {
   }
   // LG webOS Back is keyCode 461; Samsung Tizen Back is keyCode 10009; VIDAA/Whale/Titan Back is 461 or Backspace.
   if (event.key === "Escape" || event.key === "Backspace" || event.keyCode === 461 || event.keyCode === 10009 || event.keyCode === 8) {
+    if (loadingOverlay && !loadingOverlay.hidden) {
+      event.preventDefault();
+      setLoadingOverlay(false);
+      return;
+    }
+    if (!exitModal.hidden) {
+      event.preventDefault();
+      exitModal.hidden = true;
+      return;
+    }
+    if (!languageModal.hidden) {
+      event.preventDefault();
+      languageModal.hidden = true;
+      return;
+    }
+    if (!settingsPanel.hidden) {
+      event.preventDefault();
+      closeSettingsPanel();
+      return;
+    }
+    if (infoModal && !infoModal.hidden) {
+      event.preventDefault();
+      infoModal.hidden = true;
+      return;
+    }
     if (!playerModal.hidden) {
       event.preventDefault();
       stopPlayback();
@@ -1786,6 +1995,22 @@ document.addEventListener("keydown", (event) => {
     if (!seriesModal.hidden) {
       event.preventDefault();
       seriesModal.hidden = true;
+      return;
+    }
+    if (!guidePanel.hidden) {
+      event.preventDefault();
+      guidePanel.hidden = true;
+      return;
+    }
+    if (!cataloguePanel.hidden) {
+      event.preventDefault();
+      showHomePanel();
+      return;
+    }
+    if (!homePanel.hidden) {
+      event.preventDefault();
+      exitModal.hidden = false;
+      refreshDeviceChrome();
       return;
     }
   }
@@ -1953,6 +2178,7 @@ function setPremiumStatus(message: string): void {
 async function initializePremiumPanel(): Promise<void> {
   if (!premiumDevice || !licensingClient) {
     setPremiumStatus(uiText(uiLanguage, "activationNotConfigured"));
+    await refreshDisplayedMac(registeredDriftDeviceId || "DRIFT");
     return;
   }
   setPremiumStatus(uiText(uiLanguage, "registeringSecurely"));
@@ -1962,6 +2188,7 @@ async function initializePremiumPanel(): Promise<void> {
     premiumDevice.textContent = device.deviceId;
     const emptyDevice = document.getElementById("empty-device-id");
     if (emptyDevice) emptyDevice.textContent = `Your Device ID: ${device.deviceId}`;
+    await refreshDisplayedMac(device.deviceId);
     refreshDeviceChrome();
     if (premiumCopy) premiumCopy.disabled = false;
     if (premiumRefresh) premiumRefresh.disabled = false;
@@ -1969,6 +2196,7 @@ async function initializePremiumPanel(): Promise<void> {
     await refreshPremiumEntitlement();
   } catch (reason) {
     setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "deviceRegisterFailed"));
+    await refreshDisplayedMac(registeredDriftDeviceId || "DRIFT");
   }
 }
 
@@ -2362,6 +2590,7 @@ function applyUiLanguage(): void {
   recentFilterButton.textContent = recentlyWatchedOnly ? uiText(uiLanguage, "recentOn") : uiText(uiLanguage, "recentOff");
   continueFilterButton.textContent = continueWatchingOnly ? uiText(uiLanguage, "continueOn") : uiText(uiLanguage, "continueOff");
   toggleKidsModeButton.textContent = isActiveKidsProfile() ? uiText(uiLanguage, "kidsModeOn") : uiText(uiLanguage, "kidsModeOff");
+  refreshLanguageChrome();
 }
 
 function exportSavedSources(): void {

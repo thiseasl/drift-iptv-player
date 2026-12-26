@@ -154,4 +154,11 @@ class M3uParserTest {
 
         assertEquals("Kids", ch.groupTitle)
     }
+
+    @Test
+    fun `empty and malformed playlists produce no channels`() {
+        assertEquals(0, M3uParser.parse("").size)
+        assertEquals(0, M3uParser.parse("not a playlist").size)
+        assertEquals(0, M3uParser.parse("#EXTM3U\n#EXTINF:-1,Broken").size)
+    }
 }

@@ -1,3 +1,5 @@
+import { isStripeTestSecretKey } from "../_shared/stripe-mode.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -23,6 +25,9 @@ Deno.serve(async (request: Request) => {
   const websiteUrl = Deno.env.get("DRIFT_WEBSITE_URL");
   if (!supabaseUrl || !serviceKey || !stripeSecret || !websiteUrl) {
     return json(503, { error: "billing_portal_not_configured" });
+  }
+  if (!isStripeTestSecretKey(stripeSecret)) {
+    return json(503, { error: "stripe_test_mode_required" });
   }
 
   let input: Record<string, unknown>;

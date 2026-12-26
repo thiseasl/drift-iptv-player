@@ -26,6 +26,48 @@ final class MacXtreamServiceTests: XCTestCase {
         ))
     }
 
+    func testAcceptsHTTPSXtreamServerURL() throws {
+        XCTAssertNoThrow(try MacXtreamService(
+            serverAddress: "https://provider.example",
+            username: "user",
+            password: "pass"
+        ))
+    }
+
+    func testEmptyAndMalformedLiveCataloguesFailCleanly() async throws {
+        let (service, session) = try makeService()
+        defer {
+            XtreamStubURLProtocol.handler = nil
+            session.invalidateAndCancel()
+        }
+        XtreamStubURLProtocol.handler = { request in
+            let query = try self.query(request)
+            if query["action"] == nil {
+                return try self.response(for: request, json: #"{"user_info":{"auth":"1"}}"#)
+            }
+            if query["action"] == "get_live_categories" {
+                return try self.response(for: request, json: "[]")
+            }
+            return try self.response(for: request, json: "[]")
+        }
+        do {
+            _ = try await service.loadLiveCatalogue()
+            XCTFail("An empty live catalogue must be reported.")
+        } catch let error as MacXtreamError {
+            XCTAssertEqual(error, .emptyCatalogue)
+        }
+
+        XtreamStubURLProtocol.handler = { request in
+            try self.response(for: request, json: "not-json")
+        }
+        do {
+            _ = try await service.loadLiveCatalogue()
+            XCTFail("A malformed Xtream response must be reported.")
+        } catch {
+            XCTAssertTrue(error is MacXtreamError || error is DecodingError || (error as NSError).domain == NSCocoaErrorDomain)
+        }
+    }
+
     func testRequiresCredentials() {
         XCTAssertThrowsError(try MacXtreamService(
             serverAddress: "https://provider.example",

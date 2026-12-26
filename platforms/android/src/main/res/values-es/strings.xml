@@ -449,7 +449,10 @@
     <string name="premium_registration_failed">Falló el registro del dispositivo DRIFT.</string>
     <string name="premium_trial_body">La prueba gratuita de siete días empieza cuando este dispositivo se registra por primera vez. No recoge datos de pago ni se renueva automáticamente. Premium desbloquea solo el software reproductor DRIFT; no incluye listas, canales ni contenido en streaming.</string>
     <string name="premium_device_id">DRIFT Device ID: %1$s</string>
+    <string name="premium_mac">Your MAC: %1$s</string>
     <string name="premium_generated_id">Este es un identificador generado por DRIFT, no tu dirección MAC de Wi-Fi o Ethernet.</string>
+    <string name="premium_copy_mac">Copiar MAC</string>
+    <string name="premium_mac_copied">Se copió la MAC.</string>
     <string name="premium_bound">Cada compra queda vinculada de forma permanente a esta instalación. No se puede transferir a un dispositivo de reemplazo.</string>
     <string name="premium_copy_id">Copiar ID</string>
     <string name="premium_copied">Se copió el DRIFT Device ID.</string>

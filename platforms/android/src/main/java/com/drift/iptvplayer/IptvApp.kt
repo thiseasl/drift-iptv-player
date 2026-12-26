@@ -22,6 +22,7 @@ import com.drift.iptvplayer.data.repo.PlaylistRefreshScheduler
 import com.drift.iptvplayer.data.repo.PlaylistRefreshUseCase
 import com.drift.iptvplayer.data.settings.SettingsStore
 import com.drift.iptvplayer.data.settings.DriftLicensingClient
+import com.drift.iptvplayer.data.settings.DriftMacIdentity
 import com.drift.iptvplayer.data.tmdb.TmdbHeroPreloader
 import com.drift.iptvplayer.data.tmdb.TmdbMovieDetailsRepository
 import com.drift.iptvplayer.data.tmdb.TmdbPopularRepository
@@ -34,6 +35,7 @@ class IptvApp : Application(), ImageLoaderFactory {
 
     val settings: SettingsStore by lazy { SettingsStore(this) }
     val driftLicensing: DriftLicensingClient by lazy { DriftLicensingClient(this) }
+    val driftMacIdentity: DriftMacIdentity by lazy { DriftMacIdentity(this, driftLicensing) }
     val database: IptvDatabase by lazy { IptvDatabase.get(this) }
     val refreshUseCase: PlaylistRefreshUseCase by lazy {
         PlaylistRefreshUseCase(
@@ -117,6 +119,12 @@ class IptvApp : Application(), ImageLoaderFactory {
         }
         EpgRefreshWorker.schedule(this)
         reminders.start()
+        // First registration starts the seven-day trial on the licensing service.
+        appScope.launch {
+            if (driftLicensing.isConfigured()) {
+                runCatching { driftLicensing.registerDevice() }
+            }
+        }
     }
 
     /**

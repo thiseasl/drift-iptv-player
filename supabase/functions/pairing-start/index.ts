@@ -144,6 +144,7 @@ Deno.serve(async (request: Request) => {
   return json(200, {
     deviceId: device.activation_code,
     platform: device.platform,
+    token,
     activationUrl: activationUrl.toString(),
     expiresAt,
     expiresInSeconds: 600,

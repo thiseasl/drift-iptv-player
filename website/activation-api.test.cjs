@@ -23,6 +23,15 @@ test("sends authenticated JSON and returns a successful response", async () => {
   assert.deepEqual(result, { deviceId: "DRFT-1234" });
 });
 
+test("rejects placeholder website configuration before calling the network", async () => {
+  await assert.rejects(
+    callFunction("https://YOUR_PROJECT_REF.supabase.co", "YOUR_SUPABASE_ANON_KEY", "pairing-start", {}, 100, async () => {
+      throw new Error("network should not be used");
+    }),
+    /not configured yet/
+  );
+});
+
 test("surfaces server errors without hiding the useful message", async () => {
   await assert.rejects(
     callFunction("https://drift.example", "public-key", "checkout-create", {}, 100, async () =>

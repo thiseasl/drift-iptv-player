@@ -449,7 +449,10 @@
     <string name="premium_registration_failed">Η καταχώριση συσκευής DRIFT απέτυχε.</string>
     <string name="premium_trial_body">Η δωρεάν δοκιμή επτά ημερών ξεκινά όταν καταχωριστεί για πρώτη φορά αυτή η συσκευή. Δεν συλλέγει στοιχεία πληρωμής και δεν ανανεώνεται αυτόματα. Το Premium ξεκλειδώνει μόνο το λογισμικό αναπαραγωγής DRIFT· δεν περιλαμβάνει λίστες, κανάλια ή περιεχόμενο ροής.</string>
     <string name="premium_device_id">DRIFT Device ID: %1$s</string>
+    <string name="premium_mac">Your MAC: %1$s</string>
     <string name="premium_generated_id">Αυτό είναι αναγνωριστικό που δημιουργεί το DRIFT, όχι η διεύθυνση MAC Wi-Fi ή Ethernet.</string>
+    <string name="premium_copy_mac">Αντιγραφή MAC</string>
+    <string name="premium_mac_copied">Η MAC αντιγράφηκε.</string>
     <string name="premium_bound">Κάθε αγορά συνδέεται μόνιμα με αυτή την εγκατάσταση. Δεν μεταφέρεται σε συσκευή αντικατάστασης.</string>
     <string name="premium_copy_id">Αντιγραφή ID</string>
     <string name="premium_copied">Το DRIFT Device ID αντιγράφηκε.</string>

@@ -111,23 +111,27 @@
           <img class="home-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
           <h1 class="home-brand">DRIFT <span>Player</span></h1>
           <p class="home-list">Current playlist: <strong id="home-source-name">DRIFT</strong></p>
-          <p class="home-licence">YOUR PLAYLIST LINK STATUS</p>
-          <p id="home-licence" class="home-licence">Playlist saved · DRIFT Device ID activation</p>
+          <div class="home-status-card">
+            <p class="home-licence">YOUR PLAYLIST LINK STATUS</p>
+            <p id="home-licence" class="home-licence">Playlist saved · DRIFT Device ID activation</p>
+            <p class="muted">These information related to your playlist link not the application.</p>
+          </div>
           <div class="home-tiles">
-            <button id="home-live" class="home-tile" type="button"><span class="home-icon">▶</span><span>LIVE</span><span class="home-local">Local</span></button>
-            <button id="home-movies" class="home-tile" type="button"><span class="home-icon">🎞</span><span>MOVIES</span><span class="home-local">Local</span></button>
-            <button id="home-series" class="home-tile" type="button"><span class="home-icon">▣</span><span>SERIES</span><span class="home-local">Local</span></button>
-            <button id="home-radios" class="home-tile" type="button"><span class="home-icon">◉</span><span>RADIO</span></button>
+            <button id="home-live" class="home-tile" type="button"><span class="home-icon">▶</span><span>LIVE</span><span id="home-local-live" class="home-local" hidden>Local</span></button>
+            <button id="home-movies" class="home-tile" type="button"><span class="home-icon">🎞</span><span>MOVIES</span><span id="home-local-movies" class="home-local" hidden>Local</span></button>
+            <button id="home-series" class="home-tile" type="button"><span class="home-icon">▣</span><span>SERIES</span><span id="home-local-series" class="home-local" hidden>Local</span></button>
+            <button id="home-radios" class="home-tile" type="button"><span class="home-icon">◉</span><span>RADIO</span><span id="home-local-radio" class="home-local" hidden>Local</span></button>
           </div>
           <div class="home-actions">
             <button id="home-refresh" class="secondary-button" type="button">Reload / Try Again</button>
             <button id="home-change-source" class="secondary-button" type="button" data-i18n="changeSource">Change playlist</button>
-            <button id="home-language" class="secondary-button" type="button">Language</button>
+            <button id="home-language" class="secondary-button" type="button">Language (EN)</button>
             <button id="home-settings" class="secondary-button" type="button" data-i18n="settings">Settings</button>
             <button id="home-info" class="secondary-button" type="button">Information</button>
             <button id="home-exit" class="secondary-button" type="button">Power</button>
           </div>
-          <p id="home-device" class="home-device">Your Device ID is shown in Premium / Device. Hardware MAC addresses are not used.</p>
+          <p class="privacy-note">Local opens the list saved on this TV, faster and without downloading. Open the card to get the latest list.</p>
+          <p id="home-device" class="home-device">Your Device ID and MAC address are shown here after registration.</p>
           <p class="privacy-note">DRIFT is a media player only, and does not include any channels.</p>
         </section>
 
@@ -172,30 +176,36 @@
           <div id="catalogue-error" class="error-message" role="alert"></div>
           <div class="live-layout">
             <nav id="icon-rail" class="icon-rail" aria-label="Player sections">
-              <button type="button" data-rail="movies" title="Movies">▣</button>
-              <button type="button" data-rail="series" title="Series">▤</button>
-              <button type="button" data-rail="live" title="Live TV">▶</button>
-              <button type="button" data-rail="guide" title="TV guide">☰</button>
-              <button type="button" data-rail="favourites" title="Favourites">♥</button>
-              <button type="button" data-rail="lock" title="Kids Mode">🔒</button>
-              <button type="button" data-rail="search" title="Search">⌕</button>
-              <button type="button" data-rail="settings" title="Settings">⚙</button>
-              <button type="button" data-rail="home" title="Playlists">☰</button>
-              <button type="button" data-rail="language" title="Language">文</button>
-              <button type="button" data-rail="info" title="Information">i</button>
-              <button type="button" data-rail="power" title="Power">⏻</button>
+              <button type="button" class="hit-target" data-rail="home" title="Dashboard">⌂</button>
+              <button type="button" class="hit-target" data-rail="live" title="Live TV">▶</button>
+              <button type="button" class="hit-target" data-rail="movies" title="Movies">▣</button>
+              <button type="button" class="hit-target" data-rail="series" title="Series">▤</button>
+              <button type="button" class="hit-target" data-rail="guide" title="TV guide">☰</button>
+              <button type="button" class="hit-target" data-rail="favourites" title="Favourites">♥</button>
+              <button type="button" class="hit-target" data-rail="lock" title="Kids PIN lock">🔒</button>
+              <button type="button" class="hit-target" data-rail="search" title="Search">⌕</button>
+              <button type="button" class="hit-target" data-rail="reload" title="Reload">↻</button>
+              <button type="button" class="hit-target" data-rail="settings" title="Settings">⚙</button>
+              <button type="button" class="hit-target" data-rail="language" title="Language">文</button>
+              <button type="button" class="hit-target" data-rail="info" title="Information">i</button>
+              <button type="button" class="hit-target" data-rail="power" title="Exit">⏻</button>
             </nav>
             <aside id="category-rail" class="category-rail" aria-label="Categories"></aside>
             <div id="channel-grid" class="channel-grid"></div>
             <aside id="preview-pane" class="preview-pane" aria-live="polite">
+              <div class="preview-meta">
+                <span id="preview-playing" class="playing-badge" hidden>PLAYING</span>
+                <span id="preview-number" class="channel-number" hidden></span>
+              </div>
               <div id="preview-art" class="preview-art"></div>
               <video id="preview-video" class="preview-video" playsinline hidden></video>
               <h2 id="preview-title">Select a channel</h2>
               <p id="preview-group" class="muted"></p>
               <div id="preview-now" class="preview-now" hidden></div>
               <div id="preview-next" class="preview-schedule"></div>
-              <button id="preview-mini" class="secondary-button" type="button">Mini player</button>
-          <button id="preview-play" class="primary-button" type="button">Enlarge</button>
+              <button id="preview-mini" class="secondary-button hit-target" type="button">Mini player</button>
+              <button id="preview-back" class="secondary-button hit-target" type="button">Back / Menu</button>
+              <button id="preview-play" class="primary-button hit-target" type="button">Enlarge</button>
             </aside>
           </div>
         </section>
@@ -217,7 +227,8 @@
         <canvas id="premium-qr" class="premium-qr" width="320" height="320" hidden aria-label="DRIFT activation QR code"></canvas>
         <a id="premium-activation-link" class="activation-link" href="#" target="_blank" rel="noopener" hidden data-i18n="openWebsite">Open official DRIFT website</a>
         <p class="privacy-note">Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew.</p>
-        <p class="privacy-note">Each licence is permanently bound to this DRIFT installation. Hardware MAC addresses are not collected or used.</p>
+        <p class="privacy-note">Each licence is permanently bound to this DRIFT Device ID. The MAC address is shown for device identity only.</p>
+        <p id="premium-mac" class="home-licence">MAC Resolving…</p>
       </section>
 
       <section id="guide-panel" class="panel" hidden>
@@ -233,24 +244,26 @@
           <div><div class="section-kicker">LANGUAGE</div><h2>Change the language</h2></div>
           <button id="close-language" class="secondary-button" type="button">Close</button>
         </div>
-        <div class="home-actions" id="language-choices">
-          <button class="secondary-button language-choice" type="button" data-language="en">English</button>
-          <button class="secondary-button language-choice" type="button" data-language="el">Ελληνικά</button>
-          <button class="secondary-button language-choice" type="button" data-language="es">Español</button>
-          <button class="secondary-button language-choice" type="button" data-language="fr">Français</button>
-          <button class="secondary-button language-choice" type="button" data-language="de">Deutsch</button>
+        <div class="language-grid" id="language-choices">
+          <button class="secondary-button language-choice" type="button" data-language="en">English · EN</button>
+          <button class="secondary-button language-choice" type="button" data-language="el">Ελληνικά · EL</button>
+          <button class="secondary-button language-choice" type="button" data-language="es">Español · ES</button>
+          <button class="secondary-button language-choice" type="button" data-language="fr">Français · FR</button>
+          <button class="secondary-button language-choice" type="button" data-language="de">Deutsch · DE</button>
         </div>
+        <p id="language-device" class="home-device"></p>
       </section>
 
-      <section id="exit-modal" class="panel settings-modal" hidden>
+      <section id="exit-modal" class="panel settings-modal exit-modal" hidden>
         <div class="player-header">
-          <div><div class="section-kicker">DRIFT</div><h2>Exit the application</h2></div>
+          <div><div class="section-kicker">DRIFT</div><h2>Do you want to exit the application?</h2></div>
         </div>
-        <p>Are you sure you want to close this application?</p>
         <div class="home-actions">
-          <button id="stay-in-app" class="primary-button" type="button">Stay in the App</button>
-          <button id="confirm-exit" class="secondary-button" type="button">Exit</button>
+          <button id="stay-in-app" class="primary-button" type="button">Stay</button>
+          <button id="confirm-exit" class="secondary-button" type="button">Exit the application</button>
         </div>
+        <p class="muted">Move · Choose · Back to stay</p>
+        <p id="exit-device" class="home-device"></p>
       </section>
 
       <section id="info-modal" class="panel settings-modal" hidden>
@@ -263,6 +276,8 @@
             <h3>About App</h3>
             <p>Your Device ID</p>
             <p id="info-device-id" class="home-licence">—</p>
+            <p>MAC address</p>
+            <p id="info-mac" class="home-licence">MAC Resolving…</p>
             <p>Plan</p>
             <p id="info-plan">DRIFT Device ID activation</p>
           </div>
@@ -284,18 +299,35 @@
           <button id="close-settings" class="secondary-button" type="button" data-i18n="close">Close</button>
         </div>
         <p class="muted">DRIFT is an installed player. Playlists and provider credentials stay on this device.</p>
+        <label class="settings-row"><span>Play last played channel on startup</span><input id="play-last-channel" type="checkbox"></label>
         <label class="settings-row"><span>Search within the selected category</span><input id="search-within-category" type="checkbox" checked></label>
+        <p class="settings-row"><span>Time zone</span><strong id="settings-timezone">Auto</strong></p>
+        <p class="settings-row"><span>Language</span><button id="settings-language" class="secondary-button" type="button">English · EN</button></p>
         <p data-i18n="automaticRefresh">Automatic catalogue refresh</p>
         <button id="toggle-auto-refresh" class="secondary-button" type="button" aria-pressed="false">Auto refresh: Off</button>
         <button id="settings-kids-pin" class="secondary-button" type="button">Change your PIN</button>
-        <label for="ui-language" data-i18n="language">App language</label>
-        <select id="ui-language" aria-label="App language">
+        <p class="privacy-note">Kids PIN lock. The MAC address is shown for identity and is not used as a lock.</p>
+        <div class="settings-qr-row">
+          <div>
+            <canvas id="settings-playlist-qr" class="empty-qr" width="140" height="140" aria-label="DRIFT Device ID QR code"></canvas>
+            <p>Add or update playlists</p>
+            <p id="settings-device-id" class="home-licence">Device ID</p>
+            <p id="settings-mac" class="home-licence">MAC Resolving…</p>
+          </div>
+          <div>
+            <p>Change your PIN</p>
+            <p class="muted">Kids Mode uses a 6–12 digit PIN stored on this device.</p>
+          </div>
+        </div>
+        <label for="ui-language" class="visually-hidden" data-i18n="language">App language</label>
+        <select id="ui-language" class="visually-hidden" aria-label="App language">
           <option value="en">English</option>
           <option value="el">Ελληνικά</option>
           <option value="es">Español</option>
           <option value="fr">Français</option>
           <option value="de">Deutsch</option>
         </select>
+        <p id="settings-footer" class="home-device"></p>
         <p id="help-copy" class="privacy-note">Help: add an authorised M3U or Xtream source, then use Live TV, Movies, Series, Search, Favourites and Continue Watching. Premium activation uses the DRIFT Device ID shown in Premium / Device. DRIFT does not sell channels or playlists.</p>
       </section>
 
@@ -316,15 +348,27 @@
           <img class="home-logo" src="./icons/drift-logo.png" alt="DRIFT IPTV Player">
           <h2 id="loading-section">LIVE</h2>
           <p id="loading-copy">Downloading the list …</p>
+          <div class="loading-progress" aria-hidden="true"><span id="loading-progress-bar"></span></div>
+          <p id="loading-percent" class="muted">Working…</p>
           <button id="loading-cancel" class="secondary-button" type="button">Press BACK to cancel</button>
+          <p id="loading-device" class="home-device"></p>
         </div>
       </section>
 
       <div id="player-modal" class="player-modal" hidden>
+        <nav id="player-rail" class="player-rail" aria-label="Player controls">
+          <button type="button" class="hit-target" data-player-rail="return" title="Return">↩</button>
+          <button type="button" class="hit-target" data-player-rail="channels" title="Channels">☰</button>
+          <button type="button" class="hit-target" data-player-rail="favourite" title="Favourites">♥</button>
+          <button type="button" class="hit-target" data-player-rail="size" title="Video size">⛶</button>
+          <button type="button" class="hit-target" data-player-rail="subtitles" title="Subtitles">CC</button>
+          <button type="button" class="hit-target" data-player-rail="replay" title="Replay">↺</button>
+        </nav>
         <div class="player-header">
           <div>
             <div class="section-kicker" data-i18n="nowPlaying">NOW PLAYING</div>
             <h2 id="player-title">Channel</h2>
+            <span id="player-playing" class="playing-badge">PLAYING</span>
           </div>
           <button id="previous-channel" class="secondary-button" type="button" data-i18n="previous">Previous</button>
           <button id="seek-back" class="secondary-button" type="button">-10s</button>

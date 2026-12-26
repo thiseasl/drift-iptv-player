@@ -82,6 +82,13 @@ struct ContentView: View {
     @State private var radiosOnly = false
     @State private var showSourceSetup = false
     @State private var showLanguageSheet = false
+    @State private var showExitConfirm = false
+    @State private var showSettingsModal = false
+    @State private var showLibrarySearch = false
+    @State private var selectedMovie: PlaylistChannel?
+    @State private var playerResumeOverride: Double?
+    @State private var playLastChannel = UserDefaults.standard.bool(forKey: "drift.ios.playLastChannel")
+    @State private var searchWithinCategory = UserDefaults.standard.bool(forKey: "drift.ios.searchWithinCategory")
     @State private var previewChannelID: String?
     @State private var previewPlayer = AVPlayer()
     @StateObject private var licensing = IOSLicensingService()
@@ -220,7 +227,7 @@ struct ContentView: View {
     private var availableGroups: [String] {
         Array(Set(channels
             .filter { !isKidsProfile || !isAdultContent($0) }
-            .filter { catalogueMode != "Playlist" || selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
+            .filter { selectedPlaylistType == "All" || $0.contentType == selectedPlaylistType }
             .compactMap { $0.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }))
             .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
@@ -235,12 +242,12 @@ struct ContentView: View {
     private var filteredChannels: [PlaylistChannel] {
         channels.filter { channel in
             (!isKidsProfile || !isAdultContent(channel)) &&
-            (catalogueMode != "Playlist" || selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
+            (selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!favoritesOnly || favoriteIDs.contains(channel.id)) &&
             (selectedGroup == "All" || channel.groupTitle?.trimmingCharacters(in: .whitespacesAndNewlines) == selectedGroup) &&
             (searchText.isEmpty ||
                 matchesSearch(channel.name, query: searchText) ||
-                matchesSearch(channel.groupTitle, query: searchText)) &&
+                (!searchWithinCategory && matchesSearch(channel.groupTitle, query: searchText))) &&
             (!radiosOnly || isRadioChannel(channel))
         }
     }
@@ -456,24 +463,25 @@ struct ContentView: View {
             .padding(.vertical, 12)
             .background(Color.black.opacity(0.35), in: RoundedRectangle(cornerRadius: 14))
             HStack(spacing: 14) {
-                homeTile("LIVE", "play.tv", local: !channels.isEmpty) { selectedPlaylistType = "TV"; radiosOnly = false; showHome = false }
-                homeTile("MOVIES", "film", local: channels.contains { $0.contentType == "MOVIE" }) { selectedPlaylistType = "MOVIE"; radiosOnly = false; showHome = false }
-                homeTile("SERIES", "rectangle.stack", local: channels.contains { $0.contentType == "SERIES" }) { selectedPlaylistType = "SERIES"; radiosOnly = false; showHome = false }
-                homeTile("RADIO", "dot.radiowaves.left.and.right", local: channels.contains(where: isRadioChannel)) { selectedPlaylistType = "TV"; radiosOnly = true; showHome = false }
+                homeTile("LIVE", "play.tv", local: channels.contains { $0.contentType == "TV" }) { openLibrarySection(type: "TV", radios: false) }
+                homeTile("MOVIES", "film", local: channels.contains { $0.contentType == "MOVIE" }) { openLibrarySection(type: "MOVIE", radios: false) }
+                homeTile("SERIES", "rectangle.stack", local: channels.contains { $0.contentType == "SERIES" }) { openLibrarySection(type: "SERIES", radios: false) }
+                homeTile("RADIO", "dot.radiowaves.left.and.right", local: channels.contains(where: isRadioChannel)) { openLibrarySection(type: "TV", radios: true) }
             }
             HStack {
-                Button("Reload / Try Again") { Task { await loadPlaylist() } }
+                Button("Reload / Try Again") { Task { await reloadActiveSource() } }
                 Button("Change Playlist") { showHome = false; showSourceSetup = true }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
-                Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button(DriftUILanguage.text("settings")) { showSettingsModal = true }
                 Button("Information") { showHelp = true }
+                Button("Power") { showExitConfirm = true }
             }
             .buttonStyle(.bordered)
             Text("Local opens the list saved on this device, faster and without downloading. Open the card to get the latest list.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Text("Device ID \(licensing.deviceCode)")
+            Text("Device ID \(licensing.deviceCode)  ·  MAC \(licensing.appMAC)  ·  Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")  ·  © DRIFT")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("DRIFT is a media player only. No channels are included.")
@@ -483,19 +491,14 @@ struct ContentView: View {
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .task { await licensing.register() }
         .overlay {
             if isLoading {
-                Color.black.opacity(0.55).ignoresSafeArea()
-                VStack(spacing: 12) {
-                    ProgressView().controlSize(.large)
-                    Text(selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE")
-                        .font(.title2.bold())
-                    Text(channels.isEmpty ? "Downloading the list …" : "Reading the list …")
-                    Button("Press BACK to cancel") { isLoading = false }
-                }
-                .padding(24)
-                .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
-                .foregroundStyle(.white)
+                IOSLoadingOverlay(
+                    sectionTitle: selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE",
+                    detail: channels.isEmpty ? "Downloading the list …" : "Reading the list …",
+                    onCancel: { isLoading = false }
+                )
             }
         }
     }
@@ -503,7 +506,10 @@ struct ContentView: View {
     private func homeTile(_ title: String, _ icon: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 10) {
-                Image(systemName: icon).font(.largeTitle)
+                Image(systemName: icon)
+                    .font(.title)
+                    .frame(width: 56, height: 56)
+                    .background(Color.white.opacity(0.08), in: Circle())
                 Text(title).font(.headline)
                 if local {
                     Text("Local")
@@ -547,15 +553,23 @@ struct ContentView: View {
             Text("Your Device ID: \(licensing.deviceCode)")
                 .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
                 .fontWeight(.bold)
+            Text("MAC: \(licensing.appMAC)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text(DriftDeviceIdentity.hardwareUnavailableDetail)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             HStack {
                 Button("Upload your playlist") { showSourceSetup = true }
                 Button(DriftUILanguage.text("refresh")) { Task { await loadPlaylist() } }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
+                Button("Information") { showHelp = true }
             }
             .buttonStyle(.bordered)
             if let errorMessage { Text(errorMessage).foregroundStyle(.red).font(.caption) }
             Spacer()
-            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+            Text("Your Device ID: \(licensing.deviceCode)  |  MAC: \(licensing.appMAC)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Text("DRIFT is a media player only, and does not include any channels")
@@ -612,6 +626,9 @@ struct ContentView: View {
             Text("Your Device ID: \(licensing.deviceCode)")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            Text("MAC: \(licensing.appMAC)")
+                .font(.caption)
+                .foregroundStyle(.secondary)
             Text("DRIFT is a media player only, and does not include any channels")
                 .font(.caption)
                 .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
@@ -628,17 +645,18 @@ struct ContentView: View {
         let preview = filteredChannels.first(where: { $0.id == previewChannelID }) ?? filteredChannels.first
         return HStack(spacing: 0) {
             VStack(spacing: 10) {
-                iosRailButton("film", selected: selectedPlaylistType == "MOVIE") { selectedPlaylistType = "MOVIE"; radiosOnly = false }
-                iosRailButton("rectangle.stack", selected: selectedPlaylistType == "SERIES") { selectedPlaylistType = "SERIES"; radiosOnly = false }
-                iosRailButton("play.tv", selected: selectedPlaylistType == "TV" && !radiosOnly) { selectedPlaylistType = "TV"; radiosOnly = false }
-                iosRailButton("dot.radiowaves.left.and.right", selected: radiosOnly) { selectedPlaylistType = "TV"; radiosOnly = true }
-                iosRailButton("heart", selected: favoritesOnly) { favoritesOnly.toggle() }
-                iosRailButton("magnifyingglass", selected: false) { showHome = false }
-                iosRailButton("gearshape", selected: false) { showPremiumActivation = true }
-                iosRailButton("house", selected: false) { showHome = true }
-                iosRailButton("globe", selected: showLanguageSheet) { showLanguageSheet = true }
-                iosRailButton("info.circle", selected: false) { showHelp = true }
+                iosRailButton("film", selected: selectedPlaylistType == "MOVIE", tooltip: "Movies") { openLibrarySection(type: "MOVIE", radios: false) }
+                iosRailButton("rectangle.stack", selected: selectedPlaylistType == "SERIES", tooltip: "Series") { openLibrarySection(type: "SERIES", radios: false) }
+                iosRailButton("play.tv", selected: selectedPlaylistType == "TV" && !radiosOnly, tooltip: "Live TV") { openLibrarySection(type: "TV", radios: false) }
+                iosRailButton("dot.radiowaves.left.and.right", selected: radiosOnly, tooltip: "Radio") { openLibrarySection(type: "TV", radios: true) }
+                iosRailButton("heart", selected: favoritesOnly, tooltip: "Favourites list") { favoritesOnly.toggle() }
+                iosRailButton("magnifyingglass", selected: showLibrarySearch, tooltip: "Search") { showLibrarySearch.toggle() }
+                iosRailButton("gearshape", selected: showSettingsModal, tooltip: "Settings") { showSettingsModal = true }
+                iosRailButton("house", selected: false, tooltip: "Dashboard") { showHome = true }
+                iosRailButton("globe", selected: showLanguageSheet, tooltip: "Language") { showLanguageSheet = true }
+                iosRailButton("info.circle", selected: false, tooltip: "Information") { showHelp = true }
                 Spacer()
+                iosRailButton("power", selected: false, tooltip: "Exit the application") { showExitConfirm = true }
             }
             .padding(.vertical, 12)
             .frame(width: 58)
@@ -657,6 +675,38 @@ struct ContentView: View {
                     Text(activePlaylistName).font(.caption)
                 }
                 .padding(.horizontal, 10)
+                if showLibrarySearch {
+                    TextField(DriftUILanguage.text("search"), text: $searchText)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal, 10)
+                }
+                if !continueWatchingChannels.isEmpty || !continueWatchingEpisodes.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(continueWatchingChannels.prefix(8)) { channel in
+                                Button("Continue · \(channel.name)") {
+                                    playerResumeOverride = nil
+                                    selectedChannel = channel
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                            ForEach(continueWatchingEpisodes.prefix(6)) { progress in
+                                Button("Continue · \(progress.seriesTitle ?? progress.title)") {
+                                    guard let seriesID = progress.seriesID else { return }
+                                    resumeEpisodeID = progress.id
+                                    selectedSeries = XtreamSeriesItem(
+                                        id: seriesID.hasPrefix("xt-series:") ? String(seriesID.dropFirst(10)) : seriesID,
+                                        name: progress.seriesTitle ?? "Series",
+                                        groupTitle: nil,
+                                        logoURL: nil
+                                    )
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                    }
+                }
                 HStack(alignment: .top, spacing: 8) {
                     ScrollView {
                         VStack(spacing: 8) {
@@ -683,8 +733,22 @@ struct ContentView: View {
                                         }
                                     } label: {
                                         HStack {
+                                            if let logoURL = channel.logoURL {
+                                                AsyncImage(url: logoURL) { image in
+                                                    image.resizable().scaledToFit()
+                                                } placeholder: { Color.clear }
+                                                .frame(width: 28, height: 28)
+                                            }
                                             Text(channel.name).lineLimit(1)
                                             Spacer()
+                                            Button {
+                                                toggleFavorite(channel.id)
+                                            } label: {
+                                                Image(systemName: favoriteIDs.contains(channel.id) ? "heart.fill" : "heart")
+                                                    .frame(width: 44, height: 44)
+                                                    .contentShape(Rectangle())
+                                            }
+                                            .buttonStyle(.plain)
                                             Text("\(index + 1)")
                                                 .font(.caption.bold())
                                                 .padding(.horizontal, 8)
@@ -705,8 +769,23 @@ struct ContentView: View {
                                 VideoPlayer(player: previewPlayer)
                                     .frame(height: 160)
                                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                                Text(preview.name).font(.headline)
+                                HStack {
+                                    Text(preview.name).font(.headline)
+                                    Spacer()
+                                    Text("PLAYING")
+                                        .font(.caption.bold())
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color.green.opacity(0.3), in: Capsule())
+                                }
                                 Text(preview.groupTitle ?? "Live TV").foregroundStyle(.secondary)
+                                if let epgRefreshError {
+                                    Text(epgRefreshError).font(.caption).foregroundStyle(.secondary)
+                                }
+                                Button(isLoadingEPG ? "Loading guide…" : "Refresh guide") {
+                                    Task { await refreshTVGuide() }
+                                }
+                                .disabled(isLoadingEPG)
                                 if let epgID = preview.epgChannelId, let schedule = epgByChannelID[epgID] {
                                     let now = Date()
                                     if let current = schedule.first(where: { $0.start <= now && $0.stop > now }) {
@@ -724,10 +803,18 @@ struct ContentView: View {
                                             previewPlayer.play()
                                         }
                                     }
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    Button("Back / Menu") {
+                                        previewPlayer.pause()
+                                        showHome = true
+                                    }
+                                    .frame(minWidth: 44, minHeight: 44)
                                     Button("Enlarge") {
                                         previewPlayer.pause()
+                                        playerResumeOverride = nil
                                         selectedChannel = preview
                                     }
+                                    .frame(minWidth: 44, minHeight: 44)
                                 }
                                 .buttonStyle(.borderedProminent)
                             } else {
@@ -741,11 +828,7 @@ struct ContentView: View {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
                                 ForEach(filteredChannels) { channel in
                                     Button {
-                                        if selectedPlaylistType == "SERIES" {
-                                            selectedSeries = XtreamSeriesItem(id: channel.id, name: channel.name, groupTitle: channel.groupTitle, logoURL: channel.logoURL)
-                                        } else {
-                                            selectedChannel = channel
-                                        }
+                                        openCatalogueItem(channel)
                                     } label: {
                                         VStack(alignment: .leading, spacing: 6) {
                                             AsyncImage(url: channel.logoURL) { image in
@@ -770,6 +853,15 @@ struct ContentView: View {
         }
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
         .foregroundStyle(.white)
+        .overlay {
+            if isLoading {
+                IOSLoadingOverlay(
+                    sectionTitle: selectedPlaylistType == "MOVIE" ? "MOVIES" : selectedPlaylistType == "SERIES" ? "SERIES" : radiosOnly ? "RADIO" : "LIVE",
+                    detail: "Downloading the list …",
+                    onCancel: { isLoading = false }
+                )
+            }
+        }
     }
 
     private var channelsForCurrentSection: [PlaylistChannel] {
@@ -777,6 +869,68 @@ struct ContentView: View {
             (selectedPlaylistType == "All" || channel.contentType == selectedPlaylistType) &&
             (!radiosOnly || isRadioChannel(channel))
         }
+    }
+
+    private func openLibrarySection(type: String, radios: Bool) {
+        selectedPlaylistType = type
+        radiosOnly = radios
+        selectedGroup = "All"
+        showHome = false
+        showSourceSetup = false
+        if sourceType == "Xtream" {
+            if type == "MOVIE", !channels.contains(where: { $0.contentType == "MOVIE" }) {
+                Task { await loadXtreamMovies() }
+            } else if type == "SERIES", !channels.contains(where: { $0.contentType == "SERIES" }) {
+                Task { await loadXtreamSeries() }
+            } else if type == "TV", !channels.contains(where: { $0.contentType == "TV" }) {
+                Task { await connectXtream() }
+            }
+        }
+        if type == "TV" {
+            Task { await refreshTVGuide() }
+        }
+    }
+
+    @MainActor
+    private func reloadActiveSource() async {
+        if sourceType == "Xtream" {
+            if selectedPlaylistType == "MOVIE" {
+                await loadXtreamMovies()
+            } else if selectedPlaylistType == "SERIES" {
+                await loadXtreamSeries()
+            } else {
+                await connectXtream()
+            }
+        } else {
+            await loadPlaylist()
+        }
+    }
+
+    private func replaceChannels(ofType type: String, with items: [PlaylistChannel]) {
+        channels = channels.filter { $0.contentType != type } + items
+    }
+
+    private func openCatalogueItem(_ channel: PlaylistChannel) {
+        if channel.contentType == "SERIES" {
+            if sourceType == "Xtream" || channel.id.hasPrefix("xt-series:") {
+                let seriesID = channel.id.hasPrefix("xt-series:") ? String(channel.id.dropFirst(10)) : channel.id
+                selectedSeries = XtreamSeriesItem(
+                    id: seriesID,
+                    name: channel.name,
+                    groupTitle: channel.groupTitle,
+                    logoURL: channel.logoURL
+                )
+            } else if channel.streamURL != nil {
+                selectedMovie = channel
+            }
+            return
+        }
+        if channel.contentType == "MOVIE" {
+            selectedMovie = channel
+            return
+        }
+        playerResumeOverride = nil
+        selectedChannel = channel
     }
 
     private func iosCategoryRow(_ name: String, total: Int, selected: Bool, action: @escaping () -> Void) -> some View {
@@ -794,14 +948,16 @@ struct ContentView: View {
         .buttonStyle(.plain)
     }
 
-    private func iosRailButton(_ icon: String, selected: Bool, action: @escaping () -> Void) -> some View {
+    private func iosRailButton(_ icon: String, selected: Bool, tooltip: String = "", action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .frame(width: 36, height: 36)
+                .frame(width: 44, height: 44)
                 .background(selected ? Color(red: 0.35, green: 0.84, blue: 0.90).opacity(0.25) : Color.white.opacity(0.08), in: Circle())
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(tooltip.isEmpty ? icon : tooltip)
+        .help(tooltip)
     }
 
     private func iosQRImage(_ value: String) -> UIImage? {
@@ -1531,17 +1687,44 @@ struct ContentView: View {
             } message: {
                 Text(DriftUILanguage.text("deletePlaylistBody"))
             }
-            .sheet(item: $selectedChannel) { channel in
+            .fullScreenCover(item: $selectedChannel, onDismiss: { playerResumeOverride = nil }) { channel in
                 if let url = channel.streamURL {
                     PlayerSheet(
                         url: url,
                         title: channel.name,
                         id: channel.id,
-                        resumePosition: watchProgress[channel.id]?.position ?? 0,
+                        resumePosition: playerResumeOverride ?? watchProgress[channel.id]?.position ?? 0,
                         onProgress: recordProgress,
-                        onStarted: { recordRecentlyWatched(channel.id) }
+                        onStarted: { recordRecentlyWatched(channel.id) },
+                        isFavorite: favoriteIDs.contains(channel.id),
+                        onToggleFavorite: { toggleFavorite(channel.id) },
+                        isLive: channel.contentType == "TV"
                     )
                 }
+            }
+            .fullScreenCover(item: $selectedMovie) { movie in
+                IOSMovieDetailsView(
+                    title: movie.name,
+                    category: movie.groupTitle ?? "Movies",
+                    logoURL: movie.logoURL,
+                    progressFraction: {
+                        guard let progress = watchProgress[movie.id], progress.duration > 0 else { return nil }
+                        return progress.position / progress.duration
+                    }(),
+                    isFavorite: favoriteIDs.contains(movie.id),
+                    onContinue: {
+                        playerResumeOverride = nil
+                        selectedMovie = nil
+                        selectedChannel = movie
+                    },
+                    onPlayBeginning: {
+                        playerResumeOverride = 0
+                        selectedMovie = nil
+                        selectedChannel = movie
+                    },
+                    onFavourite: { toggleFavorite(movie.id) },
+                    onBack: { selectedMovie = nil }
+                )
             }
             .sheet(item: $selectedSeries, onDismiss: { resumeEpisodeID = nil }) { series in
                 SeriesEpisodesSheet(
@@ -1556,8 +1739,14 @@ struct ContentView: View {
             .sheet(isPresented: $showHelp) {
                 NavigationStack {
                     ScrollView {
-                        Text(DriftUILanguage.text("helpBody"))
-                            .padding()
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text(DriftUILanguage.text("helpBody"))
+                            Text("Device ID \(licensing.deviceCode)")
+                            Text("MAC: \(licensing.appMAC)")
+                            Text(DriftDeviceIdentity.hardwareUnavailableDetail)
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding()
                     }
                     .navigationTitle(DriftUILanguage.text("help"))
                     .toolbar { Button(DriftUILanguage.text("done")) { showHelp = false } }
@@ -1648,6 +1837,57 @@ struct ContentView: View {
             .frame(width: 520)
             .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
             .foregroundStyle(.white)
+        }
+        if showExitConfirm {
+            Color.black.opacity(0.55).ignoresSafeArea()
+            VStack(spacing: 16) {
+                Text("Do you want to exit the application?").font(.title3.bold())
+                HStack(spacing: 16) {
+                    Button("Stay") { showExitConfirm = false }
+                        .frame(minWidth: 120, minHeight: 44)
+                    Button("Exit the application") {
+                        previewPlayer.pause()
+                        showHome = true
+                        showExitConfirm = false
+                    }
+                        .frame(minWidth: 180, minHeight: 44)
+                }
+                Text("Device ID \(licensing.deviceCode)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("MAC: \(licensing.appMAC)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(28)
+            .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
+            .foregroundStyle(.white)
+        }
+        if showSettingsModal {
+            IOSSettingsModal(
+                deviceCode: licensing.deviceCode,
+                macAddress: licensing.appMAC,
+                licenceStatus: licensing.status,
+                qrImage: iosQRImage(licensing.deviceCode),
+                autoRefreshEnabled: $autoRefreshEnabled,
+                playLastChannel: $playLastChannel,
+                searchWithinCategory: $searchWithinCategory,
+                kidsModeOn: isKidsProfile,
+                hasKidsPIN: IOSKidsModePINStore.hasPIN,
+                profileName: activeProfileName,
+                onKidsMode: { requestKidsModeToggle() },
+                onKidsPIN: { beginKidsPINCheck(.setup) },
+                onProfiles: { showCreateProfile = true },
+                onLanguage: { showSettingsModal = false; showLanguageSheet = true },
+                onPremium: { showSettingsModal = false; showPremiumActivation = true },
+                onChangePlaylist: { showSettingsModal = false; showHome = false; showSourceSetup = true },
+                onClose: {
+                    UserDefaults.standard.set(autoRefreshEnabled, forKey: "drift.ios.autoRefresh")
+                    UserDefaults.standard.set(playLastChannel, forKey: "drift.ios.playLastChannel")
+                    UserDefaults.standard.set(searchWithinCategory, forKey: "drift.ios.searchWithinCategory")
+                    showSettingsModal = false
+                }
+            )
         }
         }
     }
@@ -1773,7 +2013,7 @@ struct ContentView: View {
             catalogueMode = "Live"
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
-            channels = result.map { item in
+            replaceChannels(ofType: "TV", with: result.map { item in
                 PlaylistChannel(
                     id: item.id,
                     name: item.name,
@@ -1783,7 +2023,7 @@ struct ContentView: View {
                     contentType: "TV",
                     logoURL: item.logoURL
                 )
-            }
+            })
             searchText = ""
             selectedGroup = "All"
             let saved = KeychainStore.save(xtreamServer, account: "xtream-server") &&
@@ -1793,6 +2033,8 @@ struct ContentView: View {
                 errorMessage = DriftUILanguage.text("xtreamSaveFailed")
             }
             persistCurrentPlaylist()
+            await loadXtreamEPG()
+            resumeLastPlayedChannelIfNeeded()
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -1813,7 +2055,7 @@ struct ContentView: View {
             let movies = try await service.loadVodCatalogue()
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
-            channels = movies.map { item in
+            replaceChannels(ofType: "MOVIE", with: movies.map { item in
                 PlaylistChannel(
                     id: "xt-movie:\(item.id)",
                     name: item.name,
@@ -1823,7 +2065,7 @@ struct ContentView: View {
                     contentType: "MOVIE",
                     logoURL: item.logoURL
                 )
-            }
+            })
             catalogueMode = "Movies"
             searchText = ""
             selectedGroup = "All"
@@ -1858,7 +2100,7 @@ struct ContentView: View {
             let series = try await service.loadSeriesCatalogue()
             sourceType = "Xtream"
             _ = KeychainStore.save("Xtream", account: "active-source-type")
-            channels = series.map { item in
+            replaceChannels(ofType: "SERIES", with: series.map { item in
                 PlaylistChannel(
                     id: "xt-series:\(item.id)",
                     name: item.name,
@@ -1868,7 +2110,7 @@ struct ContentView: View {
                     contentType: "SERIES",
                     logoURL: item.logoURL
                 )
-            }
+            })
             catalogueMode = "Series"
             searchText = ""
             selectedGroup = "All"
@@ -1886,10 +2128,10 @@ struct ContentView: View {
 
     @MainActor
     private func refreshTVGuide() async {
-        if catalogueMode == "Playlist" {
-            await loadPlaylistEPG()
-        } else {
+        if sourceType == "Xtream" {
             await loadXtreamEPG()
+        } else {
+            await loadPlaylistEPG()
         }
     }
 
@@ -2169,8 +2411,20 @@ struct ContentView: View {
             epgByChannelID = [:]
             epgRefreshError = nil
             persistCurrentPlaylist()
+            if !playlistXMLTVURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                await loadPlaylistEPG()
+            }
+            resumeLastPlayedChannelIfNeeded()
         } catch {
             errorMessage = error.localizedDescription
+        }
+    }
+
+    private func resumeLastPlayedChannelIfNeeded() {
+        guard playLastChannel, let last = recentlyWatchedChannels.first, last.streamURL != nil else { return }
+        previewChannelID = last.id
+        if let url = last.streamURL {
+            previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
         }
     }
 }
@@ -2209,6 +2463,8 @@ private struct SeriesEpisodesSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var episodes: [XtreamEpisode] = []
     @State private var selectedEpisode: XtreamEpisode?
+    @State private var pendingContinueEpisode: XtreamEpisode?
+    @State private var playEpisodeFromBeginning = false
     @State private var isLoading = true
     @State private var errorMessage: String?
 
@@ -2220,7 +2476,7 @@ private struct SeriesEpisodesSheet: View {
                         url: selectedEpisode.streamURL,
                         title: selectedEpisode.name,
                         id: selectedEpisode.id,
-                        resumePosition: watchProgress[selectedEpisode.id]?.position ?? 0,
+                        resumePosition: playEpisodeFromBeginning ? 0 : (watchProgress[selectedEpisode.id]?.position ?? 0),
                         onProgress: onProgress,
                         onStarted: { onRecentWatch(series.id) },
                         seriesID: series.id,
@@ -2235,7 +2491,12 @@ private struct SeriesEpisodesSheet: View {
                 } else {
                     List(episodes) { episode in
                         Button {
-                            selectedEpisode = episode
+                            if let progress = watchProgress[episode.id], progress.position > 0, progress.duration > 0, progress.position < progress.duration - 60 {
+                                pendingContinueEpisode = episode
+                            } else {
+                                playEpisodeFromBeginning = false
+                                selectedEpisode = episode
+                            }
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(episode.name)
@@ -2276,6 +2537,28 @@ private struct SeriesEpisodesSheet: View {
                     errorMessage = error.localizedDescription
                 }
                 isLoading = false
+            }
+            .confirmationDialog(
+                "Continue watching?",
+                isPresented: Binding(
+                    get: { pendingContinueEpisode != nil },
+                    set: { if !$0 { pendingContinueEpisode = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Continue") {
+                    playEpisodeFromBeginning = false
+                    selectedEpisode = pendingContinueEpisode
+                    pendingContinueEpisode = nil
+                }
+                Button("Play from beginning") {
+                    playEpisodeFromBeginning = true
+                    selectedEpisode = pendingContinueEpisode
+                    pendingContinueEpisode = nil
+                }
+                Button(DriftUILanguage.text("cancel"), role: .cancel) {
+                    pendingContinueEpisode = nil
+                }
             }
         }
     }
@@ -2329,6 +2612,9 @@ private struct PlayerSheet: View {
     var seriesTitle: String? = nil
     var season: String? = nil
     var episodeNumber: String? = nil
+    var isFavorite: Bool = false
+    var onToggleFavorite: () -> Void = {}
+    var isLive: Bool = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
     @State private var player: AVPlayer?
@@ -2376,6 +2662,56 @@ private struct PlayerSheet: View {
                                     .background(.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 8))
                                     .padding(.bottom, 88)
                             }
+                        }
+                        .overlay(alignment: .top) {
+                            HStack {
+                                Text(title).font(.headline)
+                                Spacer()
+                                Text("PLAYING")
+                                    .font(.caption.bold())
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(Color.green.opacity(0.3), in: Capsule())
+                            }
+                            .padding(.horizontal, 72)
+                            .padding(.top, 12)
+                            .foregroundStyle(.white)
+                        }
+                        .overlay(alignment: .leading) {
+                            VStack(spacing: 10) {
+                                playerRailButton("arrow.uturn.backward", "Return") {
+                                    saveCurrentProgress()
+                                    player.pause()
+                                    dismiss()
+                                }
+                                if isLive {
+                                    playerRailButton("list.bullet", "Channels") {
+                                        saveCurrentProgress()
+                                        player.pause()
+                                        dismiss()
+                                    }
+                                }
+                                playerRailButton("heart", isFavorite ? "Favourites" : "Favourites") {
+                                    onToggleFavorite()
+                                }
+                                playerRailButton("rectangle.arrowtriangle.2.inward", "Video size") {
+                                    if videoGravity == .resizeAspect {
+                                        videoGravity = .resizeAspectFill
+                                    } else if videoGravity == .resizeAspectFill {
+                                        videoGravity = .resize
+                                    } else {
+                                        videoGravity = .resizeAspect
+                                    }
+                                }
+                                playerRailButton("captions.bubble", "Subtitles") { showSubtitleImporter = true }
+                                playerRailButton("gobackward", "Replay") {
+                                    player.seek(to: .zero)
+                                    player.play()
+                                }
+                            }
+                            .padding(10)
+                            .background(.black.opacity(0.45), in: Capsule())
+                            .padding(.leading, 12)
                         }
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 12) {
@@ -2605,6 +2941,18 @@ private struct PlayerSheet: View {
     }
 
     @ViewBuilder
+    private func playerRailButton(_ icon: String, _ tooltip: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.title3)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .accessibilityLabel(tooltip)
+    }
+
     private func transportButton(_ player: AVPlayer) -> some View {
         Button {
             if player.timeControlStatus == .playing {

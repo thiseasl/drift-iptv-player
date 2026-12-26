@@ -122,8 +122,11 @@ struct TVHomeView: View {
     @State private var showSourceSetup = false
     @State private var showLanguageSheet = false
     @State private var showExitConfirm = false
+    @State private var showSettingsModal = false
     @State private var previewEntryID: String?
+    @State private var previewPlayer = AVPlayer()
     @State private var librarySection = "Live"
+    @State private var showLibrarySearch = false
     @StateObject private var licensing = AppleLicensingService(platform: "tvos")
     @State private var subtitleURL = ""
     @State private var externalSubtitleCues: [DriftSubtitleParser.Cue] = []
@@ -195,36 +198,45 @@ struct TVHomeView: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 24) {
-                tvHomeTile("LIVE", local: true) { openTVLibrary(section: "Live", radios: false) }
-                tvHomeTile("MOVIES", local: true) { openTVLibrary(section: "Movies", radios: false) }
-                tvHomeTile("SERIES", local: true) { openTVLibrary(section: "Series", radios: false) }
-                tvHomeTile("RADIO", local: false) { openTVLibrary(section: "Live", radios: true) }
+                tvHomeTile("LIVE", "play.tv", local: entries.contains { entry in
+                    let path = entry.streamURL?.path.lowercased() ?? ""
+                    return entry.seriesID == nil && !path.contains("/movie/") && !path.contains("/series/")
+                }) { openTVLibrary(section: "Live", radios: false) }
+                tvHomeTile("MOVIES", "film", local: entries.contains { ($0.streamURL?.path.lowercased() ?? "").contains("/movie/") }) { openTVLibrary(section: "Movies", radios: false) }
+                tvHomeTile("SERIES", "rectangle.stack", local: !seriesEntries.isEmpty || entries.contains { $0.seriesID != nil }) { openTVLibrary(section: "Series", radios: false) }
+                tvHomeTile("RADIO", "dot.radiowaves.left.and.right", local: entries.contains { "\($0.name) \($0.category)".lowercased().contains("radio") }) { openTVLibrary(section: "Live", radios: true) }
             }
             HStack(spacing: 18) {
                 Button("Reload / Try Again") { Task { await loadSelectedSource() } }
                 Button("Change Playlist") { showHome = false; showSourceSetup = true }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
-                Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button(DriftUILanguage.text("settings")) { showSettingsModal = true }
                 Button("Information") { showHelp = true }
                 Button("Power") { showExitConfirm = true }
             }
             Text("Local opens the list saved on this TV, faster and without downloading.")
                 .foregroundStyle(.secondary)
-            Text("Device ID \(licensing.deviceCode)").foregroundStyle(.secondary)
+            Text("Device ID \(licensing.deviceCode)  ·  MAC \(licensing.appMAC)  ·  Version \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0")  ·  © DRIFT").foregroundStyle(.secondary)
             Text("DRIFT is a media player only. No channels are included.").foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
+        .task { await licensing.register() }
     }
 
     private func tvLibraryNavButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(title, action: action)
             .frame(maxWidth: .infinity)
+            .buttonStyle(TVFocusButtonStyle())
     }
 
-    private func tvHomeTile(_ title: String, local: Bool, action: @escaping () -> Void) -> some View {
+    private func tvHomeTile(_ title: String, _ icon: String, local: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 10) {
+                Image(systemName: icon)
+                    .font(.title)
+                    .frame(width: 64, height: 64)
+                    .background(Color.white.opacity(0.08), in: Circle())
                 Text(title).font(.title2.bold())
                 if local {
                     Text("Local").font(.caption.bold())
@@ -232,7 +244,7 @@ struct TVHomeView: View {
                         .background(Color.white.opacity(0.12), in: Capsule())
                 }
             }
-            .frame(width: 220, height: 160)
+            .frame(width: 220, height: 188)
             .background(Color(red: 0.08, green: 0.11, blue: 0.20), in: RoundedRectangle(cornerRadius: 18))
             .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.22)))
             .contentShape(RoundedRectangle(cornerRadius: 18))
@@ -260,7 +272,12 @@ struct TVHomeView: View {
             Text("Your Device ID: \(licensing.deviceCode)")
                 .foregroundStyle(Color(red: 0.35, green: 0.84, blue: 0.90))
                 .fontWeight(.bold)
-            Text("Your Device ID: \(licensing.deviceCode)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
+            Text("MAC: \(licensing.appMAC)")
+                .foregroundStyle(.secondary)
+            Text(DriftDeviceIdentity.hardwareUnavailableDetail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("Your Device ID: \(licensing.deviceCode)  |  MAC: \(licensing.appMAC)  |  Date: \(Date.now.formatted(date: .numeric, time: .shortened))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             HStack(spacing: 18) {
@@ -268,6 +285,7 @@ struct TVHomeView: View {
                 Button(DriftUILanguage.text("refresh")) { Task { await loadSelectedSource() } }
                 Button("Language (\(uiLanguage.uppercased()))") { showLanguageSheet = true }
                 Button(DriftUILanguage.text("settings")) { showPremiumActivation = true }
+                Button("Information") { showHelp = true }
                 Button("Power") { showExitConfirm = true }
             }
             if let errorMessage { Text(errorMessage).foregroundStyle(.red) }
@@ -528,11 +546,38 @@ struct TVHomeView: View {
             .navigationTitle("")
             .navigationBarHidden(true)
             .fullScreenCover(item: $selectedEntry, onDismiss: stopPlayback) { entry in
+                HStack(spacing: 0) {
+                VStack(spacing: 14) {
+                    TVPlayerRailButton(icon: "arrow.uturn.backward", tooltip: "Return") { selectedEntry = nil }
+                    TVPlayerRailButton(icon: "list.bullet", tooltip: "Channels") { selectedEntry = nil }
+                    TVPlayerRailButton(icon: "heart", tooltip: "Favourites") { toggleFavorite(entry) }
+                    TVPlayerRailButton(icon: "rectangle.arrowtriangle.2.inward", tooltip: "Video size") {
+                        videoGravity = videoGravity == .resizeAspect ? .resizeAspectFill : .resizeAspect
+                    }
+                    TVPlayerRailButton(icon: "captions.bubble", tooltip: "Subtitles") {
+                        if let subtitleSelectionGroup, let option = subtitleSelectionGroup.options.first {
+                            player?.currentItem?.select(option, in: subtitleSelectionGroup)
+                        }
+                    }
+                    TVPlayerRailButton(icon: "gobackward", tooltip: "Replay") {
+                        player?.seek(to: .zero)
+                        player?.play()
+                    }
+                    Spacer()
+                }
+                .padding(.vertical, 24)
+                .frame(width: 110)
+                .background(Color.black.opacity(0.55))
                 VStack(spacing: 18) {
                     HStack {
                         Text(entry.name).font(.headline)
                         Spacer()
-                        Button(DriftUILanguage.text("close")) { selectedEntry = nil }
+                        Text("PLAYING")
+                            .font(.caption.bold())
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Color.green.opacity(0.3), in: Capsule())
+                        Button("Back / Menu") { selectedEntry = nil }
                     }
                     HStack(spacing: 20) {
                         if let audioSelectionGroup, !audioSelectionGroup.options.isEmpty {
@@ -620,6 +665,11 @@ struct TVHomeView: View {
                           item === player?.currentItem else { return }
                     scheduleTVPlaybackRetry(message: DriftUILanguage.text("streamStalled"))
                 }
+                }
+                .onExitCommand { selectedEntry = nil }
+                .onPlayPauseCommand {
+                    if player?.rate == 0 { player?.play() } else { player?.pause() }
+                }
             }
             .onChange(of: sourceMode) {
                 entries = []
@@ -643,6 +693,9 @@ struct TVHomeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(DriftUILanguage.text("help")).font(.title)
                     Text(DriftUILanguage.text("helpBody"))
+                    Text("Device ID \(licensing.deviceCode)")
+                    Text("MAC: \(licensing.appMAC)")
+                    Text(DriftDeviceIdentity.hardwareUnavailableDetail).foregroundStyle(.secondary)
                     Button(DriftUILanguage.text("close")) { showHelp = false }
                 }
                 .padding(40)
@@ -690,11 +743,13 @@ struct TVHomeView: View {
             Color.black.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 12) {
                 Text("Change the language").font(.title2.bold())
-                ForEach(DriftUILanguage.choices, id: \.0) { choice in
-                    Button(choice.1) {
-                        uiLanguage = choice.0
-                        DriftUILanguage.set(choice.0)
-                        showLanguageSheet = false
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    ForEach(DriftUILanguage.choices, id: \.0) { choice in
+                        Button("\(choice.1)  \(choice.0.uppercased())") {
+                            uiLanguage = choice.0
+                            DriftUILanguage.set(choice.0)
+                            showLanguageSheet = false
+                        }
                     }
                 }
                 Button(DriftUILanguage.text("close")) { showLanguageSheet = false }
@@ -707,14 +762,69 @@ struct TVHomeView: View {
             VStack(spacing: 18) {
                 Text("Exit the application").font(.title2.bold())
                 Text("Are you sure you want to close this application?")
+                Text("Device ID \(licensing.deviceCode)").foregroundStyle(.secondary)
+                Text("MAC: \(licensing.appMAC)").foregroundStyle(.secondary)
                 HStack {
                     Button("Stay in the App") { showExitConfirm = false }
-                    Button("Exit") { showExitConfirm = false }
+                    Button("Exit") {
+                        stopPlayback()
+                        selectedEntry = nil
+                        showHome = true
+                        showExitConfirm = false
+                    }
                 }
             }
             .padding(36)
             .background(Color(red: 0.10, green: 0.13, blue: 0.22), in: RoundedRectangle(cornerRadius: 18))
         }
+        if showSettingsModal {
+            TVSettingsModal(
+                deviceCode: licensing.deviceCode,
+                macAddress: licensing.appMAC,
+                licenceStatus: licensing.status,
+                qrImage: tvQRImage(licensing.deviceCode),
+                autoRefreshEnabled: $autoRefreshEnabled,
+                kidsModeOn: isKidsProfile,
+                hasKidsPIN: TVKidsModePINStore.hasPIN,
+                profileName: activeProfileName,
+                onKidsMode: { requestKidsModeToggle() },
+                onKidsPIN: { showKidsPINPrompt = true; kidsPINMode = "setup" },
+                onProfiles: { showSettingsModal = false; showProfileEditor = true },
+                onLanguage: { showSettingsModal = false; showLanguageSheet = true },
+                onPremium: { showSettingsModal = false; showPremiumActivation = true },
+                onChangePlaylist: { showSettingsModal = false; showHome = false; showSourceSetup = true },
+                onClose: {
+                    UserDefaults.standard.set(autoRefreshEnabled, forKey: "drift.tvos.autoRefresh")
+                    showSettingsModal = false
+                }
+            )
+        }
+        if isLoading && showHome {
+            TVLoadingOverlay(
+                sectionTitle: "LIVE",
+                detail: "Downloading the list …",
+                onCancel: { isLoading = false }
+            )
+        }
+        }
+        .onExitCommand {
+            if selectedEntry != nil {
+                selectedEntry = nil
+            } else if showSettingsModal {
+                showSettingsModal = false
+            } else if showLanguageSheet {
+                showLanguageSheet = false
+            } else if showExitConfirm {
+                showExitConfirm = false
+            } else if isShowingEpisodes {
+                entries = seriesEntries
+                isShowingEpisodes = false
+            } else if !showHome && !entries.isEmpty {
+                previewPlayer.pause()
+                showHome = true
+            } else {
+                showExitConfirm = true
+            }
         }
     }
 
@@ -759,6 +869,7 @@ struct TVHomeView: View {
                 Button("Power") { showExitConfirm = true }
             }
             Text("Your Device ID: \(licensing.deviceCode)").foregroundStyle(.secondary)
+            Text("MAC: \(licensing.appMAC)").foregroundStyle(.secondary)
             Text("DRIFT is a media player only, and does not include any channels").foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -781,21 +892,53 @@ struct TVHomeView: View {
         let cyan = Color(red: 0.35, green: 0.84, blue: 0.90)
         let preview = tvLibraryEntries.first(where: { $0.id == previewEntryID }) ?? tvLibraryEntries.first
         let categories = Array(Set(tvLibraryEntries.map(\.category).filter { !$0.isEmpty })).sorted()
-        return HStack(alignment: .top, spacing: 16) {
-            VStack(spacing: 12) {
-                tvLibraryNavButton("Movies") { openTVLibrary(section: "Movies", radios: false) }
-                tvLibraryNavButton("Series") { openTVLibrary(section: "Series", radios: false) }
-                tvLibraryNavButton("Live TV") { openTVLibrary(section: "Live", radios: false) }
-                tvLibraryNavButton("Radios") { openTVLibrary(section: "Live", radios: true) }
-                tvLibraryNavButton("Favourites") { favoritesOnly.toggle() }
-                tvLibraryNavButton("Settings") { showPremiumActivation = true }
-                tvLibraryNavButton("Home") { showHome = true }
-                tvLibraryNavButton("Language") { showLanguageSheet = true }
-                tvLibraryNavButton("Information") { showHelp = true }
+        let continueEntries = tvLibraryEntries.filter { watchProgressSeconds[favoriteKey(for: $0)] != nil }
+        return VStack(spacing: 12) {
+            HStack {
+                Text("DRIFT Player").font(.title2.bold())
                 Spacer()
-                tvLibraryNavButton("Power") { showExitConfirm = true }
+                Text(librarySection == "Live" ? (radiosOnly ? "Radios" : "Live TV") : librarySection)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(cyan, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(.black)
+                Spacer()
+                Text(activeProfileName)
             }
-            .frame(width: 160)
+            if showLibrarySearch {
+                TextField(DriftUILanguage.text("search"), text: $searchText)
+                    .onSubmit { rememberSearch(searchText) }
+            }
+            if isShowingEpisodes {
+                Button("Back to series: \(selectedSeriesName)") {
+                    entries = seriesEntries
+                    isShowingEpisodes = false
+                    selectedCategory = "All"
+                    searchText = ""
+                }
+            }
+            if !continueEntries.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(continueEntries.prefix(8)) { entry in
+                            Button("Continue · \(entry.name)") { play(entry) }
+                        }
+                    }
+                }
+            }
+            HStack(alignment: .top, spacing: 16) {
+            VStack(spacing: 12) {
+                TVPlayerRailButton(icon: "square.grid.2x2", tooltip: "Dashboard") { previewPlayer.pause(); showHome = true }
+                TVPlayerRailButton(icon: "play.tv", tooltip: "Live TV") { openTVLibrary(section: "Live", radios: false) }
+                TVPlayerRailButton(icon: "film", tooltip: "Movies") { openTVLibrary(section: "Movies", radios: false) }
+                TVPlayerRailButton(icon: "rectangle.stack", tooltip: "Series") { openTVLibrary(section: "Series", radios: false) }
+                TVPlayerRailButton(icon: "dot.radiowaves.left.and.right", tooltip: "Radio") { openTVLibrary(section: "Live", radios: true) }
+                TVPlayerRailButton(icon: "heart", tooltip: "Favourites") { favoritesOnly.toggle() }
+                TVPlayerRailButton(icon: "magnifyingglass", tooltip: "Search") { showLibrarySearch.toggle() }
+                TVPlayerRailButton(icon: "gearshape", tooltip: "Settings") { showSettingsModal = true }
+                TVPlayerRailButton(icon: "info.circle", tooltip: "Information") { showHelp = true }
+                Spacer()
+                TVPlayerRailButton(icon: "power", tooltip: "Exit") { showExitConfirm = true }
+            }
+            .frame(width: 108)
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     tvLibraryNavButton("All  Total: \(tvLibraryEntries.count)") { selectedCategory = "All" }
@@ -812,11 +955,18 @@ struct TVHomeView: View {
                     VStack(spacing: 8) {
                         ForEach(Array(tvLibraryEntries.enumerated()), id: \.element.id) { index, entry in
                             Button {
-                                previewEntryID = entry.id
+                                startPreview(entry)
                             } label: {
                                 HStack {
+                                    if let logoURL = entry.logoURL {
+                                        AsyncImage(url: logoURL) { image in
+                                            image.resizable().scaledToFit()
+                                        } placeholder: { Color.clear }
+                                        .frame(width: 36, height: 36)
+                                    }
                                     Text(entry.name).lineLimit(1)
                                     Spacer()
+                                    Text(favoriteIDs.contains(favoriteKey(for: entry)) ? "★" : "☆")
                                     Text("\(index + 1)")
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 4)
@@ -827,22 +977,41 @@ struct TVHomeView: View {
                                 .foregroundStyle(preview?.id == entry.id ? Color.black : Color.white)
                                 .contentShape(RoundedRectangle(cornerRadius: 10))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TVFocusButtonStyle())
                         }
                     }
                 }
                 VStack(alignment: .leading, spacing: 12) {
-                    Text(librarySection == "Live" ? (radiosOnly ? "Radios" : "Live TV") : librarySection)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(cyan, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(.black)
                     if let preview {
-                        Text(preview.name).font(.title2.bold())
+                        TVPlayerSurface(player: previewPlayer, gravity: .resizeAspect)
+                            .frame(height: 280)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        HStack {
+                            Text(preview.name).font(.title2.bold())
+                            Spacer()
+                            Text("PLAYING")
+                                .font(.caption.bold())
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(Color.green.opacity(0.3), in: Capsule())
+                        }
                         Text(preview.category).foregroundStyle(.secondary)
                         if let schedule = guideByChannel[preview.epgChannelId ?? ""] {
                             if let now = schedule.now { Text(now.title).padding(12).background(cyan, in: RoundedRectangle(cornerRadius: 10)).foregroundStyle(.black) }
                             if let next = schedule.next { Text(next.title).foregroundStyle(.secondary) }
                         }
-                        Button("Play") { play(preview) }
+                        HStack {
+                            Button("Mini player") { startPreview(preview) }
+                            Button("Favourite") { toggleFavorite(preview) }
+                            Button("Back / Menu") {
+                                previewPlayer.pause()
+                                showHome = true
+                            }
+                            Button("Enlarge") {
+                                previewPlayer.pause()
+                                play(preview)
+                            }
+                        }
                     } else {
                         Text("Select a channel")
                     }
@@ -869,15 +1038,32 @@ struct TVHomeView: View {
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(TVFocusButtonStyle())
                         }
                     }
                 }
+            }
             }
         }
         .padding(24)
         .background(Color(red: 0.02, green: 0.03, blue: 0.09))
         .foregroundStyle(.white)
+        .overlay {
+            if isLoading {
+                TVLoadingOverlay(
+                    sectionTitle: librarySection.uppercased(),
+                    detail: "Downloading the list …",
+                    onCancel: { isLoading = false }
+                )
+            }
+        }
+    }
+
+    private func startPreview(_ entry: TVPlaylistEntry) {
+        previewEntryID = entry.id
+        guard let url = entry.streamURL else { return }
+        previewPlayer.replaceCurrentItem(with: AVPlayerItem(url: url))
+        previewPlayer.play()
     }
 
     private func tvQRImage(_ value: String) -> UIImage? {
@@ -1357,6 +1543,7 @@ struct TVHomeView: View {
 
     private func play(_ entry: TVPlaylistEntry) {
         guard let streamURL = entry.streamURL else { return }
+        previewPlayer.pause()
         if isKidsProfile && TVAdultContentPolicy.isAdultContent(title: entry.name, category: entry.category) {
             errorMessage = DriftUILanguage.text("kidsHidden")
             return

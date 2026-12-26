@@ -35,7 +35,7 @@ Create two Stripe Prices in EUR:
 - DRIFT Premium Yearly: EUR 9.99, recurring every year.
 - DRIFT Premium Lifetime: EUR 24.99, one-time.
 
-The checkout function verifies the active price, amount, currency and recurrence before creating a session. Automatic tax and tax-ID collection are requested in Checkout; configure Stripe Tax and tax registrations for the countries where DRIFT will sell.
+The checkout function verifies the active price, amount, currency and recurrence before creating a session. Checkout, webhooks and the billing portal accept Stripe TEST-mode keys only (`sk_test_` / `rk_test_`) and reject live-mode prices, sessions and events. Automatic tax and tax-ID collection are requested in Checkout; configure Stripe Tax and tax registrations for the countries where DRIFT will sell.
 
 Configure the Stripe Billing Portal and allow customers to cancel yearly subscriptions. Set the portal's return URL to the verified DRIFT website. Configure a Stripe webhook to the deployed `stripe-webhook` Edge Function. Subscribe to:
 
@@ -54,7 +54,7 @@ The webhook verifies the Stripe signature, records event IDs, and updates the de
 
 ## Customer flow
 
-- On first device registration, the backend issues a seven-day free DRIFT Premium trial. The trial does not collect payment details and does not automatically renew.
+- On first device registration, the backend issues a seven-day / 168-hour free DRIFT Premium trial. The trial does not collect payment details and does not automatically renew. A paid yearly or lifetime licence outranks the trial.
 - After the trial, the customer opens Settings → Device / Activation and reads the DRIFT Device ID.
 - They scan the app QR or enter that ID on this website.
 - The website creates a short-lived pairing session, presents yearly/lifetime options, and redirects to Stripe-hosted checkout.

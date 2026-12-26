@@ -55,6 +55,9 @@
 		F95284D2DCBC7188AB4CB93A /* DRIFTSourceSetupUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81D5EBCD9EE56F51C3750AC2 /* DRIFTSourceSetupUITests.swift */; };
 		FDEB00349B4B4097B4545A02 /* IOSProfileStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = F032BEE8094476276AFE9867 /* IOSProfileStore.swift */; };
 		FF66B2EAE17A4C8E94CBA1D2 /* IOSXtreamServiceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B44ECACFB496085F6784DF /* IOSXtreamServiceTests.swift */; };
+		A1B2C3D4E5F60718293A4B5C /* IOSPlaylistImportTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C3D4E5F60718293A4B5C6D /* IOSPlaylistImportTests.swift */; };
+		C1D2E3F405162738495A6B7C /* IOSScreenshotUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2E3F405162738495A6B7C8D /* IOSScreenshotUI.swift */; };
+		E3F405162738495A6B7C8D9E /* TVScreenshotUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = F405162738495A6B7C8D9E0F /* TVScreenshotUI.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -78,6 +81,9 @@
 		01BF512E5DAB630BF0A62BAF /* IOSLicensingService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSLicensingService.swift; sourceTree = "<group>"; };
 		022E92B6B1EC32B34F28944F /* WatchProgressStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchProgressStore.swift; sourceTree = "<group>"; };
 		06B44ECACFB496085F6784DF /* IOSXtreamServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSXtreamServiceTests.swift; sourceTree = "<group>"; };
+		B2C3D4E5F60718293A4B5C6D /* IOSPlaylistImportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSPlaylistImportTests.swift; sourceTree = "<group>"; };
+		D2E3F405162738495A6B7C8D /* IOSScreenshotUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IOSScreenshotUI.swift; sourceTree = "<group>"; };
+		F405162738495A6B7C8D9E0F /* TVScreenshotUI.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVScreenshotUI.swift; sourceTree = "<group>"; };
 		0703275D1C33ECAB465634C2 /* TVKidsModePINStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TVKidsModePINStore.swift; sourceTree = "<group>"; };
 		0ED65B9485544593EEFBB82B /* PlaylistLoadLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistLoadLimits.swift; sourceTree = "<group>"; };
 		0F64E57F3F062055593EC72C /* BoundedPlaylistDownloader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoundedPlaylistDownloader.swift; sourceTree = "<group>"; };
@@ -150,6 +156,7 @@
 				4A69C8C0A0CC091C1AF28AF9 /* IOSKidsModePINStoreTests.swift */,
 				A975A6B5748E66117942EB90 /* IOSPlaybackRetryPolicyTests.swift */,
 				A6A7DD30C66BE3BBE0E52093 /* IOSPlaylistLoadLimitsTests.swift */,
+				B2C3D4E5F60718293A4B5C6D /* IOSPlaylistImportTests.swift */,
 				E0CB073D9E2B4081FAEF6FEE /* IOSPlaylistStoreTests.swift */,
 				82E80DB222EB4C0B63337A84 /* IOSProfileStoreTests.swift */,
 				52345BBD6FE8A438CAFC462E /* IOSProviderURLSessionTests.swift */,
@@ -166,6 +173,7 @@
 			isa = PBXGroup;
 			children = (
 				61666273161FFDCA9E68CBBE /* DRIFTTvOSApp.swift */,
+				F405162738495A6B7C8D9E0F /* TVScreenshotUI.swift */,
 				9FDCB94DE4F07368EAD9086F /* TVAdultContentPolicy.swift */,
 				0703275D1C33ECAB465634C2 /* TVKidsModePINStore.swift */,
 				5946AE000FE3B90A6616BD28 /* TVPlaybackRetryPolicy.swift */,
@@ -179,6 +187,7 @@
 			children = (
 				0F64E57F3F062055593EC72C /* BoundedPlaylistDownloader.swift */,
 				F1DE924DF5FC2FD6C7CCB7C3 /* ContentView.swift */,
+				D2E3F405162738495A6B7C8D /* IOSScreenshotUI.swift */,
 				1505E7EC031274A6DD2E961D /* DRIFTApp.swift */,
 				1AB674C1E20781988220B664 /* IOSAdultContentPolicy.swift */,
 				F139036735431BB73E67B418 /* IOSKidsModePINStore.swift */,
@@ -429,6 +438,7 @@
 				9256B9B639EB3DF62875A26A /* IOSKidsModePINStoreTests.swift in Sources */,
 				2C5F8895A6E65DD1614955E8 /* IOSPlaybackRetryPolicyTests.swift in Sources */,
 				4355215951BC24660D21B91A /* IOSPlaylistLoadLimitsTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B5C /* IOSPlaylistImportTests.swift in Sources */,
 				5D650A1A3DF3735A9B1BF2DB /* IOSPlaylistStoreTests.swift in Sources */,
 				811DC9953BA3F011C06E60C8 /* IOSProfileStoreTests.swift in Sources */,
 				8C45F258E012FAFB4E07C7F8 /* IOSProviderURLSessionTests.swift in Sources */,
@@ -447,6 +457,7 @@
 				5F812427D50D0BEE2B4AE97A /* AppleLicensingService.swift in Sources */,
 				D7765EDAADF0868E624CF9A3 /* BoundedPlaylistDownloader.swift in Sources */,
 				87C83B47BCB6BAA1E567AEFD /* DRIFTTvOSApp.swift in Sources */,
+				E3F405162738495A6B7C8D9E /* TVScreenshotUI.swift in Sources */,
 				56CFE1C0C17BF604B9814331 /* DriftSourceBackup.swift in Sources */,
 				2700A8E72117F4528B6F7306 /* PlaylistLoadLimits.swift in Sources */,
 				270DE01D7BB6B1AA41409591 /* TVAdultContentPolicy.swift in Sources */,
@@ -465,6 +476,7 @@
 			files = (
 				2985F8AB05AB7DF4590C2A37 /* BoundedPlaylistDownloader.swift in Sources */,
 				63BB4FF413E7ED43C1962E49 /* ContentView.swift in Sources */,
+				C1D2E3F405162738495A6B7C /* IOSScreenshotUI.swift in Sources */,
 				C357ED9783DDC0631F98750D /* DRIFTApp.swift in Sources */,
 				A2A94BCB057A2E800725E79A /* DriftSourceBackup.swift in Sources */,
 				700BB4F589FCFCAA15104FA0 /* IOSAdultContentPolicy.swift in Sources */,

@@ -483,7 +483,10 @@
     <string name="premium_registration_failed">DRIFT device registration failed.</string>
     <string name="premium_trial_body">Your free seven-day trial starts when this device is first registered. It does not collect payment details or automatically renew. Premium unlocks the DRIFT player software only; it does not include playlists, channels or streaming content.</string>
     <string name="premium_device_id">DRIFT Device ID: %1$s</string>
+    <string name="premium_mac">Your MAC: %1$s</string>
     <string name="premium_generated_id">This is a DRIFT-generated identifier, not your Wi-Fi or Ethernet MAC address.</string>
+    <string name="premium_copy_mac">Copy MAC</string>
+    <string name="premium_mac_copied">MAC copied.</string>
     <string name="premium_bound">One purchase is permanently bound to this installation. It cannot be transferred to a replacement device.</string>
     <string name="premium_copy_id">Copy ID</string>
     <string name="premium_copied">DRIFT Device ID copied.</string>

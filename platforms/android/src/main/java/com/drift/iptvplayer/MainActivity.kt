@@ -53,6 +53,7 @@ import com.drift.iptvplayer.ui.wizard.WelcomeScreen
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
         setContent {
             IptvTheme {
@@ -61,6 +62,7 @@ class MainActivity : ComponentActivity() {
                         onPlay = { channel, list, resumeMs -> openPlayer(channel, list, resumeMs) },
                         onPlayEpisode = { ep, season, series, resumeMs -> openPlayerForEpisode(ep, season, series, resumeMs) },
                         onPlayDirect = ::onPlayDirect,
+                        onExit = { finish() },
                     )
                     ReminderHost(onWatch = ::openLiveChannel)
                 }
@@ -196,6 +198,7 @@ private fun AppRoot(
     onPlay: (Channel, List<Channel>, Long) -> Unit,
     onPlayEpisode: (Episode, SeriesSeason, SeriesRef, Long) -> Unit,
     onPlayDirect: (Channel) -> Unit,
+    onExit: () -> Unit = {},
 ) {
     val app = IptvApp.get()
     // Sentinel wrapper for "first emit hasn't arrived yet" vs "emit arrived but null".
@@ -292,6 +295,7 @@ private fun AppRoot(
                 onPlay = onPlay,
                 onPlayEpisode = onPlayEpisode,
                 onPlayDirect = onPlayDirect,
+                onExit = onExit,
             )
         }
     }
@@ -311,6 +315,7 @@ private fun AppRouteHost(
     onPlay: (Channel, List<Channel>, Long) -> Unit,
     onPlayEpisode: (Episode, SeriesSeason, SeriesRef, Long) -> Unit,
     onPlayDirect: (Channel) -> Unit,
+    onExit: () -> Unit = {},
 ) {
     // Keyed on the route so two consecutive screens of the same kind (film → related film)
     // don't share remembered state such as the initial focus request.
@@ -334,6 +339,9 @@ private fun AppRouteHost(
                 onOpenSettings = { onNavigate(Route.Settings) },
                 onOpenCategories = { type, category -> onNavigate(Route.Categories(type, category)) },
                 onOpenRadios = { onNavigate(Route.Categories(ContentType.TV, null, radiosOnly = true)) },
+                onOpenGuide = { onNavigate(Route.Guide) },
+                onPlay = onPlayDirect,
+                onExit = onExit,
             )
             is Route.MovieDetail -> MovieDetailScreen(
                 channelId = route.channelId,
@@ -366,6 +374,7 @@ private fun AppRouteHost(
                 onOpenType = { type, radios -> onReplace(Route.Categories(type, null, radiosOnly = radios)) },
                 onOpenGuide = { onNavigate(Route.Guide) },
                 onOpenSettings = { onNavigate(Route.Settings) },
+                onExit = onExit,
                 onOpen = { channel, list ->
                     when (channel.type) {
                         ContentType.MOVIE -> onNavigate(Route.MovieDetail(channel.id, channel))

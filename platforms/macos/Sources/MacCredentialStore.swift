@@ -83,11 +83,32 @@ public enum MacCredentialStore {
         try write(source, account: account)
     }
 
-    public static func delete() throws {
+    public static func select(id: String) throws {
+        guard let source = loadAll().first(where: { $0.id == id }) else { return }
+        try save(source)
+    }
+
+    public static func rename(id: String, name: String) throws {
         var sources = loadAll()
-        if let active = sources.first {
-            sources.removeAll { $0.id == active.id || $0.matches(active) }
+        guard let index = sources.firstIndex(where: { $0.id == id }) else { return }
+        sources[index].name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+        try write(Array(sources.prefix(maximumSources)), account: listAccount)
+        if load()?.id == id {
+            try write(sources[index], account: account)
         }
+    }
+
+    public static func delete() throws {
+        if let active = load() {
+            try delete(id: active.id)
+            return
+        }
+        try deleteAll()
+    }
+
+    public static func delete(id: String) throws {
+        var sources = loadAll()
+        sources.removeAll { $0.id == id }
         if sources.isEmpty {
             try deleteAccount(listAccount)
             try deleteAccount(account)

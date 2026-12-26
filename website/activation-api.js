@@ -1,6 +1,11 @@
 (function (root) {
   async function callFunction(rootUrl, anonKey, name, payload, timeoutMs = 15000, fetcher = fetch) {
-    if (!rootUrl || !anonKey) {
+    if (
+      !rootUrl ||
+      !anonKey ||
+      rootUrl.includes("YOUR_PROJECT_REF") ||
+      anonKey === "YOUR_SUPABASE_ANON_KEY"
+    ) {
       throw new Error("DRIFT website activation is not configured yet.");
     }
     const controller = new AbortController();
@@ -22,7 +27,7 @@
         if (controller.signal.aborted) {
           throw new Error("The DRIFT service timed out. Please try again.");
         }
-        throw reason;
+        throw new Error("The DRIFT service could not be reached. Please try again.");
       }
 
       let data;

@@ -30,8 +30,14 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.Radio
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -106,10 +112,12 @@ import com.drift.iptvplayer.ui.theme.IptvPalette
 import com.drift.iptvplayer.ui.theme.IptvTheme
 import com.drift.iptvplayer.ui.profiles.ProfilesViewModel
 import com.drift.iptvplayer.ui.mobile.MobileCatalogueFilter
+import com.drift.iptvplayer.ui.common.DriftLoadingOverlay
 
 class MobileActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
         setContent {
             IptvTheme {
@@ -480,6 +488,7 @@ private fun MobileHome(
             .background(IptvPalette.BackgroundDeep),
         color = IptvPalette.BackgroundDeep,
     ) {
+      Box(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -799,16 +808,27 @@ private fun MobileHome(
                     title = { Text("Change the language") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf("en" to "English", "el" to "Ελληνικά", "es" to "Español", "fr" to "Français", "de" to "Deutsch").forEach { (code, label) ->
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            app.settings.setUiLanguage(code)
-                                            (context as? android.app.Activity)?.recreate()
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) { Text(label) }
+                            listOf(
+                                "en" to "English",
+                                "el" to "Ελληνικά",
+                                "es" to "Español",
+                                "fr" to "Français",
+                                "de" to "Deutsch",
+                            ).chunked(2).forEach { row ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                    row.forEach { (code, label) ->
+                                        Button(
+                                            onClick = {
+                                                scope.launch {
+                                                    app.settings.setUiLanguage(code)
+                                                    (context as? android.app.Activity)?.recreate()
+                                                }
+                                            },
+                                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                                        ) { Text(label) }
+                                    }
+                                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                                }
                             }
                         }
                     },
@@ -939,7 +959,15 @@ private fun MobileHome(
                         val series = seriesState.seriesChannelId?.let { id ->
                             SeriesRef(id, seriesState.title, seriesState.cover)
                         } ?: return@SeriesDetailMobile
-                        onPlayEpisode(episode, season, series, resumeMs)
+                        scope.launch {
+                            val saved = app.database.channelDao().getProgress(profileId, episode.id)
+                            val resolved = when {
+                                resumeMs >= 0L -> resumeMs
+                                saved != null && saved.durationMs > 0L && saved.positionMs < saved.durationMs - 60_000L -> saved.positionMs
+                                else -> 0L
+                            }
+                            onPlayEpisode(episode, season, series, resolved)
+                        }
                     },
                 )
             } else if (showEmptySetup && source == null) {
@@ -1023,6 +1051,12 @@ private fun MobileHome(
                     hasLive = channels.any { it.type == ContentType.TV.name },
                     hasMovies = channels.any { it.type == ContentType.MOVIE.name },
                     hasSeries = channels.any { it.type == ContentType.SERIES.name },
+                    hasRadio = channels.any {
+                        it.type == ContentType.TV.name && (
+                            it.name.contains("radio", ignoreCase = true) ||
+                                it.groupTitle.orEmpty().contains("radio", ignoreCase = true)
+                            )
+                    },
                     onLive = { selectedType = ContentType.TV.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
                     onMovies = { selectedType = ContentType.MOVIE.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
                     onSeries = { selectedType = ContentType.SERIES.name; radiosOnly = false; selectedGroup = "All"; showHome = false },
@@ -1031,494 +1065,92 @@ private fun MobileHome(
                     onChangePlaylist = { editing = true },
                     onSettings = { showPremiumDialog = true },
                     onHelp = { showHelpDialog = true },
+                    onLanguage = { showLanguageDialog = true },
+                    onExit = { showExitConfirm = true },
+                    language = uiLanguage,
                 )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Button(
-                        onClick = {
-                            scope.launch { app.refreshUseCase(force = true) }
+                Column(Modifier.weight(1f).fillMaxWidth()) {
+                    val continueMovies = visibleContinueWatchingMovies
+                    val continueEpisodes = visibleContinueWatchingEpisodes
+                    if (selectedType == ContentType.MOVIE.name && continueMovies.isNotEmpty()) {
+                        Text("Continue watching", color = IptvPalette.TextSecondary, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            continueMovies.forEach { progress ->
+                                Button(onClick = { onPlay(progress.channel, progress.positionMs) }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(progress.channel.name, maxLines = 1)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (selectedType == ContentType.SERIES.name && continueEpisodes.isNotEmpty()) {
+                        Text("Continue watching", color = IptvPalette.TextSecondary, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            continueEpisodes.forEach { progress ->
+                                Button(onClick = {
+                                    scope.launch {
+                                        app.database.channelDao().getChannelById(progress.episode.seriesChannelId)?.let { selectedSeries = it }
+                                    }
+                                }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(progress.episode.seriesName, maxLines = 1)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    if (selectedType == ContentType.TV.name && visibleRecentlyWatchedTv.isNotEmpty()) {
+                        Text("Recently watched", color = IptvPalette.TextSecondary, fontWeight = FontWeight.Bold)
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            visibleRecentlyWatchedTv.forEach { recent ->
+                                Button(onClick = { miniChannel = recent.channel }, modifier = Modifier.heightIn(min = 48.dp)) {
+                                    Text(recent.channel.name, maxLines = 1)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                    MobileLibraryPane(
+                        selectedType = selectedType,
+                        radiosOnly = radiosOnly,
+                        groups = availableGroups,
+                        selectedGroup = selectedGroup,
+                        onSelectGroup = { selectedGroup = it },
+                        search = search,
+                        onSearch = { search = it },
+                        favoritesOnly = favoritesOnly,
+                        onToggleFavoritesOnly = { favoritesOnly = !favoritesOnly },
+                        channels = visibleChannels,
+                        favoriteIds = favoriteIds.toSet(),
+                        programmesByEpgKey = programmesByEpgKey,
+                        epgNow = epgNow,
+                        miniChannel = miniChannel,
+                        onSelectChannel = { channel ->
+                            if (channel.streamUrl != null) miniChannel = channel
                         },
-                        enabled = !refreshing,
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        Text(stringResource(if (refreshing) R.string.mobile_refreshing else R.string.mobile_refresh_catalogue))
-                    }
-                    Button(onClick = { editing = true }) {
-                        Text(stringResource(R.string.mobile_source_settings))
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(onClick = {
-                        scope.launch {
-                            val next = when (uiLanguage) {
-                                "en" -> "el"
-                                "el" -> "es"
-                                "es" -> "fr"
-                                "fr" -> "de"
-                                else -> "en"
+                        onOpenSeries = { selectedSeries = it },
+                        onToggleFavorite = { channel ->
+                            scope.launch {
+                                if (channel.id in favoriteIds) app.database.channelDao().removeFavorite(profileId, channel.id)
+                                else app.database.channelDao().addFavorite(profileId, channel.id)
                             }
-                            app.settings.setUiLanguage(next)
-                            (context as? android.app.Activity)?.recreate()
-                        }
-                    }) { Text(stringResource(R.string.mobile_language_value, uiLanguage)) }
-                    Button(onClick = {
-                        scope.launch {
-                            val current = source ?: return@launch
-                            connectionStatus = when (val result = SourceTester.test(current)) {
-                                is SourceTestResult.Ok -> context.getString(R.string.mobile_test_ok, result.live.toString(), result.movies.toString(), result.series.toString())
-                                is SourceTestResult.Failed -> result.detail ?: result.reason.name
-                            }
-                        }
-                    }) { Text(stringResource(R.string.settings_test)) }
-                    Button(onClick = {
-                        val backup = SourceBackup.serialize(savedPlaylists)
-                        context.startActivity(
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(Intent.EXTRA_TEXT, backup)
-                            },
-                        )
-                    }) { Text(stringResource(R.string.settings_export_sources)) }
-                    Button(onClick = { backupImportLauncher.launch(arrayOf("application/json", "text/plain")) }) {
-                        Text(stringResource(R.string.settings_import_sources))
-                    }
-                }
-                connectionStatus?.let { Text(it, color = IptvPalette.TextSecondary) }
-                backupMessage?.let { Text(it, color = IptvPalette.TextSecondary) }
-
-                if (refreshing) {
-                    val stageLabel = when (refreshProgress?.stage) {
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Downloading -> stringResource(R.string.mobile_downloading)
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Live -> stringResource(R.string.mobile_loading_live)
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Movies -> stringResource(R.string.mobile_loading_movies)
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Series -> stringResource(R.string.mobile_loading_series)
-                        com.drift.iptvplayer.data.repo.ImportProgress.Stage.Saving -> stringResource(R.string.mobile_saving_catalogue)
-                        null -> stringResource(R.string.mobile_preparing_catalogue)
-                    }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(stageLabel, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            refreshProgress?.takeIf { it.count > 0 }?.let {
-                                Text("${it.count} items", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                    }
-                }
-                refreshError?.let {
-                    Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
-                }
-                Spacer(Modifier.height(20.dp))
-                val recentChannelRows = when (selectedType) {
-                    ContentType.TV.name -> visibleRecentlyWatchedTv
-                    ContentType.MOVIE.name -> visibleRecentlyWatchedMovies
-                    else -> emptyList()
-                }
-                if (recentChannelRows.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.mobile_recently_watched),
-                        color = IptvPalette.TextSecondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        recentChannelRows.forEach { recent ->
-                            Card(modifier = Modifier.width(240.dp)) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(recent.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(
-                                        recent.channel.groupTitle ?: stringResource(R.string.mobile_uncategorised),
-                                        color = IptvPalette.TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    Button(onClick = { onPlay(recent.channel, 0L) }) {
-                                        Text(stringResource(if (selectedType == ContentType.TV.name) R.string.mobile_tune_in else R.string.mobile_watch_again))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                if (selectedType == ContentType.SERIES.name && visibleRecentlyWatchedEpisodes.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.mobile_recently_watched),
-                        color = IptvPalette.TextSecondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        visibleRecentlyWatchedEpisodes.forEach { recent ->
-                            val stored = recent.episode
-                            Card(modifier = Modifier.width(280.dp)) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(stored.seriesName, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(
-                                        "S${stored.seasonNumber} · E${stored.episodeNumber} — ${stored.episodeTitle}",
-                                        color = IptvPalette.TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                    )
-                                    Button(onClick = {
-                                        scope.launch {
-                                            app.database.channelDao()
-                                                .getChannelById(stored.seriesChannelId)
-                                                ?.let { selectedSeries = it }
-                                        }
-                                    }) {
-                                        Text(stringResource(R.string.mobile_open_series))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-
-                if (selectedType == ContentType.MOVIE.name && visibleContinueWatchingMovies.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.mobile_continue_watching),
-                        color = IptvPalette.TextSecondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        visibleContinueWatchingMovies.forEach { progress ->
-                            val fraction = if (progress.durationMs > 0L) {
-                                (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
-                            } else 0f
-                            Card(modifier = Modifier.width(280.dp)) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(progress.channel.name, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(
-                                        "${(fraction * 100).toInt()}% watched",
-                                        color = IptvPalette.TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    Button(onClick = {
-                                        onPlay(progress.channel, progress.positionMs)
-                                    }) {
-                                        Text(stringResource(R.string.mobile_continue))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-                if (selectedType == ContentType.SERIES.name && visibleContinueWatchingEpisodes.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.mobile_continue_watching),
-                        color = IptvPalette.TextSecondary,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        visibleContinueWatchingEpisodes.forEach { progress ->
-                            val fraction = if (progress.durationMs > 0L) {
-                                (progress.positionMs.toFloat() / progress.durationMs).coerceIn(0f, 1f)
-                            } else 0f
-                            Card(modifier = Modifier.width(280.dp)) {
-                                Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(progress.episode.seriesName, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    Text(
-                                        "S" + progress.episode.seasonNumber + " · E" + progress.episode.episodeNumber + " — " + progress.episode.episodeTitle,
-                                        color = IptvPalette.TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        maxLines = 2,
-                                    )
-                                    Text(
-                                        (fraction * 100).toInt().toString() + "% watched",
-                                        color = IptvPalette.TextSecondary,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                    Button(onClick = {
-                                        scope.launch {
-                                            app.database.channelDao()
-                                                .getChannelById(progress.episode.seriesChannelId)
-                                                ?.let { selectedSeries = it }
-                                        }
-                                    }) {
-                                        Text(stringResource(R.string.mobile_continue_series))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Spacer(Modifier.height(16.dp))
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ContentType.entries.forEach { type ->
-                        FilterChip(
-                            selected = selectedType == type.name,
-                            onClick = { selectedType = type.name; selectedGroup = "All" },
-                            label = { Text(type.name) },
-                        )
-                    }
-                    FilterChip(
-                        selected = favoritesOnly,
-                        onClick = { favoritesOnly = !favoritesOnly },
-                        label = { Text(stringResource(R.string.mobile_favourites)) },
-                    )
-                }
-                Spacer(Modifier.height(12.dp))
-                if (availableGroups.isNotEmpty()) {
-                    Button(
-                        onClick = { groupSearch = ""; showCategoryPicker = true },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(if (selectedGroup == "All") stringResource(R.string.mobile_choose_category_count, availableGroups.size) else selectedGroup)
-                    }
-                    Spacer(Modifier.height(12.dp))
-                }
-                if (showCategoryPicker) {
-                    ModalBottomSheet(onDismissRequest = { showCategoryPicker = false }) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 20.dp)
-                                .padding(bottom = 24.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(stringResource(R.string.mobile_choose_category), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                            OutlinedTextField(
-                                value = groupSearch,
-                                onValueChange = { groupSearch = it },
-                                label = { Text(stringResource(R.string.mobile_search_categories)) },
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            LazyColumn(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(max = 480.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                item {
-                                    FilterChip(
-                                        selected = selectedGroup == "All",
-                                        onClick = { selectedGroup = "All"; showCategoryPicker = false },
-                                        label = { Text(stringResource(R.string.mobile_all_categories)) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                items(visibleGroups) { group ->
-                                    FilterChip(
-                                        selected = selectedGroup == group,
-                                        onClick = { selectedGroup = group; showCategoryPicker = false },
-                                        label = { Text(group) },
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
-                                if (visibleGroups.isEmpty()) {
-                                    item { Text(stringResource(R.string.mobile_no_matching_categories), color = IptvPalette.TextSecondary) }
-                                }
-                            }
-                        }
-                    }
-                }
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = { search = it },
-                    label = { Text(stringResource(R.string.mobile_search_catalogue)) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("mobile.search"),
-                )
-                if (search.isBlank() && recentSearches.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(stringResource(R.string.search_recent), color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelMedium)
-                            Spacer(Modifier.weight(1f))
-                            FilterChip(
-                                selected = false,
-                                onClick = { scope.launch { app.settings.clearRecentSearches(profileId) } },
-                                label = { Text(stringResource(R.string.mobile_clear)) },
-                            )
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            recentSearches.forEach { query ->
-                                FilterChip(
-                                    selected = false,
-                                    onClick = { search = query },
-                                    label = { Text(query) },
-                                )
-                            }
-                        }
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = stringResource(R.string.mobile_items_count, visibleChannels.size),
-                    color = IptvPalette.TextSecondary,
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Spacer(Modifier.height(8.dp))
-                if (visibleChannels.isEmpty()) {
-                    Text(
-                        text = if (channels.isEmpty()) {
-                            stringResource(R.string.mobile_empty_catalogue)
-                        } else {
-                            stringResource(R.string.mobile_no_matching_items)
                         },
-                        color = IptvPalette.TextSecondary,
-                        modifier = Modifier.padding(vertical = 24.dp),
+                        onPlay = onPlay,
+                        onBackToHome = { showHome = true; miniChannel = null },
+                        onBackMini = { miniChannel = null },
                     )
-                } else {
-                    // Adaptive cards use one column on narrow phones and multiple columns
-                    // when the available width supports them (large phones/tablets).
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 300.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        items(visibleChannels, key = { it.id }) { channel ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = {
-                                    when {
-                                        channel.type == ContentType.SERIES.name -> selectedSeries = channel
-                                        channel.streamUrl != null -> miniChannel = channel
-                                    }
-                                },
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        channel.logoUrl?.takeIf { it.isNotBlank() }?.let { logo ->
-                                            AsyncImage(
-                                                model = logo,
-                                                contentDescription = null,
-                                                contentScale = ContentScale.Fit,
-                                                modifier = Modifier.width(42.dp).height(42.dp),
-                                            )
-                                        }
-                                        Text(channel.name, fontWeight = FontWeight.SemiBold)
-                                    }
-                                    channel.groupTitle?.let {
-                                        Text(it, color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
-                                    }
-                                    channel.epgChannelId?.let { epgKey ->
-                                        val schedule = programmesByEpgKey[epgKey].orEmpty()
-                                        val now = epgNow
-                                        val current = schedule.firstOrNull { it.startMs <= now && it.stopMs > now }
-                                        val next = schedule.filter { it.startMs > now }.minByOrNull { it.startMs }
-                                        current?.let {
-                                            Text(
-                                                stringResource(R.string.mobile_now_prefix, it.title),
-                                                color = IptvPalette.Accent,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                            )
-                                            it.description?.takeIf { text -> text.isNotBlank() }?.let { description ->
-                                                Text(
-                                                    description,
-                                                    color = IptvPalette.TextSecondary,
-                                                    style = MaterialTheme.typography.bodySmall,
-                                                    maxLines = 2,
-                                                )
-                                            }
-                                        }
-                                        next?.let {
-                                            Text(
-                                                stringResource(R.string.mobile_next_prefix, it.title),
-                                                color = IptvPalette.TextSecondary,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                maxLines = 1,
-                                            )
-                                        }
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(onClick = {
-                                            scope.launch {
-                                                if (channel.id in favoriteIds) {
-                                                    app.database.channelDao().removeFavorite(profileId, channel.id)
-                                                } else {
-                                                    app.database.channelDao().addFavorite(profileId, channel.id)
-                                                }
-                                            }
-                                        }) {
-                                            Text(if (channel.id in favoriteIds) "★ Saved" else "☆ Favourite")
-                                        }
-                                        when {
-                                            channel.type == ContentType.SERIES.name -> {
-                                                Button(onClick = { selectedSeries = channel }) { Text(stringResource(R.string.mobile_open)) }
-                                            }
-                                            channel.streamUrl != null -> {
-                                                Button(onClick = { miniChannel = channel }) { Text("Mini player") }
-                                                Button(onClick = { onPlay(channel, 0L) }) { Text("Enlarge") }
-                                            }
-                                            else -> Text(stringResource(R.string.mobile_unavailable), color = IptvPalette.TextSecondary)
-                                        }
-                                    }
-                                }
-                            }
-                        }
                     }
                 }
             }
         }
-        miniChannel?.let { channel ->
-            MobileMiniPlayer(
-                channel = channel,
-                onEnlarge = {
-                    miniChannel = null
-                    onPlay(channel, 0L)
-                },
-                onBack = { miniChannel = null },
+        if (refreshing) {
+            DriftLoadingOverlay(
+                progress = refreshProgress,
+                onCancel = null,
             )
         }
+      }
     }
 }
 
@@ -1557,8 +1189,8 @@ private fun MobileMiniPlayer(
         )
         Text(channel.name, color = Color.White, fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = onBack) { Text("Back / Menu") }
-            Button(onClick = onEnlarge) { Text("Enlarge") }
+            Button(onClick = onBack, modifier = Modifier.heightIn(min = 48.dp)) { Text("Back / Menu") }
+            Button(onClick = onEnlarge, modifier = Modifier.heightIn(min = 48.dp)) { Text("Enlarge") }
         }
     }
 }
@@ -1752,8 +1384,7 @@ private fun SeriesDetailMobile(
                             }
                         }
                         Button(onClick = {
-                            val resume = state.nextUp?.takeIf { it.episode.id == episode.id }?.resumeMs ?: 0L
-                            onPlayEpisode(episode, selected, resume)
+                            onPlayEpisode(episode, selected, -1L)
                         }) {
                             Text(stringResource(R.string.mobile_play))
                         }
@@ -1770,6 +1401,7 @@ private fun MobilePlayerHome(
     hasLive: Boolean,
     hasMovies: Boolean,
     hasSeries: Boolean,
+    hasRadio: Boolean,
     onLive: () -> Unit,
     onMovies: () -> Unit,
     onSeries: () -> Unit,
@@ -1778,17 +1410,24 @@ private fun MobilePlayerHome(
     onChangePlaylist: () -> Unit,
     onSettings: () -> Unit,
     onHelp: () -> Unit,
+    onLanguage: () -> Unit,
+    onExit: () -> Unit,
+    language: String,
 ) {
     val context = LocalContext.current
     var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    var macAddress by remember { mutableStateOf("…") }
     LaunchedEffect(Unit) {
-        val client = IptvApp.get().driftLicensing
+        val app = IptvApp.get()
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
+        val client = app.driftLicensing
         deviceCode = if (!client.isConfigured()) {
             context.getString(R.string.premium_not_configured)
         } else {
             runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
                 .getOrElse { context.getString(R.string.premium_registration_unavailable) }
         }
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
     }
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -1808,23 +1447,26 @@ private fun MobilePlayerHome(
         Text("Playlist saved · DRIFT Device ID activation", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(18.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            MobileHomeTile("LIVE", hasLive, Modifier.weight(1f), onLive)
-            MobileHomeTile("MOVIES", hasMovies, Modifier.weight(1f), onMovies)
-            MobileHomeTile("SERIES", hasSeries, Modifier.weight(1f), onSeries)
-            MobileHomeTile("RADIO", false, Modifier.weight(1f), onRadios)
+            MobileHomeTile("LIVE", Icons.Filled.LiveTv, hasLive, Modifier.weight(1f), onLive)
+            MobileHomeTile("MOVIES", Icons.Filled.Movie, hasMovies, Modifier.weight(1f), onMovies)
+            MobileHomeTile("SERIES", Icons.Filled.VideoLibrary, hasSeries, Modifier.weight(1f), onSeries)
+            MobileHomeTile("RADIO", Icons.Filled.Radio, hasRadio, Modifier.weight(1f), onRadios)
         }
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = onRefresh, modifier = Modifier.weight(1f)) { Text("Reload / Try Again") }
-            Button(onClick = onChangePlaylist, modifier = Modifier.weight(1f)) { Text(stringResource(R.string.dashboard_change_playlist)) }
+            Button(onClick = onRefresh, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Reload / Try Again") }
+            Button(onClick = onChangePlaylist, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text(stringResource(R.string.dashboard_change_playlist)) }
         }
         Spacer(Modifier.height(8.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            Button(onClick = onSettings, modifier = Modifier.weight(1f)) { Text("Settings") }
-            Button(onClick = onHelp, modifier = Modifier.weight(1f)) { Text("Information") }
+            Button(onClick = onSettings, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Settings") }
+            Button(onClick = onLanguage, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Language (${language.uppercase()})") }
+            Button(onClick = onHelp, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Information") }
+            Button(onClick = onExit, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) { Text("Power") }
         }
         Spacer(Modifier.height(12.dp))
         Text("Local opens the list saved on this device, faster and without downloading.", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("Your MAC: $macAddress", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         Text("Device ID $deviceCode", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         Text("DRIFT is a media player only, and does not include any channels", color = Color(0xFF59D5E6), style = MaterialTheme.typography.bodySmall)
     }
@@ -1857,15 +1499,20 @@ private fun MobileEmptySetup(
         Spacer(Modifier.height(12.dp))
         val context = LocalContext.current
         var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+        var macAddress by remember { mutableStateOf("…") }
         LaunchedEffect(Unit) {
-            val client = IptvApp.get().driftLicensing
+            val app = IptvApp.get()
+            macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
+            val client = app.driftLicensing
             deviceCode = if (!client.isConfigured()) {
                 context.getString(R.string.premium_not_configured)
             } else {
                 runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
                     .getOrElse { context.getString(R.string.premium_registration_unavailable) }
             }
+            macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
         }
+        Text("Your MAC: $macAddress", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
         Text("Your Device ID: $deviceCode", color = Color(0xFF59D5E6), fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -1878,19 +1525,27 @@ private fun MobileEmptySetup(
             Button(onClick = onExit, modifier = Modifier.weight(1f)) { Text("Power") }
         }
         Spacer(Modifier.height(16.dp))
+        Text("Your MAC: $macAddress", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         Text("Your Device ID: $deviceCode", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.bodySmall)
         Text("DRIFT is a media player only, and does not include any channels", color = Color(0xFF59D5E6), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-private fun MobileHomeTile(title: String, local: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun MobileHomeTile(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    local: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
     Button(
         onClick = onClick,
-        modifier = modifier.height(110.dp),
+        modifier = modifier.height(128.dp),
     ) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(icon, contentDescription = null)
                 Text(title, fontWeight = FontWeight.Bold)
                 if (local) Text("Local", style = MaterialTheme.typography.labelSmall)
             }

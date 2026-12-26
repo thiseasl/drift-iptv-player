@@ -4,6 +4,8 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using System;
 using System.IO;
+using System.Linq;
+using System.Net.NetworkInformation;
 using System.Text.Json;
 using Windows.System;
 
@@ -17,6 +19,7 @@ public sealed partial class MainWindow : Window
     {
         InitializeComponent();
         AppWindow.Resize(new global::Windows.Graphics.SizeInt32(1280, 720));
+        if (AppWindow.Presenter is OverlappedPresenter presenter) presenter.Maximize();
         Closed += (_, _) => DisposeWebView();
         InitializeAsync();
     }
@@ -115,11 +118,18 @@ public sealed partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(requestId) || requestId.Length > 100)
                 return;
 
+            if (operation == "exit")
+            {
+                Close();
+                return;
+            }
+
             object response = operation switch
             {
                 "save" => SaveCredential(root, accountKey, requestId),
                 "read" => ReadCredential(accountKey, requestId),
                 "delete" => DeleteCredential(accountKey, requestId),
+                "mac" => ReadHardwareMac(requestId),
                 _ => new { requestId, ok = false, error = "Unsupported credential operation." }
             };
             WebView.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(response));
@@ -134,6 +144,35 @@ public sealed partial class MainWindow : Window
                     error = "Credential operation failed."
                 }));
         }
+    }
+
+    private static object ReadHardwareMac(string requestId)
+    {
+        try
+        {
+            var adapter = NetworkInterface.GetAllNetworkInterfaces()
+                .Where(item => item.OperationalStatus == OperationalStatus.Up
+                    && item.NetworkInterfaceType != NetworkInterfaceType.Loopback
+                    && item.NetworkInterfaceType != NetworkInterfaceType.Tunnel)
+                .Select(item => item.GetPhysicalAddress()?.GetAddressBytes() ?? Array.Empty<byte>())
+                .FirstOrDefault(IsHardwareMac);
+            if (adapter is null) return new { requestId, ok = true, mac = (string?)null };
+            return new { requestId, ok = true, mac = string.Join(":", adapter.Select(value => value.ToString("X2"))) };
+        }
+        catch
+        {
+            return new { requestId, ok = true, mac = (string?)null };
+        }
+    }
+
+    private static bool IsHardwareMac(byte[] bytes)
+    {
+        if (bytes.Length != 6) return false;
+        if (bytes.All(value => value == 0) || bytes.All(value => value == 0xFF)) return false;
+        if (bytes[0] == 0x02 && bytes.Skip(1).All(value => value == 0)) return false;
+        var multicast = (bytes[0] & 0x01) != 0;
+        var locallyAdministered = (bytes[0] & 0x02) != 0;
+        return !multicast && !locallyAdministered;
     }
 
     private static object SaveCredential(JsonElement root, string accountKey, string requestId)

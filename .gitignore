@@ -39,6 +39,9 @@ platforms/web-tv-app/node_modules/
 **/node_modules/
 **/.build/
 **/DerivedData/
+**/DerivedData-*/
+**/build-device/
+**/build-sim/
 **/xcuserdata/
 **/target/
 **/out/

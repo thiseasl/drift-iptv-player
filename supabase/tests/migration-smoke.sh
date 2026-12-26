@@ -29,6 +29,7 @@ psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000400_drift_platform_reg
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000500_pairing_rate_limits.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261218000600_drift_device_free_trial.sql
 psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261219000100_preserve_paid_access_until_period_end.sql
+psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261226000100_trial_168_hours.sql
 
 psql -v ON_ERROR_STOP=1 <<'SQL'
 INSERT INTO auth.users (id) VALUES
@@ -184,9 +185,8 @@ BEGIN
      OR first_trial.status <> 'active' THEN
     RAISE EXCEPTION 'Device trial has incorrect entitlement metadata';
   END IF;
-  IF first_trial.expires_at <= now() + interval '6 days'
-     OR first_trial.expires_at > now() + interval '7 days' THEN
-    RAISE EXCEPTION 'Device trial does not expire after seven days';
+  IF first_trial.expires_at <> first_trial.starts_at + interval '168 hours' THEN
+    RAISE EXCEPTION 'Device trial does not expire after 168 hours';
   END IF;
   IF (
     SELECT count(*) FROM public.drift_entitlement_grants

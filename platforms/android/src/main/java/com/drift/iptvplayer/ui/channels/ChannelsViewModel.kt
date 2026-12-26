@@ -80,6 +80,10 @@ data class ChannelsUiState(
      * otherwise lets the skeleton vanish and reappear as rows flood in.
      */
     val totalChannelCount: Int = 0,
+    val liveCount: Int = 0,
+    val movieCount: Int = 0,
+    val seriesCount: Int = 0,
+    val radioCount: Int = 0,
     val lastRefreshAtMs: Long = 0L,
     val playlistExpirationLabel: String = "",
     val lastWatchedId: String? = null,
@@ -569,6 +573,19 @@ class ChannelsViewModel : ViewModel() {
                     it.copy(hasAnyChannels = count > 0, totalChannelCount = count)
                 }
             }
+            .launchIn(viewModelScope)
+
+        dao.observeCountByType(ContentType.TV.name)
+            .onEach { count -> _state.update { it.copy(liveCount = count) } }
+            .launchIn(viewModelScope)
+        dao.observeCountByType(ContentType.MOVIE.name)
+            .onEach { count -> _state.update { it.copy(movieCount = count) } }
+            .launchIn(viewModelScope)
+        dao.observeCountByType(ContentType.SERIES.name)
+            .onEach { count -> _state.update { it.copy(seriesCount = count) } }
+            .launchIn(viewModelScope)
+        dao.observeRadioCount()
+            .onEach { count -> _state.update { it.copy(radioCount = count) } }
             .launchIn(viewModelScope)
 
         // Continue-watching list, merged across movies + series episodes. The Movies and

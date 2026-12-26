@@ -1,3 +1,8 @@
+import {
+  isStripeLiveMode,
+  isStripeTestSecretKey,
+} from "../_shared/stripe-mode.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -34,6 +39,9 @@ Deno.serve(async (request: Request) => {
     !lifetimePrice || !websiteUrl
   ) {
     return json(503, { error: "checkout_not_configured" });
+  }
+  if (!isStripeTestSecretKey(stripeSecret)) {
+    return json(503, { error: "stripe_test_mode_required" });
   }
 
   let input: Record<string, unknown>;
@@ -217,11 +225,15 @@ Deno.serve(async (request: Request) => {
     active?: boolean;
     currency?: string;
     unit_amount?: number;
+    livemode?: boolean;
     recurring?: { interval?: string; interval_count?: number } | null;
   };
   const expectedInterval = productKey === "drift_premium_yearly"
     ? "year"
     : null;
+  if (isStripeLiveMode(configuredPrice.livemode)) {
+    return json(503, { error: "stripe_test_mode_required" });
+  }
   if (
     configuredPrice.active !== true ||
     configuredPrice.currency !== "eur" ||
@@ -287,6 +299,7 @@ Deno.serve(async (request: Request) => {
   const stripe = await stripeResponse.json() as {
     id?: string;
     url?: string;
+    livemode?: boolean;
     payment_intent?: string | null;
     subscription?: string | null;
     customer?: string | null;
@@ -297,6 +310,9 @@ Deno.serve(async (request: Request) => {
       error: "hosted_checkout_create_failed",
       detail: stripe.error?.message ?? null,
     });
+  }
+  if (isStripeLiveMode(stripe.livemode)) {
+    return json(503, { error: "stripe_test_mode_required" });
   }
 
   const insertResponse = await fetch(

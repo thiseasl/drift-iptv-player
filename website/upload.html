@@ -7,6 +7,7 @@
   <title>DRIFT — Upload your playlist</title>
   <link rel="icon" type="image/png" href="./drift-logo.png">
   <link rel="stylesheet" href="./styles.css">
+  <script src="./device-identity.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./upload.js"></script>
 </head>
@@ -40,7 +41,7 @@
     <div class="flow-hero">
       <div class="page-icon">↑</div>
       <h1>Upload your playlist</h1>
-      <p class="section-lead">DRIFT supports M3U playlists and Xtream Codes servers. This page uses your DRIFT Device ID.</p>
+      <p class="section-lead">DRIFT supports M3U playlists and Xtream Codes servers. Associate a playlist with the Device ID, the device MAC, or both.</p>
     </div>
 
     <section class="flow-card upload-card" id="device-step">
@@ -48,8 +49,11 @@
       <div class="flow-body">
         <form id="device-form">
           <label for="device-id">DRIFT Device ID</label>
-          <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34" required>
-          <p class="hint">Shown in the DRIFT app on your device. Hardware MAC addresses are not used.</p>
+          <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34">
+          <p class="hint">Shown in the DRIFT app on your device. The Device ID remains the licence identity.</p>
+          <label for="device-mac">Device MAC</label>
+          <input id="device-mac" name="deviceMac" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="xx:xx:xx:xx:xx:xx" maxlength="17" required>
+          <p class="hint">Enter the MAC shown by the device or app, in xx:xx:xx:xx:xx:xx format. If the hardware MAC is hidden, use the stable app MAC. DRIFT never generates a MAC. Placeholder values such as 02:00:00:00:00:00 are rejected.</p>
           <p class="note">Playlist details saved here stay in this browser. They are not sent to the installed apps until a hosted playlist service is published. Add the same source in DRIFT on the device.</p>
           <div class="flow-actions"><button type="submit">Next</button></div>
         </form>
@@ -60,7 +64,8 @@
     <section class="flow-card upload-card" id="playlist-step" hidden>
       <div class="steps"><span><i class="step-num">1</i> Your device</span><span class="on"><i class="step-num">2</i> Your playlists</span></div>
       <div class="flow-body">
-        <div class="device-chip">DEVICE ID <strong id="device-label"></strong> <button type="button" class="secondary" id="change-device">Change</button></div>
+        <div class="device-chip">DEVICE <strong id="device-label"></strong> <button type="button" class="secondary" id="change-device">Change</button></div>
+        <p id="device-mac-display" class="hint" hidden></p>
         <form id="playlist-form">
           <label for="playlist-name">Name</label>
           <input id="playlist-name" maxlength="24" value="Playlist 1" required>

@@ -74,6 +74,14 @@ button > * { pointer-events: none; }
 .home-list, .home-licence, .home-device { color: #d7def2; }
 .home-licence { color: #59d5e6; font-weight: 800; }
 .home-device { font-size: 13px; }
+.home-status-card {
+  width: min(720px, 92vw);
+  margin: 12px 0 8px;
+  padding: 16px 22px;
+  border-radius: 16px;
+  background: rgba(8, 16, 40, .88);
+  border: 1px solid rgba(255,255,255,.12);
+}
 .home-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 180px)); gap: 18px; margin: 28px 0 18px; }
 .home-tile {
   display: flex;
@@ -89,12 +97,55 @@ button > * { pointer-events: none; }
   font-size: 20px;
   font-weight: 800;
 }
-.home-tile:focus, .home-tile:hover { outline: 3px solid #59d5e6; }
-.home-icon { display: block; font-size: 42px; margin-bottom: 10px; }
+.home-tile:focus, .home-tile:hover { outline: 3px solid #f5d76e; }
+.home-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 10px;
+  border-radius: 999px;
+  background: rgba(255,255,255,.08);
+  font-size: 32px;
+}
 .home-local { margin-top: 8px; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(255,255,255,.12); }
 .loading-overlay { position: fixed; inset: 0; background: rgba(8,11,24,.72); display: flex; align-items: center; justify-content: center; z-index: 40; }
 .loading-card { background: #101830; border-radius: 18px; padding: 28px; text-align: center; min-width: 280px; }
+.loading-progress { width: min(360px, 80vw); height: 10px; margin: 16px auto 8px; border-radius: 999px; background: rgba(255,255,255,.12); overflow: hidden; }
+.loading-progress span { display: block; height: 100%; width: 18%; background: linear-gradient(90deg, #18a9c5, #426be0); animation: loading-slide 1.2s ease-in-out infinite; }
+@keyframes loading-slide { 0% { transform: translateX(-40%); } 100% { transform: translateX(420%); } }
+.playing-badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: #1f9d55; color: #fff; font-size: 11px; font-weight: 800; letter-spacing: .08em; }
+.preview-meta { display: flex; justify-content: space-between; align-items: center; }
+.language-choice.active { outline: 3px solid #f5d76e; background: #243056; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.exit-modal { inset: 28vh 28vw; text-align: center; }
+.catalogue-panel .catalogue-heading { display: none; }
+.catalogue-panel .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  grid-template-columns: none;
+}
+.catalogue-panel .toolbar > *:not(#search):not(#search-history):not(#favorites-filter):not(#recent-filter):not(#continue-filter) {
+  display: none;
+}
+.catalogue-panel { padding: 12px 16px 20px; }
+#app:not(.home-mode) .topbar { display: none; }
+#app:not(.home-mode) main { width: 100%; margin: 0; }
 .home-actions { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.language-grid { display: grid; grid-template-columns: repeat(2, minmax(180px, 1fr)); gap: 12px; }
+.hit-target { min-width: 44px; min-height: 44px; }
+.settings-qr-row { display: flex; gap: 24px; justify-content: center; margin: 16px 0; }
+.player-rail {
+  position: absolute; left: 18px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 10px; z-index: 5;
+}
+.player-rail button {
+  width: 52px; height: 52px; border-radius: 999px; border: 1px solid rgba(255,255,255,.22);
+  background: rgba(8,11,24,.82); color: #fff; font-size: 18px;
+}
+.player-modal { position: relative; }
 #app.home-mode .topbar { display: none; }
 #app.home-mode main { width: 100%; margin: 0; }
 .live-layout { display: grid; grid-template-columns: 64px 240px minmax(280px, 1fr) minmax(280px, 1.1fr); gap: 12px; min-height: 70vh; }
@@ -126,7 +177,9 @@ button > * { pointer-events: none; }
 .category-rail { display: flex; flex-direction: column; gap: 8px; max-height: 78vh; overflow: auto; }
 .category-rail button {
   display: flex;
-  justify-content: flex-start;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
   width: 100%;
   text-align: left;
   min-height: 58px;

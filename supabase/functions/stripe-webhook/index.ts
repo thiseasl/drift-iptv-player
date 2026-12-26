@@ -1,3 +1,8 @@
+import {
+  isStripeLiveMode,
+  isStripeTestSecretKey,
+} from "../_shared/stripe-mode.ts";
+
 const corsHeaders = { "Content-Type": "application/json" };
 
 function json(status: number, body: unknown): Response {
@@ -62,6 +67,9 @@ Deno.serve(async (request: Request) => {
   if (!stripeSecret || !webhookSecret || !supabaseUrl || !serviceKey) {
     return json(503, { error: "webhook_not_configured" });
   }
+  if (!isStripeTestSecretKey(stripeSecret)) {
+    return json(503, { error: "stripe_test_mode_required" });
+  }
 
   const raw = await request.text();
   const signature = request.headers.get("Stripe-Signature") ?? "";
@@ -81,6 +89,9 @@ Deno.serve(async (request: Request) => {
   const object = data?.object ?? {};
   if (typeof eventId !== "string" || typeof eventType !== "string") {
     return json(400, { error: "invalid_event" });
+  }
+  if (isStripeLiveMode(event.livemode)) {
+    return json(400, { error: "stripe_test_mode_required" });
   }
 
   let checkoutId: string | null = null;

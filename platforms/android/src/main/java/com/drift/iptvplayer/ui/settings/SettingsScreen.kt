@@ -84,6 +84,7 @@ fun SettingsScreen(
     val state by vm.state.collectAsState()
     var pinDialog by remember { mutableStateOf(false) }
     var languagePicker by remember { mutableStateOf<PreferredLanguageField?>(null) }
+    var uiLanguageGrid by remember { mutableStateOf(false) }
 
     // BACK goes back without saving — matches the "Terug"-labelled button below, so the
     // remote BACK key is no longer a no-op on this screen.
@@ -262,17 +263,7 @@ fun SettingsScreen(
                 ChoiceRow(
                     title = stringResource(R.string.settings_ui_language),
                     value = state.uiLanguage,
-                    onClick = {
-                        val next = when (state.uiLanguage) {
-                            "en" -> "el"
-                            "el" -> "es"
-                            "es" -> "fr"
-                            "fr" -> "de"
-                            else -> "en"
-                        }
-                        vm.setUiLanguage(next)
-                        (context as? android.app.Activity)?.recreate()
-                    },
+                    onClick = { uiLanguageGrid = true },
                 )
                 Text(
                     stringResource(R.string.settings_backup_hint),
@@ -326,6 +317,19 @@ fun SettingsScreen(
                 onCancel = { pinDialog = false },
             )
         }
+    }
+
+    if (uiLanguageGrid) {
+        val languageContext = LocalContext.current
+        com.drift.iptvplayer.ui.common.DriftLanguageGrid(
+            selected = state.uiLanguage,
+            onSelect = { code ->
+                vm.setUiLanguage(code)
+                uiLanguageGrid = false
+                (languageContext as? android.app.Activity)?.recreate()
+            },
+            onClose = { uiLanguageGrid = false },
+        )
     }
 
     languagePicker?.let { field ->
@@ -761,6 +765,7 @@ fun DriftPremiumSection() {
     val client = remember { IptvApp.get().driftLicensing }
     val scope = rememberCoroutineScope()
     var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    var macAddress by remember { mutableStateOf("…") }
     var status by remember { mutableStateOf(context.getString(R.string.premium_connecting)) }
     var activationUrl by remember { mutableStateOf<String?>(null) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
@@ -778,6 +783,7 @@ fun DriftPremiumSection() {
     }
 
     LaunchedEffect(Unit) {
+        macAddress = withContext(Dispatchers.IO) { IptvApp.get().driftMacIdentity.displayMac() }
         if (!client.isConfigured()) {
             deviceCode = context.getString(R.string.premium_not_configured)
             status = context.getString(R.string.premium_config_hint)
@@ -786,6 +792,7 @@ fun DriftPremiumSection() {
                 withContext(Dispatchers.IO) { client.registerDevice() }
             }.onSuccess { device ->
                 deviceCode = device.activationCode
+                macAddress = withContext(Dispatchers.IO) { IptvApp.get().driftMacIdentity.displayMac() }
                 status = runCatching {
                     withContext(Dispatchers.IO) { client.entitlementSummary() }
                 }.getOrElse { it.message ?: context.getString(R.string.premium_status_unavailable) }
@@ -801,6 +808,11 @@ fun DriftPremiumSection() {
             stringResource(R.string.premium_trial_body),
             style = MaterialTheme.typography.bodySmall,
             color = IptvPalette.TextSecondary,
+        )
+        Text(
+            stringResource(R.string.premium_mac, macAddress),
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+            color = IptvPalette.AccentSoft,
         )
         Text(
             stringResource(R.string.premium_device_id, deviceCode),
@@ -828,6 +840,14 @@ fun DriftPremiumSection() {
                 },
                 enabled = deviceCode.startsWith("DRFT-"),
             ) { Text(stringResource(R.string.premium_copy_id)) }
+            Button(
+                onClick = {
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("DRIFT MAC", macAddress))
+                    status = context.getString(R.string.premium_mac_copied)
+                },
+                enabled = macAddress.contains(":"),
+            ) { Text(stringResource(R.string.premium_copy_mac)) }
             Button(
                 onClick = {
                     if (busy) return@Button

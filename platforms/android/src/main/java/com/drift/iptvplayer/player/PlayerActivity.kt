@@ -184,6 +184,7 @@ class PlayerActivity : ComponentActivity() {
     private val dao: ChannelDao get() = IptvApp.get().database.channelDao()
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 

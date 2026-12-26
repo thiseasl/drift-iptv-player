@@ -45,6 +45,7 @@ sub init()
     m.favoriteParentSourceName = ""
     m.selectedChannelId = ""
     m.allChannels = []
+    m.catalogueMode = "live"
     m.catalogueSourceName = ""
     m.seriesParentChannels = invalid
     m.seriesParentSourceName = ""
@@ -76,6 +77,7 @@ sub init()
     m.homeDeviceLabel = m.top.findNode("homeDeviceLabel")
     m.homeLanguageButton = m.top.findNode("homeLanguageButton")
     m.homeInfoButton = m.top.findNode("homeInfoButton")
+    m.homeExitButton = m.top.findNode("homeExitButton")
     m.homeLiveButton = m.top.findNode("homeLiveButton")
     m.homeMoviesButton = m.top.findNode("homeMoviesButton")
     m.homeSeriesButton = m.top.findNode("homeSeriesButton")
@@ -83,8 +85,61 @@ sub init()
     m.homeRefreshButton = m.top.findNode("homeRefreshButton")
     m.homeChangeButton = m.top.findNode("homeChangeButton")
     m.homePremiumButton = m.top.findNode("homePremiumButton")
+    m.catalogueChrome = m.top.findNode("catalogueChrome")
+    m.loadingPanel = m.top.findNode("loadingPanel")
+    m.loadingSectionLabel = m.top.findNode("loadingSectionLabel")
+    m.loadingCopyLabel = m.top.findNode("loadingCopyLabel")
+    m.loadingDeviceLabel = m.top.findNode("loadingDeviceLabel")
+    m.languagePanel = m.top.findNode("languagePanel")
+    m.settingsPanel = m.top.findNode("settingsPanel")
+    m.exitPanel = m.top.findNode("exitPanel")
+    m.playerRail = m.top.findNode("playerRail")
+    m.previewPlaying = m.top.findNode("previewPlaying")
+    m.previewNow = m.top.findNode("previewNow")
+    m.previewNext = m.top.findNode("previewNext")
+    m.previewMiniButton = m.top.findNode("previewMiniButton")
+    m.previewEnlargeButton = m.top.findNode("previewEnlargeButton")
+    m.previewBackButton = m.top.findNode("previewBackButton")
+    m.previewMode = false
+    m.previewItem = invalid
+    m.languageDeviceLabel = m.top.findNode("languageDeviceLabel")
+    m.settingsDeviceLabel = m.top.findNode("settingsDeviceLabel")
+    m.settingsTimezoneLabel = m.top.findNode("settingsTimezoneLabel")
+    m.exitDeviceLabel = m.top.findNode("exitDeviceLabel")
+    m.railHomeButton = m.top.findNode("railHomeButton")
+    m.railLiveButton = m.top.findNode("railLiveButton")
+    m.railMoviesButton = m.top.findNode("railMoviesButton")
+    m.railSeriesButton = m.top.findNode("railSeriesButton")
+    m.railFavButton = m.top.findNode("railFavButton")
+    m.railSearchButton = m.top.findNode("railSearchButton")
+    m.railReloadButton = m.top.findNode("railReloadButton")
+    m.railSettingsButton = m.top.findNode("railSettingsButton")
+    m.railInfoButton = m.top.findNode("railInfoButton")
+    m.railPowerButton = m.top.findNode("railPowerButton")
+    m.langEnButton = m.top.findNode("langEnButton")
+    m.langElButton = m.top.findNode("langElButton")
+    m.langEsButton = m.top.findNode("langEsButton")
+    m.langFrButton = m.top.findNode("langFrButton")
+    m.langDeButton = m.top.findNode("langDeButton")
+    m.languageCloseButton = m.top.findNode("languageCloseButton")
+    m.settingsLanguageButton = m.top.findNode("settingsLanguageButton")
+    m.settingsPinButton = m.top.findNode("settingsPinButton")
+    m.settingsPremiumButton = m.top.findNode("settingsPremiumButton")
+    m.settingsCloseButton = m.top.findNode("settingsCloseButton")
+    m.exitStayButton = m.top.findNode("exitStayButton")
+    m.exitConfirmButton = m.top.findNode("exitConfirmButton")
+    m.playerReturnButton = m.top.findNode("playerReturnButton")
+    m.playerChannelsButton = m.top.findNode("playerChannelsButton")
+    m.playerFavButton = m.top.findNode("playerFavButton")
+    m.playerSizeButton = m.top.findNode("playerSizeButton")
+    m.playerSubsButton = m.top.findNode("playerSubsButton")
+    m.playerReplayButton = m.top.findNode("playerReplayButton")
     m.homeVisible = false
     m.pendingHome = false
+    m.registeredDeviceId = ""
+    m.displayMac = ""
+    m.playLastChannel = rokuLoadPlayLastChannel()
+    m.settingsPlayLastButton = m.top.findNode("settingsPlayLastButton")
     m.video = m.top.findNode("video")
     m.playbackRetryTimer = m.top.findNode("playbackRetryTimer")
     m.playbackRetryCount = 0
@@ -154,6 +209,9 @@ sub init()
     m.playbackSpeedButton.observeField("buttonSelected", "onCyclePlaybackSpeed")
     m.restartPlaybackButton.observeField("buttonSelected", "onRestartPlayback")
     m.channelList.observeField("itemSelected", "onChannelSelected")
+    if m.previewMiniButton <> invalid then m.previewMiniButton.observeField("buttonSelected", "onPreviewMini")
+    if m.previewEnlargeButton <> invalid then m.previewEnlargeButton.observeField("buttonSelected", "onPreviewEnlarge")
+    if m.previewBackButton <> invalid then m.previewBackButton.observeField("buttonSelected", "onPreviewBack")
     m.searchField.observeField("text", "onCatalogueFilterChanged")
     m.categoryFilter.observeField("text", "onCatalogueFilterChanged")
     m.liveCatalogueButton.observeField("buttonSelected", "onLiveCatalogue")
@@ -178,8 +236,44 @@ sub init()
     if m.chooseUploadButton <> invalid then m.chooseUploadButton.observeField("buttonSelected", "onEmptyUpload")
     if m.categoryList <> invalid then m.categoryList.observeField("itemSelected", "onCategorySelected")
     m.channelList.observeField("itemFocused", "onChannelFocused")
-    m.homeLanguageButton.observeField("buttonSelected", "onCycleLanguage")
+    m.homeLanguageButton.observeField("buttonSelected", "onOpenLanguage")
     m.homeInfoButton.observeField("buttonSelected", "onPremiumOpen")
+    if m.homeExitButton <> invalid then m.homeExitButton.observeField("buttonSelected", "onHomeExit")
+    m.homePremiumButton.unobserveField("buttonSelected")
+    m.homePremiumButton.observeField("buttonSelected", "onOpenSettings")
+    if m.emptyLanguageButton <> invalid then m.emptyLanguageButton.unobserveField("buttonSelected")
+    if m.emptyLanguageButton <> invalid then m.emptyLanguageButton.observeField("buttonSelected", "onOpenLanguage")
+    if m.chooseLanguageButton <> invalid then m.chooseLanguageButton.unobserveField("buttonSelected")
+    if m.chooseLanguageButton <> invalid then m.chooseLanguageButton.observeField("buttonSelected", "onOpenLanguage")
+    if m.railHomeButton <> invalid then m.railHomeButton.observeField("buttonSelected", "onRailHome")
+    if m.railLiveButton <> invalid then m.railLiveButton.observeField("buttonSelected", "onHomeLive")
+    if m.railMoviesButton <> invalid then m.railMoviesButton.observeField("buttonSelected", "onHomeMovies")
+    if m.railSeriesButton <> invalid then m.railSeriesButton.observeField("buttonSelected", "onHomeSeries")
+    if m.railFavButton <> invalid then m.railFavButton.observeField("buttonSelected", "onFavoritesCatalogue")
+    if m.railSearchButton <> invalid then m.railSearchButton.observeField("buttonSelected", "onRailSearch")
+    if m.railReloadButton <> invalid then m.railReloadButton.observeField("buttonSelected", "onHomeRefresh")
+    if m.railSettingsButton <> invalid then m.railSettingsButton.observeField("buttonSelected", "onOpenSettings")
+    if m.railInfoButton <> invalid then m.railInfoButton.observeField("buttonSelected", "onPremiumOpen")
+    if m.railPowerButton <> invalid then m.railPowerButton.observeField("buttonSelected", "onHomeExit")
+    if m.langEnButton <> invalid then m.langEnButton.observeField("buttonSelected", "onPickEnglish")
+    if m.langElButton <> invalid then m.langElButton.observeField("buttonSelected", "onPickGreek")
+    if m.langEsButton <> invalid then m.langEsButton.observeField("buttonSelected", "onPickSpanish")
+    if m.langFrButton <> invalid then m.langFrButton.observeField("buttonSelected", "onPickFrench")
+    if m.langDeButton <> invalid then m.langDeButton.observeField("buttonSelected", "onPickGerman")
+    if m.languageCloseButton <> invalid then m.languageCloseButton.observeField("buttonSelected", "onCloseLanguage")
+    if m.settingsLanguageButton <> invalid then m.settingsLanguageButton.observeField("buttonSelected", "onOpenLanguage")
+    if m.settingsPinButton <> invalid then m.settingsPinButton.observeField("buttonSelected", "onProfilesOpen")
+    if m.settingsPremiumButton <> invalid then m.settingsPremiumButton.observeField("buttonSelected", "onPremiumOpen")
+    if m.settingsCloseButton <> invalid then m.settingsCloseButton.observeField("buttonSelected", "onCloseSettings")
+    if m.settingsPlayLastButton <> invalid then m.settingsPlayLastButton.observeField("buttonSelected", "onTogglePlayLastChannel")
+    if m.exitStayButton <> invalid then m.exitStayButton.observeField("buttonSelected", "onExitStay")
+    if m.exitConfirmButton <> invalid then m.exitConfirmButton.observeField("buttonSelected", "onExitConfirm")
+    if m.playerReturnButton <> invalid then m.playerReturnButton.observeField("buttonSelected", "onPlayerReturn")
+    if m.playerChannelsButton <> invalid then m.playerChannelsButton.observeField("buttonSelected", "onPlayerReturn")
+    if m.playerFavButton <> invalid then m.playerFavButton.observeField("buttonSelected", "onToggleFavorite")
+    if m.playerSizeButton <> invalid then m.playerSizeButton.observeField("buttonSelected", "onCycleAspectRatio")
+    if m.playerSubsButton <> invalid then m.playerSubsButton.observeField("buttonSelected", "onCycleSubtitleTrack")
+    if m.playerReplayButton <> invalid then m.playerReplayButton.observeField("buttonSelected", "onRestartPlayback")
     m.favoritesButton.observeField("buttonSelected", "onFavoritesCatalogue")
     m.toggleFavoriteButton.observeField("buttonSelected", "onToggleFavorite")
     m.recentlyWatchedButton.observeField("buttonSelected", "onRecentlyWatchedCatalogue")
@@ -238,6 +332,11 @@ sub init()
     m.autoRefreshTimer.observeField("fire", "onAutoRefresh")
     m.subtitleCueTimer.observeField("fire", "onSubtitleCueTick")
     if m.autoRefreshEnabled then m.autoRefreshTimer.control = "start"
+
+    applyIdentityLabels()
+    updatePlayLastButton()
+    config = getDriftSupabaseConfig()
+    if config.url <> "" and config.anonKey <> "" then startPremiumTask("register")
 
     m.top.setFocus(true)
     m.urlField.setFocus(true)
@@ -406,6 +505,7 @@ end sub
 
 sub showPlayerControls(visible as Boolean)
     m.playerControls.visible = visible
+    if m.playerRail <> invalid then m.playerRail.visible = visible
 end sub
 
 sub onSeekBack()
@@ -435,6 +535,10 @@ sub onAvailableTracksChanged()
 end sub
 
 sub applyAspectRatio()
+    if m.previewMode
+        applyPreviewVideoLayout()
+        return
+    end if
     if m.aspectRatioMode = "fill"
         m.video.translation = [-160, -90]
         m.video.width = 2240
@@ -510,6 +614,7 @@ sub onConnect()
     end if
 
     m.status.text = rokuUiText("loadingPlaylist")
+    showLoadingOverlay("LIVE", "Downloading the list …")
     m.pendingHome = true
     m.favoriteSourceKey = makeFavoriteSourceKey("m3u", url)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
@@ -556,6 +661,7 @@ sub onXtreamConnect()
     end if
 
     m.status.text = rokuUiText("connectingXtream")
+    showLoadingOverlay("LIVE", "Downloading the list …")
     m.pendingHome = true
     m.favoriteSourceKey = makeFavoriteSourceKey("xtream", LCase(server) + "|" + username)
     m.favorites = loadFavoriteIds(m.favoriteSourceKey)
@@ -590,16 +696,20 @@ sub onXtreamConnect()
 end sub
 
 sub onPlaylistLoaded()
+    hideLoadingOverlay()
     persistActiveSource("M3U", m.urlField.text, "", "", "", m.xmltvUrl.text)
     hideXtreamModeButtons()
     m.showingEpisodes = false
     m.seriesParentContent = invalid
+    m.catalogueMode = "live"
     showChannels(m.playlistTask.channels, rokuUiText("m3uPlaylist"))
     loadEpgGuide()
     if m.pendingHome then showHomeDashboard()
+    maybePlayLastChannel()
 end sub
 
 sub onXtreamLoaded()
+    hideLoadingOverlay()
     mode = m.xtreamTask.mode
     if mode = "episodes"
         showChannels(m.xtreamTask.channels, rokuUiText("seriesEpisodes"))
@@ -612,13 +722,17 @@ sub onXtreamLoaded()
     persistActiveSource("Xtream", "", m.xtreamServer.text, m.xtreamUsername.text, m.xtreamPassword.text, m.xmltvUrl.text)
     showXtreamModeButtons()
     if mode = "movie"
+        m.catalogueMode = "movies"
         showChannels(m.xtreamTask.channels, rokuUiText("xtreamMovies"))
     else if mode = "series"
+        m.catalogueMode = "series"
         showChannels(m.xtreamTask.channels, rokuUiText("xtreamSeries"))
     else
+        m.catalogueMode = "live"
         showChannels(m.xtreamTask.channels, rokuUiText("xtreamLive"))
         loadEpgGuide()
         if m.pendingHome then showHomeDashboard()
+        maybePlayLastChannel()
     end if
 end sub
 
@@ -674,6 +788,91 @@ sub onChannelFocused()
     if item = invalid then return
     if m.previewTitle <> invalid then m.previewTitle.text = item.title
     if m.previewGroup <> invalid then m.previewGroup.text = item.description
+    epgId = ""
+    if item.DoesExist("epgChannelId") and item.epgChannelId <> invalid then epgId = item.epgChannelId
+    if epgId <> "" then displayEpgForChannel(epgId)
+    if m.previewNow <> invalid then m.previewNow.text = m.epgNow.text
+    if m.previewNext <> invalid then m.previewNext.text = m.epgNext.text
+    contentType = "TV"
+    if item.DoesExist("contentType") and item.contentType <> invalid then contentType = item.contentType
+    if contentType = "TV" and item.url <> invalid
+        if m.previewMode and m.previewItem <> invalid and m.previewItem.url = item.url then return
+        startPreviewPlayback(item)
+    else
+        stopPreviewPlayback()
+    end if
+end sub
+
+sub setPreviewChromeVisible(visible as Boolean)
+    if m.previewMiniButton <> invalid then m.previewMiniButton.visible = visible
+    if m.previewEnlargeButton <> invalid then m.previewEnlargeButton.visible = visible
+    if m.previewBackButton <> invalid then m.previewBackButton.visible = visible
+end sub
+
+sub applyPreviewVideoLayout()
+    m.video.translation = [1190, 430]
+    m.video.width = 680
+    m.video.height = 270
+    m.video.enableUI = false
+    m.video.enableTrickPlay = false
+end sub
+
+sub startPreviewPlayback(item as Object)
+    if item = invalid or item.url = invalid then return
+    if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description) then return
+    streamFormat = rokuStreamFormat(item.url)
+    if streamFormat = "" then return
+    m.previewItem = item
+    m.previewMode = true
+    videoContent = CreateObject("roSGNode", "ContentNode")
+    videoContent.url = item.url
+    videoContent.title = item.title
+    videoContent.streamFormat = streamFormat
+    m.currentVideoContent = videoContent
+    applyPreviewVideoLayout()
+    m.video.content = videoContent
+    m.video.visible = true
+    m.video.control = "play"
+    if m.previewPlaying <> invalid then m.previewPlaying.visible = true
+    showPlayerControls(false)
+end sub
+
+sub stopPreviewPlayback()
+    if not m.previewMode then return
+    m.previewMode = false
+    m.previewItem = invalid
+    m.video.control = "stop"
+    m.video.visible = false
+    m.video.enableUI = true
+    m.video.enableTrickPlay = true
+    m.currentVideoContent = invalid
+    if m.previewPlaying <> invalid then m.previewPlaying.visible = false
+    applyAspectRatio()
+end sub
+
+sub onPreviewMini()
+    item = m.previewItem
+    if item = invalid and m.channelList.content <> invalid
+        item = m.channelList.content.GetChild(m.channelList.itemFocused)
+    end if
+    if item <> invalid then startPreviewPlayback(item)
+    m.channelList.SetFocus(true)
+end sub
+
+sub onPreviewEnlarge()
+    if m.channelList.content = invalid then return
+    index = m.channelList.itemFocused
+    if index < 0 then return
+    if m.channelList.itemSelected = index
+        onChannelSelected()
+    else
+        m.channelList.itemSelected = index
+    end if
+end sub
+
+sub onPreviewBack()
+    stopPreviewPlayback()
+    showHomeDashboard()
 end sub
 
 sub onEmptyUpload()
@@ -695,8 +894,55 @@ sub showHomeDashboard()
     if m.categoryList <> invalid then m.categoryList.visible = false
     if m.previewTitle <> invalid then m.previewTitle.visible = false
     if m.previewGroup <> invalid then m.previewGroup.visible = false
+    if m.previewPlaying <> invalid then m.previewPlaying.visible = false
+    if m.previewNow <> invalid then m.previewNow.visible = false
+    if m.previewNext <> invalid then m.previewNext.visible = false
+    setPreviewChromeVisible(false)
+    stopPreviewPlayback()
+    if m.catalogueChrome <> invalid then m.catalogueChrome.visible = false
+    hideLoadingOverlay()
     setHomeSetupVisible(false)
+    liveLabel = "LIVE"
+    moviesLabel = "MOVIES"
+    seriesLabel = "SERIES"
+    radioLabel = "RADIO"
+    if m.allChannels <> invalid
+        hasLive = false
+        hasMovies = false
+        hasSeries = false
+        hasRadio = false
+        for each channel in m.allChannels
+            contentType = "TV"
+            if channel.DoesExist("contentType") and channel.contentType <> invalid then contentType = channel.contentType
+            if contentType = "TV" then hasLive = true
+            if contentType = "MOVIE" then hasMovies = true
+            if contentType = "SERIES" then hasSeries = true
+            haystack = ""
+            if channel.DoesExist("name") and channel.name <> invalid then haystack = LCase(channel.name)
+            if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then haystack = haystack + " " + LCase(channel.groupTitle)
+            if Instr(1, haystack, "radio") > 0 then hasRadio = true
+        end for
+        if hasLive then liveLabel = "LIVE  Local"
+        if hasMovies then moviesLabel = "MOVIES  Local"
+        if hasSeries then seriesLabel = "SERIES  Local"
+        if hasRadio then radioLabel = "RADIO  Local"
+    end if
+    m.homeLiveButton.text = liveLabel
+    m.homeMoviesButton.text = moviesLabel
+    m.homeSeriesButton.text = seriesLabel
+    m.homeRadiosButton.text = radioLabel
+    applyIdentityLabels()
     m.homeLiveButton.SetFocus(true)
+end sub
+
+sub onHomeExit()
+    if m.exitPanel = invalid then
+        m.status.text = "Press Home on the Roku remote to leave DRIFT. Device ID is shown on this screen."
+        return
+    end if
+    refreshOverlayDeviceLabels()
+    m.exitPanel.visible = true
+    m.exitStayButton.SetFocus(true)
 end sub
 
 sub hideHomeDashboard()
@@ -705,6 +951,9 @@ sub hideHomeDashboard()
     m.channelList.visible = true
     m.searchField.visible = true
     m.categoryFilter.visible = true
+    if m.catalogueChrome <> invalid then m.catalogueChrome.visible = true
+    if m.previewNow <> invalid then m.previewNow.visible = true
+    if m.previewNext <> invalid then m.previewNext.visible = true
 end sub
 
 sub setHomeSetupVisible(visible as Boolean)
@@ -744,6 +993,8 @@ sub onHomeLive()
     if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
         onLiveCatalogue()
     else
+        m.catalogueMode = "live"
+        renderCatalogue()
         m.channelList.SetFocus(true)
     end if
 end sub
@@ -753,6 +1004,8 @@ sub onHomeMovies()
     if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
         onMoviesCatalogue()
     else
+        m.catalogueMode = "movies"
+        renderCatalogue()
         m.channelList.SetFocus(true)
     end if
 end sub
@@ -762,6 +1015,8 @@ sub onHomeSeries()
     if m.xtreamServer.text <> invalid and m.xtreamServer.text <> ""
         onSeriesCatalogue()
     else
+        m.catalogueMode = "series"
+        renderCatalogue()
         m.channelList.SetFocus(true)
     end if
 end sub
@@ -806,18 +1061,9 @@ end sub
 
 sub onRadiosCatalogue()
     hideHomeDashboard()
-    source = m.allChannels
-    if source = invalid then source = []
-    radios = []
-    for each channel in source
-        groupTitle = ""
-        if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
-        haystack = LCase(channel.name + " " + groupTitle)
-        if Instr(1, haystack, "radio") > 0 or Instr(1, haystack, "radyo") > 0
-            radios.Push(channel)
-        end if
-    end for
-    showChannels(radios, "Radios")
+    m.catalogueMode = "radios"
+    renderCatalogue()
+    m.channelList.SetFocus(true)
 end sub
 
 sub loadXtreamMode(mode as String, seriesId as String)
@@ -897,10 +1143,11 @@ sub renderCatalogue()
         matchesFavoriteForFilter = not m.showingFavorites or isFavoriteForFilter
         matchesRecentForFilter = not m.showingRecent or (channelIdForFilter <> "" and m.recentIds.Find(channelIdForFilter) >= 0)
         matchesKidsFilter = not rokuIsKidsProfile(m.profiles, m.activeProfileID) or not rokuIsAdultContent(channelName, groupTitle)
-        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter and matchesKidsFilter
+        matchesSection = rokuMatchesCatalogueMode(channel)
+        if matchesSearch and matchesCategory and matchesFavoriteForFilter and matchesRecentForFilter and matchesKidsFilter and matchesSection
             item = content.CreateChild("ContentNode")
             item.title = channelName
-            item.description = groupTitle
+            item.description = "Nº " + StrI(filteredCount + 1) + "  ·  " + groupTitle
             item.url = channel.url
             item.hdPosterUrl = channel.logoUrl
             contentType = "TV"
@@ -929,14 +1176,30 @@ sub renderCatalogue()
         categoryContent = CreateObject("roSGNode", "ContentNode")
         allItem = categoryContent.CreateChild("ContentNode")
         allItem.title = "All"
+        sectionTotal = 0
+        for each countedSection in m.allChannels
+            if rokuMatchesCatalogueMode(countedSection) then sectionTotal = sectionTotal + 1
+        end for
+        allItem.description = "Total: " + StrI(sectionTotal)
         seen = {}
         for each channel in m.allChannels
-            groupTitle = ""
-            if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
-            if groupTitle <> "" and not seen.DoesExist(groupTitle)
-                seen[groupTitle] = true
-                categoryItem = categoryContent.CreateChild("ContentNode")
-                categoryItem.title = groupTitle
+            if rokuMatchesCatalogueMode(channel)
+                groupTitle = ""
+                if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then groupTitle = channel.groupTitle
+                if groupTitle <> "" and not seen.DoesExist(groupTitle)
+                    seen[groupTitle] = true
+                    categoryItem = categoryContent.CreateChild("ContentNode")
+                    categoryItem.title = groupTitle
+                    total = 0
+                    for each counted in m.allChannels
+                        if rokuMatchesCatalogueMode(counted)
+                            countedGroup = ""
+                            if counted.DoesExist("groupTitle") and counted.groupTitle <> invalid then countedGroup = counted.groupTitle
+                            if countedGroup = groupTitle then total = total + 1
+                        end if
+                    end for
+                    categoryItem.description = "Total: " + StrI(total)
+                end if
             end if
         end for
         m.categoryList.content = categoryContent
@@ -944,6 +1207,10 @@ sub renderCatalogue()
     end if
     if m.previewTitle <> invalid then m.previewTitle.visible = true
     if m.previewGroup <> invalid then m.previewGroup.visible = true
+    if m.catalogueChrome <> invalid and not m.homeVisible then m.catalogueChrome.visible = true
+    if m.previewNow <> invalid then m.previewNow.visible = true
+    if m.previewNext <> invalid then m.previewNext.visible = true
+    setPreviewChromeVisible(true)
     m.favoritesButton.visible = not m.showingEpisodes and not m.showingRecent and not m.showingContinue
     m.recentlyWatchedButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingContinue
     m.continueWatchingButton.visible = not m.showingEpisodes and not m.showingFavorites and not m.showingRecent
@@ -1245,6 +1512,7 @@ sub saveFavoriteIds(favorites as Object, sourceKey as String)
 end sub
 
 sub onPlaylistError()
+    hideLoadingOverlay()
     message = m.playlistTask.error
     if message = invalid or message = ""
         message = rokuUiText("playlistLoadFailed")
@@ -1253,6 +1521,7 @@ sub onPlaylistError()
 end sub
 
 sub onXtreamError()
+    hideLoadingOverlay()
     message = m.xtreamTask.error
     if message = invalid or message = ""
         message = rokuUiText("xtreamConnectFailed")
@@ -1291,8 +1560,15 @@ sub onChannelSelected()
         m.showingEpisodes = true
         seriesId = ""
         if item.DoesExist("seriesId") and item.seriesId <> invalid then seriesId = item.seriesId
-        loadXtreamMode("episodes", seriesId)
-        return
+        xtreamServer = ""
+        if m.xtreamServer.text <> invalid then xtreamServer = trimWhitespace(m.xtreamServer.text)
+        if xtreamServer = ""
+            m.showingEpisodes = false
+            contentType = "MOVIE"
+        else
+            loadXtreamMode("episodes", seriesId)
+            return
+        end if
     end if
 
     if rokuIsKidsProfile(m.profiles, m.activeProfileID) and rokuIsAdultContent(item.title, item.description)
@@ -1330,12 +1606,18 @@ sub onChannelSelected()
     if isHttpUrl(subtitleUrl)
         videoContent.subtitleTracks = [{ Language: "und", Description: "External", TrackName: subtitleUrl }]
     end if
+    m.previewMode = false
     m.currentVideoContent = videoContent
+    applyAspectRatio()
+    m.video.enableUI = true
+    m.video.enableTrickPlay = true
     m.video.content = videoContent
     m.video.visible = true
     m.video.control = "play"
     m.video.SetFocus(true)
     showPlayerControls(true)
+    setPreviewChromeVisible(false)
+    if m.previewPlaying <> invalid then m.previewPlaying.visible = false
     m.audioTrackIndex = 0
     m.subtitleTrackIndex = -1
 end sub
@@ -1492,8 +1774,28 @@ sub onRestartPlayback()
 end sub
 
 function onKeyEvent(key as String, press as Boolean) as Boolean
+    if press and key = "back" and m.loadingPanel <> invalid and m.loadingPanel.visible
+        hideLoadingOverlay()
+        return true
+    end if
+    if press and key = "back" and m.exitPanel <> invalid and m.exitPanel.visible
+        onExitStay()
+        return true
+    end if
+    if press and key = "back" and m.languagePanel <> invalid and m.languagePanel.visible
+        onCloseLanguage()
+        return true
+    end if
+    if press and key = "back" and m.settingsPanel <> invalid and m.settingsPanel.visible
+        onCloseSettings()
+        return true
+    end if
     if press and key = "back" and m.profilesPanel.visible
         onProfilesClose()
+        return true
+    end if
+    if press and key = "back" and m.premiumPanel.visible
+        onPremiumClose()
         return true
     end if
     if press and key = "back" and m.video.visible
@@ -1505,6 +1807,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.currentVideoContent = invalid
         m.pendingRecentId = ""
         m.playbackRetryCount = 0
+        m.previewMode = false
+        m.video.enableUI = true
+        m.video.enableTrickPlay = true
+        applyAspectRatio()
+        if m.previewPlaying <> invalid then m.previewPlaying.visible = false
+        setPreviewChromeVisible(true)
         showPlayerControls(false)
         m.channelList.SetFocus(true)
         return true
@@ -1555,8 +1863,129 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         m.channelList.SetFocus(true)
         return true
     end if
+    if press and key = "back" and not m.homeVisible and m.channelList.visible and m.allChannels <> invalid and m.allChannels.Count() > 0
+        showHomeDashboard()
+        return true
+    end if
+    if press and key = "back" and m.homeVisible
+        onHomeExit()
+        return true
+    end if
     return false
 end function
+
+sub showLoadingOverlay(section as String, copy as String)
+    if m.loadingPanel = invalid then return
+    if m.loadingSectionLabel <> invalid then m.loadingSectionLabel.text = section
+    if m.loadingCopyLabel <> invalid then m.loadingCopyLabel.text = copy
+    refreshOverlayDeviceLabels()
+    m.loadingPanel.visible = true
+end sub
+
+sub hideLoadingOverlay()
+    if m.loadingPanel <> invalid then m.loadingPanel.visible = false
+end sub
+
+sub refreshOverlayDeviceLabels()
+    footer = rokuIdentityFooter()
+    if m.loadingDeviceLabel <> invalid then m.loadingDeviceLabel.text = footer
+    if m.languageDeviceLabel <> invalid then m.languageDeviceLabel.text = footer
+    if m.settingsDeviceLabel <> invalid then m.settingsDeviceLabel.text = footer
+    if m.exitDeviceLabel <> invalid then m.exitDeviceLabel.text = footer
+    if m.settingsTimezoneLabel <> invalid then m.settingsTimezoneLabel.text = "Time zone  Auto"
+end sub
+
+sub onOpenLanguage()
+    if m.settingsPanel <> invalid then m.settingsPanel.visible = false
+    refreshOverlayDeviceLabels()
+    if m.languagePanel <> invalid
+        m.languagePanel.visible = true
+        m.langEnButton.SetFocus(true)
+    end if
+end sub
+
+sub onCloseLanguage()
+    if m.languagePanel <> invalid then m.languagePanel.visible = false
+    if m.homeVisible then m.homeLiveButton.SetFocus(true)
+end sub
+
+sub applyChosenLanguage(code as String)
+    m.uiLanguage = code
+    rokuSaveUiLanguage(m.uiLanguage)
+    applyUiLanguage()
+    onCloseLanguage()
+end sub
+
+sub onPickEnglish()
+    applyChosenLanguage("en")
+end sub
+
+sub onPickGreek()
+    applyChosenLanguage("el")
+end sub
+
+sub onPickSpanish()
+    applyChosenLanguage("es")
+end sub
+
+sub onPickFrench()
+    applyChosenLanguage("fr")
+end sub
+
+sub onPickGerman()
+    applyChosenLanguage("de")
+end sub
+
+sub onOpenSettings()
+    refreshOverlayDeviceLabels()
+    updatePlayLastButton()
+    if m.settingsPanel <> invalid
+        m.settingsPanel.visible = true
+        m.settingsLanguageButton.SetFocus(true)
+    end if
+end sub
+
+sub onCloseSettings()
+    if m.settingsPanel <> invalid then m.settingsPanel.visible = false
+    if m.homeVisible then m.homePremiumButton.SetFocus(true)
+end sub
+
+sub onExitStay()
+    if m.exitPanel <> invalid then m.exitPanel.visible = false
+    if m.homeVisible then m.homeLiveButton.SetFocus(true)
+end sub
+
+sub onExitConfirm()
+    if m.exitPanel <> invalid then m.exitPanel.visible = false
+    m.status.text = "Press Home on the Roku remote to leave DRIFT. Device ID is shown on this screen."
+end sub
+
+sub onRailHome()
+    showHomeDashboard()
+end sub
+
+sub onRailSearch()
+    m.searchField.visible = true
+    m.searchField.SetFocus(true)
+end sub
+
+sub onPlayerReturn()
+    saveCurrentWatchProgress()
+    m.currentProgressId = ""
+    m.playbackRetryTimer.control = "stop"
+    m.video.control = "stop"
+    m.video.visible = false
+    m.currentVideoContent = invalid
+    m.pendingRecentId = ""
+    m.playbackRetryCount = 0
+    m.previewMode = false
+    m.video.enableUI = true
+    m.video.enableTrickPlay = true
+    applyAspectRatio()
+    setPreviewChromeVisible(true)
+    showPlayerControls(false)
+    m.channelList.SetFocus(true)
+end sub
 
 function isHttpUrl(value as String) as Boolean
     lowerValue = LCase(value)
@@ -1635,9 +2064,9 @@ sub onPremiumTaskDone()
     end if
 
     if result.deviceId <> invalid and result.deviceId <> "" then
-        m.premiumDeviceId.text = rokuUiText("deviceIdPrefix") + result.deviceId
-        if m.emptyDeviceLabel <> invalid then m.emptyDeviceLabel.text = "Your Device ID: " + result.deviceId
-        if m.homeDeviceLabel <> invalid then m.homeDeviceLabel.text = "Your Device ID: " + result.deviceId
+        m.registeredDeviceId = result.deviceId
+        m.premiumDeviceId.text = rokuUiText("deviceIdPrefix") + result.deviceId + "  ·  MAC " + rokuResolveDisplayMac(result.deviceId)
+        applyIdentityLabels()
     end if
     if result.status <> invalid and result.status <> "" then
         m.premiumStatus.text = result.status
@@ -2282,5 +2711,203 @@ sub onSubtitleCueTick()
     end for
     m.externalSubtitleLabel.text = text
     m.externalSubtitleLabel.visible = text <> ""
+end sub
+
+function rokuIsRadioChannel(channel as Object) as Boolean
+    haystack = ""
+    if channel.DoesExist("name") and channel.name <> invalid then haystack = LCase(channel.name)
+    if channel.DoesExist("groupTitle") and channel.groupTitle <> invalid then haystack = haystack + " " + LCase(channel.groupTitle)
+    return Instr(1, haystack, "radio") > 0 or Instr(1, haystack, "radyo") > 0 or Instr(1, haystack, "ραδι") > 0
+end function
+
+function rokuMatchesCatalogueMode(channel as Object) as Boolean
+    if m.showingEpisodes then return true
+    contentType = "TV"
+    if channel.DoesExist("contentType") and channel.contentType <> invalid then contentType = channel.contentType
+    radio = rokuIsRadioChannel(channel)
+    if m.catalogueMode = "radios" then return radio
+    if m.catalogueMode = "movies" then return contentType = "MOVIE"
+    if m.catalogueMode = "series" then return contentType = "SERIES"
+    return contentType = "TV" and not radio
+end function
+
+function rokuNormalizeMac(value as Dynamic) as String
+    if value = invalid then return ""
+    rawValue = ""
+    if type(value) = "String" or type(value) = "roString"
+        rawValue = value
+    else
+        rawValue = StrI(value)
+    end if
+    raw = UCase(trimWhitespace(rawValue))
+    hex = ""
+    for index = 1 to Len(raw)
+        character = Mid(raw, index, 1)
+        if Instr(1, "0123456789ABCDEF", character) > 0 then hex = hex + character
+    end for
+    if Len(hex) <> 12 then return ""
+    if hex = "000000000000" or hex = "FFFFFFFFFFFF" or hex = "020000000000" then return ""
+    first = rokuMacFirstOctet(hex)
+    if first mod 2 = 1 then return ""
+    return Mid(hex, 1, 2) + ":" + Mid(hex, 3, 2) + ":" + Mid(hex, 5, 2) + ":" + Mid(hex, 7, 2) + ":" + Mid(hex, 9, 2) + ":" + Mid(hex, 11, 2)
+end function
+
+function rokuMacFirstOctet(hex as String) as Integer
+    digits = "0123456789ABCDEF"
+    hi = Instr(1, digits, Mid(hex, 1, 1)) - 1
+    lo = Instr(1, digits, Mid(hex, 2, 1)) - 1
+    if hi < 0 then hi = 0
+    if lo < 0 then lo = 0
+    return (hi * 16) + lo
+end function
+
+function rokuIsHardwareMac(mac as String) as Boolean
+    normalized = rokuNormalizeMac(mac)
+    if normalized = "" then return false
+    hex = ""
+    for index = 1 to Len(normalized)
+        character = Mid(normalized, index, 1)
+        if Instr(1, "0123456789ABCDEF", character) > 0 then hex = hex + character
+    end for
+    first = rokuMacFirstOctet(hex)
+    return Int(first / 2) mod 2 = 0
+end function
+
+function rokuByteHex(value as Integer) as String
+    digits = "0123456789ABCDEF"
+    hi = Int(value / 16)
+    lo = value - (hi * 16)
+    return Mid(digits, hi + 1, 1) + Mid(digits, lo + 1, 1)
+end function
+
+function rokuDeriveAppMac(deviceId as String) as String
+    hashA = 5381
+    hashB = 52711
+    for index = 1 to Len(deviceId)
+        code = Asc(Mid(deviceId, index, 1))
+        hashA = (hashA * 33 + code) mod 16777216
+        hashB = (hashB * 33 + code + index) mod 16777216
+    end for
+    bytes = []
+    bytes.Push(Int(hashA / 65536) mod 256)
+    bytes.Push(Int(hashA / 256) mod 256)
+    bytes.Push(hashA mod 256)
+    bytes.Push(Int(hashB / 65536) mod 256)
+    bytes.Push(Int(hashB / 256) mod 256)
+    bytes.Push(hashB mod 256)
+    first = bytes[0]
+    first = first - (first mod 2)
+    if Int(first / 2) mod 2 = 0 then first = first + 2
+    bytes[0] = first
+    mac = ""
+    for each value in bytes
+        if mac <> "" then mac = mac + ":"
+        mac = mac + rokuByteHex(value)
+    end for
+    return mac
+end function
+
+function rokuReadPlatformMac() as String
+    deviceInfo = CreateObject("roDeviceInfo")
+    if deviceInfo = invalid then return ""
+    connection = deviceInfo.GetConnectionInfo()
+    if connection <> invalid
+        if connection.DoesExist("mac")
+            mac = rokuNormalizeMac(connection.mac)
+            if rokuIsHardwareMac(mac) then return mac
+        end if
+        if connection.DoesExist("macAddress")
+            mac = rokuNormalizeMac(connection.macAddress)
+            if rokuIsHardwareMac(mac) then return mac
+        end if
+    end if
+    return ""
+end function
+
+function rokuResolveDisplayMac(deviceId as String) as String
+    platformMac = rokuReadPlatformMac()
+    if platformMac <> ""
+        m.displayMac = platformMac
+        return platformMac
+    end if
+    section = CreateObject("roRegistrySection", "DRIFT")
+    stored = ""
+    if section <> invalid then stored = rokuNormalizeMac(section.Read("appMac"))
+    if stored <> ""
+        m.displayMac = stored
+        return stored
+    end if
+    derived = rokuDeriveAppMac(deviceId)
+    if section <> invalid
+        section.Write("appMac", derived)
+        section.Flush()
+    end if
+    m.displayMac = derived
+    return derived
+end function
+
+function rokuIdentityFooter() as String
+    deviceId = m.registeredDeviceId
+    if deviceId = invalid or deviceId = "" then deviceId = "Registering"
+    mac = m.displayMac
+    if mac = invalid or mac = "" then mac = rokuResolveDisplayMac(deviceId)
+    return "Device ID " + deviceId + "  ·  MAC " + mac + "  ·  Version 0.1.0  ·  © DRIFT"
+end function
+
+sub applyIdentityLabels()
+    footer = rokuIdentityFooter()
+    if m.emptyDeviceLabel <> invalid then m.emptyDeviceLabel.text = footer
+    if m.chooseDeviceLabel <> invalid then m.chooseDeviceLabel.text = footer
+    if m.homeDeviceLabel <> invalid then m.homeDeviceLabel.text = footer
+    refreshOverlayDeviceLabels()
+end sub
+
+function rokuLoadPlayLastChannel() as Boolean
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return false
+    return section.Read("playLastChannel") = "on"
+end function
+
+sub rokuSavePlayLastChannel(enabled as Boolean)
+    section = CreateObject("roRegistrySection", "DRIFT")
+    if section = invalid then return
+    if enabled
+        section.Write("playLastChannel", "on")
+    else
+        section.Write("playLastChannel", "off")
+    end if
+    section.Flush()
+end sub
+
+sub updatePlayLastButton()
+    if m.settingsPlayLastButton = invalid then return
+    if m.playLastChannel
+        m.settingsPlayLastButton.text = "Play last channel: On"
+    else
+        m.settingsPlayLastButton.text = "Play last channel: Off"
+    end if
+end sub
+
+sub onTogglePlayLastChannel()
+    m.playLastChannel = not m.playLastChannel
+    rokuSavePlayLastChannel(m.playLastChannel)
+    updatePlayLastButton()
+end sub
+
+sub maybePlayLastChannel()
+    if not m.playLastChannel then return
+    if m.recentIds = invalid or m.recentIds.Count() = 0 then return
+    lastId = m.recentIds[0]
+    m.catalogueMode = "live"
+    renderCatalogue()
+    if m.channelList.content = invalid then return
+    for index = 0 to m.channelList.content.GetChildCount() - 1
+        item = m.channelList.content.GetChild(index)
+        if item <> invalid and item.DoesExist("channelId") and item.channelId = lastId
+            m.channelList.itemSelected = index
+            onChannelSelected()
+            return
+        end if
+    end for
 end sub
 

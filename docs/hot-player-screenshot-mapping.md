@@ -115,14 +115,14 @@ Use this after each platform UI pass. Mark `done`, `partial`, `n/a`, or `blocked
 
 | Platform | Visual match | Notes |
 |---|---|---|
-| macOS | partial | Home status/tiles/Local badges, 4-pane live, mini player, search keyboard, movie details, series continue dialog, player rail. Visual capture of the running app was blocked this session |
-| iOS / iPadOS | partial | Landscape lock, home status/Local badges, mini player, language grid. Simulator rebuild blocked by sandbox/Gradle |
-| Android phone/tablet | partial | Landscape lock, home status/Local badges, Device ID footer, mini player |
-| Android TV / Fire TV Android | partial | Home LIVE/MOVIES/SERIES/RADIO tiles, Local badges, Device ID footer. Leanback 4-pane restyle still incomplete vs shots |
-| tvOS | partial | Home status/tiles/Local badges. 4-pane and player rail incomplete; tvOS platform install blocked the build |
-| Packaged TV (Tizen, webOS, VIDAA, Whale, Titan, Windows) | partial | Home status/Local badges, preview mini player, loading overlay. Full screenshot chrome still incomplete |
-| Vega OS | partial | Home tiles/status. SDK/device packaging blocked |
-| Roku | partial | Home tiles/status. Screenshot chrome incomplete |
+| macOS | partial | Running-app capture this session: home tiles/Local badges/Device ID footer, 4-pane live with Mini player / Enlarge / Back/Menu, settings timezone/QR/PIN, 2-column language grid, exit confirmation. Physical playback of real provider streams was not verified |
+| iOS / iPadOS | partial | Landscape lock, home status/Local badges, mini player, language grid, player rail. Generic iOS device build and test compile succeeded. Intel simulator destinations remain unavailable |
+| Android phone/tablet | partial | Landscape lock, home status/Local badges, Device ID footer, mini player, Back/Menu. Debug APK assembled; device UI not captured |
+| Android TV / Fire TV Android | partial | Home LIVE/MOVIES/SERIES/RADIO tiles, Local badges, Device ID footer, live preview Back/Menu, exit confirmation. Debug APK assembled; Leanback screenshot match still incomplete |
+| tvOS | partial | Home status/tiles/Local badges, Device ID footer, language grid, Mini player. tvOS 26.5 simulator build succeeded on this Intel host. Full 4-pane and player-rail match still incomplete; physical Apple TV not verified |
+| Packaged TV (Tizen, webOS, VIDAA, Whale, Titan, Windows) | partial | Home status/Local badges, language grid, settings timezone/QR, preview Back/Menu, player rail. TypeScript build and host-gate tests passed. Full screenshot chrome still incomplete |
+| Vega OS | partial | Home tiles/status, Local badges, language picker, exit confirmation, Device ID footer. Typecheck passed. SDK/device packaging blocked |
+| Roku | partial | Home tiles/status, conditional Local labels, Power prompt, Device ID footer. Screenshot chrome incomplete; no device package this session |
 | Linux | not supported | Not an approved target |
 
 Linux is documented as unsupported unless later approved.

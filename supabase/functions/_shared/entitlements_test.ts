@@ -71,6 +71,31 @@ Deno.test("lifetime entitlement does not require an expiry", () => {
   );
 });
 
+Deno.test("paid yearly access outranks an active free trial", () => {
+  const trial = grant({
+    entitlement_type: "FREE_TRIAL",
+    source_store: "backend",
+    product_key: "drift_trial_7d",
+    expires_at: "2026-12-18T00:00:00.000Z",
+  });
+  assertEqual(
+    resolveActiveGrant([trial, grant()], NOW)?.entitlement_type,
+    "PREMIUM_YEARLY",
+    "paid yearly grant",
+  );
+});
+
+Deno.test("expired trial does not unlock Premium", () => {
+  const trial = grant({
+    entitlement_type: "FREE_TRIAL",
+    source_store: "backend",
+    product_key: "drift_trial_7d",
+    starts_at: "2026-12-09T00:00:00.000Z",
+    expires_at: "2026-12-16T00:00:00.000Z",
+  });
+  assertEqual(resolveActiveGrant([trial], NOW), null, "expired trial");
+});
+
 Deno.test("lifetime outranks yearly and trial grants", () => {
   const trial = grant({
     entitlement_type: "FREE_TRIAL",

@@ -29,11 +29,15 @@ import type { VegaSecretStore } from "./vega-secure-storage";
 import { RequestGeneration } from "./request-generation";
 import { exceedsPlaylistByteLimit, MAX_PLAYLIST_BYTES } from "./playlist-limits";
 import { createQrMatrix } from "../../shared-js/qr-matrix";
+import { resolveDisplayMac } from "./device-mac";
 import {
+  buildXtreamAccountUrl,
   buildXtreamApiUrl,
   buildXtreamStreamUrl,
   parseM3u,
+  parseXtreamAccountStatus,
   parseXtreamSeriesEpisodes,
+  xtreamAccountError,
   parseXmltvNowNext,
   parseXmltvSchedule,
   filterAdultContent,
@@ -77,6 +81,7 @@ interface XtreamLiveStream {
   name: string;
   stream_icon?: string | null;
   category_name?: string | null;
+  category_id?: number | string | null;
   epg_channel_id?: string | null;
   container_extension?: string | null;
 }
@@ -294,6 +299,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [selectedChannel, setSelectedChannel] = useState<PlaylistChannel | null>(null);
+  const [previewPlayback, setPreviewPlayback] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [focusedChannelId, setFocusedChannelId] = useState<string | null>(null);
   const [isPaused, setIsPaused] = useState(false);
@@ -322,11 +328,16 @@ export default function App() {
   const [subtitleTrackIndex, setSubtitleTrackIndex] = useState(-1);
   const [premiumVisible, setPremiumVisible] = useState(false);
   const [premiumDeviceCode, setPremiumDeviceCode] = useState("");
+  const [displayMac, setDisplayMac] = useState("");
   const [premiumStatus, setPremiumStatus] = useState("");
   const [premiumUrl, setPremiumUrl] = useState("");
   const [premiumQrMatrix, setPremiumQrMatrix] = useState<boolean[][]>([]);
   const [premiumBusy, setPremiumBusy] = useState(false);
   const [helpVisible, setHelpVisible] = useState(false);
+  const [languageVisible, setLanguageVisible] = useState(false);
+  const [exitVisible, setExitVisible] = useState(false);
+  const [settingsVisible, setSettingsVisible] = useState(false);
+  const [playLastChannel, setPlayLastChannel] = useState(false);
   const [backupText, setBackupText] = useState("");
   const [uiLanguage, setUiLanguage] = useState("en");
   const [subtitleUrl, setSubtitleUrl] = useState("");
@@ -386,6 +397,16 @@ export default function App() {
 
   useEffect(() => {
     void initializePlayer();
+    if (licensingClient.isConfigured) {
+      void licensingClient.register().then((device) => {
+        setPremiumDeviceCode(device.deviceId);
+        void resolveDisplayMac(device.deviceId).then(setDisplayMac).catch(() => undefined);
+      }).catch(() => {
+        void resolveDisplayMac("DRIFT").then(setDisplayMac).catch(() => undefined);
+      });
+    } else {
+      void resolveDisplayMac("DRIFT").then(setDisplayMac).catch(() => undefined);
+    }
     void Promise.all([
       AsyncStorage.getItem("drift:active-profile"),
       AsyncStorage.getItem("drift:profiles"),
@@ -393,9 +414,11 @@ export default function App() {
       AsyncStorage.getItem(UI_LANGUAGE_STORAGE_KEY),
       AsyncStorage.getItem("drift:search-history"),
       AsyncStorage.getItem("drift:auto-refresh"),
+      AsyncStorage.getItem("drift:play-last-channel"),
     ])
-      .then(([activeValue, storedProfiles, storedSources, storedLanguage, storedHistory, storedRefresh]) => {
+      .then(([activeValue, storedProfiles, storedSources, storedLanguage, storedHistory, storedRefresh, storedPlayLast]) => {
         setUiLanguage(normalizeUiLanguage(storedLanguage));
+        setPlayLastChannel(storedPlayLast === "on");
         try {
           const parsedHistory = storedHistory ? JSON.parse(storedHistory) : [];
           if (Array.isArray(parsedHistory)) setSearchHistory(parsedHistory.filter((item) => typeof item === "string").slice(0, 8));
@@ -488,10 +511,42 @@ export default function App() {
         setSeriesEpisodes([]);
         return true;
       }
+      if (loading) {
+        setLoading(false);
+        return true;
+      }
+      if (exitVisible) {
+        setExitVisible(false);
+        return true;
+      }
+      if (languageVisible) {
+        setLanguageVisible(false);
+        return true;
+      }
+      if (settingsVisible) {
+        setSettingsVisible(false);
+        return true;
+      }
+      if (helpVisible) {
+        setHelpVisible(false);
+        return true;
+      }
+      if (premiumVisible) {
+        setPremiumVisible(false);
+        return true;
+      }
+      if (!showHome && channels.length > 0) {
+        setShowHome(true);
+        return true;
+      }
+      if (showHome && channels.length > 0) {
+        setExitVisible(true);
+        return true;
+      }
       return false;
     });
     return () => subscription.remove();
-  }, [selectedChannel, selectedSeries]);
+  }, [selectedChannel, selectedSeries, loading, exitVisible, languageVisible, settingsVisible, helpVisible, premiumVisible, showHome, channels.length]);
 
   const isKidsProfile = profileIsKids(profiles, activeProfileId);
 
@@ -502,8 +557,16 @@ export default function App() {
       (channel) => channel.name,
       (channel) => channel.groupTitle,
     );
-    return ["All", ...Array.from(new Set(visible.map((channel) => channel.groupTitle?.trim()).filter((value): value is string => Boolean(value))))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b));
-  }, [channels, isKidsProfile]);
+    const sectionChannels = visible.filter((channel) => {
+      const haystack = `${channel.name} ${channel.groupTitle ?? ""}`.toLocaleLowerCase();
+      const radio = haystack.includes("radio") || haystack.includes("ραδι") || haystack.includes("radyo");
+      if (radiosOnly) return radio;
+      if (catalogueMode === "MOVIE") return channel.type === "MOVIE";
+      if (catalogueMode === "SERIES") return channel.type === "SERIES";
+      return channel.type === "TV" && !radio;
+    });
+    return ["All", ...Array.from(new Set(sectionChannels.map((channel) => channel.groupTitle?.trim()).filter((value): value is string => Boolean(value))))].sort((a, b) => a === "All" ? -1 : b === "All" ? 1 : a.localeCompare(b));
+  }, [channels, isKidsProfile, catalogueMode, radiosOnly]);
 
   const visibleChannels = useMemo(() => {
     const normalized = query.trim().toLocaleLowerCase();
@@ -519,18 +582,27 @@ export default function App() {
         (libraryFilter === "FAVOURITES" && favoriteIds.includes(channel.id)) ||
         (libraryFilter === "RECENT" && recentIds.includes(channel.id)) ||
         (libraryFilter === "CONTINUE" && watchProgress[channel.id] !== undefined);
+      const haystack = `${channel.name} ${category}`.toLocaleLowerCase();
+      const radio = haystack.includes("radio") || haystack.includes("ραδι") || haystack.includes("radyo");
+      const matchesSection = radiosOnly
+        ? radio
+        : catalogueMode === "MOVIE"
+          ? channel.type === "MOVIE"
+          : catalogueMode === "SERIES"
+            ? channel.type === "SERIES"
+            : channel.type === "TV" && !radio;
       return matchesLibrary &&
+        matchesSection &&
         (selectedCategory === "All" || category === selectedCategory) &&
         (!normalized ||
           channel.name.toLocaleLowerCase().includes(normalized) ||
-          category.toLocaleLowerCase().includes(normalized)) &&
-        (!radiosOnly || `${channel.name} ${category}`.toLocaleLowerCase().includes("radio"));
+          category.toLocaleLowerCase().includes(normalized));
     });
     if (libraryFilter === "RECENT") {
       filtered.sort((left, right) => recentIds.indexOf(left.id) - recentIds.indexOf(right.id));
     }
     return filtered;
-  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress, isKidsProfile, radiosOnly]);
+  }, [channels, query, selectedCategory, libraryFilter, favoriteIds, recentIds, watchProgress, isKidsProfile, radiosOnly, catalogueMode]);
 
   async function loadXmltvGuide(): Promise<void> {
     const url = xmltvUrl.trim();
@@ -672,6 +744,7 @@ export default function App() {
     setScheduleByChannel(new Map());
     try {
       let sourceIdentity = "";
+      let loadedChannels: PlaylistChannel[] = [];
       if (mode === "m3u") {
         const url = playlistUrl.trim();
         sourceIdentity = "m3u:" + url;
@@ -682,6 +755,7 @@ export default function App() {
         const playlistText = await downloadPlaylistText(url, uiLanguage);
         const parsed = parseM3u(playlistText);
         if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noPlaylistChannels"));
+        loadedChannels = parsed;
         setChannels(parsed);
         setCredentials(null);
         setCatalogueMode("TV");
@@ -701,18 +775,33 @@ export default function App() {
         sourceIdentity = "xtream:" + credentials.host.toLowerCase() + ":" + credentials.username.toLowerCase();
         setCredentials(credentials);
         setCatalogueMode("TV");
-        const rows = await fetchProviderJson<XtreamLiveStream[]>(
-          buildXtreamApiUrl(credentials, "get_live_streams").toString(),
-          uiText(uiLanguage, "liveRequest"),
+        const account = await fetchProviderJson<unknown>(
+          buildXtreamAccountUrl(credentials).toString(),
+          uiText(uiLanguage, "providerRequest"),
           uiLanguage,
         );
+        const accountError = xtreamAccountError(parseXtreamAccountStatus(account));
+        if (accountError) throw new Error(accountError);
+        const [rows, liveCategories] = await Promise.all([
+          fetchProviderJson<XtreamLiveStream[]>(
+            buildXtreamApiUrl(credentials, "get_live_streams").toString(),
+            uiText(uiLanguage, "liveRequest"),
+            uiLanguage,
+          ),
+          fetchProviderJson<XtreamCategory[]>(
+            buildXtreamApiUrl(credentials, "get_live_categories").toString(),
+            uiText(uiLanguage, "categoryRequest"),
+            uiLanguage,
+          ).catch(() => [] as XtreamCategory[]),
+        ]);
+        const liveCategoryNames = new Map(liveCategories.map((item) => [String(item.category_id), item.category_name]));
         const parsed = rows.map((row) => {
           const id = String(row.stream_id);
           return {
             id: `xt-live:${id}`,
             name: row.name || uiText(uiLanguage, "unnamedChannel", { id }),
             logoUrl: row.stream_icon || null,
-            groupTitle: row.category_name || null,
+            groupTitle: row.category_name || (row.category_id == null ? null : liveCategoryNames.get(String(row.category_id)) || null),
             streamUrl: buildXtreamStreamUrl(
               credentials,
               "live",
@@ -723,6 +812,7 @@ export default function App() {
           };
         });
         if (parsed.length === 0) throw new Error(uiText(uiLanguage, "noLiveChannels"));
+        loadedChannels = parsed;
         setChannels(parsed);
         await rememberSavedSource({
           type: "xtream",
@@ -741,6 +831,13 @@ export default function App() {
       setSeriesEpisodes([]);
       setQuery("");
       setSelectedCategory("All");
+      setShowHome(true);
+      if (playLastChannel) {
+        const storedRecent = await AsyncStorage.getItem(buildProfileLibraryKey("recent", scope, activeProfileId));
+        const lastId = parseStoredIds(storedRecent)[0];
+        const lastChannel = lastId ? loadedChannels.find((channel) => channel.id === lastId && channel.type === "TV") : undefined;
+        if (lastChannel) void playChannel(lastChannel);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : uiText(uiLanguage, "sourceLoadFailed"));
     } finally {
@@ -1084,6 +1181,7 @@ export default function App() {
     surfaceViewHandleRef.current = null;
     captionViewHandleRef.current = null;
     setSelectedChannel(null);
+    setPreviewPlayback(false);
     setIsPaused(true);
     setPlaybackPosition(0);
     setPlaybackDuration(0);
@@ -1231,14 +1329,22 @@ export default function App() {
     setLoading(true);
     setError("");
     try {
-      const rows = await fetchProviderJson<XtreamLiveStream[]>(
-        buildXtreamApiUrl(credentials, "get_live_streams").toString(),
-        uiText(uiLanguage, "liveRequest"),
-        uiLanguage,
-      );
+      const [rows, liveCategories] = await Promise.all([
+        fetchProviderJson<XtreamLiveStream[]>(
+          buildXtreamApiUrl(credentials, "get_live_streams").toString(),
+          uiText(uiLanguage, "liveRequest"),
+          uiLanguage,
+        ),
+        fetchProviderJson<XtreamCategory[]>(
+          buildXtreamApiUrl(credentials, "get_live_categories").toString(),
+          uiText(uiLanguage, "categoryRequest"),
+          uiLanguage,
+        ).catch(() => [] as XtreamCategory[]),
+      ]);
+      const liveCategoryNames = new Map(liveCategories.map((item) => [String(item.category_id), item.category_name]));
       const live = rows.map((row) => {
         const id = String(row.stream_id);
-        return { id: "xt-live:" + id, name: row.name || uiText(uiLanguage, "unnamedChannel", { id }), logoUrl: row.stream_icon || null, groupTitle: row.category_name || null, streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
+        return { id: "xt-live:" + id, name: row.name || uiText(uiLanguage, "unnamedChannel", { id }), logoUrl: row.stream_icon || null, groupTitle: row.category_name || (row.category_id == null ? null : liveCategoryNames.get(String(row.category_id)) || null), streamUrl: buildXtreamStreamUrl(credentials, "live", id + "." + (row.container_extension || "ts")), epgChannelId: row.epg_channel_id || null, type: "TV" as const };
       });
       if (live.length === 0) throw new Error(uiText(uiLanguage, "noLiveChannels"));
       setChannels(live);
@@ -1255,7 +1361,11 @@ export default function App() {
     }
   }
   async function openSeries(series: PlaylistChannel) {
-    if (!credentials) return;
+    if (!credentials) {
+      if (series.streamUrl) void playChannel({ ...series, type: "MOVIE" });
+      else setError(uiText(uiLanguage, "episodesLoadFailed"));
+      return;
+    }
     if (isKidsProfile && isAdultContent(series.name, series.groupTitle)) {
       setError(uiText(uiLanguage, "seriesKidsHidden"));
       return;
@@ -1298,7 +1408,7 @@ export default function App() {
       }
     }
   }
-  async function playChannel(channel: PlaylistChannel, isRetry = false) {
+  async function playChannel(channel: PlaylistChannel, isRetry = false, asPreview = false) {
     if (isKidsProfile && isAdultContent(channel.name, channel.groupTitle)) {
       setError(uiText(uiLanguage, "kidsHidden"));
       return;
@@ -1314,6 +1424,7 @@ export default function App() {
     if (generation !== playbackGenerationRef.current) return;
     const resumeSeconds = channel.type === "TV" ? 0 : (watchProgressRef.current[channel.id] ?? 0);
     setError("");
+    setPreviewPlayback(asPreview && channel.type === "TV");
     setSelectedChannel(channel);
     if (adaptiveType) {
       pendingAdaptivePlaybackRef.current = {
@@ -1390,6 +1501,7 @@ export default function App() {
     try {
       const device = await licensingClient.register();
       setPremiumDeviceCode(device.deviceId);
+      void resolveDisplayMac(device.deviceId).then(setDisplayMac).catch(() => undefined);
       setPremiumStatus(await licensingClient.refreshEntitlement(uiLanguage));
     } catch (reason) {
       setPremiumStatus(reason instanceof Error ? reason.message : uiText(uiLanguage, "deviceRegisterFailed"));
@@ -1425,6 +1537,7 @@ export default function App() {
 
   return (
     <SafeAreaView style={styles.root}>
+      {(!showHome || channels.length === 0) && !selectedChannel && (
       <View style={styles.header}>
         <Text style={styles.brand}>DRIFT</Text>
         <Text style={styles.subtitle}>{uiText(uiLanguage, "iptvPlayer")}</Text>
@@ -1435,10 +1548,12 @@ export default function App() {
           <Text style={styles.buttonText}>{uiText(uiLanguage, "help")}</Text>
         </Pressable>
       </View>
+      )}
       {helpVisible && (
         <View style={styles.premiumPanel}>
           <Text style={styles.title}>{uiText(uiLanguage, "help")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "helpBody")}</Text>
+          <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}</Text>
           <Pressable focusable onPress={() => setHelpVisible(false)} style={styles.secondaryButton}>
             <Text style={styles.buttonText}>{uiText(uiLanguage, "close")}</Text>
           </Pressable>
@@ -1456,6 +1571,7 @@ export default function App() {
           <Text style={styles.muted}>{uiText(uiLanguage, "trialBody")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "premiumOnly")}</Text>
           <Text style={styles.deviceCode}>{uiText(uiLanguage, "deviceIdLabel")}: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
+          <Text style={styles.deviceCode}>MAC: {displayMac || "Resolving…"}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "generatedId")}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "boundLicence")}</Text>
           <Text style={styles.muted}>{premiumStatus || uiText(uiLanguage, "openToRegister")}</Text>
@@ -1522,15 +1638,24 @@ export default function App() {
             )}
           />
         </View>
-      ) : selectedChannel && playerReady ? (
+      ) : selectedChannel && playerReady && !previewPlayback ? (
         <View style={styles.playerScreen}>
+          <View style={styles.playerRail}>
+            <Pressable focusable onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>↩</Text></Pressable>
+            <Pressable focusable onPress={stopPlayback} style={styles.railButton}><Text style={styles.buttonText}>☰</Text></Pressable>
+            <Pressable focusable onPress={() => toggleFavorite(selectedChannel.id)} style={styles.railButton}><Text style={styles.buttonText}>♥</Text></Pressable>
+            <Pressable focusable onPress={cycleVideoScalingMode} style={styles.railButton}><Text style={styles.buttonText}>⛶</Text></Pressable>
+            <Pressable focusable onPress={cycleSubtitleTrack} style={styles.railButton}><Text style={styles.buttonText}>CC</Text></Pressable>
+            <Pressable focusable onPress={restartPlayback} style={styles.railButton}><Text style={styles.buttonText}>↺</Text></Pressable>
+          </View>
           <View style={styles.playerHeader}>
             <View>
               <Text style={styles.eyebrow}>{uiText(uiLanguage, "nowPlaying")}</Text>
               <Text style={styles.title}>{selectedChannel.name}</Text>
+              <Text style={styles.playingBadge}>PLAYING</Text>
             </View>
             <Pressable onPress={stopPlayback} focusable style={styles.secondaryButton}>
-              <Text style={styles.buttonText}>{uiText(uiLanguage, "changeSource")}</Text>
+              <Text style={styles.buttonText}>Back / Menu</Text>
             </Pressable>
           </View>
           {getAdaptiveStreamType(selectedChannel.streamUrl) ? (
@@ -1648,7 +1773,7 @@ export default function App() {
             <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Information</Text></Pressable>
             <Pressable focusable onPress={() => setShowSourceForm(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Upload your playlist</Text></Pressable>
           </View>
-          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
+          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}</Text>
           <Text style={styles.privacy}>{uiText(uiLanguage, "playerOnly")}</Text>
         </View>
       ) : channels.length === 0 ? (
@@ -1657,7 +1782,7 @@ export default function App() {
           <Text style={styles.subtitle}>Player</Text>
           <Text style={styles.title}>No playlist is associated with this Device ID</Text>
           <Text style={styles.muted}>Add your playlist in DRIFT. Website upload does not sync into this app yet.</Text>
-          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}</Text>
+          <Text style={styles.homeLicence}>Your Device ID: {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}</Text>
           <Text style={styles.muted}>{uiText(uiLanguage, "playerOnly")}</Text>
           {savedSources.length > 0 && (
             <View style={styles.modeRow}>
@@ -1785,41 +1910,48 @@ export default function App() {
           <Text style={styles.brand}>DRIFT</Text>
           <Text style={styles.subtitle}>Player</Text>
           <Text style={styles.muted}>Current playlist: {sourceName || "DRIFT"}</Text>
-          <Text style={styles.homeLicence}>YOUR PLAYLIST LINK STATUS</Text>
-          <Text style={styles.homeLicence}>Playlist saved · DRIFT Device ID activation</Text>
+          <View style={styles.homeStatusCard}>
+            <Text style={styles.homeLicence}>YOUR PLAYLIST LINK STATUS</Text>
+            <Text style={styles.homeLicence}>Playlist saved · DRIFT Device ID activation</Text>
+            <Text style={styles.muted}>These information related to your playlist link not the application.</Text>
+          </View>
           <View style={styles.homeTiles}>
             <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamLive(); }} style={styles.homeTile}>
+              <Text style={styles.homeTileIcon}>▶</Text>
               <Text style={styles.homeTileText}>LIVE</Text>
-              <Text style={styles.muted}>Local</Text>
+              {channels.some((channel) => channel.type === "TV") ? <Text style={styles.muted}>Local</Text> : null}
             </Pressable>
             <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("MOVIE"); else setCatalogueMode("MOVIE"); }} style={styles.homeTile}>
+              <Text style={styles.homeTileIcon}>▣</Text>
               <Text style={styles.homeTileText}>MOVIES</Text>
-              <Text style={styles.muted}>Local</Text>
+              {channels.some((channel) => channel.type === "MOVIE") ? <Text style={styles.muted}>Local</Text> : null}
             </Pressable>
             <Pressable focusable onPress={() => { setRadiosOnly(false); setShowHome(false); if (credentials) void loadXtreamCatalogue("SERIES"); else setCatalogueMode("SERIES"); }} style={styles.homeTile}>
+              <Text style={styles.homeTileIcon}>▤</Text>
               <Text style={styles.homeTileText}>SERIES</Text>
-              <Text style={styles.muted}>Local</Text>
+              {channels.some((channel) => channel.type === "SERIES") ? <Text style={styles.muted}>Local</Text> : null}
             </Pressable>
             <Pressable focusable onPress={() => { setCatalogueMode("TV"); setRadiosOnly(true); setShowHome(false); }} style={styles.homeTile}>
+              <Text style={styles.homeTileIcon}>◉</Text>
               <Text style={styles.homeTileText}>RADIO</Text>
+              {channels.some((channel) => `${channel.name} ${channel.groupTitle ?? ""}`.toLowerCase().includes("radio")) ? <Text style={styles.muted}>Local</Text> : null}
             </Pressable>
           </View>
           <View style={styles.modeRow}>
             <Pressable focusable onPress={() => void connectSource()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "refreshCatalogue")}</Text></Pressable>
             <Pressable focusable onPress={() => { setChannels([]); setShowHome(true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Change Playlist</Text></Pressable>
-            <Pressable focusable onPress={() => {
-              const next = uiLanguage === "en" ? "el" : uiLanguage === "el" ? "es" : uiLanguage === "es" ? "fr" : uiLanguage === "fr" ? "de" : "en";
-              setUiLanguage(next);
-              void AsyncStorage.setItem(UI_LANGUAGE_STORAGE_KEY, next);
-            }} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "language")}: {uiLanguage}</Text></Pressable>
-            <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "settings")}</Text></Pressable>
+            <Pressable focusable onPress={() => setLanguageVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "language")}: {uiLanguage}</Text></Pressable>
+            <Pressable focusable onPress={() => setSettingsVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "settings")}</Text></Pressable>
             <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Information</Text></Pressable>
+            <Pressable focusable onPress={() => setExitVisible(true)} style={styles.secondaryButton}><Text style={styles.buttonText}>Power</Text></Pressable>
           </View>
+          <Text style={styles.privacy}>Local opens the list saved on this TV, faster and without downloading. Open the card to get the latest list.</Text>
+          <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}  ·  Version 0.1.0  ·  © DRIFT</Text>
           <Text style={styles.privacy}>{uiText(uiLanguage, "playerOnly")}</Text>
         </View>
       ) : (
         <View style={styles.catalogue}>
-          <View style={styles.catalogueHeader}>
+          <View style={[styles.catalogueHeader, styles.hiddenChrome]}>
             <View>
               <Text style={styles.eyebrow}>{uiText(uiLanguage, "yourLibrary")}</Text>
               <Text style={styles.title}>{catalogueMode === "TV" ? uiText(uiLanguage, "liveTv") : catalogueMode === "MOVIE" ? uiText(uiLanguage, "movies") : uiText(uiLanguage, "series")}</Text>
@@ -2012,7 +2144,7 @@ export default function App() {
               ["SERIES", "▤"],
               ["TV", "▶"],
             ] as const).map(([mode, label]) => (
-              <Pressable key={mode} focusable onPress={() => { setCatalogueMode(mode); setRadiosOnly(false); }} style={[styles.railButton, catalogueMode === mode && !radiosOnly && styles.categoryActive]}>
+              <Pressable key={mode} focusable onPress={() => { setRadiosOnly(false); if (credentials) { if (mode === "TV") void loadXtreamLive(); else void loadXtreamCatalogue(mode); } else setCatalogueMode(mode); }} style={[styles.railButton, catalogueMode === mode && !radiosOnly && styles.categoryActive]}>
                 <Text style={styles.buttonText}>{label}</Text>
               </Pressable>
             ))}
@@ -2020,7 +2152,7 @@ export default function App() {
               <Text style={styles.buttonText}>◉</Text>
             </Pressable>
             <Pressable focusable onPress={() => setShowHome(true)} style={styles.railButton}><Text style={styles.buttonText}>⌂</Text></Pressable>
-            <Pressable focusable onPress={() => void openPremiumPanel()} style={styles.railButton}><Text style={styles.buttonText}>⚙</Text></Pressable>
+            <Pressable focusable onPress={() => setSettingsVisible(true)} style={styles.railButton}><Text style={styles.buttonText}>⚙</Text></Pressable>
             <Pressable focusable onPress={() => setHelpVisible(true)} style={styles.railButton}><Text style={styles.buttonText}>i</Text></Pressable>
           </View>
           <FlatList
@@ -2028,7 +2160,15 @@ export default function App() {
             keyExtractor={(item) => item}
             style={{ width: 240, marginRight: 12 }}
             renderItem={({ item }) => {
-              const total = item === "All" ? channels.length : channels.filter((channel) => (channel.groupTitle?.trim() || "") === item).length;
+              const sectionChannels = channels.filter((channel) => {
+                const haystack = `${channel.name} ${channel.groupTitle ?? ""}`.toLocaleLowerCase();
+                const radio = haystack.includes("radio") || haystack.includes("ραδι") || haystack.includes("radyo");
+                if (radiosOnly) return radio;
+                if (catalogueMode === "MOVIE") return channel.type === "MOVIE";
+                if (catalogueMode === "SERIES") return channel.type === "SERIES";
+                return channel.type === "TV" && !radio;
+              });
+              const total = item === "All" ? sectionChannels.length : sectionChannels.filter((channel) => (channel.groupTitle?.trim() || "") === item).length;
               return (
               <Pressable
                 focusable
@@ -2076,8 +2216,10 @@ export default function App() {
           <FlatList
             data={visibleChannels}
             keyExtractor={(item) => item.id}
+            numColumns={catalogueMode === "TV" ? 1 : 4}
+            key={catalogueMode === "TV" ? "live-list" : "poster-grid"}
             renderItem={({ item }) => (
-              <View style={[styles.channel, focusedChannelId === item.id && styles.channelFocused]}>
+              <View style={[catalogueMode === "TV" ? styles.channel : styles.posterCard, focusedChannelId === item.id && styles.channelFocused]}>
                 <Pressable
                   focusable
                   onFocus={() => setFocusedChannelId(item.id)}
@@ -2121,19 +2263,115 @@ export default function App() {
                 const guide = preview.epgChannelId ? guideByChannel.get(preview.epgChannelId) : undefined;
                 return (
                   <>
-                    {!!preview.logoUrl && <Image source={{ uri: preview.logoUrl }} style={styles.previewArt} />}
+                    {previewPlayback && selectedChannel?.id === preview.id ? (
+                      <>
+                        <Text style={styles.playingBadge}>PLAYING</Text>
+                        {getAdaptiveStreamType(preview.streamUrl) ? (
+                          <View style={styles.previewArt}>
+                            <KeplerVideoSurfaceView
+                              style={styles.previewArt}
+                              scalingmode="fit"
+                              onSurfaceViewCreated={onSurfaceViewCreated}
+                              onSurfaceViewDestroyed={onSurfaceViewDestroyed}
+                            />
+                          </View>
+                        ) : (
+                          <KeplerVideoView
+                            style={styles.previewArt}
+                            videoPlayer={playerRef.current as VideoPlayer}
+                            scalingmode="fit"
+                            showCaptions={false}
+                          />
+                        )}
+                      </>
+                    ) : (
+                      !!preview.logoUrl && <Image source={{ uri: preview.logoUrl }} style={styles.previewArt} />
+                    )}
                     <Text style={styles.title}>{preview.name}</Text>
                     <Text style={styles.muted}>{preview.groupTitle || uiText(uiLanguage, "uncategorised")}</Text>
                     {!!guide?.now && <Text style={styles.previewNow}>{guide.now.title}</Text>}
                     {!!guide?.next && <Text style={styles.muted}>{uiText(uiLanguage, "next")}: {guide.next.title}</Text>}
+                    <Pressable focusable onPress={() => void playChannel(preview, false, true)} style={styles.secondaryButton}>
+                      <Text style={styles.buttonText}>Mini player</Text>
+                    </Pressable>
                     <Pressable focusable onPress={() => void playChannel(preview)} style={styles.primaryButton}>
-                      <Text style={styles.buttonText}>{uiText(uiLanguage, "playLabel")}</Text>
+                      <Text style={styles.buttonText}>Enlarge</Text>
+                    </Pressable>
+                    <Pressable focusable onPress={() => {
+                      if (previewPlayback) stopPlayback();
+                      setShowHome(true);
+                    }} style={styles.secondaryButton}>
+                      <Text style={styles.buttonText}>Back / Menu</Text>
                     </Pressable>
                   </>
                 );
               })()}
             </View>
           )}
+          </View>
+        </View>
+      )}
+      {languageVisible && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.title}>Change the language</Text>
+            <View style={styles.languageGrid}>
+              {[["en", "English · EN"], ["el", "Ελληνικά · EL"], ["es", "Español · ES"], ["fr", "Français · FR"], ["de", "Deutsch · DE"]].map(([code, label]) => (
+                <Pressable key={code} focusable onPress={() => { setUiLanguage(code); void AsyncStorage.setItem(UI_LANGUAGE_STORAGE_KEY, code); setLanguageVisible(false); }} style={[styles.languageChoice, uiLanguage === code && styles.categoryActive]}>
+                  <Text style={styles.homeTileText}>{label}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable focusable onPress={() => setLanguageVisible(false)} style={styles.secondaryButton}><Text style={styles.buttonText}>Close</Text></Pressable>
+            <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}</Text>
+          </View>
+        </View>
+      )}
+      {settingsVisible && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.title}>Settings</Text>
+            <Pressable focusable onPress={() => { const next = !playLastChannel; setPlayLastChannel(next); void AsyncStorage.setItem("drift:play-last-channel", next ? "on" : "off"); }} style={styles.secondaryButton}>
+              <Text style={styles.buttonText}>{playLastChannel ? "Play last played channel on startup: On" : "Play last played channel on startup: Off"}</Text>
+            </Pressable>
+            <Text style={styles.muted}>Search within the selected category is used by the catalogue filter.</Text>
+            <Text style={styles.muted}>Time zone  Auto · UTC{`${-new Date().getTimezoneOffset() >= 0 ? "+" : "-"}${String(Math.floor(Math.abs(-new Date().getTimezoneOffset()) / 60)).padStart(2, "0")}:${String(Math.abs(-new Date().getTimezoneOffset()) % 60).padStart(2, "0")}`}</Text>
+            <Pressable focusable onPress={() => { setSettingsVisible(false); setLanguageVisible(true); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Language</Text></Pressable>
+            <Pressable focusable onPress={() => { setSavingKidsPin(true); setKidsPinVisible(true); setPendingKidsProfile(null); setKidsPin(""); }} style={styles.secondaryButton}><Text style={styles.buttonText}>Change your PIN</Text></Pressable>
+            {kidsPinVisible && settingsVisible ? (
+              <>
+                <TextInput value={kidsPin} onChangeText={setKidsPin} placeholder={uiText(uiLanguage, "kidsPin")} placeholderTextColor="#8793ad" secureTextEntry keyboardType="number-pad" style={styles.input} />
+                <Pressable focusable onPress={() => void submitKidsPin()} style={styles.secondaryButton}><Text style={styles.buttonText}>{savingKidsPin ? uiText(uiLanguage, "savePin") : uiText(uiLanguage, "unlock")}</Text></Pressable>
+              </>
+            ) : null}
+            <Text style={styles.privacy}>Kids PIN lock. The MAC address is shown for identity and is not used as a lock.</Text>
+            <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}</Text>
+            <Pressable focusable onPress={() => { setSettingsVisible(false); void openPremiumPanel(); }} style={styles.secondaryButton}><Text style={styles.buttonText}>{uiText(uiLanguage, "premium")}</Text></Pressable>
+            <Pressable focusable onPress={() => setSettingsVisible(false)} style={styles.secondaryButton}><Text style={styles.buttonText}>Close</Text></Pressable>
+          </View>
+        </View>
+      )}
+      {exitVisible && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.title}>Do you want to exit the application?</Text>
+            <View style={styles.modeRow}>
+              <Pressable focusable onPress={() => setExitVisible(false)} style={styles.secondaryButton}><Text style={styles.buttonText}>Stay</Text></Pressable>
+              <Pressable focusable onPress={() => { setExitVisible(false); BackHandler.exitApp(); }} style={styles.primaryButton}><Text style={styles.buttonText}>Exit the application</Text></Pressable>
+            </View>
+            <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}  ·  Version 0.1.0  ·  © DRIFT</Text>
+          </View>
+        </View>
+      )}
+      {loading && (
+        <View style={styles.loadingOverlay}>
+          <View style={styles.overlayCard}>
+            <Text style={styles.brand}>DRIFT</Text>
+            <Text style={styles.title}>{radiosOnly ? "RADIO" : catalogueMode === "MOVIE" ? "MOVIES" : catalogueMode === "SERIES" ? "SERIES" : "LIVE"}</Text>
+            <Text style={styles.muted}>Downloading the list …</Text>
+            <ActivityIndicator color="#59d5e6" />
+            <Text style={styles.muted}>Press BACK to cancel</Text>
+            <Text style={styles.homeLicence}>Device ID {premiumDeviceCode || uiText(uiLanguage, "notRegistered")}  ·  MAC {displayMac || "Resolving…"}  ·  Version 0.1.0  ·  © DRIFT</Text>
           </View>
         </View>
       )}
@@ -2144,9 +2382,19 @@ export default function App() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#080b18", paddingHorizontal: 56, paddingVertical: 28 },
   homePanel: { flex: 1, alignItems: "center", justifyContent: "center" },
+  homeStatusCard: { width: 720, padding: 16, borderRadius: 16, backgroundColor: "#081028", borderWidth: 1, borderColor: "#ffffff1f", alignItems: "center" },
+  overlayCard: { marginTop: 18, padding: 22, borderRadius: 18, backgroundColor: "#11172d", borderWidth: 1, borderColor: "#384666", minWidth: 520, alignItems: "center" },
+  languageGrid: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12, width: 520 },
+  languageChoice: { width: 240, minHeight: 64, borderRadius: 12, backgroundColor: "#202b49", alignItems: "center", justifyContent: "center" },
+  playingBadge: { alignSelf: "flex-start", marginTop: 8, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999, overflow: "hidden", backgroundColor: "#1f9d55", color: "#ffffff", fontWeight: "800", fontSize: 12 },
+  playerRail: { position: "absolute", left: 12, top: 120, zIndex: 4 },
+  posterCard: { flex: 1, minHeight: 220, margin: 6, backgroundColor: "#141c34", borderRadius: 12, padding: 10, borderWidth: 2, borderColor: "transparent" },
+  loadingOverlay: { position: "absolute", top: 0, right: 0, bottom: 0, left: 0, backgroundColor: "rgba(8,11,24,0.78)", alignItems: "center", justifyContent: "center", zIndex: 20 },
+  hiddenChrome: { display: "none" },
   homeLicence: { color: "#59d5e6", fontSize: 16, fontWeight: "800", marginTop: 8 },
   homeTiles: { flexDirection: "row", gap: 18, marginVertical: 28 },
   homeTile: { width: 210, height: 160, borderRadius: 18, borderWidth: 1, borderColor: "#ffffff38", backgroundColor: "#10182c", alignItems: "center", justifyContent: "center" },
+  homeTileIcon: { color: "#ffffff", fontSize: 36, marginBottom: 8 },
   homeTileText: { color: "#ffffff", fontSize: 24, fontWeight: "800" },
   playlistCircle: { width: 180, height: 180, borderRadius: 90, borderWidth: 1, borderColor: "#ffffff8c", alignItems: "center", justifyContent: "center" },
   railButton: { width: 48, height: 48, borderRadius: 24, marginBottom: 8, alignItems: "center", justifyContent: "center", backgroundColor: "#171f38" },

@@ -223,4 +223,11 @@ class M3uParserCommonTest {
         assertEquals(2, M3uParser.parse(content.lineSequence(), maximumEntries = 2).size)
     }
 
+    @Test
+    fun emptyAndMalformedPlaylistsProduceNoChannels() {
+        assertEquals(0, M3uParser.parse("").size)
+        assertEquals(0, M3uParser.parse("not a playlist").size)
+        assertEquals(0, M3uParser.parse("#EXTM3U\n#EXTINF:-1,Broken").size)
+    }
+
 }

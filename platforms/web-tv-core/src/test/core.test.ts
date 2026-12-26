@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { CategoryFilter, prefixCode } from "../category-filter.js";
 import { parseM3u, stableJavaHashHex } from "../m3u-parser.js";
-import { buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
+import { buildXtreamAccountUrl, buildXtreamApiUrl, buildXtreamStreamUrl } from "../xtream-urls.js";
 import { parseXtreamSeriesEpisodes } from "../xtream-series.js";
 import { parseXmltvNowNext, parseXmltvSchedule, parseXmltvTimestamp } from "../xmltv.js";
 import { parseXtreamAccountStatus, xtreamAccountError } from "../xtream-account.js";
@@ -497,6 +497,20 @@ test("UI language packs fall back to English and interpolate counts", () => {
   assert.equal(uiText("de", "installedAppOnlyTv"), "DRIFT ist nur als installierte TV- oder Geräte-App verfügbar.");
   assert.equal(uiText("el", "webosPlaybackFailed"), "Ο αναπαραγωγέας της τηλεόρασης LG δεν μπόρεσε να αναπαραγάγει αυτή τη ροή.");
   assert.equal(uiText("fr", "playlistFallback"), "Liste");
+});
+
+test("M3U parser returns no channels for empty or malformed bodies", () => {
+  assert.deepEqual(parseM3u(""), []);
+  assert.deepEqual(parseM3u("not a playlist"), []);
+  assert.deepEqual(parseM3u("#EXTM3U\n#EXTINF:-1,Broken\n"), []);
+});
+
+test("Xtream URL builders accept HTTP and HTTPS provider hosts", () => {
+  const http = buildXtreamAccountUrl({ host: "http://provider.example:8080", username: "user", password: "pass" });
+  const https = buildXtreamAccountUrl({ host: "https://provider.example", username: "user", password: "pass" });
+  assert.equal(http.protocol, "http:");
+  assert.equal(https.protocol, "https:");
+  assert.equal(http.pathname, "/player_api.php");
 });
 
 test("Xtream account parser rejects unauthenticated and expired providers", () => {

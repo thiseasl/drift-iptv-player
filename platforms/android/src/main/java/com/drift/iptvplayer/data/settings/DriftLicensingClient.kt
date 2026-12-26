@@ -23,8 +23,8 @@ data class DriftPairingLink(
 
 /**
  * Registers this app installation with DRIFT's entitlement service.
- * The installation UUID is app-generated and stored locally. No network MAC, serial,
- * advertising identifier or other hardware identifier is read or transmitted.
+ * The installation UUID is app-generated and stored locally. Licensing does not
+ * transmit a MAC, serial, advertising identifier or other hardware identifier.
  */
 class DriftLicensingClient(context: Context) {
     private val appContext = context.applicationContext
@@ -48,6 +48,15 @@ class DriftLicensingClient(context: Context) {
         val created = UUID.randomUUID().toString()
         preferences.edit().putString(KEY_INSTALLATION_ID, created).apply()
         return created
+    }
+
+    /**
+     * Stable seed for the on-screen app MAC when the OS hides the hardware MAC.
+     * Prefers the registered Device ID; otherwise uses the local installation UUID.
+     */
+    fun localDeviceSeed(): String {
+        cachedDevice?.activationCode?.takeIf { it.isNotBlank() }?.let { return it }
+        return installationId()
     }
 
     private fun request(

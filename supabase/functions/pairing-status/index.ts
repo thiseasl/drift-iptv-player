@@ -1,3 +1,5 @@
+import { type Grant, resolveActiveGrant } from "../_shared/entitlements.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
@@ -57,7 +59,9 @@ Deno.serve(async (request: Request) => {
   if (!session) {
     return json(404, { error: "pairing_session_not_found" });
   }
-  if (Date.parse(session.expires_at) <= Date.now()) {
+  // A redeemed checkout may finish after the ten-minute pairing window.
+  // Keep status readable for that paid session; unused expired tokens stay closed.
+  if (!session.redeemed_at && Date.parse(session.expires_at) <= Date.now()) {
     return json(410, { error: "pairing_session_expired" });
   }
 
@@ -80,7 +84,7 @@ Deno.serve(async (request: Request) => {
   const grantsUrl = new URL("/rest/v1/drift_entitlement_grants", supabaseUrl);
   grantsUrl.searchParams.set(
     "select",
-    "entitlement_type,status,expires_at,revoked_at",
+    "entitlement_type,status,source_store,product_key,starts_at,expires_at,verified_at,revoked_at",
   );
   grantsUrl.searchParams.set("device_id", `eq.${session.device_id}`);
   grantsUrl.searchParams.set("source_store", "eq.website");
@@ -91,19 +95,11 @@ Deno.serve(async (request: Request) => {
   if (!grantsResponse.ok) {
     return json(503, { error: "entitlement_lookup_failed" });
   }
-  const grants = await grantsResponse.json() as Array<{
-    entitlement_type: string;
-    status: string;
-    expires_at: string | null;
-    revoked_at: string | null;
-  }>;
-  const active = grants.some((g) =>
-    ["active", "grace_period", "billing_retry"].includes(g.status) &&
-    g.revoked_at === null &&
-    (g.expires_at === null || Date.parse(g.expires_at) > Date.now())
-  );
+  const grants = await grantsResponse.json() as Grant[];
+  const selected = resolveActiveGrant(grants, Date.now());
   return json(200, {
-    active,
-    expiresAt: grants.find((g) => g.status === "active")?.expires_at ?? null,
+    active: selected !== null,
+    expiresAt: selected?.expires_at ?? null,
+    entitlementType: selected?.entitlement_type ?? null,
   });
 });

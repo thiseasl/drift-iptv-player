@@ -9,10 +9,21 @@
   const plans = document.getElementById("plans");
   const success = document.getElementById("success");
   const deviceLabel = document.getElementById("device-label");
+  const deviceSummary = document.getElementById("device-summary");
+  const deviceMacInput = document.getElementById("device-mac");
+  const deviceMacDisplay = document.getElementById("device-mac-display");
   const error = document.getElementById("error");
   const status = document.getElementById("activation-status");
+  const identity = window.DriftDeviceIdentity;
+  const deviceIdPattern = /^DRFT-[A-F0-9]{4}(?:-[A-F0-9]{4}){5}$/;
+  const macStorageKey = "drift.activation.mac";
   let pairingToken = new URLSearchParams(location.search).get("token") || "";
   let pollHandle = null;
+  let currentMac = "";
+
+  if (!deviceForm || !deviceEntry || !plans || !success || !checkoutDisabled || !deviceLabel || !deviceSummary || !deviceMacInput || !deviceMacDisplay || !error || !status || !identity) {
+    return;
+  }
 
   function showError(message) {
     error.textContent = message;
@@ -25,17 +36,51 @@
   async function callFunction(name, payload) {
     return window.DriftActivationApi.callFunction(root, anonKey, name, payload);
   }
-  function setDevice(deviceId) {
+  function rememberPairingToken(token) {
+    pairingToken = token;
+    const next = new URL(location.href);
+    next.searchParams.set("token", token);
+    history.replaceState({}, "", next.pathname + next.search + next.hash);
+  }
+  function rememberedMac() {
+    const fromQuery = identity.normalizeMac(new URLSearchParams(location.search).get("mac") || "");
+    if (identity.isRealMac(fromQuery)) return fromQuery;
+    const fromInput = identity.normalizeMac(deviceMacInput.value);
+    if (identity.isRealMac(fromInput)) return fromInput;
+    try {
+      const stored = identity.normalizeMac(sessionStorage.getItem(macStorageKey) || "");
+      if (identity.isRealMac(stored)) return stored;
+    } catch {
+      // Ignore storage access errors; the form still requires a typed MAC.
+    }
+    return currentMac;
+  }
+  function rememberMac(mac) {
+    currentMac = mac;
+    deviceMacInput.value = mac;
+    try {
+      sessionStorage.setItem(macStorageKey, mac);
+    } catch {
+      // Display still works for this page load.
+    }
+  }
+  function showDeviceSummary(deviceId) {
+    const mac = rememberedMac();
     deviceLabel.textContent = deviceId;
+    deviceMacDisplay.textContent = mac ? "MAC " + mac : "MAC not provided";
+    deviceSummary.hidden = false;
+  }
+  function setDevice(deviceId) {
+    showDeviceSummary(deviceId);
     deviceEntry.hidden = true;
     plans.hidden = !websiteCheckoutEnabled;
     checkoutDisabled.hidden = websiteCheckoutEnabled;
   }
   async function startByDeviceId(deviceId) {
     const result = await callFunction("pairing-start", { deviceId });
-    pairingToken = result.token || new URL(result.activationUrl).searchParams.get("token");
-    if (!pairingToken) throw new Error("The activation service did not return a pairing token.");
-    history.replaceState({}, "", "/activate?token=" + encodeURIComponent(pairingToken));
+    const token = result.token || (result.activationUrl ? new URL(result.activationUrl).searchParams.get("token") : "");
+    if (!token) throw new Error("The activation service did not return a pairing token.");
+    rememberPairingToken(token);
     setDevice(result.deviceId);
     await loadPairing();
   }
@@ -74,6 +119,10 @@
   }
   async function beginCheckout(productKey, button) {
     clearError();
+    if (!websiteCheckoutEnabled) {
+      showError("Website purchases are not enabled for this DRIFT distribution.");
+      return;
+    }
     button.disabled = true;
     button.textContent = "Connecting to secure checkout…";
     try {
@@ -111,13 +160,13 @@
           "This activation link has expired. Enter the DRIFT Device ID again to create a fresh link; you can also refresh the licence in the app.",
         );
         deviceEntry.hidden = false;
+        deviceSummary.hidden = true;
         plans.hidden = true;
         success.hidden = true;
       }
       // A temporary network error does not imply a failed purchase.
     }
   }
-
 
   document.getElementById("manage-subscription-plans").addEventListener("click", async event => {
     const button = event.currentTarget;
@@ -154,6 +203,17 @@
     clearError();
     const button = document.getElementById("connect-device");
     const deviceId = document.getElementById("device-id").value.trim().toUpperCase();
+    if (!deviceIdPattern.test(deviceId)) {
+      showError("Enter the DRIFT Device ID shown in the app.");
+      return;
+    }
+    const macMessage = identity.macError(deviceMacInput.value) || (identity.isRealMac(deviceMacInput.value) ? "" : "Enter the MAC shown by the device or app, in xx:xx:xx:xx:xx:xx format.");
+    if (macMessage) {
+      showError(macMessage);
+      return;
+    }
+    rememberMac(identity.normalizeMac(deviceMacInput.value));
+    showDeviceSummary(deviceId);
     button.disabled = true;
     button.textContent = "Checking device…";
     try {
@@ -162,7 +222,7 @@
       showError(reason instanceof Error ? reason.message : "Device could not be found.");
     } finally {
       button.disabled = false;
-      button.textContent = "Continue";
+      button.textContent = "Next";
     }
   });
   document.querySelectorAll("[data-product]").forEach(button => {
@@ -176,13 +236,24 @@
     if (pairingToken) {
       void pollActivation();
       pollHandle = setInterval(pollActivation, 4000);
+    } else {
+      showError("This payment return is missing its activation token. Refresh the licence in the DRIFT app.");
     }
   } else if (pairingToken) {
     deviceEntry.hidden = true;
     void loadPairing().catch(reason => {
       showError(reason instanceof Error ? reason.message : "This activation link is invalid or expired.");
       deviceEntry.hidden = false;
+      deviceSummary.hidden = true;
       plans.hidden = true;
     });
+  }
+
+  const presetMac = identity.normalizeMac(new URLSearchParams(location.search).get("mac") || "");
+  if (identity.isRealMac(presetMac)) {
+    rememberMac(presetMac);
+  } else {
+    const storedMac = rememberedMac();
+    if (storedMac) deviceMacInput.value = storedMac;
   }
 })();

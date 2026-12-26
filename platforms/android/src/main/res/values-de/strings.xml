@@ -449,7 +449,10 @@
     <string name="premium_registration_failed">Die DRIFT-Geräteregistrierung ist fehlgeschlagen.</string>
     <string name="premium_trial_body">Die kostenlose siebentägige Testphase beginnt bei der ersten Registrierung dieses Geräts. Es werden keine Zahlungsdaten erfasst und sie verlängert sich nicht automatisch. Premium schaltet nur die DRIFT-Player-Software frei; Playlists, Sender oder Streaming-Inhalte sind nicht enthalten.</string>
     <string name="premium_device_id">DRIFT-Geräte-ID: %1$s</string>
+    <string name="premium_mac">Your MAC: %1$s</string>
     <string name="premium_generated_id">Dies ist eine von DRIFT erzeugte Kennung, nicht Ihre WLAN- oder Ethernet-MAC-Adresse.</string>
+    <string name="premium_copy_mac">MAC kopieren</string>
+    <string name="premium_mac_copied">MAC kopiert.</string>
     <string name="premium_bound">Jeder Kauf ist dauerhaft an diese Installation gebunden. Er kann nicht auf ein Ersatzgerät übertragen werden.</string>
     <string name="premium_copy_id">ID kopieren</string>
     <string name="premium_copied">DRIFT-Geräte-ID kopiert.</string>

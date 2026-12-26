@@ -14,21 +14,22 @@
 
 The app must show the exact configured website host beside the QR code and provide a selectable/copyable URL fallback. Never render a QR code for an unset, malformed, non-HTTPS, or untrusted host.
 
-## Device identifier: do not use a hardware MAC address as the licence key
+## Device identifier: Device ID remains the licence key; show a MAC on the website
 
-A hardware MAC address is not a portable or dependable identifier for DRIFT. Modern operating systems restrict access to Wi-Fi/Ethernet MAC addresses; some expose randomized network addresses; devices can have separate Wi-Fi and Ethernet MACs; and some TV platforms do not expose a MAC address to third-party apps at all. MAC addresses can also change when network hardware or settings change and are sensitive persistent identifiers.
+A hardware MAC address is not a portable or dependable licence key for DRIFT. Modern operating systems restrict access to Wi-Fi/Ethernet MAC addresses; some expose randomized network addresses; devices can have separate Wi-Fi and Ethernet MACs; and some TV platforms do not expose a MAC address to third-party apps at all. MAC addresses can also change when network hardware or settings change and are sensitive persistent identifiers.
 
-**Use a DRIFT-generated, installation-bound device activation ID on every platform.** When the licensing flow first initializes, generate a cryptographically random identifier, persist it in platform-appropriate app storage, and register it with the backend. Display the resulting device ID in Settings → Device / Activation and on the Premium screen, with a Copy action where supported. The website or QR pairing flow binds the purchase permanently to that device record. The backend, not the client, maps the ID to the internal device record. This implementation deliberately does not collect or derive identity from hardware MAC addresses, serial numbers, advertising IDs or IMEIs. Never describe the generated identifier as a hardware MAC address.
+**Use a DRIFT-generated, installation-bound device activation ID on every platform.** When the licensing flow first initializes, generate a cryptographically random identifier, persist it in platform-appropriate app storage, and register it with the backend. Display the resulting device ID in Settings → Device / Activation and on the Premium screen, with a Copy action where supported. Also display a MAC in `xx:xx:xx:xx:xx:xx` format: the hardware MAC when the platform provides one, otherwise a stable app MAC persisted for that installation. The website or QR pairing flow binds the purchase permanently to the Device ID record. The backend, not the client, maps the ID to the internal device record. Never describe the generated Device ID as a hardware MAC address. Never generate a MAC on the website.
 
 Requirements:
 - Never derive the activation ID from a MAC address, serial number, advertising ID, IMEI or other hardware identifier.
-- Do not display or transmit a MAC address as the primary activation identifier.
+- The displayed Device ID is the permanent licence-binding identifier. A MAC may be shown and entered for playlist association and device confirmation, but it is not the licence key.
+- Website activation and upload accept and display a MAC in `xx:xx:xx:xx:xx:xx` format, including a stable app MAC when the hardware MAC is hidden. Reject obvious placeholders such as `02:00:00:00:00:00`.
+- The website must not invent or generate a MAC. The customer enters the value shown by the device or app.
 - The displayed device ID is the permanent licence-binding identifier. A separate QR/pairing token may be short-lived and rotated, but doing so must never change the device ID or licence binding.
 - A paid licence is permanently bound to the first device record activated with it. It is non-transferable and cannot be moved, reset, replaced, or reissued for another device, including after a TV/phone/computer replacement, app uninstall, factory reset, or loss of local app data.
 - Do not provide customer-facing device replacement, licence transfer, or device reset controls. Support must not silently transfer an activated licence to another device.
 - A customer buying another device must purchase another licence for that device. Enforce this rule server-side, not only in the UI.
-- If a platform exposes a MAC address through an approved API, it may be shown only as optional diagnostic information where lawful and disclosed; it must not be required for activation or used as the licence key.
-- Explain to customers: “Enter this DRIFT Device ID on the website” rather than “Enter your TV MAC address.”
+- Explain to customers: enter the DRIFT Device ID and the MAC shown by the app. The licence stays bound to the Device ID.
 
 ## What customers should see before scanning
 
@@ -98,10 +99,10 @@ Prices above retain the approved commercial baseline. The website must display t
 
 The current implementation branch includes:
 
-- Supabase schema and migrations for permanent DRIFT Device IDs, one-time seven-day trial grants, per-device website purchases, pairing sessions, terminal refund/dispute state, Stripe event ordering, full platform registry and rate-limited manual activation-code lookups.
+- Supabase schema and migrations for permanent DRIFT Device IDs, one-time seven-day / 168-hour trial grants, per-device website purchases, pairing sessions, terminal refund/dispute state, Stripe event ordering, full platform registry and rate-limited manual activation-code lookups.
 - Authenticated device registration and device-scoped entitlement snapshots.
 - Ten-minute QR pairing sessions, manual Device ID activation, pairing inspection/status, Stripe-hosted checkout, signed webhook verification, refund/dispute reconciliation and hosted yearly subscription management.
-- Server-side Stripe price validation for EUR 9.99/year recurring and EUR 24.99 one-time lifetime, plus automatic tax and tax-ID collection.
+- Server-side Stripe price validation for EUR 9.99/year recurring and EUR 24.99 one-time lifetime, plus automatic tax and tax-ID collection. Checkout, webhooks and billing-portal calls reject live-mode Stripe keys and objects.
 - Static website activation, checkout hand-off, customer policy draft pages and deployment instructions.
 - Client activation surfaces and local QR generation for Android, iOS/iPadOS, macOS, tvOS, Windows WebView2, Roku, Vega and the shared browser-TV family (Tizen, webOS, VIDAA, Whale and Titan).
 
@@ -116,7 +117,7 @@ The current implementation branch includes:
 
 ### Still required before public sales
 
-Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The seven-day trial is issued on first successful device registration and does not auto-renew. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
+Production Supabase project configuration, anonymous sign-in enablement, official HTTPS website domain, Stripe TEST account and price IDs, Stripe Tax registrations, Billing Portal configuration, verified webhook endpoint, reviewed legal pages and support contact, and end-to-end testing on physical devices remain outstanding. The seven-day / 168-hour trial is issued on first successful device registration and does not auto-renew. The legal pages currently contain explicit draft placeholders. Do not enable payments until those gates are completed.
 
 ### App-store distribution policy gate
 

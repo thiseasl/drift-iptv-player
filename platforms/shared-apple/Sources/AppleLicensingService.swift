@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 final class AppleLicensingService: ObservableObject {
     @Published private(set) var deviceCode = DriftUILanguage.text("licensingUnregistered")
+    @Published private(set) var appMAC = ""
     @Published private(set) var status = DriftUILanguage.text("licensingConnect")
     @Published private(set) var activationURL: URL?
     @Published private(set) var qrImage: CGImage?
@@ -21,6 +22,7 @@ final class AppleLicensingService: ObservableObject {
 
     init(platform: String) {
         self.platform = platform
+        persistAppMAC()
     }
 
     var isConfigured: Bool {
@@ -29,9 +31,33 @@ final class AppleLicensingService: ObservableObject {
             !anonKey.isEmpty
     }
 
+    func persistAppMAC() {
+        if let saved = AppleLicensingKeychain.load(DriftDeviceIdentity.keychainAccount),
+           DriftDeviceIdentity.isMACAddress(saved) {
+            appMAC = saved
+            return
+        }
+        if deviceCode.hasPrefix("DRFT-") {
+            let mac = DriftDeviceIdentity.macAddress(from: deviceCode)
+            _ = AppleLicensingKeychain.save(mac, account: DriftDeviceIdentity.keychainAccount)
+            appMAC = mac
+            return
+        }
+        let installationID = AppleLicensingKeychain.load("drift-installation-id")
+            ?? UUID().uuidString.lowercased()
+        if AppleLicensingKeychain.load("drift-installation-id") == nil {
+            _ = AppleLicensingKeychain.save(installationID, account: "drift-installation-id")
+        }
+        let mac = DriftDeviceIdentity.macAddress(from: installationID)
+        _ = AppleLicensingKeychain.save(mac, account: DriftDeviceIdentity.keychainAccount)
+        appMAC = mac
+    }
+
     func register() async {
+        persistAppMAC()
         guard isConfigured else {
             status = DriftUILanguage.text("licensingUnconfigured")
+            persistAppMAC()
             return
         }
         isBusy = true
@@ -61,8 +87,13 @@ final class AppleLicensingService: ObservableObject {
             }
             databaseDeviceID = id
             deviceCode = code
+            persistAppMAC()
             status = try await entitlementStatus(session: session, deviceID: id)
         } catch {
+            persistAppMAC()
+            if DriftDeviceIdentity.isMACAddress(appMAC) {
+                _ = AppleLicensingKeychain.save(appMAC, account: DriftDeviceIdentity.keychainAccount)
+            }
             status = error.localizedDescription
         }
     }
@@ -129,20 +160,21 @@ final class AppleLicensingService: ObservableObject {
     }
 
     private func authSession() async throws -> String {
-        if let saved = AppleLicensingKeychain.load("drift-auth-session"),
-           let data = saved.data(using: .utf8),
-           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-           let refreshToken = object["refresh_token"] as? String {
-            do {
-                let refreshed = try await post(
-                    "/auth/v1/token?grant_type=refresh_token",
-                    body: ["refresh_token": refreshToken],
-                    isAuthRoute: true
-                )
-                return try persistSession(refreshed)
-            } catch {
-                AppleLicensingKeychain.delete("drift-auth-session")
+        if let saved = AppleLicensingKeychain.load("drift-auth-session") {
+            guard let data = saved.data(using: .utf8),
+                  let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let refreshToken = object["refresh_token"] as? String,
+                  !refreshToken.isEmpty else {
+                throw AppleLicensingError.savedSessionUnreadable
             }
+            // A failed refresh must not create a replacement anonymous identity.
+            // The paid licence is bound to the existing device account.
+            let refreshed = try await post(
+                "/auth/v1/token?grant_type=refresh_token",
+                body: ["refresh_token": refreshToken],
+                isAuthRoute: true
+            )
+            return try persistSession(refreshed)
         }
         let created = try await post(
             "/auth/v1/signup",
@@ -248,21 +280,13 @@ private enum AppleLicensingKeychain {
         #endif
         return SecItemAdd(item as CFDictionary, nil) == errSecSuccess
     }
-
-    static func delete(_ account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        SecItemDelete(query as CFDictionary)
-    }
 }
 
 private enum AppleLicensingError: LocalizedError {
     case invalidResponse
     case invalidConfiguration
     case secureStorageUnavailable
+    case savedSessionUnreadable
     case server(String)
 
     var errorDescription: String? {
@@ -273,6 +297,8 @@ private enum AppleLicensingError: LocalizedError {
             return DriftUILanguage.text("licensingInvalidUrl")
         case .secureStorageUnavailable:
             return DriftUILanguage.text("licensingSecureFailed")
+        case .savedSessionUnreadable:
+            return "The saved DRIFT licensing session is unreadable. Do not reinstall the app; contact DRIFT support to protect your device licence."
         case .server(let message):
             return message
         }
@@ -292,17 +318,23 @@ struct ApplePremiumActivationView: View {
             ScrollView {
                 VStack(spacing: 18) {
                     Text(DriftUILanguage.text("premiumTitle")).font(.largeTitle.bold())
-                    Text(DriftUILanguage.text("premiumBody"))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                     Text(DriftUILanguage.text("deviceId")).font(.headline)
                     Text(licensing.deviceCode)
                         .font(.system(.title2, design: .monospaced).bold())
                         #if !os(tvOS)
                         .textSelection(.enabled)
                         #endif
+                    Text("MAC: \(licensing.appMAC)")
+                        .font(.headline)
+                    Text(DriftDeviceIdentity.hardwareUnavailableDetail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     Text(DriftUILanguage.text("generatedId"))
                         .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Text(DriftUILanguage.text("premiumBody"))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     if let image = licensing.qrImage {

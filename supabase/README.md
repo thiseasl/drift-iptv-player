@@ -26,7 +26,7 @@ Supabase provides managed PostgreSQL, Auth, row-level security and Edge Function
 1. Create a Supabase project and install the Supabase CLI.
 2. Link the project and apply migrations with `supabase db push`.
 3. Set `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` and the verified first-party `DRIFT_WEBSITE_URL` for Edge Functions. Keep `DRIFT_WEBSITE_CHECKOUT_ENABLED` unset or `false` until storefront policy, legal and end-to-end release gates are approved; set it to `true` only when authorised to enable sales.
-4. Apply all migrations, including `20261218000600_drift_device_free_trial.sql` (after the pairing rate-limit migration).
+4. Apply all migrations, including `20261218000600_drift_device_free_trial.sql` and `20261226000100_trial_168_hours.sql`.
 5. Deploy `device-register`, `pairing-create` and `entitlement-snapshot`.
 6. Call `device-register` with an authenticated Supabase access token; retain the returned `device.id` for API calls and display `device.deviceId` to the customer.
 7. Call `pairing-create` with `{ "deviceId": "<device.id>" }` to create a ten-minute HTTPS activation URL for the QR code. The function refuses to run without a valid HTTPS `DRIFT_WEBSITE_URL`.
@@ -35,11 +35,11 @@ Do not put the service-role key in any client app, repository secret exposed to 
 
 ## Still required before production sales
 
-The repository now includes the website activation page, Stripe-hosted checkout, signed webhook handling, pairing inspection/status, billing-portal handoff, device-scoped entitlement grants, and one-time seven-day trial issuance. Production domain configuration, Supabase secrets, Stripe account/price IDs, tax registrations, Billing Portal setup, legal/support details, and end-to-end test-mode validation remain outstanding. Do not enable public sales until those are completed.
+The repository now includes the website activation page, Stripe-hosted checkout, signed webhook handling, pairing inspection/status, billing-portal handoff, device-scoped entitlement grants, and one-time 168-hour trial issuance. Checkout functions accept Stripe TEST-mode keys only. Production domain configuration, Supabase secrets, Stripe TEST account/price IDs, tax registrations, Billing Portal setup, legal/support details, and end-to-end test-mode validation remain outstanding. Do not enable public sales until those are completed.
 
 ## Deliberately not enabled yet
 
-Website checkout is implemented but remains unavailable until production secrets and the official HTTPS domain are configured. The seven-day free trial is issued once per device record by the trusted backend; it does not collect payment details and does not automatically convert to a paid subscription. Because DRIFT does not use hardware MAC addresses, reinstall/data-reset resistance depends on each platform's persistent installation storage. Do not claim hardware-level device attestation. Production purchase buttons must remain disabled until the domain, legal pages, Stripe test-mode webhook paths and physical-device acceptance tests pass.
+Website checkout is implemented but remains unavailable until TEST-mode secrets and the official HTTPS domain are configured. The seven-day / 168-hour free trial is issued once per device record by the trusted backend; it does not collect payment details and does not automatically convert to a paid subscription. A verified paid grant outranks an active trial. Because DRIFT does not use hardware MAC addresses, reinstall/data-reset resistance depends on each platform's persistent installation storage. Do not claim hardware-level device attestation. Production purchase buttons must remain disabled until the domain, legal pages, Stripe test-mode webhook paths and physical-device acceptance tests pass.
 
 The displayed DRIFT Device ID is a DRIFT-generated 96-bit random identifier formatted in grouped hexadecimal characters; it is not a hardware MAC address. A real MAC is not available consistently to third-party apps across phones, computers and Smart TVs. Each registered installation receives a persistent identifier; paid entitlements are permanently bound to that device record. Reinstall, factory reset, lost identity, or a new physical device does not transfer a licence. The backend refuses activation on a different device.
 

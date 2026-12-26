@@ -17,6 +17,7 @@ final class IOSLicensingService: ObservableObject {
     }()
 
     @Published private(set) var deviceCode = DriftUILanguage.text("licensingUnregistered")
+    @Published private(set) var appMAC = ""
     @Published private(set) var status = DriftUILanguage.text("licensingConnect")
     @Published private(set) var activationURL: URL?
     @Published private(set) var qrImage: CGImage?
@@ -32,15 +33,43 @@ final class IOSLicensingService: ObservableObject {
         .trimmingCharacters(in: CharacterSet(charactersIn: "/"))
     private let anonKey = Bundle.main.object(forInfoDictionaryKey: "DRIFT_SUPABASE_ANON_KEY") as? String ?? ""
 
+    init() {
+        persistAppMAC()
+    }
+
     var isConfigured: Bool {
         baseURL.hasPrefix("https://") &&
             !baseURL.contains("YOUR_PROJECT_REF") &&
             !anonKey.isEmpty
     }
 
+    func persistAppMAC() {
+        if let saved = KeychainStore.load(account: DriftDeviceIdentity.keychainAccount),
+           DriftDeviceIdentity.isMACAddress(saved) {
+            appMAC = saved
+            return
+        }
+        if deviceCode.hasPrefix("DRFT-") {
+            let mac = DriftDeviceIdentity.macAddress(from: deviceCode)
+            _ = KeychainStore.save(mac, account: DriftDeviceIdentity.keychainAccount)
+            appMAC = mac
+            return
+        }
+        let installationID = KeychainStore.load(account: "drift-installation-id")
+            ?? UUID().uuidString.lowercased()
+        if KeychainStore.load(account: "drift-installation-id") == nil {
+            _ = KeychainStore.save(installationID, account: "drift-installation-id")
+        }
+        let mac = DriftDeviceIdentity.macAddress(from: installationID)
+        _ = KeychainStore.save(mac, account: DriftDeviceIdentity.keychainAccount)
+        appMAC = mac
+    }
+
     func register() async {
+        persistAppMAC()
         guard isConfigured else {
             status = DriftUILanguage.text("licensingUnconfigured")
+            persistAppMAC()
             return
         }
         isBusy = true
@@ -71,8 +100,13 @@ final class IOSLicensingService: ObservableObject {
             }
             databaseDeviceID = id
             deviceCode = code
+            persistAppMAC()
             status = try await entitlementStatus(session: session, deviceID: id)
         } catch {
+            persistAppMAC()
+            if DriftDeviceIdentity.isMACAddress(appMAC) {
+                _ = KeychainStore.save(appMAC, account: DriftDeviceIdentity.keychainAccount)
+            }
             status = error.localizedDescription
         }
     }
@@ -257,17 +291,23 @@ struct IOSPremiumActivationView: View {
                 VStack(spacing: 18) {
                     Text(DriftUILanguage.text("premiumTitle"))
                         .font(.largeTitle.bold())
-                    Text(DriftUILanguage.text("premiumBody"))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                     Text(DriftUILanguage.text("deviceId"))
                         .font(.headline)
                     Text(licensing.deviceCode)
                         .font(.system(.title2, design: .monospaced).bold())
                         .textSelection(.enabled)
                         .accessibilityIdentifier("premium.device-id")
+                    Text("MAC: \(licensing.appMAC)")
+                        .font(.headline)
+                    Text(DriftDeviceIdentity.hardwareUnavailableDetail)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                     Text(DriftUILanguage.text("generatedId"))
                         .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Text(DriftUILanguage.text("premiumBody"))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Button(DriftUILanguage.text("copyDeviceId")) {

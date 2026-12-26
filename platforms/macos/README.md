@@ -16,7 +16,7 @@ The shared Kotlin module now declares both `macosX64` (Intel) and `macosArm64` (
 
 ## DRIFT device licensing
 
-The macOS client includes a Premium activation sheet backed by Keychain-stored anonymous Supabase authentication and a device-only installation UUID. It displays the generated DRIFT Device ID, produces a local QR code using Core Image, and refreshes the device-scoped entitlement. No hardware MAC address is collected. Set `DRIFT_SUPABASE_URL` and `DRIFT_SUPABASE_ANON_KEY` in the Xcode build environment and enable anonymous sign-ins in Supabase Auth.
+The macOS client includes a Premium activation sheet backed by Keychain-stored anonymous Supabase authentication and a device-only installation UUID. It displays the generated DRIFT Device ID, produces a local QR code using Core Image, and refreshes the device-scoped entitlement. Setup, the home footer, and Information also show a MAC address: the primary interface MAC when macOS provides it, otherwise a stable Keychain-persisted app MAC derived once from the Device ID. Set `DRIFT_SUPABASE_URL` and `DRIFT_SUPABASE_ANON_KEY` in the Xcode build environment and enable anonymous sign-ins in Supabase Auth.
 
 ## Not yet release-ready
 

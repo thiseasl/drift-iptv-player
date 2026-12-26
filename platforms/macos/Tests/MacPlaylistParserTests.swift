@@ -55,6 +55,20 @@ final class MacPlaylistParserTests: XCTestCase {
         }
     }
 
+    func testAcceptsHTTPAndHTTPSPlaylistStreams() throws {
+        let playlist = """
+        #EXTM3U url-tvg="http://guide.example/xmltv.xml"
+        #EXTINF:-1 tvg-id="http.news",HTTP News
+        http://stream.example/live/news.m3u8
+        #EXTINF:-1,HTTPS Movie
+        https://stream.example/movie/1.mp4
+        """
+        let parsed = try MacPlaylistParser.parse(playlist)
+        XCTAssertEqual(parsed.epgURL?.scheme, "http")
+        XCTAssertEqual(parsed.entries.map(\.streamURL.scheme), ["http", "https"])
+        XCTAssertEqual(parsed.entries.map(\.kind), [.live, .movie])
+    }
+
     func testEmptyAndFullyInvalidPlaylistsFailCleanly() {
         XCTAssertThrowsError(try MacPlaylistParser.parse("#EXTM3U\n")) { error in
             XCTAssertEqual(error as? MacPlaylistError, .emptyPlaylist)

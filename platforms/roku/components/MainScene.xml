@@ -138,24 +138,47 @@
             height="50"
             hintText="Filter by category" />
 
+        <Group id="catalogueChrome" visible="false">
+            <Button id="railHomeButton" translation="[18,180]" minWidth="64" text="⌂" />
+            <Button id="railLiveButton" translation="[18,250]" minWidth="64" text="▶" />
+            <Button id="railMoviesButton" translation="[18,320]" minWidth="64" text="▣" />
+            <Button id="railSeriesButton" translation="[18,390]" minWidth="64" text="▤" />
+            <Button id="railFavButton" translation="[18,460]" minWidth="64" text="♥" />
+            <Button id="railSearchButton" translation="[18,530]" minWidth="64" text="⌕" />
+            <Button id="railReloadButton" translation="[18,600]" minWidth="64" text="↻" />
+            <Button id="railSettingsButton" translation="[18,670]" minWidth="64" text="⚙" />
+            <Button id="railInfoButton" translation="[18,740]" minWidth="64" text="i" />
+            <Button id="railPowerButton" translation="[18,810]" minWidth="64" text="⏻" />
+        </Group>
+
         <LabelList
             id="categoryList"
-            translation="[40,180]"
-            itemSize="[360,64]"
+            translation="[100,180]"
+            itemSize="[340,64]"
             numRows="10"
             visible="false" />
 
         <LabelList
             id="channelList"
-            translation="[420,180]"
-            itemSize="[760,64]"
+            translation="[460,180]"
+            itemSize="[700,64]"
             numRows="10"
             visible="true" />
 
         <Label
+            id="previewPlaying"
+            translation="[1190,150]"
+            width="200"
+            height="28"
+            text="PLAYING"
+            color="0x1F9D55FF"
+            font="font:SmallBoldSystemFont"
+            visible="false" />
+
+        <Label
             id="previewTitle"
-            translation="[1210,180]"
-            width="660"
+            translation="[1190,180]"
+            width="680"
             height="48"
             text="Select a channel"
             color="0xFFFFFFFF"
@@ -163,12 +186,34 @@
 
         <Label
             id="previewGroup"
-            translation="[1210,230]"
-            width="660"
+            translation="[1190,230]"
+            width="680"
             height="36"
             text=""
             color="0x9DA8C6FF"
             font="font:SmallSystemFont" />
+
+        <Label
+            id="previewNow"
+            translation="[1190,280]"
+            width="680"
+            height="70"
+            text=""
+            color="0x081018FF"
+            font="font:SmallBoldSystemFont" />
+
+        <Label
+            id="previewNext"
+            translation="[1190,360]"
+            width="680"
+            height="50"
+            text=""
+            color="0x9DA8C6FF"
+            font="font:SmallSystemFont" />
+
+        <Button id="previewMiniButton" translation="[1190,720]" minWidth="200" text="Mini player" visible="false" />
+        <Button id="previewEnlargeButton" translation="[1410,720]" minWidth="180" text="Enlarge" visible="false" />
+        <Button id="previewBackButton" translation="[1610,720]" minWidth="200" text="Back / Menu" visible="false" />
 
         <Label
             id="epgNow"
@@ -321,17 +366,25 @@
             <Rectangle width="1920" height="1080" color="0x080B18FF" />
             <Label translation="[0,80]" width="1920" height="70" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
             <Label id="homeListLabel" translation="[0,170]" width="1920" height="40" text="Current playlist: DRIFT" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
+            <Rectangle translation="[460,200]" width="1000" height="110" color="0x081028FF" />
             <Label translation="[0,210]" width="1920" height="36" text="YOUR PLAYLIST LINK STATUS" horizAlign="center" color="0xFFFFFFFF" font="font:SmallBoldSystemFont" />
             <Label translation="[0,246]" width="1920" height="36" text="Playlist saved · DRIFT Device ID activation" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
-            <Button id="homeLiveButton" translation="[280,340]" minWidth="300" text="LIVE  Local" />
-            <Button id="homeMoviesButton" translation="[620,340]" minWidth="300" text="MOVIES  Local" />
-            <Button id="homeSeriesButton" translation="[960,340]" minWidth="300" text="SERIES  Local" />
-            <Button id="homeRadiosButton" translation="[1300,340]" minWidth="300" text="RADIO" />
-            <Button id="homeRefreshButton" translation="[420,560]" text="Reload / Try Again" />
-            <Button id="homeChangeButton" translation="[640,560]" text="Change Playlist" />
-            <Button id="homeLanguageButton" translation="[920,560]" text="Language" />
-            <Button id="homePremiumButton" translation="[1140,560]" text="Settings" />
-            <Button id="homeInfoButton" translation="[1360,560]" text="Information" />
+            <Label translation="[0,282]" width="1920" height="28" text="These information related to your playlist link not the application." horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Rectangle translation="[250,340]" width="320" height="180" color="0x101830FF" />
+            <Rectangle translation="[590,340]" width="320" height="180" color="0x101830FF" />
+            <Rectangle translation="[930,340]" width="320" height="180" color="0x101830FF" />
+            <Rectangle translation="[1270,340]" width="320" height="180" color="0x101830FF" />
+            <Button id="homeLiveButton" translation="[280,390]" minWidth="260" text="LIVE" />
+            <Button id="homeMoviesButton" translation="[620,390]" minWidth="260" text="MOVIES" />
+            <Button id="homeSeriesButton" translation="[960,390]" minWidth="260" text="SERIES" />
+            <Button id="homeRadiosButton" translation="[1300,390]" minWidth="260" text="RADIO" />
+            <Button id="homeRefreshButton" translation="[360,560]" text="Reload / Try Again" />
+            <Button id="homeChangeButton" translation="[620,560]" text="Change Playlist" />
+            <Button id="homeLanguageButton" translation="[900,560]" text="Language" />
+            <Button id="homePremiumButton" translation="[1120,560]" text="Settings" />
+            <Button id="homeInfoButton" translation="[1340,560]" text="Information" />
+            <Button id="homeExitButton" translation="[1560,560]" text="Power" />
+            <Label translation="[0,640]" width="1920" height="32" text="Local opens the list saved on this TV, faster and without downloading. Open the card to get the latest list." horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
             <Label id="homeDeviceLabel" translation="[0,680]" width="1920" height="40" text="Your Device ID is shown in Premium / Device" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
             <Label translation="[0,980]" width="1920" height="40" text="DRIFT is a media player only, and does not include any channels" horizAlign="center" color="0x59D5E6FF" font="font:SmallSystemFont" />
         </Group>
@@ -355,6 +408,59 @@
             <Button id="nextChannelButton" translation="[1220,0]" text="Next" />
             <Button id="playbackSpeedButton" translation="[1380,0]" text="1x" />
             <Button id="restartPlaybackButton" translation="[1520,0]" text="Restart" />
+        </Group>
+
+        <Group id="playerRail" translation="[24,280]" visible="false">
+            <Button id="playerReturnButton" translation="[0,0]" minWidth="72" text="Return" />
+            <Button id="playerChannelsButton" translation="[0,70]" minWidth="72" text="Channels" />
+            <Button id="playerFavButton" translation="[0,140]" minWidth="72" text="Fav" />
+            <Button id="playerSizeButton" translation="[0,210]" minWidth="72" text="Size" />
+            <Button id="playerSubsButton" translation="[0,280]" minWidth="72" text="CC" />
+            <Button id="playerReplayButton" translation="[0,350]" minWidth="72" text="Replay" />
+        </Group>
+
+        <Group id="loadingPanel" visible="false">
+            <Rectangle width="1920" height="1080" color="0x080B18CC" />
+            <Label translation="[0,360]" width="1920" height="60" text="DRIFT Player" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label id="loadingSectionLabel" translation="[0,440]" width="1920" height="50" text="LIVE" horizAlign="center" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <Label id="loadingCopyLabel" translation="[0,500]" width="1920" height="40" text="Downloading the list …" horizAlign="center" color="0xD7DEF2FF" font="font:MediumSystemFont" />
+            <Label translation="[0,560]" width="1920" height="40" text="Press BACK to cancel" horizAlign="center" color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Label id="loadingDeviceLabel" translation="[0,980]" width="1920" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+        </Group>
+
+        <Group id="languagePanel" visible="false">
+            <Rectangle translation="[460,180]" width="1000" height="720" color="0x11172DFF" />
+            <Label translation="[460,210]" width="1000" height="50" text="Change the language" horizAlign="center" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Button id="langEnButton" translation="[520,300]" minWidth="400" text="English · EN" />
+            <Button id="langElButton" translation="[980,300]" minWidth="400" text="Ελληνικά · EL" />
+            <Button id="langEsButton" translation="[520,390]" minWidth="400" text="Español · ES" />
+            <Button id="langFrButton" translation="[980,390]" minWidth="400" text="Français · FR" />
+            <Button id="langDeButton" translation="[520,480]" minWidth="400" text="Deutsch · DE" />
+            <Button id="languageCloseButton" translation="[860,600]" text="Close" />
+            <Label id="languageDeviceLabel" translation="[460,700]" width="1000" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+        </Group>
+
+        <Group id="settingsPanel" visible="false">
+            <Rectangle translation="[360,120]" width="1200" height="840" color="0x11172DFF" />
+            <Label translation="[400,150]" width="1120" height="50" text="Settings" color="0xFFFFFFFF" font="font:LargeBoldSystemFont" />
+            <Label translation="[400,220]" width="1120" height="36" text="Play last played channel on startup is optional and stored on this device." color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Label translation="[400,270]" width="1120" height="36" text="Search within the selected category" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Label id="settingsTimezoneLabel" translation="[400,320]" width="1120" height="36" text="Time zone  Auto" color="0xD7DEF2FF" font="font:SmallSystemFont" />
+            <Button id="settingsLanguageButton" translation="[400,380]" text="Language" />
+            <Button id="settingsPinButton" translation="[640,380]" text="Change your PIN" />
+            <Button id="settingsPremiumButton" translation="[960,380]" text="Premium / Device" />
+            <Button id="settingsPlayLastButton" translation="[400,430]" text="Play last channel: Off" />
+            <Label translation="[400,500]" width="1120" height="36" text="Kids PIN lock. The MAC address is shown for identity and is not used as a lock." color="0x9DA8C6FF" font="font:SmallSystemFont" />
+            <Label id="settingsDeviceLabel" translation="[400,530]" width="1120" height="40" text="" color="0x59D5E6FF" font="font:MediumBoldSystemFont" />
+            <Button id="settingsCloseButton" translation="[860,820]" text="Close" />
+        </Group>
+
+        <Group id="exitPanel" visible="false">
+            <Rectangle translation="[460,320]" width="1000" height="420" color="0x11172DFF" />
+            <Label translation="[460,360]" width="1000" height="60" text="Do you want to exit the application?" horizAlign="center" color="0xFFFFFFFF" font="font:MediumBoldSystemFont" />
+            <Button id="exitStayButton" translation="[620,470]" minWidth="280" text="Stay" />
+            <Button id="exitConfirmButton" translation="[980,470]" minWidth="320" text="Exit the application" />
+            <Label id="exitDeviceLabel" translation="[460,620]" width="1000" height="40" text="" horizAlign="center" color="0xD7DEF2FF" font="font:SmallSystemFont" />
         </Group>
     </children>
 </component>

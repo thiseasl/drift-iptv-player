@@ -25,6 +25,15 @@ sub loadXtreamCatalogue()
     encodedUser = encodeSegment(username)
     encodedPassword = encodeSegment(password)
 
+    accountUrl = server + "/player_api.php?username=" + encodedUser + "&password=" + encodedPassword
+    accountBody = fetchUrl(accountUrl, "account")
+    if accountBody = invalid then return
+    accountError = xtreamAccountError(accountBody)
+    if accountError <> ""
+        m.top.error = accountError
+        return
+    end if
+
     if mode = "episodes"
         loadSeriesEpisodes(server, encodedUser, encodedPassword, valueToString(m.top.seriesId))
         return
@@ -255,6 +264,35 @@ function valueToString(value as Dynamic) as String
     if value = invalid then return ""
     if type(value) = "String" or type(value) = "roString" then return value
     return trimWhitespace(StrI(value))
+end function
+
+function xtreamAccountError(body as String) as String
+    parsed = ParseJson(body)
+    if parsed = invalid or type(parsed) <> "roAssociativeArray" then return "The Xtream username or password was rejected."
+    userInfo = parsed
+    if parsed.DoesExist("user_info") and parsed.user_info <> invalid and type(parsed.user_info) = "roAssociativeArray"
+        userInfo = parsed.user_info
+    end if
+    authValue = ""
+    if userInfo.DoesExist("auth") and userInfo.auth <> invalid then authValue = LCase(valueToString(userInfo.auth))
+    if authValue <> "1" and authValue <> "true"
+        return "The Xtream username or password was rejected."
+    end if
+    statusValue = ""
+    if userInfo.DoesExist("status") and userInfo.status <> invalid then statusValue = LCase(valueToString(userInfo.status))
+    if Instr(1, statusValue, "expired") > 0 or Instr(1, statusValue, "disabled") > 0 or Instr(1, statusValue, "banned") > 0
+        return "This Xtream account has expired. Renew it with your provider, then reconnect."
+    end if
+    if userInfo.DoesExist("exp_date") and userInfo.exp_date <> invalid
+        expirySeconds = Val(valueToString(userInfo.exp_date))
+        if expirySeconds > 0
+            nowSeconds = CreateObject("roDateTime").AsSeconds()
+            if expirySeconds <= nowSeconds
+                return "This Xtream account has expired. Renew it with your provider, then reconnect."
+            end if
+        end if
+    end if
+    return ""
 end function
 
 function isValidXtreamServer(value as String) as Boolean

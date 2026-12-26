@@ -19,6 +19,17 @@ interface ChannelDao {
     @Query("SELECT COUNT(*) FROM channels")
     fun observeChannelCount(): Flow<Int>
 
+    @Query("SELECT COUNT(*) FROM channels WHERE type = :type")
+    fun observeCountByType(type: String): Flow<Int>
+
+    @Query(
+        "SELECT COUNT(*) FROM channels WHERE type = 'TV' AND (" +
+            "name LIKE '%radio%' COLLATE NOCASE OR IFNULL(groupTitle,'') LIKE '%radio%' COLLATE NOCASE OR " +
+            "name LIKE '%ραδι%' OR IFNULL(groupTitle,'') LIKE '%ραδι%' OR " +
+            "name LIKE '%radyo%' COLLATE NOCASE OR IFNULL(groupTitle,'') LIKE '%radyo%' COLLATE NOCASE)",
+    )
+    fun observeRadioCount(): Flow<Int>
+
     @Query(
         "SELECT * FROM channels WHERE type = :type AND name LIKE '%' || :query || '%' " +
             "ESCAPE '\\' COLLATE NOCASE ORDER BY sortIndex ASC LIMIT :limit",

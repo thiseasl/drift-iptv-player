@@ -8,7 +8,7 @@ DRIFT is a media-player application only. A Premium licence unlocks the DRIFT so
 
 | Offer | Approved price | Payment | Entitlement |
 |---|---:|---|---|
-| Free trial | €0.00 for 7 days | No charge; issued once by the backend on first device registration | Full Premium access until the recorded trial expiry |
+| Free trial | €0.00 for 7 days / 168 hours | No charge; issued once by the backend on first device registration | Full Premium access until the recorded trial expiry |
 | Yearly Premium | €9.99/year | Recurring annual payment on the DRIFT website | Active while the verified yearly plan is paid and entitled |
 | Lifetime Premium | €24.99 | One-time payment on the DRIFT website | Non-expiring DRIFT Premium entitlement |
 
@@ -30,7 +30,7 @@ See [website checkout and QR activation](web-checkout-and-qr-activation.md) for 
 The backend is authoritative. A client-side boolean, local clock, editable preference, QR scan, browser redirect, payment screenshot or client callback cannot grant Premium.
 
 Supported entitlement types:
-- `FREE_TRIAL`: full Premium access for seven days from first successful device registration, issued once per registered device by the backend. It does not collect payment details or automatically renew.
+- `FREE_TRIAL`: full Premium access for seven days / 168 hours from first successful device registration, issued once per registered device by the backend. It does not collect payment details or automatically renew. A verified paid yearly or lifetime grant outranks an active trial.
 - `PREMIUM_YEARLY`: active only while the payment provider confirms the annual subscription is entitled; handle renewal, cancellation at period end, payment failure, grace period, refund and revocation.
 - `PREMIUM_LIFETIME`: non-expiring one-time DRIFT Premium entitlement, subject to verified refund/revocation state.
 - `FREE`: no active trial or paid entitlement.

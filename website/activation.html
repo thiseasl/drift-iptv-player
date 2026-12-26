@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="./styles.css">
   <script src="./config.js"></script>
   <script src="./activation-api.js"></script>
+  <script src="./device-identity.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./activate.js"></script>
 </head>
@@ -50,13 +51,19 @@
           <form id="device-form">
             <label for="device-id">DRIFT Device ID</label>
             <input id="device-id" name="deviceId" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="DRFT-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" maxlength="34" required>
-            <p class="hint">Shown in the DRIFT app under Settings → Device / Activation. Hardware MAC addresses are not used.</p>
+            <p class="hint">Shown in the DRIFT app under Settings → Device / Activation. This Device ID is the licence identity.</p>
+            <label for="device-mac">Device MAC</label>
+            <input id="device-mac" name="deviceMac" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="xx:xx:xx:xx:xx:xx" maxlength="17" required>
+            <p class="hint">Enter the MAC shown by the device or app, in xx:xx:xx:xx:xx:xx format. If the hardware MAC is hidden, use the stable app MAC. DRIFT never generates a MAC. Placeholder values such as 02:00:00:00:00:00 are rejected. The licence stays bound to the Device ID.</p>
             <label class="agree"><input type="checkbox" required> I agree that DRIFT is a media player and no content is provided with the activation.</label>
             <div class="flow-actions"><button type="submit" id="connect-device">Next</button></div>
           </form>
         </div>
-        <div id="plans" hidden>
+        <div id="device-summary" hidden>
           <div class="device-chip">DEVICE <strong id="device-label"></strong></div>
+          <p id="device-mac-display" class="hint"></p>
+        </div>
+        <div id="plans" hidden>
           <p id="licence-status" class="muted" hidden></p>
           <h2>Choose your licence</h2>
           <p class="muted">This purchase is permanently linked to the device shown above. It cannot be transferred to another device.</p>

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
@@ -99,6 +100,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.drift.iptvplayer.IptvApp
@@ -151,9 +153,35 @@ fun ChannelsScreen(
     onOpenSettings: () -> Unit,
     onOpenCategories: (ContentType, String?) -> Unit = { _, _ -> },
     onOpenRadios: () -> Unit = {},
+    onOpenGuide: () -> Unit = {},
+    onPlay: (Channel) -> Unit = {},
+    onExit: () -> Unit = {},
     vm: ChannelsViewModel = viewModel(),
 ) {
     val state by vm.state.collectAsState()
+    val uiLanguage by IptvApp.get().settings.uiLanguage.collectAsState(initial = "en")
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var showExitConfirm by remember { mutableStateOf(false) }
+    var showLanguageGrid by remember { mutableStateOf(false) }
+    var showSearch by remember { mutableStateOf(false) }
+    var hasCatchup by remember { mutableStateOf(false) }
+    LaunchedEffect(state.totalChannelCount) {
+        hasCatchup = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            IptvApp.get().database.channelDao().observeChannels().first()
+                .any { it.archiveDays > 0 }
+        }
+    }
+    BackHandler(enabled = showSearch || showLanguageGrid || showExitConfirm) {
+        when {
+            showExitConfirm -> showExitConfirm = false
+            showLanguageGrid -> showLanguageGrid = false
+            showSearch -> {
+                showSearch = false
+                vm.setSearchQuery("")
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -171,7 +199,7 @@ fun ChannelsScreen(
                 // (say 8 channels) isn't stuck on skeleton forever.
                 (state.loading || state.refreshing) &&
                     state.totalChannelCount < SKELETON_MIN_COUNT ->
-                    ChannelsSkeleton(progress = state.importProgress)
+                    com.drift.iptvplayer.ui.common.DriftLoadingOverlay(progress = state.importProgress)
 
                 state.error != null && !state.hasAnyChannels ->
                     ErrorState(
@@ -180,14 +208,59 @@ fun ChannelsScreen(
                         onOpenSettings = onOpenSettings,
                     )
 
+                showSearch -> Column(Modifier.fillMaxSize().padding(24.dp)) {
+                    androidx.compose.material3.OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = vm::setSearchQuery,
+                        label = { androidx.compose.material3.Text("Search") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SearchResultsView(
+                        query = state.searchQuery,
+                        results = state.searchResults,
+                        onPlay = { channel, _ ->
+                            vm.rememberCurrentSearch()
+                            onPlay(channel)
+                        },
+                    )
+                }
                 else -> HomeDashboard(
                     state = state,
                     onOpenType = { type -> onOpenCategories(type, null) },
                     onOpenRadios = onOpenRadios,
                     onOpenSettings = onOpenSettings,
+                    onOpenGuide = onOpenGuide,
+                    onOpenSearch = { showSearch = true },
+                    onOpenContinue = { channel -> onPlay(channel) },
                     onRefresh = vm::refresh,
+                    onLanguage = { showLanguageGrid = true },
+                    onExit = { showExitConfirm = true },
+                    hasCatchup = hasCatchup,
                 )
             }
+        }
+        if (showExitConfirm) {
+            com.drift.iptvplayer.ui.common.DriftExitConfirm(
+                onStay = { showExitConfirm = false },
+                onExit = onExit,
+            )
+        }
+        if (showLanguageGrid) {
+            com.drift.iptvplayer.ui.common.DriftLanguageGrid(
+                selected = uiLanguage,
+                onSelect = { code ->
+                    scope.launch {
+                        IptvApp.get().settings.setUiLanguage(code)
+                        (context as? android.app.Activity)?.recreate()
+                    }
+                },
+                onClose = { showLanguageGrid = false },
+            )
+        }
+        if (state.refreshing && state.totalChannelCount >= SKELETON_MIN_COUNT) {
+            com.drift.iptvplayer.ui.common.DriftLoadingOverlay(progress = state.importProgress)
         }
     }
 }
@@ -216,7 +289,13 @@ private fun HomeDashboard(
     onOpenType: (ContentType) -> Unit,
     onOpenRadios: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenGuide: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenContinue: (Channel) -> Unit,
     onRefresh: () -> Unit,
+    onLanguage: () -> Unit,
+    onExit: () -> Unit,
+    hasCatchup: Boolean,
 ) {
     Column(
         modifier = Modifier
@@ -282,7 +361,7 @@ private fun HomeDashboard(
             DashboardTile(
                 title = "LIVE",
                 icon = Icons.Filled.LiveTv,
-                local = state.totalChannelCount > 0,
+                local = state.liveCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.TV) },
@@ -290,7 +369,7 @@ private fun HomeDashboard(
             DashboardTile(
                 title = "MOVIES",
                 icon = Icons.Filled.Movie,
-                local = state.totalChannelCount > 0,
+                local = state.movieCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.MOVIE) },
@@ -298,7 +377,7 @@ private fun HomeDashboard(
             DashboardTile(
                 title = "SERIES",
                 icon = Icons.Filled.VideoLibrary,
-                local = state.totalChannelCount > 0,
+                local = state.seriesCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = { onOpenType(ContentType.SERIES) },
@@ -306,7 +385,7 @@ private fun HomeDashboard(
             DashboardTile(
                 title = "RADIO",
                 icon = Icons.Filled.Radio,
-                local = false,
+                local = state.radioCount > 0,
                 gradient = listOf(Color(0xFF15203A), Color(0xFF10182C)),
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 onClick = onOpenRadios,
@@ -319,9 +398,25 @@ private fun HomeDashboard(
         ) {
             DashboardActionTile("Reload / Try Again", Icons.Filled.Refresh, Modifier.weight(1f).fillMaxHeight(), onRefresh)
             DashboardActionTile("Change Playlist", Icons.Filled.Settings, Modifier.weight(1.4f).fillMaxHeight(), onOpenSettings)
-            DashboardLanguageChip(Modifier.weight(1.15f).fillMaxHeight(), onOpenSettings)
+            DashboardLanguageChip(Modifier.weight(1.15f).fillMaxHeight(), onLanguage)
+            DashboardActionTile("Search", Icons.Filled.Search, Modifier.weight(1f).fillMaxHeight(), onOpenSearch)
             DashboardActionTile("Settings", Icons.Filled.Settings, Modifier.weight(1f).fillMaxHeight(), onOpenSettings)
-            DashboardActionTile("Information", Icons.Outlined.Info, Modifier.weight(1f).fillMaxHeight(), onOpenSettings)
+            DashboardActionTile("Power", Icons.Filled.PowerSettingsNew, Modifier.weight(0.8f).fillMaxHeight(), onExit)
+        }
+        if (hasCatchup) {
+            Spacer(Modifier.height(10.dp))
+            DashboardActionTile("Catch Up", Icons.Filled.PlayArrow, Modifier.width(220.dp).height(44.dp), onOpenGuide)
+        }
+        if (state.continueWatching.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text("Continue watching", color = IptvPalette.TextSecondary, style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                state.continueWatching.take(4).forEach { channel ->
+                    DashboardActionTile(channel.name.take(18), Icons.Filled.PlayArrow, Modifier.width(180.dp).height(44.dp)) {
+                        onOpenContinue(channel)
+                    }
+                }
+            }
         }
         Spacer(Modifier.height(14.dp))
         if (state.lastRefreshAtMs > 0L) {
@@ -349,15 +444,24 @@ private fun HomeDashboard(
 private fun HomeDeviceIdFooter() {
     val context = LocalContext.current
     var deviceCode by remember { mutableStateOf(context.getString(R.string.premium_registering)) }
+    var macAddress by remember { mutableStateOf("…") }
     LaunchedEffect(Unit) {
-        val client = IptvApp.get().driftLicensing
+        val app = IptvApp.get()
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
+        val client = app.driftLicensing
         deviceCode = if (!client.isConfigured()) {
             context.getString(R.string.premium_not_configured)
         } else {
             runCatching { withContext(Dispatchers.IO) { client.registerDevice().activationCode } }
                 .getOrElse { context.getString(R.string.premium_registration_unavailable) }
         }
+        macAddress = withContext(Dispatchers.IO) { app.driftMacIdentity.displayMac() }
     }
+    Text(
+        text = "Your MAC: $macAddress",
+        style = MaterialTheme.typography.bodySmall,
+        color = IptvPalette.TextSecondary,
+    )
     Text(
         text = "Device ID $deviceCode",
         style = MaterialTheme.typography.bodySmall,
